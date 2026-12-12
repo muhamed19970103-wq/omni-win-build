@@ -223,3 +223,36 @@ class TestTheContradictingFile:
         assert notes, "a contradicting file must hand every amount over with both readings"
         assert len(notes) == len(set(notes)), "one entry per amount, not one per label attempt"
         assert all("written" in note and "mirrored" in note for note in notes)
+
+
+class TestTheEgyptianInvoiceTemplate:
+    """The captions and the order of a real ETA invoice."""
+
+    def test_a_year_only_reads_one_way_says_the_order(self) -> None:
+        """6202 is not a year and 2026 is: four of them decide a file of amounts."""
+        found = document_orientation(
+            [
+                "تاريخ الإصدار: ٠١/٠١/٢٠٢٦",
+                "تاريخ التقديم: ٠١/٠١/٢٠٢٦",
+                "اجمالي المبيعات: ٠١٢,٣٤٥,٦٧٨",
+                "اجمالي المبلغ: ٠١٢,٣٤٥,٦٧٨",
+            ]
+        )
+        assert found.verdict == "visual"
+        assert found.visual_evidence == 2
+        assert found.logical_evidence == 0
+
+    def test_a_zero_row_is_not_evidence_about_the_order(self) -> None:
+        """0,000 reads the same both ways, so it cannot decide which way is right."""
+        found = document_orientation(["اجمالي الخصم: ٠٠٠,٠", "خصم الصنف: ٠٠٠,٠"])
+        assert found.verdict == "unknown"
+        assert found.amounts == 0
+
+    def test_a_caption_glued_to_its_currency_is_still_found(self) -> None:
+        """A shaped caption comes back with its words reversed and its brackets glued."""
+        from omni.extract import documents
+
+        matched, _score = documents._contains_label("(ج.م )المبيعات اجمالي", "اجمالي المبيعات")
+        assert matched
+        matched, _score = documents._contains_label("(ج.م )المبلغ اجمالي", "اجمالي المبلغ")
+        assert matched

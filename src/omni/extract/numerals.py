@@ -57,6 +57,24 @@ MIN_GLYPH_HEIGHT = 5
 MAX_GLYPH_ASPECT = 1.4
 #: A printed zero is taller than wide; anything squatter is a diacritic dot.
 ZERO_MIN_HEIGHT = 8
+#: Some Arabic fonts - the Egyptian Tax Authority's invoice face among them -
+#: print ٠ as a dot smaller than the other digits instead of a taller shape. The
+#: model has never been taught that zero, so it answers "?" and the digit is
+#: dropped, which shifts every place to its left. A dot is read as a zero only
+#: on the evidence of its neighbours: it has to sit between two digits on one
+#: line, inside their vertical band, and be smaller than they are. A diacritic
+#: sits above or below that band, and a decimal mark is not between two digits
+#: of the same run, so neither is promoted.
+DOT_ZERO_MIN_HEIGHT = 2
+DOT_ZERO_MAX_HEIGHT = 6
+DOT_ZERO_MIN_AREA = 3
+#: A zero is small next to the digits it sits between: this share of their height.
+DOT_ZERO_MAX_SHARE = 0.45
+#: Where in the digits' band a zero sits: the upper part. A comma hangs below it.
+DOT_ZERO_BAND_SHARE = 0.75
+#: The confidence a dot-zero is handed over with. It is a rule, not a model
+#: probability, so it is stated here rather than invented per reading.
+DOT_ZERO_CONFIDENCE = 0.95
 MODEL_MISSING = (
     "قارئ الأرقام العربية غير مثبت في هذه النسخة: ملف النموذج digit-model.json مش موجود."
 )
@@ -403,16 +421,23 @@ def _split_touching(
 
 
 def _group(boxes: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """Digits that belong to one number: same line, close together, in order."""
-    ordered = sorted(boxes, key=lambda item: (item["y0"], item["x0"]))
+    """Digits that belong to one number: same line, close together, in order.
+
+    The glyphs are walked left to right and each one joins the run whose last
+    digit sits closest to its left on the same baseline. Sorting by the top of
+    each box instead tore a bold amount in half: two digits of one number can
+    start a pixel or two apart, and the sort put the right-hand one first.
+    """
+    ordered = sorted(boxes, key=lambda item: (item["x0"], item["y0"]))
     runs: list[list[dict[str, Any]]] = []
     for glyph in ordered:
         height = max(glyph["y1"] - glyph["y0"], 1)
-        placed = False
+        middle = (glyph["y0"] + glyph["y1"]) / 2
+        best: list[dict[str, Any]] | None = None
+        best_gap: float | None = None
         for run in runs:
             last = run[-1]
             last_height = max(last["y1"] - last["y0"], 1)
-            middle = (glyph["y0"] + glyph["y1"]) / 2
             last_middle = (last["y0"] + last["y1"]) / 2
             if abs(middle - last_middle) > 0.55 * max(height, last_height):
                 continue
@@ -421,13 +446,117 @@ def _group(boxes: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
             # into ٢ and ٢٦.
             reach = max(height, last_height)
             gap = glyph["x0"] - last["x1"]
-            if -0.6 * reach <= gap <= 1.20 * reach:
-                run.append(glyph)
-                placed = True
-                break
-        if not placed:
+            if not (-0.6 * reach <= gap <= 1.20 * reach):
+                continue
+            if best_gap is None or abs(gap) < abs(best_gap):
+                best, best_gap = run, gap
+        if best is None:
             runs.append([glyph])
+        else:
+            best.append(glyph)
     return runs
+
+
+def _dot_candidates(binary: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Marks too small to be a digit glyph, which a zero can be printed as.
+
+    ``_components`` keeps only glyph-sized ink, and the Egyptian Tax Authority's
+    invoice face prints ٠ as a 2x3 dot - smaller than the comma beside it. Those
+    marks are collected here on their size alone; whether any of them is a zero
+    is decided by the company it keeps in ``_dot_zeros``.
+    """
+    try:
+        import cv2  # noqa: PLC0415 - the OCR path already treats OpenCV as optional
+
+        count, _, stats, _ = cv2.connectedComponentsWithStats(binary.astype(np.uint8), 8)
+    except Exception:
+        return []
+    marks = []
+    for index in range(1, count):
+        x, y, width, height, area = (int(value) for value in stats[index])
+        if not (DOT_ZERO_MIN_HEIGHT <= height <= DOT_ZERO_MAX_HEIGHT):
+            continue
+        if width > DOT_ZERO_MAX_HEIGHT or area < DOT_ZERO_MIN_AREA:
+            continue
+        marks.append((x, y, x + width, y + height))
+    return marks
+
+
+def _dot_zeros(kept: list[dict[str, Any]], rejected: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Zeros printed as a dot, read from the company they keep.
+
+    The model answers "?" for a zero drawn smaller than the other digits, and
+    the digit is dropped - which does not shorten the number, it moves every
+    place to its left: 105,744,160 came back as 15,744,160.
+
+    The neighbours are the evidence and the position is what separates a zero
+    from a comma: in this face both are the same width, the zero sits in the
+    upper part of the digit band and the comma hangs at its bottom. So a mark is
+    read as ٠ only when a digit stands beside it at a normal gap on the same
+    line, the mark is smaller than that digit, and it sits in the upper part of
+    that digit's band. A diacritic sits outside the band, so it is not promoted.
+    """
+    promoted: list[dict[str, Any]] = []
+    for dot in rejected:
+        width = dot["x1"] - dot["x0"]
+        height = dot["y1"] - dot["y0"]
+        if not (DOT_ZERO_MIN_HEIGHT <= height <= DOT_ZERO_MAX_HEIGHT):
+            continue
+        if width > DOT_ZERO_MAX_HEIGHT:
+            continue
+        centre = (dot["y0"] + dot["y1"]) / 2
+        beside: list[dict[str, Any]] = []
+        for item in kept:
+            reach = max(item["y1"] - item["y0"], 1)
+            gap = dot["x0"] - item["x1"] if item["x1"] <= dot["x0"] else item["x0"] - dot["x1"]
+            if not (-0.2 * reach <= gap <= 1.2 * reach):
+                continue
+            if not (item["y0"] - 0.2 * reach <= centre <= item["y1"] + 0.2 * reach):
+                continue
+            beside.append(item)
+        if not beside:
+            continue
+        neighbour = min(
+            beside,
+            key=lambda item: abs((item["y0"] + item["y1"]) / 2 - centre),
+        )
+        reach = max(neighbour["y1"] - neighbour["y0"], 1)
+        if height > DOT_ZERO_MAX_SHARE * reach or width > DOT_ZERO_MAX_SHARE * reach:
+            continue
+        band_top = neighbour["y0"]
+        band_height = max(neighbour["y1"] - band_top, 1)
+        if not (band_top <= centre <= band_top + DOT_ZERO_BAND_SHARE * band_height):
+            continue
+        dot["promoted"] = True
+        promoted.append(
+            {
+                "glyph": ARABIC_INDIC[0],
+                "probability": DOT_ZERO_CONFIDENCE,
+                "x0": dot["x0"],
+                # The ink is a dot; the box is the digit cell it sits in, so the
+                # number is grouped in reading order.
+                "y0": band_top,
+                "x1": dot["x1"],
+                "y1": band_top + band_height,
+            }
+        )
+    return promoted
+
+
+def _dropped_inside(run: list[dict[str, Any]], rejected: list[dict[str, Any]]) -> bool:
+    """Whether a glyph inside this run was thrown away."""
+    if not rejected or len(run) < 2:
+        return False
+    left = min(item["x0"] for item in run)
+    right = max(item["x1"] for item in run)
+    top = min(item["y0"] for item in run)
+    bottom = max(item["y1"] for item in run)
+    for item in rejected:
+        centre_x = (item["x0"] + item["x1"]) / 2
+        centre_y = (item["y0"] + item["y1"]) / 2
+        if left < centre_x < right and top <= centre_y <= bottom:
+            return True
+    return False
 
 
 def read_numbers(
@@ -458,17 +587,32 @@ def read_numbers(
     boxes: list[tuple[int, int, int, int]] = []
     for box in _components(binary):
         boxes.extend(_split_touching(gray, box))
+    # Marks too small to be a digit glyph at all: in some faces a zero is one of
+    # these, and the digit filter throws it away before it is ever classified.
+    glyph_boxes = set(boxes)
+    marks = [box for box in _dot_candidates(binary) if box not in glyph_boxes]
     scale = 72.0 / dpi
     kept: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
     for box in boxes:
         left, top, right, bottom = box
         canvas = normalise(gray[top:bottom, left:right])
         if canvas is None:
             continue
         glyph, probability = classify(canvas, model)
+        entry = {
+            "glyph": glyph,
+            "probability": probability,
+            "x0": left + x0,
+            "y0": top + y0,
+            "x1": right + x0,
+            "y1": bottom + y0,
+        }
         if glyph not in ARABIC_INDIC and glyph not in EXTENDED_INDIC:
+            rejected.append(entry)
             continue
         if probability < bar:
+            rejected.append(entry)
             continue
         # A zero is a dot, and this page is full of dots: tashkeel, hamza, the
         # dot of a letter. Those are square and small; a printed zero is taller
@@ -478,19 +622,25 @@ def read_numbers(
         if to_ascii(glyph) == "0":
             width, height = right - left, bottom - top
             if height < 1.15 * width or height < ZERO_MIN_HEIGHT:
+                rejected.append(entry)
                 continue
-        kept.append(
+        kept.append(entry)
+    for left, top, right, bottom in marks:
+        rejected.append(
             {
-                "glyph": glyph,
-                "probability": probability,
+                "glyph": "?",
+                "probability": 0.0,
                 "x0": left + x0,
                 "y0": top + y0,
                 "x1": right + x0,
                 "y1": bottom + y0,
             }
         )
+    kept.extend(_dot_zeros(kept, rejected))
+    rejected = [item for item in rejected if not item.get("promoted")]
     readings: list[NumberReading] = []
     for run in _group(kept):
+        dropped = _dropped_inside(run, rejected)
         digits = sorted(run, key=lambda item: item["x0"])
         # A single ٠ is a dot, and a page is full of dots: tashkeel, hamza,
         # the dot of a letter. A lone one is not a number; two digits or a
@@ -508,6 +658,11 @@ def read_numbers(
         reason = ""
         if weak:
             reason = "low_confidence"
+        elif dropped:
+            # A glyph inside this number was thrown away: the digits that came
+            # back may be right and the number is still wrong, because a missing
+            # one moves every place to its left. It is reported, not read.
+            reason = "glyph_dropped"
         readings.append(
             NumberReading(
                 value=value,

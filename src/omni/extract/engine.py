@@ -37,6 +37,11 @@ from omni.extract.models import (
     TextLine,
     Word,
 )
+from omni.extract.numerals import (
+    NumeralsUnavailableError,
+    merge_into_words,
+    read_numbers,
+)
 from omni.extract.ocr import PreprocessOptions, engine_info, ocr_pdf_page
 from omni.extract.pdf import file_sha256, open_document, page_layout
 from omni.extract.review import build_review_queue
@@ -57,6 +62,16 @@ HASH_MOVED_CODE = "OMNI-EXT-103"
 OCR_FAILED_CODE = "OMNI-EXT-046"
 OCR_NUMBERS_UNVERIFIED_CODE = "OMNI-EXT-104"
 NUMERIC_FIELDS = documents.AMOUNT_FIELDS | documents.DATE_FIELDS | documents.REFERENCE_FIELDS
+#: The share of a page's letters that has to be Arabic before its digits are read
+#: as Arabic-Indic numerals. Measured: a scanned English invoice comes back from
+#: the Arabic model with 6.7% Arabic letters (junk words), an Arabic invoice with
+#: more than 80%.
+ARABIC_PAGE_SHARE = 0.35
+#: The reader needs the glyphs at a size its model was trained on. Measured on a
+#: real invoice: at 300 dpi it reads every non-zero amount, at 200 dpi the digits
+#: come back in fragments ("274", "44", "60") that would be written into fields as
+#: plausible wrong numbers, so below this the page keeps the OCR engine's words.
+NUMERAL_MIN_DPI = 300
 
 
 class ExtractError(OmniError):
@@ -120,6 +135,11 @@ class ExtractOptions:
     review_threshold: float = 0.9
     max_pages: int | None = None
     tables: bool = True
+    #: Read the Arabic-Indic numerals of a scanned page with the numeral reader
+    #: and put them where the OCR engine's wrong ones were. The engine cannot
+    #: read those digits at all, so this is the difference between a scanned
+    #: Arabic invoice having numbers and having none.
+    numerals: bool = True
     timeout_seconds: float = 180.0
     preprocess: PreprocessOptions = field(default_factory=PreprocessOptions)
 
@@ -139,6 +159,52 @@ def _words_from_payload(payload: dict[str, Any]) -> list[Word]:
             )
         )
     return words
+
+
+def _page_speaks_arabic(words: list[Word]) -> bool:
+    """Whether the page's own text is Arabic, and so its digits Arabic-Indic.
+
+    The share of letters is what decides, not the number of words: the Arabic
+    model returns a handful of junk words on an English page, and a handful of
+    junk words is not an Arabic document.
+    """
+    letters = 0
+    arabic = 0
+    for word in words:
+        for character in word.text:
+            if not character.isalpha():
+                continue
+            letters += 1
+            if "\u0600" <= character <= "\u06ff":
+                arabic += 1
+    return letters > 0 and arabic >= ARABIC_PAGE_SHARE * letters
+
+
+def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> list[Word]:
+    """Read the page's Arabic-Indic numbers and put them where the OCR's were.
+
+    The numeral reader works on the shapes because no OCR model reads these
+    digits; this is the only place in the pipeline that calls it. A page whose
+    numbers the reader cannot read keeps the engine's words unchanged.
+    """
+    if dpi < NUMERAL_MIN_DPI:
+        return words
+    if not _page_speaks_arabic(words):
+        # The reader is for Arabic-Indic numerals, and it reads shapes: on a page
+        # of Latin digits it would put Arabic ones on top of numbers that were
+        # already right. A page with no Arabic letters on it is left alone.
+        return words
+    import numpy as np  # noqa: PLC0415 - only the OCR path needs an array
+
+    pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    gray = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(pixmap.height, pixmap.width)
+    try:
+        readings = read_numbers(gray, page=page.number, dpi=dpi)
+    except NumeralsUnavailableError:
+        return words
+    if not readings:
+        return words
+    return merge_into_words(list(words), readings)
 
 
 def _ocr_page(
@@ -325,6 +391,8 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
                 )
                 pages.append(layout)
                 continue
+            if settings.numerals:
+                words = _read_numerals(page, words, render_dpi)
             ocr_pages += 1
             ocr_page_numbers.add(number)
             # The score cannot tell us about digits that never made it into a box.

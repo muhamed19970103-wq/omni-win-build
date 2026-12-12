@@ -154,3 +154,56 @@ def test_the_read_tier_invents_no_number_on_a_real_page() -> None:
             and min(reading.bbox.y1, y1) - max(reading.bbox.y0, y0) > 0
             for x0, y0, x1, y1 in printed
         ), f"{reading.text} is called read and is on no printed number"
+
+
+def _glyph(x0: int, x1: int, y0: int, y1: int, glyph: str = "١") -> dict:
+    """One box as the reader keeps it internally, in pixels."""
+    return {
+        "glyph": glyph,
+        "probability": 0.99,
+        "x0": x0,
+        "y0": y0,
+        "x1": x1,
+        "y1": y1,
+    }
+
+
+def test_a_zero_printed_as_a_dot_is_read_from_its_neighbours() -> None:
+    """A dot in the upper part of the digit band is ٠; the comma below it is not.
+
+    Measured on a real Egyptian e-invoice at 300 dpi: the digits are 13 pixels
+    tall, the zero is a 2x3 dot whose centre sits at 0.58 of the band, and the
+    comma beside it is 2x5 with its centre at 0.96 of the band.
+    """
+    from omni.extract import numerals
+
+    kept = [
+        _glyph(26, 30, 14, 27, "١"),
+        _glyph(35, 43, 14, 27, "٥"),
+        _glyph(45, 54, 14, 27, "٢"),
+        _glyph(62, 71, 14, 27, "٧"),
+    ]
+    zero = {"glyph": "?", "probability": 0.0, "x0": 57, "y0": 20, "x1": 59, "y1": 23}
+    comma = {"glyph": "?", "probability": 0.0, "x0": 57, "y0": 24, "x1": 59, "y1": 29}
+    assert numerals._dot_zeros(kept, [zero]) == [
+        {
+            "glyph": "٠",
+            "probability": numerals.DOT_ZERO_CONFIDENCE,
+            "x0": 57,
+            "y0": 14,
+            "x1": 59,
+            "y1": 27,
+        }
+    ]
+    assert numerals._dot_zeros(kept, [comma]) == []
+
+
+def test_a_glyph_dropped_inside_a_number_makes_it_a_candidate() -> None:
+    """A number a glyph was lost inside is reported, never read: its places moved."""
+    from omni.extract import numerals
+
+    run = [_glyph(10, 18, 14, 27), _glyph(30, 38, 14, 27)]
+    dropped = {"glyph": "?", "probability": 0.0, "x0": 22, "y0": 20, "x1": 24, "y1": 23}
+    assert numerals._dropped_inside(run, [dropped]) is True
+    outside = {"glyph": "?", "probability": 0.0, "x0": 60, "y0": 20, "x1": 62, "y1": 23}
+    assert numerals._dropped_inside(run, [outside]) is False

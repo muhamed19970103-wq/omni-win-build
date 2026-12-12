@@ -56,13 +56,25 @@ FIELD_LABELS: dict[str, tuple[str, ...]] = {
         "invoice #",
     ),
     "receipt_number": ("رقم الايصال", "رقم الإيصال", "receipt no", "receipt number", "ticket no"),
-    "date": ("تاريخ الفاتوره", "التاريخ", "تاريخ", "invoice date", "date"),
+    "date": (
+        "تاريخ الفاتوره",
+        "التاريخ",
+        "تاريخ",
+        "تاريخ الاصدار",
+        "تاريخ التقديم",
+        "invoice date",
+        "date",
+    ),
     "vendor": ("اسم الشركه", "البائع", "المورد", "seller", "vendor", "supplier", "from"),
     "customer": ("اسم العميل", "العميل", "المشتري", "customer", "bill to", "client"),
     "subtotal": (
         "المجموع الفرعي",
         "الاجمالي قبل الضريبه",
         "الاجمالي قبل الضريبة",
+        # The Egyptian Tax Authority's invoice template prints its totals under
+        # these captions, and none of them carries the word the vocabulary had.
+        "اجمالي المبيعات",
+        "اجمالي المبيعات قبل الضريبه",
         "subtotal",
         "sub total",
         "net total",
@@ -74,6 +86,8 @@ FIELD_LABELS: dict[str, tuple[str, ...]] = {
         "الاجمالي المستحق",
         "الاجمالي",
         "الإجمالي",
+        # The same template calls the grand total «اجمالي المبلغ».
+        "اجمالي المبلغ",
         "grand total",
         "total",
         "amount due",
@@ -134,6 +148,18 @@ class FieldHit:
     score: float
 
 
+def _bare(text: str) -> str:
+    """Letters and digits only, so punctuation glued to a caption cannot hide it.
+
+    A template prints the caption and its currency as ``اجمالي المبيعات (ج.م)``,
+    and a shaping engine hands that back with the words in visual order and the
+    brackets stuck to them - ``(ج.م )المبيعات اجمالي``. Neither the spaced nor
+    the space-free comparison finds a two-word caption in that, so the caption is
+    compared here with everything but its letters and digits removed.
+    """
+    return re.sub(r"[^0-9a-z\u0621-\u064a]+", "", normalize_text(text))
+
+
 def _contains_label(text: str, label: str) -> tuple[bool, float]:
     """Does this line carry the label, as a whole word sequence?
 
@@ -149,6 +175,17 @@ def _contains_label(text: str, label: str) -> tuple[bool, float]:
     position = squashed.find(squashed_needle) if squashed_needle else -1
     if position >= 0 and not squashed[position - 1 : position].isalpha():
         return True, 0.95
+    words = needle.split()
+    if len(words) > 1:
+        # Only a multi-word caption is compared this way: stripping the spaces
+        # from a one-word label would match "total" inside "subtotal", which is
+        # the whole reason the label is matched as a word sequence.
+        bare_needle = _bare(label)
+        if bare_needle and bare_needle in _bare(text):
+            return True, 0.95
+        haystack_words = haystack.split()
+        if len(haystack_words) > 1 and bare_needle in _bare(" ".join(reversed(haystack_words))):
+            return True, 0.95
     variants = [haystack, haystack[::-1]]
     if len(haystack.split()) > 1:
         variants.append(" ".join(reversed(haystack.split())))
@@ -168,6 +205,19 @@ def _contains_label(text: str, label: str) -> tuple[bool, float]:
 
 
 AMOUNT_TOKEN = re.compile(r"\d[\d.,\u066b\u066c\s]*\d|\d")
+
+#: A date as these documents print it, with the digits in either script. A run
+#: whose digits were laid out in visual order is read by mirroring the run.
+_DATE_RUN = re.compile(
+    r"[0-9\u0660-\u0669\u06f0-\u06f9]{1,4}[/.\-]"
+    r"[0-9\u0660-\u0669\u06f0-\u06f9]{1,2}[/.\-]"
+    r"[0-9\u0660-\u0669\u06f0-\u06f9]{1,4}"
+)
+
+
+def _mirror_date_runs(text: str) -> str:
+    """Every date-shaped run in the text, with its digits reversed."""
+    return _DATE_RUN.sub(lambda match: match.group()[::-1], text)
 
 
 def _tails(text: str, label: str) -> list[tuple[str, bool]]:
@@ -213,11 +263,28 @@ def _remainder(text: str, label: str) -> str:
 
 
 def _fraction_length(token: str) -> int:
-    """How many digits follow the decimal separator in a numeric token."""
+    """How many digits follow the decimal separator in a numeric token.
+
+    A separator that appears more than once is a thousands mark, not a decimal
+    one: ``105,744,160`` has no fraction digits, and counting the last group as
+    three of them made the order of an Egyptian invoice look undecidable - every
+    amount read as a three-place number in both directions, so the amounts gave
+    no evidence at all and four zero rows decided the whole file.
+    """
     cleaned = token.strip()
     for separator in (".", ",", "\u066b"):
         if separator in cleaned:
-            return len(cleaned) - cleaned.rfind(separator) - 1
+            if cleaned.count(separator) > 1:
+                return 0
+            digits_after = len(cleaned) - cleaned.rfind(separator) - 1
+            if separator == "," and digits_after == _IMPOSSIBLE_PLACES:
+                # A comma in front of exactly three digits groups thousands -
+                # ``1,000`` is a thousand, not one and no tenths. Reading it as a
+                # three-place fraction made one quantity row the only "logical"
+                # evidence on an Egyptian invoice and stopped its file being
+                # decided, so its subtotal and total were never read.
+                return 0
+            return digits_after
     return 0
 
 
@@ -263,6 +330,10 @@ _REVERSED_DATES: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
 _IMPOSSIBLE_PLACES: Final[int] = 3
 #: The fraction width of money in these documents.
 _MONEY_PLACES: Final[int] = 2
+#: A year outside this range cannot date a document. It is the signature of a
+#: four-digit run laid out in visual order, where 2026 arrives as 6202.
+_YEAR_MIN: Final[int] = 1900
+_YEAR_MAX: Final[int] = 2100
 
 
 def document_orientation(texts: Iterable[str]) -> DocumentOrientation:
@@ -287,6 +358,12 @@ def document_orientation(texts: Iterable[str]) -> DocumentOrientation:
             if not any(char in ARABIC_INDIC or char in EXTENDED_ARABIC_INDIC for char in token):
                 continue
             folded = fold_digits(token)
+            digits = "".join(char for char in folded if char.isdigit())
+            # A zero reads the same either way, so it is not evidence about the
+            # order of anything - yet four 0,000 rows outvoted every real amount
+            # on an Egyptian invoice and flipped its verdict.
+            if not digits or set(digits) == {"0"}:
+                continue
             written = parse_amount(folded)
             if written is None:
                 continue
@@ -300,6 +377,15 @@ def document_orientation(texts: Iterable[str]) -> DocumentOrientation:
                 visual += 1
             elif places <= _MONEY_PLACES and mirror_places >= _IMPOSSIBLE_PLACES:
                 logical += 1
+            elif len(digits) == 4:
+                # A year is a number with a reading of its own: 2026 is a year
+                # and 6202 is not, whichever way the digits were laid out.
+                forward_year = _YEAR_MIN <= int(digits) <= _YEAR_MAX
+                backward_year = _YEAR_MIN <= int(digits[::-1]) <= _YEAR_MAX
+                if backward_year and not forward_year:
+                    visual += 1
+                elif forward_year and not backward_year:
+                    logical += 1
     if visual and logical:
         # A whole block saying the opposite is enough. An amount that cannot be
         # money as written, in either direction, is real evidence; when the file
@@ -352,6 +438,18 @@ def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None
     if field in DATE_FIELDS:
         read_date = parse_date_iso(raw)
         as_written = parse_date_as_written(raw)
+        if read_date is None:
+            # A date the shaping engine laid out in visual order reads as
+            # 31/21/6202, which is no date at all; its mirror is the date on the
+            # page. Amounts have had this second reading all along, and the
+            # invoice's issue date was the field it cost.
+            mirrored = _mirror_date_runs(raw)
+            if mirrored != raw:
+                read_date = parse_date_iso(mirrored)
+                if read_date is not None:
+                    bucket = _REVERSED_DATES.get()
+                    if bucket is not None:
+                        bucket.append((field, "", read_date))
         if read_date is not None and read_date != as_written:
             # The written year was impossible, so the date was read from the
             # mirror. The value is kept and the reader is told, because a date in
@@ -396,6 +494,13 @@ def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None
             return f"{mirrored:.2f}"
         return f"{written:.2f}"
     if field in REFERENCE_FIELDS:
+        # An identifier printed with letters and digits is the identifier. Taking
+        # only its digits turned the e-invoice number W2SYNTHTB5YYR000000DYJ6M10
+        # into "25000000610" - a number that looks like a reference and is not
+        # one. Only a reference that carries no letters is reduced to its digits.
+        cleaned = " ".join(raw.split())
+        if any(character.isalpha() and character.isascii() for character in cleaned):
+            return cleaned.replace(" ", "") or None
         digits = digits_in(raw)
         return digits or None
     cleaned = " ".join(raw.split())
