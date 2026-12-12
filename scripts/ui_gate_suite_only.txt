@@ -22,6 +22,7 @@ tests/test_ui_demo_mode.py
 tests/test_ui_designer.py
 tests/test_ui_export_report.py
 tests/test_ui_failure_messages.py
+tests/test_ui_first_impression_arabic.py
 tests/test_ui_grid.py
 tests/test_ui_grid_odd_columns.py
 tests/test_ui_grid_pinned_total.py
