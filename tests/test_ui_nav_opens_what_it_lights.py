@@ -82,7 +82,8 @@ def test_a_destination_with_no_screen_is_not_in_the_bar_at_all(shell) -> None:
     """زر بيدوس وما بيعملش حاجة أسوأ من زر مش موجود."""
     labels = set(_links(shell))
 
-    assert "الضرائب" not in labels
+    # «الضرائب» بقت ليها شاشة (DF-74)، فبقت وجهة مشروعة في الشريط؛ «التقارير»
+    # لسه من غير شاشة، ومكانهاش هنا.
     assert "التقارير" not in labels
     assert labels == {
         "الرئيسية",
@@ -95,4 +96,5 @@ def test_a_destination_with_no_screen_is_not_in_the_bar_at_all(shell) -> None:
         # destination was added and the bar became six, so the guard failed on the
         # count rather than on a destination with no screen.
         "الخبراء المعتمدون",
+        "الضرائب",
     }
