@@ -13,12 +13,12 @@ thousand pages every test would be slow for no extra proof.
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pymupdf
 import pytest
+from tests.perf_support import timed_twice
 
 from omni.extract.pdf import document_info, open_document, page_layout
 
@@ -71,14 +71,15 @@ def test_the_file_really_is_a_thousand_pages(thousand_pages: Path) -> None:
 
 def test_the_first_page_answers_inside_two_seconds(thousand_pages: Path) -> None:
     """أول صفحة من ألف: تحت ٢٠٠٠ مللي، من نفس المسار اللي الشباك بياخده."""
-    started = time.perf_counter()
-    document = open_document(thousand_pages)
-    try:
-        info = document_info(document)
-        layout = page_layout(document[0], 1)
-    finally:
-        document.close()
-    elapsed_ms = (time.perf_counter() - started) * 1_000.0
+
+    def read_first_page() -> tuple[dict[str, Any], Any]:
+        document = open_document(thousand_pages)
+        try:
+            return document_info(document), page_layout(document[0], 1)
+        finally:
+            document.close()
+
+    (info, layout), elapsed_ms = timed_twice(read_first_page, BUDGET_MS)
     assert info["pages"] == PAGES
     assert layout.words
     assert elapsed_ms < BUDGET_MS, (
@@ -92,13 +93,15 @@ def test_the_whole_document_is_not_read_to_answer_the_first_page(thousand_pages:
     الفرق بين ملف ألف صفحة وملف عشر صفحات هو نفسه تقريبًا لو المسار بيقرا
     أول صفحة بس. لو حد بعدين لمّ الملف كله قبل ما يرد، الفرق ده هيكبر.
     """
-    started = time.perf_counter()
-    document = open_document(thousand_pages)
-    try:
-        page_layout(document[0], 1)
-    finally:
-        document.close()
-    elapsed_ms = (time.perf_counter() - started) * 1_000.0
+
+    def read_first_page_alone() -> None:
+        document = open_document(thousand_pages)
+        try:
+            page_layout(document[0], 1)
+        finally:
+            document.close()
+
+    _value, elapsed_ms = timed_twice(read_first_page_alone, BUDGET_MS / 4)
     assert elapsed_ms < BUDGET_MS / 4, (
         f"first page alone took {elapsed_ms:.0f} ms; the path is reading more than one page"
     )

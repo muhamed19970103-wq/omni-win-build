@@ -13,11 +13,11 @@ fixed list of degenerate inputs, so a failure reproduces from the test name.
 from __future__ import annotations
 
 import random
-import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from decimal import Decimal
 
 import pytest
+from tests.perf_support import timed_twice
 
 from omni.analysis.cross_source import (
     address_tokens,
@@ -76,15 +76,17 @@ DEGENERATE_TEXTS = [
 
 def _check(name: str, call: Callable[[], object]) -> str:
     """Run one case and return the outcome class; raise on anything but a refusal."""
-    started = time.perf_counter()
-    refusal: tuple[str, str] | None = None
-    try:
-        call()
-    except OmniValueError as error:
-        refusal = (error.code, str(error))
-    elapsed = (time.perf_counter() - started) * 1000
+
+    def run() -> tuple[str, str] | None:
+        try:
+            call()
+        except OmniValueError as error:
+            return (error.code, str(error))
+        return None
+
+    refusal, elapsed = timed_twice(run, SLOW_CALL_MS)
     assert elapsed < SLOW_CALL_MS, (
-        f"{name}: took {elapsed:.0f} ms, over the {SLOW_CALL_MS} ms limit"
+        f"{name}: took {elapsed:.0f} ms twice, over the {SLOW_CALL_MS} ms limit"
     )
     if refusal is None:
         return "value"
@@ -240,30 +242,29 @@ def test_an_empty_row_comes_back_with_a_report_that_says_it_is_incomplete() -> N
 def test_a_long_repeated_label_line_is_split_in_bounded_time() -> None:
     """Five thousand words on one line used to rebuild the line per word: quadratic."""
     text = " ".join(["اسم الشركة"] * 5000)
-    started = time.perf_counter()
-    from_pdf_text(text, uri="long.pdf")
-    elapsed = (time.perf_counter() - started) * 1000
-    assert elapsed < SLOW_CALL_MS, f"one long line took {elapsed:.0f} ms"
+    _value, elapsed = timed_twice(lambda: from_pdf_text(text, uri="long.pdf"), SLOW_CALL_MS)
+    assert elapsed < SLOW_CALL_MS, f"one long line took {elapsed:.0f} ms twice"
 
 
 def test_a_damaged_hundred_thousand_character_name_is_scored_in_bounded_time() -> None:
     """The character score is quadratic in length, so a damaged line must not reach it whole."""
     damaged = "x" * 100_000
-    started = time.perf_counter()
-    score = sequence_score(damaged, damaged)
-    elapsed = (time.perf_counter() - started) * 1000
+    score, elapsed = timed_twice(lambda: sequence_score(damaged, damaged), SLOW_CALL_MS)
     assert 0.0 <= score <= 1.0
-    assert elapsed < SLOW_CALL_MS, f"one long name took {elapsed:.0f} ms"
+    assert elapsed < SLOW_CALL_MS, f"one long name took {elapsed:.0f} ms twice"
 
 
 def test_every_case_in_this_file_is_bounded_and_counted() -> None:
     """The corpus is large enough to mean something and small enough to run fast."""
-    corpus: Iterator[str] = iter(_random_texts(97, 300))
-    started = time.perf_counter()
-    count = 0
-    for text in corpus:
-        _check(f"parse_amount(bulk[{count}])", lambda text=text: parse_amount(text))
-        count += 1
-    elapsed = time.perf_counter() - started
+
+    def run_bulk() -> int:
+        count = 0
+        for text in _random_texts(97, 300):
+            _check(f"parse_amount(bulk[{count}])", lambda text=text: parse_amount(text))
+            count += 1
+        return count
+
+    count, elapsed_ms = timed_twice(run_bulk, 5_000.0)
+    elapsed = elapsed_ms / 1000.0
     assert count == 300
-    assert elapsed < 5.0, f"300 cases took {elapsed:.2f} s"
+    assert elapsed < 5.0, f"300 cases took {elapsed:.2f} s twice"

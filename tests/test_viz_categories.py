@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pandas as pd
 import pytest
 from tests.factories import chart_spec
+from tests.perf_support import timed_twice
 
 from omni.viz import render
 from omni.viz.categories import MAX_CATEGORIES, OTHER_LABEL, cap_categories
@@ -20,10 +20,11 @@ def rows(count: int) -> list[dict[str, object]]:
 
 def test_fifty_thousand_categories_draw_in_under_a_second(tmp_path: Path) -> None:
     spec = chart_spec()
-    start = time.perf_counter()
-    result = render.render(spec, rows(50_000), tmp_path / "wide.png")
-    elapsed = time.perf_counter() - start
-    assert elapsed < 1.0, f"50,000 categories took {elapsed:.2f}s"
+    result, elapsed_ms = timed_twice(
+        lambda: render.render(spec, rows(50_000), tmp_path / "wide.png"), 1_000.0
+    )
+    elapsed = elapsed_ms / 1000.0
+    assert elapsed < 1.0, f"50,000 categories took {elapsed:.2f}s twice"
     assert result.aggregation.applied is True
     assert result.aggregation.drawn == MAX_CATEGORIES + 1
     assert result.aggregation.hidden == 50_000 - MAX_CATEGORIES

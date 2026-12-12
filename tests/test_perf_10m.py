@@ -44,6 +44,8 @@ def _the_export_gate_is_open_for_benchmarks(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(guards, "require_export", lambda: None)
 
 
+from tests.perf_support import timed_twice
+
 from omni.storage.budget import MemoryBudgetManager
 from omni.storage.cancel import CancellationToken, CancelledError
 
@@ -295,18 +297,28 @@ def test_the_declared_thresholds_hold(store: Path, operation: str) -> None:
     started = time.perf_counter()
     model = DuckTableModel(connection, "tb", page_size=256)
     opened = time.perf_counter() - started
-    painted = 0
-    for row in range(min(40, model.rowCount())):
-        for column in range(model.columnCount()):
-            if model.data(model.index(row, column)) is not None:
-                painted += 1
-    painted_at = time.perf_counter() - started
+
+    def paint_the_first_screen() -> int:
+        painted = 0
+        for row in range(min(40, model.rowCount())):
+            for column in range(model.columnCount()):
+                if model.data(model.index(row, column)) is not None:
+                    painted += 1
+        return painted
+
+    painted, painted_ms = timed_twice(paint_the_first_screen, 3_000.0)
+    painted_at = painted_ms / 1000.0
     pages = 0
-    scroll_started = time.perf_counter()
-    for page in range(min(50, max(1, model.rowCount() // 256))):
-        model.row_values(page * 256)
-        pages += 1
-    scroll_seconds = time.perf_counter() - scroll_started
+
+    def scroll_fifty_pages() -> int:
+        scrolled = 0
+        for page in range(min(50, max(1, model.rowCount() // 256))):
+            model.row_values(page * 256)
+            scrolled += 1
+        return scrolled
+
+    pages, scroll_ms = timed_twice(scroll_fifty_pages, 2_500.0)
+    scroll_seconds = scroll_ms / 1000.0
     after = peak_rss_bytes() / MIB
 
     if operation == "open_store":

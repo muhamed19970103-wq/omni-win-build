@@ -15,7 +15,6 @@ from __future__ import annotations
 import contextlib
 import io
 import random
-import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -24,6 +23,7 @@ import pytest
 from tests.corpus_mail import build_deep_chain, build_mail
 from tests.corpus_ooxml import build_docx
 from tests.corpus_tabular import build as build_tabular
+from tests.perf_support import timed_twice
 
 from omni.imports.service import (
     ImportRequest,
@@ -58,16 +58,16 @@ def _check(name: str, call: Any) -> str:
     A bare ``ValueError``, a ``UnicodeDecodeError`` or an Arrow error has neither, so it
     counts as a crash here.
     """
-    started = time.perf_counter()
-    outcome = "value"
-    failure: BaseException | None = None
-    try:
-        call()
-    except Exception as error:
-        outcome = "refused"
-        failure = error
-    elapsed = (time.perf_counter() - started) * 1000
-    assert elapsed < SLOW_CALL_MS, f"{name}: took {elapsed:.0f} ms"
+
+    def run() -> tuple[str, BaseException | None]:
+        try:
+            call()
+        except Exception as error:
+            return "refused", error
+        return "value", None
+
+    (outcome, failure), elapsed = timed_twice(run, SLOW_CALL_MS)
+    assert elapsed < SLOW_CALL_MS, f"{name}: took {elapsed:.0f} ms twice"
     if failure is not None:
         code = getattr(failure, "code", "")
         assert code, f"{name}: raised {type(failure).__name__} with no code: {failure}"
@@ -198,13 +198,15 @@ def test_the_mail_reader_refuses_or_reads_every_hostile_file(hostile: dict[str, 
 
 def test_a_deep_mail_chain_stops_at_the_declared_limit(hostile: dict[str, Path]) -> None:
     """The chain is deeper than the limit; it must stop, not recurse."""
-    started = time.perf_counter()
-    try:
-        message = read_eml(hostile["deep.eml"])
-    except Exception:
-        message = None
-    elapsed = (time.perf_counter() - started) * 1000
-    assert elapsed < SLOW_CALL_MS
+
+    def read_once() -> Any:
+        try:
+            return read_eml(hostile["deep.eml"])
+        except Exception:
+            return None
+
+    message, elapsed = timed_twice(read_once, SLOW_CALL_MS)
+    assert elapsed < SLOW_CALL_MS, f"the deep chain took {elapsed:.0f} ms twice"
     depth = 0
     while message is not None and getattr(message, "nested", None):
         depth += 1
@@ -235,11 +237,13 @@ def test_the_ooxml_reader_refuses_or_reads_every_hostile_file(hostile: dict[str,
 
 def test_a_zip_bomb_is_refused_or_bounded(hostile: dict[str, Path]) -> None:
     """A part that expands to tens of megabytes must not be read in unbounded."""
-    started = time.perf_counter()
-    with contextlib.suppress(Exception):
-        read_document(hostile["bomb.docx"])
-    elapsed = (time.perf_counter() - started) * 1000
-    assert elapsed < SLOW_CALL_MS, f"the bomb took {elapsed:.0f} ms"
+
+    def read_bomb() -> None:
+        with contextlib.suppress(Exception):
+            read_document(hostile["bomb.docx"])
+
+    _value, elapsed = timed_twice(read_bomb, SLOW_CALL_MS)
+    assert elapsed < SLOW_CALL_MS, f"the bomb took {elapsed:.0f} ms twice"
 
 
 def test_the_structured_readers_refuse_or_read_every_hostile_file(hostile: dict[str, Path]) -> None:

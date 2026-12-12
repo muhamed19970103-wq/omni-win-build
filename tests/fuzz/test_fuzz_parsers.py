@@ -29,13 +29,14 @@ stale. Each id has a focused test in ``test_fuzz_defects.py``.
 from __future__ import annotations
 
 import gc
-import time
 import warnings
 from pathlib import Path
+from typing import Any
 
 import pytest
 from tests.fuzz import hostile
 from tests.fuzz.readers import READERS
+from tests.perf_support import timed_twice
 
 from omni.api import preview_file
 from omni.core.exceptions import OmniError
@@ -89,15 +90,15 @@ def test_a_reader_reads_the_file_or_refuses_it_with_a_code(
     """No bare exception, no hang: one typed answer per hostile file."""
     path = tmp_path / f"{case}{target.suffix}"
     path.write_bytes(payload)
-    started = time.monotonic()
-    code = None
-    message = ""
-    try:
-        result = READERS[target.name](path)
-    except OmniError as refusal:
-        code, message = refusal.code, str(refusal)
-        result = None
-    spent = time.monotonic() - started
+
+    def read_once() -> tuple[Any, str | None, str]:
+        try:
+            return READERS[target.name](path), None, ""
+        except OmniError as refusal:
+            return None, refusal.code, str(refusal)
+
+    (result, code, message), spent_ms = timed_twice(read_once, CASE_SECONDS * 1000.0)
+    spent = spent_ms / 1000.0
     if code is None:
         assert result is not None
     else:

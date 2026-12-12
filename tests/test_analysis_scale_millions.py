@@ -26,7 +26,13 @@ from typing import Any
 
 import duckdb
 import pytest
-from tests.perf_support import PERF_FACTOR, SORT_CEILING_MS, SORT_FACTOR, record_measurement
+from tests.perf_support import (
+    PERF_FACTOR,
+    SORT_CEILING_MS,
+    SORT_FACTOR,
+    record_measurement,
+    timed_twice,
+)
 
 from omni.viz.aggregate import bin2d
 
@@ -115,9 +121,10 @@ def test_a_group_by_over_millions_of_points_costs_a_few_scans(connection: Any) -
 
 def test_a_full_sort_over_millions_of_points_is_ordered_and_bounded(connection: Any) -> None:
     reference = _best_ms(lambda: connection.execute("SELECT y FROM src").to_arrow_table())
-    started = time.perf_counter()
-    table = connection.execute("SELECT y FROM src ORDER BY y").to_arrow_table()
-    sorted_ms = (time.perf_counter() - started) * 1000
+    table, sorted_ms = timed_twice(
+        lambda: connection.execute("SELECT y FROM src ORDER BY y").to_arrow_table(),
+        SORT_CEILING_MS,
+    )
     values = table.column("y").to_pylist()
     assert len(values) == ROWS
     assert all(left <= right for left, right in pairwise(values[:50_000]))

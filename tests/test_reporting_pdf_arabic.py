@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from reportlab.pdfbase import pdfmetrics
+from tests.perf_support import timed_twice
 
 from omni.reporting.pdf_arabic import (
     BODY_SIZE,
@@ -89,8 +90,13 @@ def test_the_report_is_written_and_paginated(tmp_path: Path) -> None:
 
 def test_five_hundred_rows_stay_inside_a_time_budget(tmp_path: Path) -> None:
     """The budget is measured, not assumed: the number is the assertion."""
-    result = _report(tmp_path / "report.pdf", [_row(number) for number in range(1, 501)])
-    assert result.seconds < 20.0, f"500 rows took {result.seconds:.1f}s"
+
+    def build_once() -> float:
+        report = _report(tmp_path / "report.pdf", [_row(number) for number in range(1, 501)])
+        return report.seconds
+
+    seconds, _elapsed_ms = timed_twice(build_once, 20_000.0)
+    assert seconds < 20.0, f"500 rows took {seconds:.1f}s twice"
 
 
 def test_more_rows_need_more_pages(tmp_path: Path) -> None:

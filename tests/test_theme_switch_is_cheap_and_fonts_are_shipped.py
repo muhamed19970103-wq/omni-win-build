@@ -17,11 +17,11 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 
 from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
 from PySide6.QtWidgets import QApplication
+from tests.perf_support import timed_twice
 
 from omni.ui import b_theme
 from omni.ui.fonts import register_fonts
@@ -122,10 +122,13 @@ def test_a_theme_switch_on_a_full_window_is_bounded() -> None:
     window = main_window(model(), dataset_label="حدّ الزمن", with_shell=True)
     try:
         assert len(QApplication.instance().allWidgets()) > 300
-        started = time.perf_counter()
-        b_theme.apply(QApplication.instance(), "dark")
-        b_theme.apply(QApplication.instance(), "light")
-        elapsed = time.perf_counter() - started
+
+        def switch_both_ways() -> None:
+            b_theme.apply(QApplication.instance(), "dark")
+            b_theme.apply(QApplication.instance(), "light")
+
+        _value, elapsed_ms = timed_twice(switch_both_ways, 5_000.0)
+        elapsed = elapsed_ms / 1000.0
     finally:
         window.close()
 
