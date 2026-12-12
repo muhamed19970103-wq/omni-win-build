@@ -43,13 +43,13 @@ measured:
     the Arabic was never drawn:
       test_arabic_invoice_fields, test_receipt_fields,
       test_the_invoice_items_are_found_with_the_face_the_build_ships.
-  measured_install (head e7f20cf, run 48954592503 — the 0.1.7 Setup):
+  measured_install (head 58b6b12, run 48954592503 — the 0.1.7 Setup):
     installer exit=0
     installed to: C:\Users\<user>\AppData\Local\Programs\OmniAnalyzer
       (PrivilegesRequired=lowest makes {autopf} the per-user Programs folder)
     installer: OmniAnalyzer-Setup-0.1.7.exe | 234711642 bytes | sha256 22CDB215EB84B8E2C7A33BEE7EE1603BBBB51F389C42C4FB1FA2C89F231E3E80
     archive: dist-omnianalyzer.7z | 230551087 bytes | sha256 0082D85B13BE26752D59314B978771E874ACCA2FCAD9B6DBED41720293CF8701
-    head: e7f20cf, run 48954592503 (suite 7246 passed, 71 skipped, 6 xfailed; ui 0 of 8 failing)
+    head: 58b6b12, run 48954592503 (suite 7246 passed, 71 skipped, 6 xfailed; ui 0 of 8 failing)
     (the earlier 890044752-byte line measured a dist folder on an older head, and the
      «installed --version said: OmniAnalyzer 0.1.0» line described a 0.1.0 build that is
      not this artifact: the Setup in this block is the 0.1.7 one, and the installed

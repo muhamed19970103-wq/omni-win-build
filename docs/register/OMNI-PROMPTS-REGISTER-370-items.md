@@ -26,7 +26,7 @@
 
 > **الأرقام دي محسوبة بسكريبت على الصفوف، مش مكتوبة بإيد.** عدّ الصفوف الـ370 (كل صف ٧ خانات: البند · العنوان · المطلوب · الحالة · الدليل · ملاحظة) بيطلّع **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والهيدر بيتبع الصفوف مش العكس. الصفوف التلاتة اللي كان فيها خانة زيادة (P1-51، P3-13، P8-14: عمود حالة مزحزح من `|` زيادة قبل ملاحظة قرار) اتصلّحت، وخانة P1-61 اللي عنوانها فيه `\|` بقت عنوان عادي بلا شرطة.
 >
-> **الرقم القديم (315 خلص) كان بيعد وجود ملف، مش تحقق من البند.** تدقيق صف بصف على f3f07ab يوم 11 ديسمبر 2026 نزّل 11 صف من «خلص» لحالتهم الحقيقية (P18-02، P21-22، P17-15، P19-15، P21-13، P21-12، P21-09، P21-32، P21-62، P21-63، P1-61) وصف واحد من «جزئي» (P15-13)، وصفين بقوا «مرفوض بقرار المستخدم» بدل ما كانوا محسوبين جوّه «ناقص».
+> **الرقم القديم (315 خلص) كان بيعد وجود ملف، مش تحقق من البند.** تدقيق صف بصف على 85041fb يوم 11 ديسمبر 2026 نزّل 11 صف من «خلص» لحالتهم الحقيقية (P18-02، P21-22، P17-15، P19-15، P21-13، P21-12، P21-09، P21-32، P21-62، P21-63، P1-61) وصف واحد من «جزئي» (P15-13)، وصفين بقوا «مرفوض بقرار المستخدم» بدل ما كانوا محسوبين جوّه «ناقص».
 >
 > **تصحيح 12 ديسمبر 2026 (12 خانة):** الحالة بس اتغيّرت، وكل دليل فضل زي ما هو — P18-02 · P21-22 · P17-15 · P21-13 · P21-12 · P21-09 → **جزئي**، P19-15 → **ناقص**، P21-32 · P21-62 · P21-63 · P15-13 → **لم يُختبر**، P1-61 → **قاعدة**. و**P17-20 → خلص**: `src/omni/personas/__init__.py` + `scripts/persona_tasks.py` + `tests/test_persona_tasks.py` (خمس مهام بمعيار نجاح/فشل)، ومكان الهارنس جوه `src` مفتوح كبند معماري مش عيب في البند.
 >
@@ -84,7 +84,7 @@
 
 - **P1-28، P14-04 → خلص**: «REST/gRPC» بديل لا شرطان (السجل بيستخدم «/» للبدائل في P15-07 وP5-06 وP1-48)، وخدمة HTTP بمصادقة موجودة ومتستة.
 - **P15-07 → خلص**: الإقلاع مقيس ٨٨٤–٩٢٧ مللي (وسيط ~٩٠٧) لحد التطبيق جاهز بلا نافذة — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال.
-- **P1-45، P1-48، P13-03 → جزئي**: **Plotly قيد التنفيذ فعلًا عند وكيل التقارير على `6f54fdd`**، وDatashader بعده بقرار. التكلفة المقيسة للاتنين مع بعض ٢٤٨٫٧ ميجا على القرص (llvmlite ١٧١، plotly ٣٨٫٦، datashader ١٦٫٨، numba ١٥٫٠، dask ٥٫٧)، والـwheels ٨٢٫٠ ميجا؛ وPlotly لوحده ٣٨٫٦ ميجا على القرص.
+- **P1-45، P1-48، P13-03 → جزئي**: **Plotly قيد التنفيذ فعلًا عند وكيل التقارير على `c9a6f8a`**، وDatashader بعده بقرار. التكلفة المقيسة للاتنين مع بعض ٢٤٨٫٧ ميجا على القرص (llvmlite ١٧١، plotly ٣٨٫٦، datashader ١٦٫٨، numba ١٥٫٠، dask ٥٫٧)، والـwheels ٨٢٫٠ ميجا؛ وPlotly لوحده ٣٨٫٦ ميجا على القرص.
 - **P12-03 → تصحيح**: زرار PDF مش ناقص بالنسيان، متأجل بقرار مكتوب في الكود. الحل المختار صفر ميجا (يظهر لو المبدّل موجود). **مسجّل كـDF-44 في `docs/OPEN-DEFECTS.md`** (DF-15 في الشجرة حاجة تانية: نص الاستثناء الخام).
 - **P21-30، P21-32، P21-35، P21-62، P21-63 → موجودة**: الأدلة في تقرير الوكيل (corpus/generate.py، corpus/manifest.py split_of، corpus/reference، tests/test_signoff_formulas.py، docs/signoff/).
 - **P21-31 → نصف مقيس، ومقطوع في قسمين**: (أ) **استخراج** — precision/recall لكل حقل على مستندات مولّدة (١٢ حقل، ١٫٠/١٫٠). (ب) **مطابقة الكيانات** — `corpus/entity_matching.py` بيقيس synthetic وreal في قسمين منفصلين؛ الـsynthetic اتقاس فعلًا (١٤ رؤية، ٩ أزواج، precision 1.0 / recall 1.0)، والـreal طالع `{}` لأن مفيش ملف حقيقي مخفي الهوية. الشق الحقيقي في الاتنين «لم يُختبر — مفيش مستندات/ملفات حقيقية».
@@ -120,7 +120,7 @@
 | P1-26 | Isolated worker processes for risky parsers | Isolated workers for risky parsers; a crash never kills the app; macros and external links never executed | خلص | `src/omni/extract/workers.py`, `src/omni/ingest/reports.py`, `src/omni/readers/isolate.py`, `tests/test_extract_isolation.py` |
 | P1-27 | Security: local-first and offline-capable, encryption at rest | Security: local-first/offline, encryption at rest, RBAC, PII detection and masking, full audit log, no telemetry without opt-in | جزئي | `src/omni/audit/log.py`, `src/omni/security/pii.py`, `src/omni/security/rbac.py`, `src/omni/storage/crypto.py`, `tests/test_security_pii.py` · DF-07 open: store put writes plaintext and the project key sits beside the data (docs/OPEN-DEFECTS.md) |
 | P1-28 | UI: PySide6 (full RTL/Arabic, Arabic/English localization) plus headless CLI, Python API, and REST/gRPC service mode. | PySide6 UI with full RTL/Arabic and localization, headless CLI, Python API, REST/gRPC service mode | خلص | `src/omni/service/server.py`, `src/omni/service/auth.py`, `tests/test_service.py` · «REST/gRPC» في السجل بديل مش شرطين: السجل بيستخدم «/» للبدائل في P15-07 (Nuitka/PyInstaller) وP5-06 (PaddleOCR/Tesseract) وP1-48 (Plotly/Vega-Altair or ECharts)، ومفيش «and» في البند. خدمة HTTP بمصادقة موجودة ومتستة = البند مخلّص. أُغلق 2026-12-11 بناءً على نص السجل نفسه. |
-| P1-29 | Structured logging, tracing, crash dumps; deterministic builds. | Structured logging, tracing, crash dumps, deterministic builds | خلص | `src/omni/security/crashdump.py` (7e425b9) · faulthandler + dump من الـexcepthook |
+| P1-29 | Structured logging, tracing, crash dumps; deterministic builds. | Structured logging, tracing, crash dumps, deterministic builds | خلص | `src/omni/security/crashdump.py` (0eb8ab4) · faulthandler + dump من الـexcepthook |
 | P1-30 | Excel: header-row detection | Excel extraction: header detection, multi-table detection, merged-cell expansion, type inference with confidence, formula vs cached comparison, hidden/external-link reports, hardcoded-vs-formula detection, 10M+ rows | خلص | `src/omni/ingest/formulas.py`, `src/omni/ingest/headers.py`, `src/omni/ingest/infer.py`, `src/omni/ingest/reports.py`, `src/omni/ingest/streaming.py`, `tests/test_ingest_formulas.py` |
 | P1-31 | PDF: text with coordinates | PDF extraction: coordinates, layout analysis, table detection (ruled/unruled/nested), multi-page stitching, form fields, OCR fallback (PaddleOCR/Tesseract, Arabic), signature/stamp detection, number normalization | جزئي | `.github/workflows/windows.yml`, `src/omni/extract/forms.py`, `src/omni/extract/normalize.py`, `src/omni/extract/ocr.py`, `src/omni/extract/pdf.py`, `src/omni/extract/tables.py`, `tests/test_extract_pipeline.py` · No signature/stamp detection found in src/omni/extract |
 | P1-32 | Invoices/receipts/bank statements: key-value and line-item extraction | Invoice/receipt/bank-statement extraction with validation (line totals = invoice total, tax math, IBAN/tax-ID checksums) | خلص | `src/omni/extract/documents.py`, `src/omni/rules/checksums.py`, `src/omni/validation/arithmetic.py`, `tests/test_extract_modules.py` |
@@ -136,18 +136,18 @@
 | P1-42 | Chart library: bar/column/stacked/grouped | Full chart library: bars, line/area, scatter/bubble, histogram, box/violin, heatmap, treemap, sunburst, Sankey, waterfall, funnel, radar, gauge/bullet, Pareto, SPC, candlestick, Gantt, maps, network graphs, calendar heatmaps, small multiples | خلص | `src/omni/viz/models.py:69` `SMALL_MULTIPLES` + `viz/marks_extra.py:1009` + `viz/entry.py:417` · small multiples مبني ومسجّل، مش مرفوض |
 | P1-43 | Audit/finance charts: Benford digit-distribution plots | Audit/finance charts: Benford plots, aging buckets, sampling coverage, JE timing heatmaps, reconciliation-gap charts, trend/variance bridges | خلص | `src/omni/viz/templates.py`, `tests/test_viz_golden_images.py` |
 | P1-44 | Dashboard builder: drag-and-drop grid layout | Dashboard builder: drag-drop layout, cross-filtering, drill-down/through, parameters, bookmarks, date comparison, KPI cards, conditional formatting, profession templates | خلص | `src/omni/ui/designer.py`, `src/omni/viz/crossfilter.py`, `src/omni/viz/dashboard.py`, `tests/test_viz_dashboard.py` |
-| P1-45 | Rendering: GPU-accelerated for millions of points | Rendering for millions of points: server-side aggregation, LTTB downsampling, binned/hexbin, tile-based, never freeze the UI | جزئي | `src/omni/viz/aggregate.py`, `tests/test_viz_aggregate_10m.py` · التجميع وLTTB وhexbin موجودين؛ الناقص المسار التفاعلي. **Plotly قيد التنفيذ عند وكيل التقارير على 6f54fdd (شغل بدأ فعلًا، مش قرار).** Datashader بعده بقرار. التكلفة المقيسة للاتنين مع بعض: ٢٤٨٫٧ ميجا على القرص، منها ١٧١ لـllvmlite؛ وPlotly لوحده ٣٨٫٦ ميجا على القرص (wheel ٩٫٣). حجم الـexe المبني يتقاس في CI مش تقدير. |
-| P1-46 | Integrity rules: every plotted value traces to source rows | Chart integrity: plotted value traces to source rows, aggregation labeled, axes never silently truncated, colorblind-safe palettes, Arabic/RTL labels | جزئي | `src/omni/viz/axis.py`, `src/omni/viz/lint.py`, `src/omni/viz/palettes.py`, `tests/test_chart_direction.py` · **المحور مش مقطوع؟ لأ:** `axis_ticks` بترجع `FLAT_TICKS` (٠…١) لأي سلسلة سالبة كلها، فعمود الخسائر على الشاشة محوره غلط، والتقرير بيروح لسلم تاني لما فيه سالب (قيس على f3f07ab، 11 ديسمبر 2026) |
+| P1-45 | Rendering: GPU-accelerated for millions of points | Rendering for millions of points: server-side aggregation, LTTB downsampling, binned/hexbin, tile-based, never freeze the UI | جزئي | `src/omni/viz/aggregate.py`, `tests/test_viz_aggregate_10m.py` · التجميع وLTTB وhexbin موجودين؛ الناقص المسار التفاعلي. **Plotly قيد التنفيذ عند وكيل التقارير على c9a6f8a (شغل بدأ فعلًا، مش قرار).** Datashader بعده بقرار. التكلفة المقيسة للاتنين مع بعض: ٢٤٨٫٧ ميجا على القرص، منها ١٧١ لـllvmlite؛ وPlotly لوحده ٣٨٫٦ ميجا على القرص (wheel ٩٫٣). حجم الـexe المبني يتقاس في CI مش تقدير. |
+| P1-46 | Integrity rules: every plotted value traces to source rows | Chart integrity: plotted value traces to source rows, aggregation labeled, axes never silently truncated, colorblind-safe palettes, Arabic/RTL labels | جزئي | `src/omni/viz/axis.py`, `src/omni/viz/lint.py`, `src/omni/viz/palettes.py`, `tests/test_chart_direction.py` · **المحور مش مقطوع؟ لأ:** `axis_ticks` بترجع `FLAT_TICKS` (٠…١) لأي سلسلة سالبة كلها، فعمود الخسائر على الشاشة محوره غلط، والتقرير بيروح لسلم تاني لما فيه سالب (قيس على 85041fb، 11 ديسمبر 2026) |
 | P1-47 | Export: PNG, SVG, PDF (vector), interactive HTML, PowerPoint | Chart export to PNG/SVG/PDF/HTML/PPTX and embedding into reports and working papers | خلص | `src/omni/viz/export.py`, `tests/test_viz_export.py` |
-| P1-48 | Tech: Plotly/Vega-Altair or ECharts for interactive output | Viz tech: interactive library (Plotly/Vega/ECharts), Datashader for huge data, Matplotlib for print, Qt WebEngine or GPU canvas | جزئي | `packaging/omnianalyzer.spec`, `tests/test_viz_render.py` · **Plotly قيد التنفيذ عند وكيل التقارير على 6f54fdd** — هو اللي بيدّي التفاعل اللي المستخدم هيشوفه؛ Datashader بعده بقرار. التكلفة المقيسة: Plotly لوحده ٣٨٫٦ ميجا على القرص، والاتنين مع بعض ٢٤٨٫٧ ميجا منها ١٧١ لـllvmlite. |
+| P1-48 | Tech: Plotly/Vega-Altair or ECharts for interactive output | Viz tech: interactive library (Plotly/Vega/ECharts), Datashader for huge data, Matplotlib for print, Qt WebEngine or GPU canvas | جزئي | `packaging/omnianalyzer.spec`, `tests/test_viz_render.py` · **Plotly قيد التنفيذ عند وكيل التقارير على c9a6f8a** — هو اللي بيدّي التفاعل اللي المستخدم هيشوفه؛ Datashader بعده بقرار. التكلفة المقيسة: Plotly لوحده ٣٨٫٦ ميجا على القرص، والاتنين مع بعض ٢٤٨٫٧ ميجا منها ١٧١ لـllvmlite. |
 | P1-49 | Exportable evidence reports | Evidence reports: Excel with live formulas, PDF, HTML, Word, working papers, provenance appendix, bilingual RTL-correct, templates per profession | خلص | `src/omni/reporting/engine.py`, `src/omni/reporting/html.py`, `src/omni/reporting/pdf.py`, `src/omni/reporting/provenance.py`, `src/omni/reporting/templates.py`, `src/omni/reporting/word.py`, `src/omni/reporting/xlsx.py`, `tests/test_reporting_export.py` |
 | P1-50 | Load and profile a 10M-row CSV/Excel with bounded memory in minutes. | Perf budget: load+profile 10M rows with bounded memory in minutes | خلص | `PERF-REPORT.md`, `benchmarks/`, `tests/test_perf_10m.py` · PERF-REPORT.md: CSV to Parquet 27.3 s, 650 MB peak |
 | P1-51 | Group/join/sort on 100M+ rows within the memory budget | Perf budget: group/join/sort on 100M+ rows within the memory budget | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · The 100M target is refused with the memory arithmetic instead of measured (analysis/scale.py PROMPT_ROW_TARGET) · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
-| P1-52 | Open a 1000-page PDF with first-page results < 2 s | Perf budget: 1000-page PDF first page under 2 s, table extraction in parallel | خلص | `tests/test_pdf_thousand_pages.py` (ad4cfa5) · ٧ مللي مقابل ٢٠٠٠؛ التست اتدمج |
+| P1-52 | Open a 1000-page PDF with first-page results < 2 s | Perf budget: 1000-page PDF first page under 2 s, table extraction in parallel | خلص | `tests/test_pdf_thousand_pages.py` (ce38476) · ٧ مللي مقابل ٢٠٠٠؛ التست اتدمج |
 | P1-53 | Interactive UI operations on million-row tables stay responsive | Perf budget: million-row UI operations responsive (virtualized grid, background jobs, cancellation) | خلص | `src/omni/storage/cancel.py`, `src/omni/ui/grid.py`, `src/omni/ui/jobs.py`, `tests/test_ui_benchmark.py` |
 | P1-54 | Dashboard on a 10M-row dataset cross-filters in < 500 ms. | Perf budget: dashboard cross-filter on 10M rows under 500 ms | خلص | `src/omni/viz/crossfilter.py`, `tests/test_viz_aggregate_10m.py` |
 | P1-55 | Provide benchmark harnesses and report real numbers honestly | Benchmark harnesses plus honest numbers including missed budgets | خلص | `PERF-REPORT.md`, `benchmarks/`, `tests/test_perf_10m.py` |
-| P1-56 | Unit tests, property-based tests (Hypothesis), golden-output tests | Mandatory per feature: unit, property-based, golden-output, hostile corpus, differential vs reference tools, fuzzing per parser, accuracy benchmarks, seeded-error tests, memory/soak, security tests | خلص | `scripts/soak.py` + `verification.yml` (10dbb96) · RSS بعد كل لفة + شرط عدم الزيادة |
+| P1-56 | Unit tests, property-based tests (Hypothesis), golden-output tests | Mandatory per feature: unit, property-based, golden-output, hostile corpus, differential vs reference tools, fuzzing per parser, accuracy benchmarks, seeded-error tests, memory/soak, security tests | خلص | `scripts/soak.py` + `verification.yml` (00b8e33) · RSS بعد كل لفة + شرط عدم الزيادة |
 | P1-57 | Never start a phase until I write | Phased delivery: never start a phase before his explicit approval | قاعدة | — |
 | P1-58 | For every phase, in order: (1) goals and non-goals | 8-step order per phase: goals/non-goals, risks, design, code, tests, verification checklist, limitations, next dependencies | قاعدة | `docs/00-phase1-report.md` · Phase reports under docs/ follow the 8-step shape |
 | P1-59 | Deliver file by file with full contents. | Deliver file by file with full contents, never abbreviate | قاعدة | — |
@@ -392,7 +392,7 @@
 | --- | --- | --- | --- | --- |
 | P13-01 | declarative chart spec and renderer layer | Declarative chart spec and renderer layer | خلص | `src/omni/viz/models.py`, `src/omni/viz/render.py`, `tests/test_viz_spec.py` |
 | P13-02 | the full chart library listed in the main prompt | The full chart library listed in the main prompt | خلص | نفس P1-42 (`viz/marks_extra.py:1009`) · الرفض اللي كان في `render.py:90` مش موجود |
-| P13-03 | Datashader/aggregation pipeline for 10M+ points with labeled downsampling | Aggregation pipeline for 10M+ points with labeled downsampling | جزئي | `src/omni/viz/aggregate.py`, `tests/test_viz_aggregation_notice.py` · التجميع والوسم موجودين؛ Datashader لسه. **Plotly قيد التنفيذ على 6f54fdd، وDatashader بعده بقرار.** التكلفة المقيسة للاتنين مع بعض ٢٤٨٫٧ ميجا على القرص (Plotly لوحده ٣٨٫٦، llvmlite ١٧١). |
+| P13-03 | Datashader/aggregation pipeline for 10M+ points with labeled downsampling | Aggregation pipeline for 10M+ points with labeled downsampling | جزئي | `src/omni/viz/aggregate.py`, `tests/test_viz_aggregation_notice.py` · التجميع والوسم موجودين؛ Datashader لسه. **Plotly قيد التنفيذ على c9a6f8a، وDatashader بعده بقرار.** التكلفة المقيسة للاتنين مع بعض ٢٤٨٫٧ ميجا على القرص (Plotly لوحده ٣٨٫٦، llvmlite ١٧١). |
 | P13-04 | dashboard model (layout, widgets, filters, parameters, drill-down/through, bookmarks) | Dashboard model: layout, widgets, filters, parameters, drill-down/through, bookmarks | خلص | `src/omni/viz/dashboard.py`, `tests/test_viz_dashboard.py` |
 | P13-05 | cross-filtering engine running on DuckDB queries | Cross-filtering engine on DuckDB queries | خلص | `src/omni/viz/crossfilter.py`, `tests/test_viz_aggregate_10m.py` |
 | P13-06 | theme system with colorblind-safe and RTL-correct palettes | Theme system with colorblind-safe and RTL-correct palettes | خلص | `src/omni/ui/viz_theme.py`, `src/omni/viz/design_style.py`, `src/omni/viz/palettes.py`, `tests/test_viz_arabic_axis.py` |
@@ -438,7 +438,7 @@
 | P15-06 | fuzzing in CI | Fuzzing in CI | خلص | `.github/workflows`, `tests/fuzz/hostile.py` |
 | P15-07 | Nuitka/PyInstaller build | Nuitka/PyInstaller build | خلص | `packaging/omnianalyzer.spec`, `src/omni/launcher.py`, `tests/test_pyinstaller_pin_agrees.py` · مقيس 2026-12-11: الإقلاع لحد التطبيق جاهز (بلا نافذة، ٦ عمليات جديدة) ٨٨٤–٩٢٧ مللي، الوسيط ~٩٠٧ مللي — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال. «Nuitka/PyInstaller» بديل برضه، والـPyInstaller هو المختار. |
 | P15-08 | MSI/MSIX installer | MSI/MSIX installer | خلص | `packaging/build-msi.ps1`, `packaging/wix`, `tests/test_packaging_wix.py` |
-| P15-09 | code signing | Code signing | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | `packaging/build-win.ps1:16`: «The build is unsigned on purpose: code signing was dropped from the plan» · مفيش signtool/osslsigncode/cosign/sigstore في `packaging/` ولا `.github/workflows/` (بحث نصي على e03f941) — متأجل بقرار مكتوب، مش منسي · **قرار المستخدم ٢٠٢٦-١٢-١١: «مش هيدفع فلوس، وسايب ناشر غير معروف» — مرفوض، ومحدش يرجع يفتحه** |
+| P15-09 | code signing | Code signing | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | `packaging/build-win.ps1:16`: «The build is unsigned on purpose: code signing was dropped from the plan» · مفيش signtool/osslsigncode/cosign/sigstore في `packaging/` ولا `.github/workflows/` (بحث نصي على c95e703) — متأجل بقرار مكتوب، مش منسي · **قرار المستخدم ٢٠٢٦-١٢-١١: «مش هيدفع فلوس، وسايب ناشر غير معروف» — مرفوض، ومحدش يرجع يفتحه** |
 | P15-10 | user and developer docs | User and developer documentation | خلص | `CLAUDE.md`, `README.md`, `docs/` |
 | P15-11 | final benchmark report against all budgets | Final benchmark report against all budgets | خلص | `PERF-REPORT.md`, `tests/test_perf_10m.py` |
 | P15-12 | security test suite | Test: security test suite | خلص | `tests/test_security_pii.py`, `tests/test_security_rbac.py` |
@@ -559,13 +559,13 @@
 | P21-22 | Nightly jobs: parser fuzzing, a short soak test, and benchmarks stored as artifacts and compared against the baseline. | Nightly jobs: parser fuzzing, short soak test, benchmarks stored and compared to baseline | جزئي | `.github/workflows/nightly.yml` `cron: 17 2 * * *` · fuzz ليلي مجدول |
 | P21-23 | Every report must say whether a result came from "CI runner" or "real Windows 10/11 machine" | Every report states CI runner vs real Windows 10/11; otherwise "not tested" with exact commands | قاعدة | — |
 | P21-24 | Clean-machine installer tests must state which environment they ran on. | Clean-machine installer tests state their environment | قاعدة | — |
-| P21-25 | Every benchmark automatically records the hardware it ran on (CPU, core count, RAM, disk, OS) inside its own result file. | Every benchmark records CPU, cores, RAM, disk, OS in its own result file | خلص | `benchmarks/run.py` `machine()` + `disk_total_mb`/`disk_free_mb` · اتضاف في 7e425b9 |
+| P21-25 | Every benchmark automatically records the hardware it ran on (CPU, core count, RAM, disk, OS) inside its own result file. | Every benchmark records CPU, cores, RAM, disk, OS in its own result file | خلص | `benchmarks/run.py` `machine()` + `disk_total_mb`/`disk_free_mb` · اتضاف في 0eb8ab4 |
 | P21-26 | Performance budgets in SPEC.md are defined against ONE reference machine that I will specify. | Performance budgets defined in SPEC.md against one reference machine he will specify | خلص | `SPEC.md:48-51` قسم A3 «REFERENCE MACHINE AND BENCHMARKS» + `SPEC.md:93` «Reference machine: the owner's Windows laptop… not measured» |
 | P21-27 | never extrapolate from a smaller size | If a budget exceeds the runner: use a larger/self-hosted runner or report "not measured"; never extrapolate | قاعدة | — |
 | P21-28 | A number counts as a pass only if it was measured on the reference machine, or is clearly labeled with the machine it came from. | A pass counts only if measured on the reference machine or labeled with its machine | قاعدة | — |
 | P21-29 | corpus/ with a manifest entry per file: source, license, SHA-256, type (synthetic/real), and labels. | corpus/ with a manifest entry per file (source, license, SHA-256, type, labels) | خلص | `corpus/manifest.json` — لكل ملف: `name`, `path`, `bytes`, `sha256`, `type`, `source`, `license`, `labels`, `split`؛ **١٢ ملف** في `corpus/files/` (والـmanifest فيه ١٢، والهاشات مطابقة) و`corpus/generate.py` بيولّدهم |
 | P21-30 | Synthetic data comes from a seeded generator and is labeled synthetic. | Synthetic data from a seeded generator, labeled synthetic | خلص | `corpus/generate.py` + `corpus/manifest.json` (seed) · مولّد مبذور موسوم synthetic |
-| P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (6f54fdd) · **استخراج** الحقول: synthetic 1.0 precision/recall؛ real لم يُختبر · **مطابقة الكيانات** (2026-12-11): `corpus/entity_matching.py` + `tests/test_p21_31_entity_matching_metrics.py` — synthetic (split dev) ١٤ رؤية / ٧ كيانات / ٩ أزواج: tp 9، fp 0، fn 0، precision 1.0، recall 1.0 (تشغيل فعلي على `f3f07ab`)؛ **real = `{}`** لأن مفيش ملف حقيقي مخفي الهوية، والـ`metrics.merged` بيرفض أي رقم واحد |
+| P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (c9a6f8a) · **استخراج** الحقول: synthetic 1.0 precision/recall؛ real لم يُختبر · **مطابقة الكيانات** (2026-12-11): `corpus/entity_matching.py` + `tests/test_p21_31_entity_matching_metrics.py` — synthetic (split dev) ١٤ رؤية / ٧ كيانات / ٩ أزواج: tp 9، fp 0، fn 0، precision 1.0، recall 1.0 (تشغيل فعلي على `85041fb`)؛ **real = `{}`** لأن مفيش ملف حقيقي مخفي الهوية، والـ`metrics.merged` بيرفض أي رقم واحد |
 | P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | لم يُختبر | `corpus/` split مقفول بالهاش · (دليل وكيل التحليل — لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
 | P21-33 | Real files I provide must never be committed to a public repository unless anonymized by a documented procedure | Real files never committed to a public repo unless anonymized by a documented procedure | قاعدة | — |
 | P21-34 | Document the anonymization procedure in docs. | Anonymization procedure documented in docs | خلص | `docs/anonymization.md` · إجراء إخفاء الهوية موثّق |
@@ -581,7 +581,7 @@
 | P21-44 | Keys: no signing or license keys in the repository. | No signing or license keys in the repository | قاعدة | grep على `BEGIN ... PRIVATE KEY` في الشجرة = 0 |
 | P21-45 | Signing happens in CI through secrets/OIDC. | Signing happens in CI via secrets/OIDC | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | مفيش خطوة توقيع في `.github/workflows/` (بحث signtool/osslsigncode/cosign/sigstore = صفر)، و`packaging/build-win.ps1:16` بيقول التوقيع اتشال من الخطة — · **قرار المستخدم ٢٠٢٦-١٢-١١: مرفوض** · `docs/adr/0007` اتصحح ليطابق القرار |
 | P21-46 | The app embeds only a public key for verification, with a rotation and revocation mechanism | App embeds only a public key, with rotation and revocation | خلص | `src/omni/licensing/revocation.py` + `tests/test_licensing_key_hygiene.py` + `tests/test_licensing_revocation.py` + `tests/test_cli_licence_revocation.py` · مفتاح عام + تدوير وإلغاء |
-| P21-47 | plus tests that reject expired, tampered, and wrongly-signed files. | Tests reject expired, tampered and wrongly-signed files | خلص | `src/omni/commercial/updates.py` `expires` (7e425b9) · اختياري؛ بلا تاريخ = نفس البايتات |
+| P21-47 | plus tests that reject expired, tampered, and wrongly-signed files. | Tests reject expired, tampered and wrongly-signed files | خلص | `src/omni/commercial/updates.py` `expires` (0eb8ab4) · اختياري؛ بلا تاريخ = نفس البايتات |
 | P21-48 | RBAC in a local app: write an ADR stating who enforces it and what it actually protects. | ADR on RBAC in a local app: who enforces it, what it protects | خلص | `docs/adr/0008-rbac-local-app.md` — ADR مخصوص للـRBAC في تطبيق محلي |
 | P21-49 | If it cannot be enforced locally, call it "workflow organization", not "security". | If RBAC cannot be enforced locally, call it "workflow organization" | قاعدة | — |
 | P21-50 | Privacy: PII handling, retention periods | Privacy: PII handling and retention periods | خلص | `src/omni/security/retention.py` + `docs/anonymization.md:77` · فترات الاحتفاظ موثّقة |
@@ -638,7 +638,7 @@
 - **P17-23** — A new user installs, imports a messy Excel, sees the issues, builds a dashboard, and exports a report in under 10 minutes · No timed end-to-end acceptance run recorded in the tree
 - **P18-04** — a final regression against the 13B golden screenshots · Golden screenshot tests exist; no record of the Phase 15 regression run against them on Windows
 
-## تحديث ٢٠٢٦-١٢-١١ — إقفالات الجدول (الأساس `4547110`)
+## تحديث ٢٠٢٦-١٢-١١ — إقفالات الجدول (الأساس `6e15818`)
 
 الأرقام في الجدولين والقوايم فوق **محسوبة من الصفوف بسكريبت** بعد التعديلات دي:
 
@@ -649,7 +649,7 @@
 - **P21-09**: جزئي → خلص — ٨ ADR؛ اسم تقرير المرحلة مختلف والمضمون موجود.
 - **P21-14**: جزئي → خلص — مصفوفة ويندوز+أوبونتو على ٣.١٢.
 - **P21-15**: جزئي → خلص — ruff/format/mypy/architecture/tokens/goldens/rust/hypothesis كلهم jobs.
-- **P21-25**: جزئي → خلص — اتضاف في 7e425b9.
+- **P21-25**: جزئي → خلص — اتضاف في 0eb8ab4.
 - **P21-37**: جزئي → خلص — `reviewed_by` null افتراضيًا لحد توقيع شخص مسمّى.
 - **P21-40**: جزئي → خلص — ADR مخصوص للعزل.
 - **P21-41**: جزئي → خلص — عملية فرعية بحدود ومهلة.
@@ -681,36 +681,36 @@
 - **P21-20**: ناقص → خلص — إعداد ريبو متحقق منه بالـAPI.
 - **P21-31**: ناقص → جزئي — synthetic مغطّى (استخراج 1.0/1.0، ومطابقة كيانات 1.0/1.0 على ٩ أزواج)؛ real لم يُختبر، وقسمه في التقرير `{}`.
 
-**تصحيح جدول الحالات:** النسخة اللي كانت في الشجرة (`4f116a6`) كانت بتقول ٢٥٩ خلص / ٣٤ جزئي، وصفوفها كانت بتقول ٢٦٢ / ٣١ — P1-28 وP14-04 وP15-07 اتقفلوا في الصفوف من غير ما الجدول يتحدّث. الجدولان هنا متطابقين مع الصفوف، والعدّ اتعمل بالسكريبت مش بالإيد.
+**تصحيح جدول الحالات:** النسخة اللي كانت في الشجرة (`5d98b44`) كانت بتقول ٢٥٩ خلص / ٣٤ جزئي، وصفوفها كانت بتقول ٢٦٢ / ٣١ — P1-28 وP14-04 وP15-07 اتقفلوا في الصفوف من غير ما الجدول يتحدّث. الجدولان هنا متطابقين مع الصفوف، والعدّ اتعمل بالسكريبت مش بالإيد.
 
 **اللي فضل مفتوح بالاسم:** P3-13 (١٠٠ مليون صف — محتاج جهاز) · P21-31 (الـreal: لم يُختبر — مفيش مستندات حقيقية؛ ومسار مطابقة الكيانات بقى بيقيس النوعين منفصلين، وقسم الـreal بيطلع `{}` لحد ما يدخل ملف مخفي الهوية) · البند اللي في ملف الإقفالات باسم P21-27 (`migrate_keyfile` اتشال من `open` والأمر اليدوي ناقص) — **مش مطبّق**: P21-27 في السجل هو «never extrapolate from a smaller size» (قاعدة)، فالرقم في ملف الإقفالات بيشاور على بند تاني.
 
-## تحديث ٢٠٢٦-١٢-١١ — مراجعة الـ٢٢ «ناقص» على `e03f941`
+## تحديث ٢٠٢٦-١٢-١١ — مراجعة الـ٢٢ «ناقص» على `c95e703`
 
-الـ٢٢ اللي كانوا «ناقص» راجعوا واحد واحد على `e03f941`. النتيجة: **١٨ موجودين**، **١ جزئي**، **٣ ناقص فعلًا** (بقرار مكتوب). الأرقام فوق محسوبة من الصفوف بعد التعديل:
+الـ٢٢ اللي كانوا «ناقص» راجعوا واحد واحد على `c95e703`. النتيجة: **١٨ موجودين**، **١ جزئي**، **٣ ناقص فعلًا** (بقرار مكتوب). الأرقام فوق محسوبة من الصفوف بعد التعديل:
 
-- **P15-09**: ناقص → ناقص — راجعت على e03f941: لسه ناقص بقرار.
-- **P15-13**: ناقص → جزئي — راجعت على e03f941: الأداة موجودة والتشغيل ٢٤ ساعة مش مجدول.
-- **P17-20**: ناقص → ناقص — راجعت على e03f941: لسه ناقص.
-- **P21-03**: ناقص → خلص — راجعت على e03f941: التحقق مسجّل في BASELINE.
-- **P21-12**: ناقص → خلص — راجعت على e03f941: الملف موجود.
-- **P21-13**: ناقص → خلص — راجعت على e03f941: الخطوة في CI.
-- **P21-26**: ناقص → خلص — راجعت على e03f941: الميزانيات والجهاز المرجعي مكتوبين.
-- **P21-29**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-36**: ناقص → خلص — راجعت على e03f941: الهيكل موجود.
-- **P21-38**: ناقص → خلص — راجعت على e03f941: موجود في الشاشة والتقارير.
-- **P21-43**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-45**: ناقص → ناقص — راجعت على e03f941: لسه ناقص بقرار.
-- **P21-48**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-52**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-54**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-55**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-56**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-57**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-58**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-59**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-60**: ناقص → خلص — راجعت على e03f941: موجود.
-- **P21-61**: ناقص → خلص — راجعت على e03f941: موجود.
+- **P15-09**: ناقص → ناقص — راجعت على c95e703: لسه ناقص بقرار.
+- **P15-13**: ناقص → جزئي — راجعت على c95e703: الأداة موجودة والتشغيل ٢٤ ساعة مش مجدول.
+- **P17-20**: ناقص → ناقص — راجعت على c95e703: لسه ناقص.
+- **P21-03**: ناقص → خلص — راجعت على c95e703: التحقق مسجّل في BASELINE.
+- **P21-12**: ناقص → خلص — راجعت على c95e703: الملف موجود.
+- **P21-13**: ناقص → خلص — راجعت على c95e703: الخطوة في CI.
+- **P21-26**: ناقص → خلص — راجعت على c95e703: الميزانيات والجهاز المرجعي مكتوبين.
+- **P21-29**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-36**: ناقص → خلص — راجعت على c95e703: الهيكل موجود.
+- **P21-38**: ناقص → خلص — راجعت على c95e703: موجود في الشاشة والتقارير.
+- **P21-43**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-45**: ناقص → ناقص — راجعت على c95e703: لسه ناقص بقرار.
+- **P21-48**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-52**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-54**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-55**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-56**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-57**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-58**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-59**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-60**: ناقص → خلص — راجعت على c95e703: موجود.
+- **P21-61**: ناقص → خلص — راجعت على c95e703: موجود.
 
 **اللي لسه ناقص فعلًا:** P15-09 (توقيع الكود — بقرار مكتوب في `build-win.ps1:16`) · P21-45 (توقيع في CI — نفس القرار) · P17-20 (سكربتات مهمة للشخصيات).
 
