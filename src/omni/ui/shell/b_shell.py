@@ -74,7 +74,7 @@ NAV_ICONS: dict[str, str] = {
     "data": "▤",
     "import": "⇩",
     "quality": "✓",
-    "tax": "٪",
+    "tax": "%",
     "reviewers": "✎",
 }
 
