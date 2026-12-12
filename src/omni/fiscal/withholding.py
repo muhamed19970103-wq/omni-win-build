@@ -22,6 +22,7 @@ from omni.fiscal.settings import MoneySettings
 __all__ = [
     "PAYMENT_TYPES",
     "RATE_KINDS",
+    "THRESHOLD_NOTE_AR",
     "UNVERIFIED",
     "WithholdingError",
     "WithholdingRule",
@@ -32,6 +33,12 @@ __all__ = [
 ]
 
 UNVERIFIED = "لم يُختبر"
+
+#: ما تقوله المادتان 59 و70 عن الحد: «كل مبلغ يزيد عن» ثلاثمائة جنيه (59) أو
+#: مائة جنيه (70). فالمبلغ المساوي للحد نفسه **مستبعد**، والناتج عنده صفر محسوب
+#: مش رقم مفقود. الشرط كان `<` فالحد نفسه كان بيتحسب: 300 × 1% = 3.00 جنيه على
+#: فاتورة مش عليها خصم أصلًا (DF-72).
+THRESHOLD_NOTE_AR = "الحد مستبعد: المبلغ المساوي للحد مفيش عليه خصم — النص «يزيد عن»."
 
 #: The payment types the shipped pack declares. A type outside this set is a
 #: mistake, not a new category: a misspelling would otherwise read as a payment
@@ -208,8 +215,10 @@ def compute(
 ) -> Decimal:
     """Withholding due on ``amount`` under ``rule``.
 
-    Below the rule's declared threshold the amount due is zero, and that zero
-    is a computed answer, not a missing one. The law and places come from
+    At or below the rule's declared threshold the amount due is zero, and that
+    zero is a computed answer, not a missing one: articles 59 and 70 withhold on
+    every amount *more than* three hundred (or one hundred) pounds, so the
+    threshold itself carries no withholding. The law and places come from
     ``settings`` unless the caller names them, so withholding rounds like the
     rest of the project instead of always half up.
 
@@ -235,7 +244,7 @@ def compute(
     value = as_decimal(amount, field="amount")
     if value < ZERO:
         raise WithholdingError("a negative amount cannot be withheld from")
-    if rule.threshold is not None and value < rule.threshold:
+    if rule.threshold is not None and value <= rule.threshold:
         return Decimal("0")
     return round_by_law(value * rule.rate, chosen_law, places=chosen_places)
 
@@ -273,4 +282,6 @@ def check(
         "rule_status_ar": rule.status_ar,
         "source_id": rule.source_id,
         "citation": rule.citation,
+        "threshold": str(rule.threshold) if rule.threshold is not None else None,
+        "threshold_note_ar": THRESHOLD_NOTE_AR if rule.threshold is not None else "",
     }
