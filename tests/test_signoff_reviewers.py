@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 from pathlib import Path
 
 import pytest
@@ -28,30 +27,35 @@ from omni.assurance.reviewers import (
     shipped_path,
     user_path,
 )
+from reviewer_fixtures import SAMPLE_NAMES, write_reviewers
 
 ROOT = Path(__file__).resolve().parents[1]
 SIGNOFF = ROOT / "docs" / "signoff"
 RECORDS = sorted(path for path in SIGNOFF.glob("*.md") if path.name != "README.md")
 
-#: القايمة المسلَّمة: صفوف مكان للاسم، مش أسماء ناس حقيقيين. أسماء الخبراء
-#: الحقيقية بتتكتب في نسخة المستخدم (`user_path`) مش في الشجرة.
-EXPECTED_NAMES = ("خبير مثال أ", "خبير مثال ب", "خبير مثال ج")
+#: الملف المسلَّم بيتشحن **فاضي**: الاسم اللي بيتطبع على التسجيل هو اسم المكتب
+#: اللي اشترى النسخة، ومكانه نسخة المستخدم (`user_path`) مش الشجرة. التستات اللي
+#: محتاجة خبراء بتكتب قايمتها في مجلد مؤقت من `reviewer_fixtures`.
+EXPECTED_NAMES = SAMPLE_NAMES
 EXPECTED_IDS = ("reviewer-1", "reviewer-2", "reviewer-3")
 
 
 def _copy(tmp_path: Path) -> Path:
-    """نسخة من الملف الأصلي في مجلد مؤقت، عشان الاختبار ما يلمسش الشجرة."""
-    target = tmp_path / "reviewers.json"
-    shutil.copy(shipped_path(), target)
-    return target
+    """قايمة مؤقتة فيها صفوف مكان، عشان الاختبار ما يلمسش الشجرة.
+
+    الملف المسلَّم فاضي بقصد، فأي تست محتاج خبراء بيكتبهم هنا.
+    """
+    return write_reviewers(tmp_path / "reviewers.json")
 
 
-def test_the_shipped_list_is_three_inactive_placeholders() -> None:
-    """الملف اللي بيتشحن فيه تلات صفوف مكان متوقفة، ومعرّفاتها ثابتة."""
+def test_the_shipped_list_carries_no_names() -> None:
+    """الملف اللي بيتشحن فاضي: مفيش اسم شخص ولا صف مكان بيتطبع على تسجيل حزمة."""
     reviewers = load_reviewers()
-    assert reviewers.names() == EXPECTED_NAMES
-    assert tuple(entry.id for entry in reviewers.reviewers) == EXPECTED_IDS
-    assert not any(entry.active for entry in reviewers.reviewers)
+    assert reviewers.names() == ()
+    assert reviewers.reviewers == ()
+    assert reviewers.active() == ()
+    body = json.loads(shipped_path().read_text(encoding="utf-8"))
+    assert body == {"schema": 1, "reviewers": []}
 
 
 def test_the_shipped_copy_is_the_config_file_in_the_tree() -> None:
@@ -72,7 +76,7 @@ def test_the_app_reads_and_writes_the_users_own_copy(
     assert save_reviewers(updated) == mine
     assert mine.is_file()
     assert default_path() == mine
-    assert load_reviewers().names()[-1] == "أحمد فتحي"
+    assert load_reviewers().names() == ("أحمد فتحي",)
     assert shipped_path().read_text(encoding="utf-8") != mine.read_text(encoding="utf-8")
 
 

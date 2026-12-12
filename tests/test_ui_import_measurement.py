@@ -161,3 +161,58 @@ def test_a_preview_that_blows_up_says_so_instead_of_escaping_the_button(tmp_path
     screen.path_field.setText(str(tmp_path / "anything.xlsx"))
     assert screen.request_preview() is None
     assert screen.status.text() == t("shell.import.preview_failed", reason="الملف مقفول بكلمة سر")
+
+
+# --------------------------------------------------------------- DF-234
+
+
+def test_the_button_reads_off_the_interface_thread(tmp_path: Path) -> None:
+    """قراءة بطيئة: الزرار بيتقفل، مؤشر بيدور، والشاشة بتفضل تستقبل أحداث.
+
+    قبل DF-234 القراءة كانت بتمشي على خيط الواجهة، فالنافذة كلها بتتجمّد من غير
+    أي علامة لحد ما الملف يخلص. دلوقتي القراءة على خيط تاني، والنتيجة بتوصل عن
+    طريق إشارة، فالشاشة عمرها ما بتستنى.
+    """
+    import time  # noqa: PLC0415 - inside the test on purpose
+
+    path = tmp_path / "run.csv"
+    path.write_text(RUN, encoding="utf-8")
+
+    def slow(where: str) -> dict[str, object]:
+        time.sleep(0.4)
+        request = ImportRequest(path=Path(where), table_name="measurement")
+        return preview_measurement(request).as_dict()
+
+    screen = ImportScreen(measurement_previewer=slow)
+    screen.path_field.setText(str(path))
+    assert screen.start_measurement_preview() is True
+    # طول ما هي شغالة: الزرارين مقفولين، والمؤشر ظاهر، والحالة بتقول بتقرا.
+    assert not screen.measurement_button.isEnabled()
+    assert not screen.preview_button.isEnabled()
+    assert screen.busy.isVisibleTo(screen)
+    assert screen.status.text() == t("shell.import.measurement_running")
+    assert screen.start_measurement_preview() is False  # مش قراءتين ورا بعض
+    assert screen._measurement_runner.wait(10)
+    app = create_app([])
+    app.processEvents()
+    # وبعد ما خلصت: النتيجة على الشاشة والزرار رجع يتفتح والمؤشر اختفى.
+    assert screen.preview is not None
+    assert screen.measurement_button.isEnabled()
+    assert not screen.busy.isVisibleTo(screen)
+
+
+def test_a_refusal_from_the_threaded_reader_lands_as_a_message(tmp_path: Path) -> None:
+    """نفس الرفض على الخيط التاني: الكود والرسالة، والزرار يرجع يتفتح."""
+
+    def refusing(_path: str) -> dict[str, object]:
+        raise OmniError("الملف مش نص منسّق", code="OMNI-RDR-077")
+
+    screen = ImportScreen(measurement_previewer=refusing)
+    screen.path_field.setText(str(tmp_path / "anything.csv"))
+    assert screen.start_measurement_preview() is True
+    assert screen._measurement_runner.wait(10)
+    app = create_app([])
+    app.processEvents()
+    assert "OMNI-RDR-077" in screen.status.text()
+    assert screen.kind_badge.text() == t("shell.import.refused")
+    assert screen.measurement_button.isEnabled()

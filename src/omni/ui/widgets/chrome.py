@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.ui import b_theme
+from omni.ui.identity import user_card
 from omni.ui.widgets.icons import Icon
 
 if TYPE_CHECKING:
@@ -94,11 +95,6 @@ ACCOUNT_ROWS: tuple[tuple[str, int], ...] = (
     ("الايرادات", 22),
     ("المصروفات", 25),
 )
-
-#: The name and role the design puts in the side bar's footer.
-USER_NAME = "محمد حسين شعيد"
-USER_ROLE = "محاسب قانوني"
-USER_INITIALS = "م.ش"
 
 
 def metrics() -> dict[str, int]:
@@ -871,16 +867,17 @@ class SideNav(QFrame):
             metrics()["pad"], metrics()["tight"], metrics()["pad"], metrics()["pad"]
         )
         row.setSpacing(metrics()["tight"])
-        avatar = QLabel(USER_INITIALS, block)
+        initials, name_text, role_text = user_card()
+        avatar = QLabel(initials, block)
         avatar.setObjectName("SidebarAvatar")
         avatar.setFixedSize(28, 28)
         avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         names = QVBoxLayout()
         names.setContentsMargins(0, 0, 0, 0)
         names.setSpacing(0)
-        name = QLabel(USER_NAME, block)
+        name = QLabel(name_text, block)
         name.setObjectName("SidebarUser")
-        role = QLabel(USER_ROLE, block)
+        role = QLabel(role_text, block)
         role.setObjectName("SidebarRole")
         names.addWidget(name, 0, Qt.AlignmentFlag.AlignRight)
         names.addWidget(role, 0, Qt.AlignmentFlag.AlignRight)

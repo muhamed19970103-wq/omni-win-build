@@ -262,7 +262,7 @@ def build_window(argv: list[str] | None = None) -> tuple[Any, Any, dict[str, Any
     """Parse the arguments, load the data and build the window."""
     parser = argparse.ArgumentParser(
         prog="omni-desktop",
-        description="المحلل الاحترافي: افتح ملفًا أو مشروعًا نموذجيًا.",
+        description="OmniAnalyzer: افتح ملفًا أو مشروعًا نموذجيًا.",
     )
     parser.add_argument("--file", type=Path, help="ملف csv/tsv/xlsx/parquet لفتحه")
     parser.add_argument("--sheet", help="اسم ورقة الإكسل")

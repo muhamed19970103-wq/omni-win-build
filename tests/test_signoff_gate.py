@@ -19,6 +19,7 @@ import pytest
 
 from omni.assurance.reviewers import REVIEWER_ID as REVIEWER_ID_PATTERN
 from omni.assurance.reviewers import load_reviewers, save_reviewers
+from reviewer_fixtures import write_reviewers
 
 ROOT = Path(__file__).resolve().parents[1]
 SIGNOFF = ROOT / "docs" / "signoff"
@@ -194,12 +195,16 @@ def test_a_reviewed_record_that_uses_a_real_id_is_accepted(
 ) -> None:
     """The same record, signed by an active id from the list, passes the gate.
 
-    The shipped list is placeholders that are switched off, so a person has to
-    switch one on before anything can be signed: this test does that first.
+    The shipped list is empty on purpose, so this test writes the user's own copy
+    into a temporary state folder first, and switches one reviewer on: nothing can
+    be signed until somebody is on the list.
     """
-    monkeypatch.setenv("OMNI_STATE_DIR", str(tmp_path / "state"))
-    save_reviewers(load_reviewers().with_active("reviewer-example-one", True))
-    reviewer = load_reviewers().require("reviewer-example-one")
+    state = tmp_path / "state"
+    state.mkdir()
+    write_reviewers(state / "reviewers.json")
+    monkeypatch.setenv("OMNI_STATE_DIR", str(state))
+    save_reviewers(load_reviewers().with_active("reviewer-1", True))
+    reviewer = load_reviewers().require("reviewer-1")
     body = (SIGNOFF / "audit-benford.md").read_text(encoding="utf-8")
     signed = (
         body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")

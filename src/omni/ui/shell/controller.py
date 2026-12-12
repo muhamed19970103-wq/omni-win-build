@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.commercial.demo import DemoSession
 from omni.imports.service import ImportRequest, preview_measurement
 from omni.reporting.table_report import VatEvidence, build_from_table, write_report
@@ -1592,8 +1593,12 @@ class Shell(QObject):
         bar.chips.clear()
         # كل شريحة بتعلن حسابها: التدقيق بيقبل الرقم اللي معاه تعبير، وبيفضّل
         # يمسك الرقم المكتوب بالإيد.
-        bar.add_chip(t("shell.project.rows", count=f"{rows:,}"), "info", source="len(rows)")
-        bar.add_chip(t("shell.project.columns", count=str(columns)), "plain", source="len(columns)")
+        bar.add_chip(
+            count_of(rows, "shell.project.rows", latin=True, group=True), "info", source="len(rows)"
+        )
+        bar.add_chip(
+            count_of(columns, "shell.project.columns", latin=True), "plain", source="len(columns)"
+        )
         return len(bar.chips)
 
     def _after_load(self, facts: dict[str, Any]) -> None:

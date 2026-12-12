@@ -18,7 +18,7 @@ _FEW_MIN = 3
 _FEW_MAX = 10
 
 
-def count_of(number: int, key: str, *, latin: bool = False) -> str:
+def count_of(number: int, key: str, *, latin: bool = False, group: bool = False) -> str:
     """الاسم مع عدده، بصيغته الصح، من مفاتيح `key.one/.two/.few/.many`.
 
     القاعدة: 1 مفرد، 2 مثنى، 3-10 جمع، 11-99 مفرد منصوب، وما فوقهم بيتحدد
@@ -26,6 +26,7 @@ def count_of(number: int, key: str, *, latin: bool = False) -> str:
 
     `latin=True` بيكتب الرقم لاتيني، وده اللي الواجهة بتطلبه: «٥٠» العربي-الهندي
     في حجم صغير بيتقري «٠». التقارير المطبوعة بتفضل على العربي-الهندي.
+    `group=True` بيحط فاصل الآلاف («1,234,567»)، وده لعدّاد كبير على شاشة.
     """
     total = abs(int(number))
     remainder = total % 100
@@ -33,7 +34,12 @@ def count_of(number: int, key: str, *, latin: bool = False) -> str:
         return t(f"{key}.one")
     if total == _DUAL:
         return t(f"{key}.two")
-    written = str(total) if latin else to_numerals(total)
+    if group:
+        written = f"{total:,}"
+        if not latin:
+            written = "".join(part if part == "," else to_numerals(int(part)) for part in written)
+    else:
+        written = str(total) if latin else to_numerals(total)
     if _FEW_MIN <= remainder <= _FEW_MAX:
         return t(f"{key}.few", count=written)
     return t(f"{key}.many", count=written)

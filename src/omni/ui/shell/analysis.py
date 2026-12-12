@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from omni.analysis.anomaly import iqr_flags
 from omni.analysis.profile import profile_frame
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
@@ -199,11 +200,21 @@ class AnalysisScreen(TokenWidget):
 
         profile = profile_frame(frame)
         self._kinds = {column.name: column.kind for column in profile.profiles}
+        # كل عدّاد بياخد صيغته: «3 صفوف» مش «3 صفًا» و«صفّان» مش «2 صف» (DF-190).
         self._summary = t(
             "shell.analysis.summary",
-            rows=f"{profile.rows:,}",
-            columns=profile.columns,
-            duplicates=f"{profile.duplicate_rows:,}",
+            rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
+            columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
+            duplicates=(
+                count_of(
+                    profile.duplicate_rows,
+                    "shell.analysis.noun.duplicates",
+                    latin=True,
+                    group=True,
+                )
+                if profile.duplicate_rows
+                else t("shell.analysis.duplicates.none")
+            ),
         )
         self._rows = [
             (

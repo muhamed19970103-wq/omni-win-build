@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.ui import b_theme
+from omni.ui.identity import user_card
 
 __all__ = [
     "ACCOUNT_GROUPS",
@@ -240,16 +241,18 @@ class SideNav(QFrame):
         card_row = QHBoxLayout(card)
         card_row.setContentsMargins(12, 6, 12, 8)
         card_row.setSpacing(8)
-        self.avatar = QLabel(t("shell.sidebar.user_initials"), card)
+        # الاسم من الترخيص مش من الكتالوج: نسخة بتتبيع مش لازم تفتح باسم محمد (DF-186).
+        initials, name, role = user_card()
+        self.avatar = QLabel(initials, card)
         self.avatar.setObjectName("SidebarAvatar")
         self.avatar.setFixedSize(28, 28)
         self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         names = QVBoxLayout()
         names.setContentsMargins(0, 0, 0, 0)
         names.setSpacing(0)
-        self.user = QLabel(t("shell.sidebar.user_name"), card)
+        self.user = QLabel(name, card)
         self.user.setObjectName("UserName")
-        self.user_role = QLabel(t("shell.sidebar.user_role"), card)
+        self.user_role = QLabel(role, card)
         self.user_role.setObjectName("UserRole")
         names.addWidget(self.user)
         names.addWidget(self.user_role)

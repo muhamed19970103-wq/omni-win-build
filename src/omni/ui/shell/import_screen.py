@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QProgressBar,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -24,6 +25,7 @@ from omni.branding.catalog import t
 from omni.core.exceptions import OmniError
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
+from omni.ui.jobs import TaskRunner
 from omni.ui.shell.db_connect import DbConnectPanel
 from omni.ui.tokens import load_tokens
 
@@ -74,7 +76,7 @@ class ImportScreen(QWidget):
             t("shell.import.measurement"), kind="secondary", parent=self
         )
         self.measurement_button.clicked.connect(
-            lambda _checked=False: self.request_measurement_preview()
+            lambda _checked=False: self.start_measurement_preview()
         )
         self.db_button = Button(t("shell.import.from_database"), kind="secondary", parent=self)
         self.db_button.setObjectName("dbToggleButton")
@@ -105,14 +107,27 @@ class ImportScreen(QWidget):
         self.import_button.clicked.connect(self.request_import)
         self.status = QLabel("", self)
         self.status.setObjectName("muted")
+        # القراءة بتجري على خيط تاني، فالشاشة محتاجة تقول إنها شغالة بدل ما تتجمّد
+        # من غير أي علامة (DF-234). المدى 0..0 = مؤشر بيدور، لأن القراءة مش بتقول
+        # نسبة، والنسبة المخترعة أسوأ من مؤشر صادق.
+        self.busy = QProgressBar(self)
+        self.busy.setObjectName("measurementBusy")
+        self.busy.setRange(0, 0)
+        self.busy.setTextVisible(False)
+        self.busy.setMaximumWidth(120)
+        self.busy.setVisible(False)
+        self._measurement_runner = TaskRunner(self)
+        self._measurement_runner.finished.connect(self._on_measurement_finished)
+        self._measurement_runner.failed.connect(self._on_measurement_failed)
 
         top = QGridLayout()
         top.addWidget(self.path_field, 0, 0)
         top.addWidget(self.browse_button, 0, 1)
         top.addWidget(self.preview_button, 0, 2)
         top.addWidget(self.measurement_button, 0, 3)
-        top.addWidget(self.kind_badge, 0, 4)
-        top.addWidget(self.db_button, 0, 5)
+        top.addWidget(self.busy, 0, 4)
+        top.addWidget(self.kind_badge, 0, 5)
+        top.addWidget(self.db_button, 0, 6)
         bottom = QGridLayout()
         bottom.addWidget(self.sheet_label, 0, 0)
         bottom.addWidget(self.sheet_box, 0, 1)
@@ -202,6 +217,66 @@ class ImportScreen(QWidget):
             return None
         self.set_preview(payload)
         return payload
+
+    def start_measurement_preview(self) -> bool:
+        """اقرا ملف القياس على خيط تاني، والشاشة تفضل حيّة (DF-234).
+
+        الزرار بينفّذ على خيط الواجهة قبل كده، فالشاشة كانت بتتجمّد لحد ما
+        القراءة تخلص. دلوقتي القراءة بتمشي في `TaskRunner`، والزرار بيتقفل
+        ومؤشر بيدور بيبان، وكل لمسة ويدجت بتحصل على خيط الواجهة في الأحداث.
+        """
+        if self._measurement_runner.is_running():
+            return False
+        path = self.path_field.text().strip()
+        if not path:
+            self.status.setText(t("shell.import.need_path"))
+            return False
+        if self._measurement_previewer is None:
+            self.status.setText(t("shell.import.measurement_off"))
+            return False
+        self._set_busy(True)
+        started = self._measurement_runner.start(
+            lambda _report, _cancelled: self._read_measurement(path)
+        )
+        if not started:
+            self._set_busy(False)
+        return started
+
+    def _read_measurement(self, path: str) -> tuple[str, Any]:
+        """على الخيط التاني: قراءة بس. مفيش ويدجت بيتلمس من هنا."""
+        reader = self._measurement_previewer
+        if reader is None:
+            return "off", None
+        try:
+            return "ok", reader(path)
+        except OmniError as refusal:
+            return "refusal", refusal
+        except Exception as error:  # every reader failure is a line for the reader
+            return "failed", str(error)
+
+    def _on_measurement_finished(self, result: tuple[str, Any]) -> None:
+        """على خيط الواجهة: اللي القراءة رجعته بيتعرض زي ما الزرار المتزامن كان بيعرضه."""
+        self._set_busy(False)
+        kind, value = result
+        if kind == "ok":
+            self.set_preview(value)
+        elif kind == "refusal":
+            self.show_refusal(value)
+        else:
+            self.status.setText(t("shell.import.preview_failed", reason=str(value)))
+
+    def _on_measurement_failed(self, message: str) -> None:
+        """خطأ مش متوقع في الـrunner نفسه: الزرار يرجع يتفتح، والرسالة عربية."""
+        self._set_busy(False)
+        self.status.setText(t("shell.import.preview_failed", reason=message))
+
+    def _set_busy(self, busy: bool) -> None:
+        """مؤشر الشغل والزرارين: مقفولين طول ما القراءة شغالة، ومفتوحين بعدها."""
+        self.busy.setVisible(busy)
+        self.measurement_button.setEnabled(not busy)
+        self.preview_button.setEnabled(not busy)
+        if busy:
+            self.status.setText(t("shell.import.measurement_running"))
 
     def show_refusal(self, refusal: OmniError) -> None:
         """الملف اترفض: الكود والرسالة، والجدول بيتفضّى — مش معاينة نصها صح."""
