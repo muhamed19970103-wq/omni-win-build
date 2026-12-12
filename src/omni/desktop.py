@@ -427,6 +427,38 @@ def report_ocr() -> int:
     return EXIT_OK if "ara" in languages else EXIT_FAILURE
 
 
+def report_tax() -> int:
+    """Compute one known tax case from the bundled packs, and exit.
+
+    The tax packs are data files, not imports: PyInstaller follows the imports
+    from this module and nothing else, so a pack that fell out of the build
+    leaves the window opening fine and the tax screen empty, with a green run.
+    This asks the built app the only question that proves otherwise — read a
+    pack, compute a case, print the number — and needs no window and no Qt.
+
+    The case is fixed on purpose: one million pounds of profit for a period
+    ending 2026-12-31 at the stored rate of 22.5% is 225,000.00, so a changed
+    number means the packs the app reads changed, not the arithmetic.
+    """
+    from omni.fiscal import integrity  # noqa: PLC0415 - only the diagnosis needs the packs
+    from omni.fiscal.taxcase import compute_case  # noqa: PLC0415
+
+    expected = "225000.00"
+    counts = integrity.summary()
+    sys.stdout.write(f"packs: tax {counts['clean']}/{counts['packs']} clean\n")
+    try:
+        outcome = compute_case("corporate", {"profit": "1000000", "period_end": "2026-12-31"})
+    except Exception as error:  # a build without the packs fails here, not on the screen
+        sys.stdout.write(f"tax case: {type(error).__name__}: {error}\n")
+        return EXIT_FAILURE
+    sys.stdout.write(
+        f"tax case: corporate base={outcome.base} rate={outcome.rate} "
+        f"tax={outcome.tax} pack={outcome.pack} status={outcome.status}\n"
+    )
+    # A tax screen that cannot answer one known case is not a passing build.
+    return EXIT_OK if str(outcome.tax) == expected else EXIT_FAILURE
+
+
 def main(argv: list[str] | None = None) -> int:
     """Open the window, or report what it would hold when ``--check`` is given.
 
@@ -457,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
     tokens = list(sys.argv[1:] if argv is None else argv)
     if "--ocr-check" in tokens:
         return report_ocr()
+    if "--tax-check" in tokens:
+        return report_tax()
     request = worker_request(tokens)
     if request is not None:
         return run_worker(*request)
