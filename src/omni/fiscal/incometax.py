@@ -103,7 +103,9 @@ def exclusions(pack: RulePack | None = None, *, applies_to: str | None = None) -
     return found
 
 
-def _excluded(kind: str, base: Decimal, entry: Mapping[str, Any], pack: RulePack, **more: Any) -> dict[str, Any]:
+def _excluded(
+    kind: str, base: Decimal, entry: Mapping[str, Any], pack: RulePack, **more: Any
+) -> dict[str, Any]:
     """A case the text excludes: no tax figure at all, and the reason named.
 
     The result carries ``tax: None`` on purpose. A zero would read as «computed,
@@ -178,7 +180,8 @@ def dividend_tax(
     known = exclusions(loaded, applies_to="dividend_tax")
     if recipient not in known and recipient != "other":
         raise IncomeTaxError(
-            f"unknown dividend recipient {recipient!r}; known: {', '.join(sorted([*known, 'other']))}"
+            f"unknown dividend recipient {recipient!r}; "
+            f"known: {', '.join(sorted([*known, 'other']))}"
         )
     if recipient in known:
         return _excluded("dividend", base, known[recipient], loaded, listed=listed)

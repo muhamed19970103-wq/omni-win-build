@@ -44,7 +44,7 @@ def screen(app: QApplication) -> TaxScreen:  # noqa: ARG001 - the app must exist
 @pytest.fixture(scope="module")
 def window() -> Any:
     """نافذة واحدة على عينة حقيقية، للملف كله — نفس نمط اختبار مداخل الشريط."""
-    from omni import desktop
+    from omni import desktop  # noqa: PLC0415 - inside the test on purpose
 
     built_app, built, facts = desktop.build_window(["--check"])
     built.shell._after_load(facts)
@@ -96,22 +96,22 @@ def test_an_excluded_case_shows_no_figure_and_says_why(screen: TaxScreen) -> Non
     screen.set_value("day", "2026-12-12")
     screen.set_value("disposal", "forced_sale")
     outcome = screen.compute()
-    assert outcome is not None and outcome.status == NOT_COMPUTED
+    assert outcome is not None
+    assert outcome.status == NOT_COMPUTED
     assert screen.rows[0]["tax"] == ""
     assert "مش محسوب" in screen.rows[0]["status"]
     assert "مش محسوب" in screen.notes.text() or "الحالة دي" in screen.notes.text()
 
 
-def test_the_export_writes_the_report_with_its_evidence(
-    screen: TaxScreen, tmp_path: Path
-) -> None:
+def test_the_export_writes_the_report_with_its_evidence(screen: TaxScreen, tmp_path: Path) -> None:
     """التصدير بيكتب التقرير، وملف المدخلات، ونسخة المستند اللي النسبة منه."""
     screen.set_case("wht_services")
     screen.set_value("amount", "1000")
     screen.set_value("day", "2026-12-12")
     screen.compute()
     written = screen.export(tmp_path / "computation.docx")
-    assert written is not None and written.is_file()
+    assert written is not None
+    assert written.is_file()
     assert written.stat().st_size > 0
     names = {path.name for path in tmp_path.iterdir()}
     assert "computation-request.json" in names
@@ -134,9 +134,7 @@ def test_the_export_button_asks_for_a_path_and_writes_it(
     assert target.is_file()
 
 
-def test_an_export_without_a_computation_writes_nothing(
-    screen: TaxScreen, tmp_path: Path
-) -> None:
+def test_an_export_without_a_computation_writes_nothing(screen: TaxScreen, tmp_path: Path) -> None:
     """مفيش حساب يعني مفيش ملف: التقرير مش بيتكتب من الذاكرة."""
     assert screen.export(tmp_path / "empty.docx") is None
     assert not (tmp_path / "empty.docx").exists()

@@ -261,7 +261,9 @@ def _stored_hashes(folder: str) -> tuple[tuple[str, str], ...]:
     return tuple(found)
 
 
-def source_ref(pack_path: str, pack: RulePack, source_id: str, *, root: str | Path | None = None) -> SourceRef:
+def source_ref(
+    pack_path: str, pack: RulePack, source_id: str, *, root: str | Path | None = None
+) -> SourceRef:
     """The stored file behind one pack source, resolved by the hash the pack records.
 
     A pack may name its document's ``local_file``; when it does not, the file is
@@ -314,7 +316,9 @@ def _day(key: str, label: str) -> CaseInput:
     return CaseInput(key=key, label_ar=label, kind=DAY)
 
 
-def _choice(key: str, label: str, options: Sequence[tuple[str, str]], *, default: str = "") -> CaseInput:
+def _choice(
+    key: str, label: str, options: Sequence[tuple[str, str]], *, default: str = ""
+) -> CaseInput:
     return CaseInput(
         key=key,
         label_ar=label,
@@ -585,7 +589,16 @@ def outcome_from_result(
     rate_raw = result.get("rate")
     source = source_ref(pack_path, pack, str(result["source_id"]), root=root)
     written = list(notes_ar)
-    for key in ("note_ar", "floor_note_ar", "boundary_note_ar", "exclusion_ar", "exclusion_quoted_ar", "article13_note_ar", "provisional_reason_ar", "rounding_note_ar"):
+    for key in (
+        "note_ar",
+        "floor_note_ar",
+        "boundary_note_ar",
+        "exclusion_ar",
+        "exclusion_quoted_ar",
+        "article13_note_ar",
+        "provisional_reason_ar",
+        "rounding_note_ar",
+    ):
         text = result.get(key)
         if text:
             written.append(str(text))
@@ -757,7 +770,9 @@ def _vat(definition: TaxCase, inputs: Mapping[str, Any], root: str | Path | None
     )
 
 
-def _tax_depreciation(definition: TaxCase, inputs: Mapping[str, Any], root: Path | None) -> TaxOutcome:
+def _tax_depreciation(
+    definition: TaxCase, inputs: Mapping[str, Any], root: Path | None
+) -> TaxOutcome:
     """One period of tax depreciation, by the Article 25 rate of the chosen kind."""
     pack = load_pack((root or _root()) / ACCOUNTING_PACK)
     kind = str(_need(inputs, "kind"))
@@ -783,9 +798,7 @@ def _tax_depreciation(definition: TaxCase, inputs: Mapping[str, Any], root: Path
         "citation": "",
         "provisional": False,
     }
-    entry = next(
-        (row for row in pack.raw.get("rates") or () if row.get("kind") == kind), {}
-    )
+    entry = next((row for row in pack.raw.get("rates") or () if row.get("kind") == kind), {})
     result["citation"] = str(entry.get("citation", ""))
     notes = [str(entry.get("note_ar", ""))] if entry.get("note_ar") else []
     if computed.fully_deducted:

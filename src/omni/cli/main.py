@@ -959,7 +959,9 @@ tax_app = typer.Typer(add_completion=False, help="حساب ضريبي من ال�
 app.add_typer(tax_app, name="tax")
 
 
-def _tax_inputs(definition: Any, amount: str | None, day: str | None, extra: list[str]) -> dict[str, str]:
+def _tax_inputs(
+    definition: Any, amount: str | None, day: str | None, extra: list[str]
+) -> dict[str, str]:
     """مدخلات البند: المبلغ والتاريخ للخانات اللي من نوعهم، والباقي بـ`--set`."""
     from omni.fiscal.taxcase import CHOICE, DAY, MONEY  # noqa: PLC0415 - الأمر بيتحمّل عند الاستخدام
 
@@ -1009,7 +1011,7 @@ def tax_cases(as_json: bool = typer.Option(False, "--json", help="اطبع JSON"
 
 
 @tax_app.command("compute")
-def tax_compute(  # noqa: PLR0917 - the arguments are the parts of one case
+def tax_compute(
     case_id: str = typer.Option(..., "--case", help="معرّف البند من `omni tax cases`"),
     amount: str | None = typer.Option(None, "--amount", help="المبلغ أو القاعدة"),
     day: str | None = typer.Option(None, "--day", help="التاريخ بصيغة YYYY-MM-DD"),

@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -33,14 +32,15 @@ from omni.branding.catalog import t
 from omni.fiscal.taxcase import (
     CHOICE,
     DAY,
-    MONEY,
     CaseInput,
     TaxCase,
     TaxCaseError,
     TaxOutcome,
-    case as case_by_id,
     cases,
     compute_case,
+)
+from omni.fiscal.taxcase import (
+    case as case_by_id,
 )
 from omni.reporting.tax_report import write_tax_report
 from omni.ui.components.base import TokenWidget
@@ -85,16 +85,14 @@ class TaxScreen(TokenWidget):
         self.card.add_header_widget(self.export_excel)
         self.card.add_header_widget(self.export_word)
 
-        self.case_picker = SelectField(
-            t("shell.tax.cases"), [], theme_name, self.card
-        )
+        self.case_picker = SelectField(t("shell.tax.cases"), [], theme_name, self.card)
         self.case_picker.combo.currentIndexChanged.connect(self._on_case_changed)
 
         self.form_row = QWidget(self.card)
         self.form_layout = QHBoxLayout(self.form_row)
         self.form_layout.setContentsMargins(0, 0, 0, 0)
         self.compute_button = Button(t("shell.tax.compute"), "primary", parent=self.card)
-        self.compute_button.clicked.connect(lambda: self.compute())
+        self.compute_button.clicked.connect(self._on_compute_pressed)
 
         self.summary = QLabel(t("shell.tax.empty"), self.card)
         self.summary.setObjectName("CardSub")
@@ -112,9 +110,7 @@ class TaxScreen(TokenWidget):
         self.table = DataTable(
             columns=[
                 Column("index", "", kind="index", align="center"),
-                Column(
-                    "case", t("shell.tax.columns.case"), kind="text", align="start", prose=True
-                ),
+                Column("case", t("shell.tax.columns.case"), kind="text", align="start", prose=True),
                 Column("base", t("shell.tax.columns.base"), kind="text", align="end"),
                 Column("rate", t("shell.tax.columns.rate"), kind="text", align="end"),
                 Column("tax", t("shell.tax.columns.tax"), kind="text", align="end"),
@@ -156,7 +152,7 @@ class TaxScreen(TokenWidget):
         """اقرا البنود من الحزم، واعرضها. حزمة مكسورة بتخلي القايمة فاضية بالسبب."""
         try:
             every = cases(self._root)
-        except Exception as error:  # noqa: BLE001 - الشاشة لازم تفتح وتقول السبب
+        except Exception as error:
             self.summary.setText(t("shell.tax.no_cases"))
             self.notes.setText(str(error))
             return 0
@@ -169,6 +165,10 @@ class TaxScreen(TokenWidget):
             self.case_picker.combo.setCurrentIndex(0)
             self.set_case(every[0].case_id)
         return len(every)
+
+    def _on_compute_pressed(self, _checked: bool = False) -> None:
+        """الزرار بيبعت حالة التحديد مع الإشارة؛ الحساب مالوش علاقة بيها."""
+        self.compute()
 
     def set_case(self, case_id: str) -> None:
         """اختار بند بالإسم، وابني مدخلاته."""
@@ -206,7 +206,10 @@ class TaxScreen(TokenWidget):
     def _input_widget(self, spec: CaseInput) -> QWidget:
         if spec.kind == CHOICE:
             select = SelectField(
-                spec.label_ar, [choice.label_ar for choice in spec.choices], self._mode, self.form_row
+                spec.label_ar,
+                [choice.label_ar for choice in spec.choices],
+                self._mode,
+                self.form_row,
             )
             index = select.combo.findText(spec.default) if spec.default else -1
             for position, choice in enumerate(spec.choices):
@@ -253,9 +256,7 @@ class TaxScreen(TokenWidget):
             if spec.kind == CHOICE:
                 select = widget
                 index = select.combo.currentIndex()
-                values[spec.key] = (
-                    spec.choices[index].key if 0 <= index < len(spec.choices) else ""
-                )
+                values[spec.key] = spec.choices[index].key if 0 <= index < len(spec.choices) else ""
             elif spec.kind == DAY:
                 edit = widget.findChild(QDateEdit, f"date_{spec.key}")
                 values[spec.key] = edit.date().toString("yyyy-MM-dd") if edit else ""
@@ -315,9 +316,7 @@ class TaxScreen(TokenWidget):
         """اعرض نتيجة جاهزة — نفس المسار اللي `compute` بيستخدمه."""
         self._outcome = outcome
         self.table.set_rows([{"index": 1, **outcome.row()}])
-        self.summary.setText(
-            t("shell.tax.ready", case=outcome.title_ar, status=outcome.status_ar)
-        )
+        self.summary.setText(t("shell.tax.ready", case=outcome.title_ar, status=outcome.status_ar))
         self.pack_line.setText(
             t(
                 "shell.tax.pack_line",
@@ -361,9 +360,7 @@ class TaxScreen(TokenWidget):
             return None
         target = Path(path)
         try:
-            written = write_tax_report(
-                outcome, self.inputs(), out=target, root=self._report_root()
-            )
+            written = write_tax_report(outcome, self.inputs(), out=target, root=self._report_root())
         except (OSError, ValueError) as error:
             self.notes.setText(t("shell.tax.export_failed", reason=error))
             return None
@@ -382,4 +379,3 @@ class TaxScreen(TokenWidget):
     def rows(self) -> list[dict[str, str]]:
         """الصفوف اللي على الجدول — للاختبار، مش للشاشة."""
         return [] if self._outcome is None else [self._outcome.row()]
-

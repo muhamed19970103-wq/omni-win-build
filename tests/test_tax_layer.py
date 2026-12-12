@@ -29,7 +29,7 @@ import pytest
 from omni.domain import registry
 from omni.fiscal import incometax, taxcase, withholding
 from omni.fiscal.packs import load_pack
-from omni.fiscal.taxcase import NOT_COMPUTED, PROVISIONAL, compute_case, cases
+from omni.fiscal.taxcase import NOT_COMPUTED, PROVISIONAL, cases, compute_case
 
 ROOT = Path(__file__).resolve().parents[1]
 INCOME_PACK = ROOT / "src/omni/fiscal/data/eg-income-2026.json"
@@ -99,9 +99,7 @@ def test_an_excluded_disposal_has_no_figure_at_all(disposal: str) -> None:
 
 def test_a_resident_intercompany_dividend_has_no_figure() -> None:
     """DF-73: المادة 56 مكررًا بتستبعد توزيعات الشركة المقيمة من شركة مقيمة."""
-    result = incometax.dividend_tax(
-        "100000", day=DAY, recipient="resident_intercompany_dividend"
-    )
+    result = incometax.dividend_tax("100000", day=DAY, recipient="resident_intercompany_dividend")
     assert result["status"] == NOT_COMPUTED
     assert result["tax"] is None
 
@@ -167,15 +165,15 @@ def test_the_layer_is_registered_and_reachable_from_three_doors() -> None:
     """DF-74: الشاشة والأمر والتصدير بيستوردوا نفس الطبقة، مش نسخة لكل واحد."""
     assert "omni.fiscal.taxcase" in registry.get("tax").modules
 
-    from omni.ui.shell.b_shell import NAV_ITEMS
+    from omni.ui.shell.b_shell import NAV_ITEMS  # noqa: PLC0415 - inside the test on purpose
 
     assert "tax" in dict(NAV_ITEMS), "«الضرائب» مش في الشريط الجانبي"
 
-    from omni.cli.main import app
+    from omni.cli.main import app  # noqa: PLC0415 - inside the test on purpose
 
     assert "tax" in {group.name for group in app.registered_groups}, "مفيش أمر tax"
 
-    from omni.reporting.tax_report import write_tax_report
+    from omni.reporting.tax_report import write_tax_report  # noqa: PLC0415 - inside the test on purpose
 
     assert callable(write_tax_report)
 
@@ -231,9 +229,13 @@ def test_the_pack_release_is_a_new_version_and_the_old_one_is_kept() -> None:
     archive = ROOT / "src/omni/fiscal/data/eg-income-2026.1.7.json"
     assert archive.is_file()
     ledger = json.loads(LEDGER.read_text(encoding="utf-8"))
-    old = next(row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.7")
+    old = next(
+        row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.7"
+    )
     assert old["superseded_by"] == "2026.1.8"
-    new = next(row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.8")
+    new = next(
+        row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.8"
+    )
     digest = hashlib.sha256(INCOME_PACK.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     assert new["sha256"] == digest
 
@@ -248,7 +250,10 @@ def test_the_accounting_pack_cites_the_document_and_not_the_site_root() -> None:
     url = str(source["url"])
     assert url != "https://www.mof.gov.eg/"
     assert url.count("/") > 3, "رابط جذر موقع مش بيوصل لوثيقة"
-    assert source["document_sha256"] == "72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8"
+    assert (
+        source["document_sha256"]
+        == "72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8"
+    )
 
     stored = ROOT / str(source["local_file"])
     assert hashlib.sha256(stored.read_bytes()).hexdigest() == source["document_sha256"]

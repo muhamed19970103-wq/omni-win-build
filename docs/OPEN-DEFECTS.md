@@ -2406,13 +2406,19 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:562-563 و src/omni/ui/shell/b_shell.py:243-252
 - القياس: بحث في الشجرة: الكارت بياخد `t("shell.sidebar.user_name")` و`t("shell.sidebar.user_role")` مباشرة، والقيم «محمد حسين شيديد» و«محاسب قانوني»، ومفيش setter ولا ربط بترخيص أو مستخدم.
 - الأثر على محمد: أي نسخة بتتبيع هتفتح واسمه مكتوب فيها إنه هو اللي داخل.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (2026-12-12): الشريط الجانبي بياخد الاسم والدور من الترخيص (`holder` و`edition` في `LicenceStatus`)، ونسخة بلا ترخيص بتقول «مستخدم» و«حساب محلي». الاسم والوظيفة اتشالوا من `ar.json`/`en.json` ومن `src/omni/ui/widgets/chrome.py`. الوحدة الجديدة `src/omni/ui/identity.py` (`user_card` · `initials_of`).
+- القياس بعد الإصلاح: `SideNav(None)` بيعرض `مستخدم | حساب محلي | —`، و`user_card()` مع ترخيص باسم «أحمد فتحي» وإصدار «مكتب محاسبة» بترجّع `('أ.ف', 'أحمد فتحي', 'مكتب محاسبة')`.
+- التست: `tests/test_ui_first_impression_arabic.py` (5 تستات: الكارت من الترخيص، النسخة بلا ترخيص، الويدجت نفسه، مسح الكتالوج والويدجتس من الاسم، الحروف الأولى).
+- الحالة: **مقفول** — 2026-12-12
 
 ## DF-187 [AR-16 · العربي] — المنتج اسمه اتنين: OmniAnalyzer و«المحلل الاحترافي» [مانع]
 - الموضع: src/omni/ui/window.py:94 و241 مقابل src/omni/branding/strings/ar.json:393 و457
 - القياس: بحث في الشجرة: شريط العنوان `f"OmniAnalyzer — {dataset_label}"`، والشاشة الرئيسية `t("shell.home.product_name")` = «المحلل الاحترافي»، وشاشة الترحيب نفس الاسم.
 - الأثر على محمد: العميل بيشوف اسمين لمنتج واحد، والتاني هو نفسه اسم تبويب في محلل المحاسبين، ومحمد اعترض قبل كده على خلط المنتجين.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (2026-12-12): `shell.home.product_name` = `OmniAnalyzer`، و`shell.onboarding.welcome_title` = «أهلاً بك في OmniAnalyzer»، ووصف `omni-desktop` بقى «OmniAnalyzer: افتح ملفًا أو مشروعًا نموذجيًا». «المحلل الاحترافي» مش موجود في الكتالوجين.
+- القياس بعد الإصلاح: `HomeScreen(...).title.text()` = `OmniAnalyzer`، و`grep المحلل الاحترافي` في `ar.json`/`en.json` بيرجع صفر.
+- التست: `tests/test_ui_first_impression_arabic.py::test_the_product_has_one_name` و`::test_the_home_screen_title_is_the_product_name`.
+- الحالة: **مقفول** — 2026-12-12
 
 ## DF-188 [AR-25 · العربي] — نص جديد في النسخة دي بيطلع بجمع مكسور [مانع]
 - الموضع: src/omni/branding/strings/ar.json:116 و src/omni/ui/shell/assurance_screen.py:649
@@ -2430,7 +2436,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:79 و src/omni/ui/shell/analysis.py:203
 - القياس: شغّلت الكتالوج: `t("shell.analysis.summary", rows="3", columns=2, duplicates=0)` طلع «3 صفًا · 2 عمودًا · 0 صفًا مكررًا».
 - الأثر على محمد: أول سطر في تبويب التحليل، وهو التبويب اللي بيحكم منه على جودة البرنامج.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (2026-12-12): السطر بقى بيتكوّن من `count_of` لكل عدّاد (`shell.analysis.noun.rows/columns/duplicates`)، والصفر ليه `shell.analysis.duplicates.none`.
+- القياس بعد الإصلاح: على إطار 3 صفوف وعمودين بلا مكرر، `AnalysisScreen.summary()` = «3 صفوف · عمودين · مفيش صفوف مكررة» (كان «3 صفًا · 2 عمودًا · 0 صفًا مكررًا»).
+- التست: `tests/test_ui_first_impression_arabic.py::test_the_analysis_summary_counts_in_their_own_form` و`::test_the_analysis_screen_prints_that_summary_for_a_real_frame`.
+- الحالة: **مقفول** — 2026-12-12
 
 ## DF-191 [AR-02 · العربي] — حصيلة شاشة الفحص والضمان بجمع مكسور [مانع]
 - الموضع: src/omni/branding/strings/ar.json:117 و src/omni/ui/shell/assurance_screen.py:659
@@ -2442,7 +2451,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:617-618 و src/omni/ui/shell/controller.py:1584-1585
 - القياس: شغّلت الكتالوج: `t("shell.project.rows", count="3")` طلع «3 صف»، و`t("shell.project.columns", count="5")` طلع «5 عمود».
 - الأثر على محمد: الشريط ظاهر على طول فوق أي جدول مفتوح.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (2026-12-12): الشرائح بقت بتستخدم `count_of` (`shell.project.rows/columns.one|two|few|many`)، وفاصل الآلاف اتحفظ بـ`count_of(..., group=True)`.
+- القياس بعد الإصلاح: `count_of(3, "shell.project.rows", latin=True)` = «3 صفوف» · `count_of(5, "shell.project.columns", latin=True)` = «5 أعمدة» · `count_of(1_234_567, "shell.project.rows", latin=True, group=True)` = «1,234,567 صفًا».
+- التست: `tests/test_ui_first_impression_arabic.py::test_the_project_chips_count_in_their_own_form` و`::test_a_big_count_keeps_its_thousands_separator`.
+- الحالة: **مقفول** — 2026-12-12
 
 ## DF-193 [AR-13 · العربي] — زر صناديق الخطأ إنجليزي في واجهة عربية [مانع]
 - الموضع: src/omni/ui/shell/controller.py:1670
@@ -2690,7 +2702,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-234 [PERF-13 · الأداء] — زرار «ملف قياس» لسه متزامن على خيط الواجهة
 - الموضع: `src/omni/ui/shell/import_screen.py` ← `controller.py:1048-1051`
 - القياس/الإصلاح: القراءة نفسها بقت محدودة (DF-233)، بس الزرار لسه بينفّذها على خيط الواجهة فالشاشة بتجمّد لحد ما تخلص.
-- الحالة: open — مسجّل 2026-12-12
+- **اتصلّح** (2026-12-12): القراءة بقت بتمشي على `TaskRunner` (`src/omni/ui/jobs.py`)، والعامل بيرجّع `("ok"|"refusal"|"failed", value)` من غير ما يلمس أي ويدجت؛ العرض كله في `_on_measurement_finished` على خيط الواجهة. الزرارين (`ملف قياس` · `معاينة`) بيتقفلوا، و`QProgressBar` بمدى 0..0 بيدور، وسطر «بقرا ملف القياس…» بيبان.
+- القياس بعد الإصلاح: قراءة بتاخد 0.4 ثانية — `measurement_button.isEnabled()` = False و`busy.isVisibleTo(screen)` = True ونداء تاني بيرجع False، وبعد الخلاصة `preview is not None` والزرار رجع True.
+- التست: `tests/test_ui_import_measurement.py::test_the_button_reads_off_the_interface_thread` و`::test_a_refusal_from_the_threaded_reader_lands_as_a_message`.
+- الحالة: **مقفول** — 2026-12-12
 
 ## DF-235 [UX-7 · واجهة] — «معاينة» و«ملف قياس» بيرموا استثناء من غير ما يمسكوه
 - الموضع: `src/omni/ui/shell/import_screen.py` `request_preview` و`request_measurement_preview`

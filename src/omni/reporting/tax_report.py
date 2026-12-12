@@ -252,9 +252,7 @@ def write_tax_report(
     moment: datetime | None = None,
 ) -> TaxReportFile:
     """ابنِ التقرير واكتبه بالصيغة اللي امتداد الملف بيقولها."""
-    built = build_tax_report(
-        outcome, inputs, out=out, root=root, client=client, moment=moment
-    )
+    built = build_tax_report(outcome, inputs, out=out, root=root, client=client, moment=moment)
     suffix = built.path.suffix.lower()
     if suffix == ".xlsx":
         from omni.reporting.xlsx import to_xlsx  # noqa: PLC0415 - بيتحمّل عند الكتابة
