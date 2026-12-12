@@ -39,6 +39,7 @@ from omni.fiscal import brackets, depreciation, incometax, withholding
 from omni.fiscal.money import as_decimal
 from omni.fiscal.packs import PackError, RulePack, load_pack
 from omni.fiscal.settings import MoneySettings
+from omni.format.numbers import number_text
 
 __all__ = [
     "COMPUTED",
@@ -200,9 +201,9 @@ class TaxOutcome:
         """One row of the results table."""
         return {
             "case": self.title_ar,
-            "base": "" if self.base is None else f"{self.base:,.2f}",
+            "base": "" if self.base is None else number_text(self.base, "number", places=2),
             "rate": "" if self.rate is None else _percent(self.rate),
-            "tax": "" if self.tax is None else f"{self.tax:,.2f}",
+            "tax": "" if self.tax is None else number_text(self.tax, "number", places=2),
             "status": self.status_ar,
             "source": self.source.title_ar or self.source.source_id,
         }

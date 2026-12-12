@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from omni.branding.catalog import t
-from omni.format.numbers import to_numerals
+from omni.format.numbers import number_text, to_numerals
 
 __all__ = ["count_of"]
 
@@ -35,7 +35,8 @@ def count_of(number: int, key: str, *, latin: bool = False, group: bool = False)
     if total == _DUAL:
         return t(f"{key}.two")
     if group:
-        written = f"{total:,}"
+        # التجميع من الوحدة الواحدة: صيغة الأرقام مكانها `omni.format.numbers`.
+        written = number_text(total, "count")
         if not latin:
             written = "".join(part if part == "," else to_numerals(int(part)) for part in written)
     else:
