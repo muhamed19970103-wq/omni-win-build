@@ -106,7 +106,10 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # source-comparison screen was wired.
     # 26: dashboard_export joined the same table group when the dashboard became
     # exportable as one HTML page.
-    assert len(fired) == 26
+    # 28: the tax group opened on the reports page with two commands — the tax
+    # screen, and exporting the computation it shows (DF-74: no screen, command
+    # or export reached any tax figure).
+    assert len(fired) == 28
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:

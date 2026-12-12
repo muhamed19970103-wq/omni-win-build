@@ -62,6 +62,8 @@ PACKS: tuple[DomainPack, ...] = (
             "omni.fiscal.auditfile",
             "omni.fiscal.incometax",
             "omni.fiscal.brackets",
+            # البند الواحد اللي الشاشة والأمر والتصدير بيمروا منه (DF-74)
+            "omni.fiscal.taxcase",
             "omni.fiscal.settings",
             "omni.fiscal.sourcecheck",
             "omni.fiscal.packlock",

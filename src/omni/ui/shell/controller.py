@@ -68,6 +68,7 @@ from omni.ui.shell.review_screen import ReviewScreen
 from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.search import GlobalSearch, Hit
+from omni.ui.shell.tax_screen import TaxScreen
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
 from omni.ui.shell.trust import ProvenancePopover
@@ -220,6 +221,10 @@ class Shell(QObject):
         # «الإهلاك» كان دالة في المكتبة ومش موصولة بأي شاشة: سجل الأصول بيتقرأ
         # من الملف، والفروق بتتعرض للمحاسب بدل ما يعيد الحساب بإيده.
         self.month_end = MonthEndScreen(self.theme_name, self.window)
+        # «الضرائب»: الحساب الضريبي كان في المكتبة بس ومحمد ماكانش يوصله (DF-74).
+        # الشاشة دي بتاخد البند والمبلغ والتاريخ، وبتعرض الناتج بمصدره — أو
+        # بتقول «مش محسوب — محتاج قرار» بدل ما تعرض صفر.
+        self.tax = TaxScreen(self.theme_name, self.window)
         # بطاقات الأرقام فوق بتعدّ نتائج الضمان، فلازم تتحدّث بعد كل فحص.
         self.assurance.scan_finished.connect(lambda _count: self.update_kpis())
         # The dock's list and the screen show one queue: a decision on the screen
@@ -236,6 +241,7 @@ class Shell(QObject):
             tabs.addTab(self.cross_source, t("shell.cross_source.title"))
             tabs.addTab(self.reviewers, t("shell.reviewers.title"))
             tabs.addTab(self.month_end, t("shell.month_end.title"))
+            tabs.addTab(self.tax, t("shell.tax.title"))
             # «اللوحات» opens the dashboard that reads the open table. The
             # design mock's own screen (views.dashboards.DashboardsScreen) is
             # not in this strip: it carried four figures written into the code,
@@ -448,6 +454,10 @@ class Shell(QObject):
         queue.add_button("accept", t("shell.ribbon.accept"), t("shell.ribbon.accept_tip"))
         queue.add_button("reject", t("shell.ribbon.reject"), t("shell.ribbon.reject_tip"))
 
+        tax = ribbon.add_group("reports", t("shell.ribbon.tax_group"))
+        tax.add_button("tax_screen", t("shell.ribbon.tax_screen"), t("shell.ribbon.tax_screen_tip"))
+        tax.add_button("tax_export", t("shell.ribbon.tax_export"), t("shell.ribbon.tax_export_tip"))
+
         source = ribbon.add_group("reports", t("shell.ribbon.source"))
         source.add_button(
             "provenance", t("shell.common.source_of_number"), t("shell.ribbon.provenance_tip")
@@ -579,6 +589,7 @@ class Shell(QObject):
             "data": getattr(window, "data_card", None) or getattr(window, "grid", None),
             "import": getattr(self, "import_screen", None),
             "quality": getattr(self, "assurance", None),
+            "tax": getattr(self, "tax", None),
             "reviewers": getattr(self, "reviewers", None),
         }
         return {key: screen for key, screen in screens.items() if screen is not None}
@@ -657,6 +668,8 @@ class Shell(QObject):
             "home_screen": lambda: self.show_tab(self.home),
             "templates_screen": lambda: self.show_tab(getattr(self, "templates", None)),
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
+            "tax_screen": lambda: self.show_tab(getattr(self, "tax", None)),
+            "tax_export": self.export_tax,
         }
         action = actions.get(key)
         if action is None:
@@ -834,6 +847,37 @@ class Shell(QObject):
             return None
         window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
+        return written
+
+    def export_tax(self) -> Path | None:
+        """صدّر آخر حساب ضريبي كتقرير وورد، من نفس الشاشة اللي عرضته.
+
+        الزرار بيقف عند الشاشة الأول: تقرير عن حساب مش موجود على الشاشة كان
+        بيصدّر آخر حاجة في الذاكرة، ومحمد مش شايف إيه اللي اتطبع.
+        """
+        screen = getattr(self, "tax", None)
+        if screen is None:
+            return None
+        self.show_tab(screen)
+        if screen.outcome is None:
+            self.notify(t("shell.tax.export_empty"), "warning")
+            return None
+        stamp = datetime.now().astimezone().strftime("%Y-%m-%d")
+        suggested = str(Path.home() / f"{screen.outcome.title_ar} - {stamp}.docx")
+        chosen_path, _selected = QFileDialog.getSaveFileName(
+            self.window,
+            t("shell.tax.export_word"),
+            suggested,
+            "*.docx",
+        )
+        if not chosen_path:
+            return None
+        written = screen.export(Path(chosen_path))
+        if written is None:
+            self.notify(screen.notes.text(), "danger")
+            return None
+        self.window.statusBar().showMessage(t("shell.tax.export_done", path=str(written)))
+        self.notify(t("shell.tax.export_done", path=written.name), "success")
         return written
 
     def export_dashboard(self) -> Path | None:
@@ -1150,8 +1194,8 @@ class Shell(QObject):
     def navigate_side(self, key: str) -> bool:
         """Open the tab a side-bar destination stands for.
 
-        The tax and report screens are not built yet, so those two say so in the
-        status bar rather than opening something that is not there.
+        The report screen is not built yet, so it says so in the status bar
+        rather than opening something that is not there; the tax screen is.
         """
         # One map, not two: the highlight and the tab come from the same place,
         # so a destination cannot light up and open something else. A key with

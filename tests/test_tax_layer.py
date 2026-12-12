@@ -1,0 +1,299 @@
+"""طبقة الضريبة: البند، والحد، والاستبعاد، والمصدر — مقاسة على اللي كان بيحصل.
+
+كل اختبار هنا بيعيد إنتاج الفشل المسجّل في `docs/OPEN-DEFECTS.md` برقمه:
+
+* DF-72 — الخصم والإضافة كان بيتحسب عند الحد بالظبط (300 × 1% = 3.00)، والنص
+  «every amount more than three hundred pounds» يعني عند 300 الناتج صفر.
+* DF-73 — ست حالات استبعاد في المادتين 43 و56 مكررًا مالهاش باراميتر، فالدالة
+  كانت بترجّع رقم ضريبة مكانش المفروض يطلع.
+* DF-74 — مفيش شاشة ولا أمر ولا تصدير بيوصل لأي حساب ضريبي.
+* DF-75 — شاشة الإهلاك مش بتقول دفتري ولا ضريبي.
+* DF-76 — وصف المادة 43 في الحزمة «العقارات العينية» بدل «المبنية».
+* DF-77 — رابط مصدر حزمة المحاسبة جذر موقع الوزارة بدل الوثيقة.
+
+الاختبارات اللي بتفتح نافذة أو تكتب ملف بتتقاس في `tests/test_tax_screen.py`؛
+ده الملف اللي بيقيس المحرك والحزم من غير واجهة.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from omni.domain import registry
+from omni.fiscal import incometax, taxcase, withholding
+from omni.fiscal.packs import load_pack
+from omni.fiscal.taxcase import NOT_COMPUTED, PROVISIONAL, compute_case, cases
+
+ROOT = Path(__file__).resolve().parents[1]
+INCOME_PACK = ROOT / "src/omni/fiscal/data/eg-income-2026.json"
+ACCOUNTING_PACK = ROOT / "config/packs/accounting-eg-2026.json"
+WHT_PACK = ROOT / "config/packs/eg-wht-2026.json"
+LEDGER = ROOT / "src/omni/fiscal/data/pack-ledger.json"
+DAY = date(2026, 12, 12)
+
+
+# --------------------------------------------------------------------- DF-72
+
+
+def _rule(payment_type: str) -> withholding.WithholdingRule:
+    pack = load_pack(WHT_PACK)
+    return withholding.load_rules(pack.raw["withholding_rules"])[payment_type]
+
+
+def test_the_services_threshold_is_an_exclusion_and_not_a_computation() -> None:
+    """DF-72: فاتورة خدمات بـ300 جنيه بالظبط مفيش عليها خصم، و300.01 عليها 9.00."""
+    rule = _rule("services")
+    assert rule.threshold == Decimal("300")
+    assert withholding.compute("300", rule) == Decimal("0")
+    assert withholding.compute("300.01", rule) == Decimal("9.00")
+
+
+def test_the_professions_threshold_is_the_same_rule_at_one_hundred() -> None:
+    """DF-72: «in excess of 100 LE» — عند 100 الناتج صفر، وفوقها 5%."""
+    pack = load_pack(WHT_PACK)
+    rule = withholding.load_rates(pack.raw["rates"])["non_commercial_professions"]
+    assert rule.threshold == Decimal("100")
+    assert withholding.compute("100", rule) == Decimal("0")
+    assert withholding.compute("100.01", rule) == Decimal("5.00")
+
+
+def test_the_case_layer_reports_the_threshold_boundary_the_same_way() -> None:
+    """DF-72 من الشاشة: نفس الحد، ونفس الصفر، والسبب مكتوب معاه."""
+    at_limit = compute_case("wht_services", {"amount": "300", "day": DAY.isoformat()})
+    assert at_limit.tax == Decimal("0")
+    assert any("مستبعد" in note for note in at_limit.notes_ar)
+    over = compute_case("wht_services", {"amount": "301", "day": DAY.isoformat()})
+    assert over.tax == Decimal("9.03")
+
+
+# --------------------------------------------------------------------- DF-73
+
+
+EXCLUDED_DISPOSALS = (
+    "forced_sale",
+    "expropriation",
+    "gift_to_public_bodies",
+    "gift_to_relatives",
+    "in_kind_capital_share",
+)
+
+
+@pytest.mark.parametrize("disposal", EXCLUDED_DISPOSALS)
+def test_an_excluded_disposal_has_no_figure_at_all(disposal: str) -> None:
+    """DF-73: الحالة اللي المادة 43 بتستبعدها مالهاش رقم — لا ضريبة ولا صفر."""
+    result = incometax.real_estate_tax("1000000", day=DAY, disposal=disposal)
+    assert result["status"] == NOT_COMPUTED
+    assert result["tax"] is None
+    assert result["rate"] is None
+    assert result["status_ar"] == incometax.NOT_COMPUTED_AR
+    assert result["exclusion"] == disposal
+    assert result["exclusion_quoted_ar"], "الاقتباس لازم يكون مع الحالة"
+
+
+def test_a_resident_intercompany_dividend_has_no_figure() -> None:
+    """DF-73: المادة 56 مكررًا بتستبعد توزيعات الشركة المقيمة من شركة مقيمة."""
+    result = incometax.dividend_tax(
+        "100000", day=DAY, recipient="resident_intercompany_dividend"
+    )
+    assert result["status"] == NOT_COMPUTED
+    assert result["tax"] is None
+
+
+def test_a_plain_disposal_still_computes_the_article_rate() -> None:
+    """الاستبعاد مش شغّال على كل حاجة: بيع عادي على 2.5% زي ما هو."""
+    result = incometax.real_estate_tax("1000000", day=DAY)
+    assert result["status"] == "computed"
+    assert result["tax"] == "25000.00"
+
+
+def test_an_unknown_disposal_is_refused_by_name_not_taxed() -> None:
+    """اسم غلط مش بيبقى تصرف خاضع: بيترفض بالاسم مع قايمة الأسماء المعروفة."""
+    with pytest.raises(incometax.IncomeTaxError) as refusal:
+        incometax.real_estate_tax("1000", day=DAY, disposal="forced_salee")
+    assert "forced_sale" in str(refusal.value)
+
+
+def test_the_six_exclusions_are_data_in_the_pack_with_their_article() -> None:
+    """الست حالات في الحزمة بمصدرها واقتباسها، مش أرقام مكتوبة في الشفرة."""
+    pack = load_pack(INCOME_PACK)
+    found = incometax.exclusions(pack)
+    assert set(found) == {*EXCLUDED_DISPOSALS, "resident_intercompany_dividend"}
+    for kind, entry in found.items():
+        assert entry["source_id"] in pack.sources, kind
+        assert entry["citation"], kind
+        assert entry["quoted_ar"], kind
+        assert entry["verified"] is True, kind
+
+
+# --------------------------------------------------------------------- DF-74
+
+
+def test_every_case_answers_with_a_figure_or_a_named_refusal() -> None:
+    """DF-74: كل بند بيوصل لنهاية — رقم بمصدره، أو «مش محسوب» بسببه، ومش صفر."""
+    inputs: dict[str, dict[str, str]] = {
+        "dividend": {"amount": "100000", "day": DAY.isoformat()},
+        "real_estate": {"amount": "1000000", "day": DAY.isoformat()},
+        "presumptive": {
+            "turnover": "1500000",
+            "period_start": "2023-01-01",
+            "period_end": "2023-12-31",
+        },
+        "natural_person": {"income": "500000", "period_end": "2026-12-31"},
+        "corporate": {"profit": "1000000", "period_end": "2026-12-31"},
+        "vat_invoice": {"value": "10000", "day": DAY.isoformat()},
+        "tax_depreciation": {"base": "120000", "kind": "depreciation_other_assets"},
+    }
+    for definition in cases():
+        values = inputs.get(definition.case_id, {"amount": "1000", "day": DAY.isoformat()})
+        outcome = compute_case(definition.case_id, values)
+        assert outcome.status in {taxcase.COMPUTED, taxcase.PROVISIONAL, NOT_COMPUTED}
+        if outcome.computed:
+            assert outcome.tax is not None
+            assert outcome.source.sha256, "الرقم لازم يجيب بصمة مصدره"
+            assert outcome.citation or outcome.case_id == "tax_depreciation"
+        else:
+            assert outcome.notes_ar, f"{definition.case_id} وقف من غير سبب مكتوب"
+            assert outcome.status_ar == taxcase.STATUS_AR[NOT_COMPUTED]
+
+
+def test_the_layer_is_registered_and_reachable_from_three_doors() -> None:
+    """DF-74: الشاشة والأمر والتصدير بيستوردوا نفس الطبقة، مش نسخة لكل واحد."""
+    assert "omni.fiscal.taxcase" in registry.get("tax").modules
+
+    from omni.ui.shell.b_shell import NAV_ITEMS
+
+    assert "tax" in dict(NAV_ITEMS), "«الضرائب» مش في الشريط الجانبي"
+
+    from omni.cli.main import app
+
+    assert "tax" in {group.name for group in app.registered_groups}, "مفيش أمر tax"
+
+    from omni.reporting.tax_report import write_tax_report
+
+    assert callable(write_tax_report)
+
+
+def test_an_unsupported_period_is_a_refusal_and_not_a_zero() -> None:
+    """فترة بره نص المادة الرابعة: البرنامج بيوقف ويقول، مش بيرجّع صفر."""
+    outcome = compute_case(
+        "presumptive",
+        {"turnover": "1500000", "period_start": "2022-01-01", "period_end": "2022-12-31"},
+    )
+    assert outcome.status == NOT_COMPUTED
+    assert outcome.tax is None
+
+
+# --------------------------------------------------------------------- DF-75
+
+
+def test_the_tax_depreciation_case_is_on_the_tax_screen() -> None:
+    """DF-75: المسار الضريبي للإهلاك ليه شاشة، ونسبه من المادة 25 في الحزمة."""
+    outcome = compute_case(
+        "tax_depreciation",
+        {"kind": "depreciation_buildings_ships_aircraft", "base": "120000"},
+    )
+    assert outcome.tax == Decimal("6000.00")
+    assert outcome.rate == Decimal("0.05")
+    assert "المادة 25" in outcome.citation
+    assert outcome.source.path.endswith(".pdf")
+
+
+def test_a_non_depreciable_asset_says_so_instead_of_zero() -> None:
+    """الأراضي مش أصل قابل للإهلاك: الحالة بتقول السبب، مش إهلاك صفر."""
+    outcome = compute_case("tax_depreciation", {"kind": "land", "base": "120000"})
+    assert outcome.status == NOT_COMPUTED
+    assert outcome.tax is None
+    assert any("المادة 25" in note for note in outcome.notes_ar)
+
+
+# --------------------------------------------------------------------- DF-76
+
+
+def test_article_43_describes_built_property_after_the_corrigendum() -> None:
+    """DF-76: وصف الوعاء في الحزمة بقى «العقارات المبنية» زي عمود الصواب."""
+    raw = json.loads(INCOME_PACK.read_text(encoding="utf-8"))
+    entry = next(rate for rate in raw["rates"] if rate["kind"] == "real_estate_disposal")
+    assert "المبنية" in entry["note_ar"]
+    assert "العينية" not in entry["note_ar"]
+
+
+def test_the_pack_release_is_a_new_version_and_the_old_one_is_kept() -> None:
+    """الحزم مابتتعدلش بعد الإصدار: الإصلاح إصدار جديد، والقديم بيتحفظ للتدقيق."""
+    raw = json.loads(INCOME_PACK.read_text(encoding="utf-8"))
+    assert raw["version"] == "2026.1.8"
+    archive = ROOT / "src/omni/fiscal/data/eg-income-2026.1.7.json"
+    assert archive.is_file()
+    ledger = json.loads(LEDGER.read_text(encoding="utf-8"))
+    old = next(row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.7")
+    assert old["superseded_by"] == "2026.1.8"
+    new = next(row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.8")
+    digest = hashlib.sha256(INCOME_PACK.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    assert new["sha256"] == digest
+
+
+# --------------------------------------------------------------------- DF-77
+
+
+def test_the_accounting_pack_cites_the_document_and_not_the_site_root() -> None:
+    """DF-77: الرابط بقى عنوان المستند، ومطابق للهاش المخزّن ولنفس المصدر في حزمة الخصم."""
+    pack = load_pack(ACCOUNTING_PACK)
+    source = pack.sources["eg-income-tax-law-91-2005"]
+    url = str(source["url"])
+    assert url != "https://www.mof.gov.eg/"
+    assert url.count("/") > 3, "رابط جذر موقع مش بيوصل لوثيقة"
+    assert source["document_sha256"] == "72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8"
+
+    stored = ROOT / str(source["local_file"])
+    assert hashlib.sha256(stored.read_bytes()).hexdigest() == source["document_sha256"]
+
+    wht = load_pack(WHT_PACK)
+    assert wht.sources["eg-income-tax-law-91-2005"]["url"] == url, (
+        "نفس المصدر بيتكتب برابط واحد في الحزمتين"
+    )
+
+
+def test_the_accounting_release_is_a_new_version_with_its_ledger_row() -> None:
+    """DF-77: الإصلاح إصدار 2026.3.1، و2026.3.0 محفوظ ومربوط في السجل."""
+    raw = json.loads(ACCOUNTING_PACK.read_text(encoding="utf-8"))
+    assert raw["version"] == "2026.3.1"
+    assert (ROOT / "config/packs/accounting-eg-2026.3.0.json").is_file()
+    ledger = json.loads(LEDGER.read_text(encoding="utf-8"))
+    old = next(
+        row for row in ledger if row["pack_id"] == "accounting-eg" and row["version"] == "2026.3.0"
+    )
+    assert old["superseded_by"] == "2026.3.1"
+
+
+# ------------------------------------------------------------------ provenance
+
+
+def test_a_computed_figure_names_a_source_file_that_is_on_disk() -> None:
+    """كل ناتج محسوب بيشاور على مستند مخزّن، وبصمته هي بصمة الملف."""
+    for case_id, values in (
+        ("real_estate", {"amount": "1000000", "day": DAY.isoformat()}),
+        ("vat_invoice", {"value": "10000", "day": DAY.isoformat()}),
+        ("natural_person", {"income": "500000", "period_end": "2026-12-31"}),
+    ):
+        outcome = compute_case(case_id, values)
+        stored = ROOT / outcome.source.path
+        assert stored.is_file(), f"{case_id}: {outcome.source.path} مش على القرص"
+        assert hashlib.sha256(stored.read_bytes()).hexdigest() == outcome.source.sha256
+
+
+def test_a_provisional_rate_is_labelled_and_not_hidden() -> None:
+    """النسبة اللي ماقابلتش النص الرسمي بتفضل معلّمة على الناتج."""
+    outcome = compute_case("wht_services", {"amount": "1000", "day": DAY.isoformat()})
+    assert outcome.status == PROVISIONAL
+    assert "مؤقتة" in outcome.status_ar
+    assert any("مش متحققة" in note for note in outcome.notes_ar)
+
+
+def _unused(value: Any) -> Any:  # pragma: no cover - keeps the import honest
+    return value

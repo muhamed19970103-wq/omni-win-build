@@ -949,3 +949,130 @@ def table_export(
         finally:
             connection.close()
     typer.echo(json.dumps(result.to_dict(), ensure_ascii=False))
+
+
+# ---------------------------------------------------------------------------
+# الضريبة من سطر الأوامر: نفس المسار اللي الشاشة بتستخدمه
+# ---------------------------------------------------------------------------
+
+tax_app = typer.Typer(add_completion=False, help="حساب ضريبي من الحزم المخزّنة")
+app.add_typer(tax_app, name="tax")
+
+
+def _tax_inputs(definition: Any, amount: str | None, day: str | None, extra: list[str]) -> dict[str, str]:
+    """مدخلات البند: المبلغ والتاريخ للخانات اللي من نوعهم، والباقي بـ`--set`."""
+    from omni.fiscal.taxcase import CHOICE, DAY, MONEY  # noqa: PLC0415 - الأمر بيتحمّل عند الاستخدام
+
+    values: dict[str, str] = {}
+    for spec in definition.inputs:
+        if spec.kind == MONEY and amount is not None:
+            values[spec.key] = amount
+        elif spec.kind == DAY and day is not None:
+            values[spec.key] = day
+        elif spec.kind == CHOICE and spec.default:
+            values[spec.key] = spec.default
+    for pair in extra:
+        key, _, value = pair.partition("=")
+        if not key or not value:
+            raise typer.BadParameter(f"«{pair}» مش بالشكل مفتاح=قيمة")
+        values[key] = value
+    return values
+
+
+@tax_app.command("cases")
+def tax_cases(as_json: bool = typer.Option(False, "--json", help="اطبع JSON")) -> None:
+    """اعرض البنود الضريبية اللي البرنامج بيعرف يحسبها."""
+    from omni.fiscal.taxcase import cases  # noqa: PLC0415 - الأمر بيتحمّل عند الاستخدام
+
+    every = cases()
+    if as_json:
+        typer.echo(
+            json.dumps(
+                [
+                    {
+                        "case_id": entry.case_id,
+                        "title_ar": entry.title_ar,
+                        "group_ar": entry.group_ar,
+                        "inputs": [
+                            {"key": spec.key, "label_ar": spec.label_ar, "kind": spec.kind}
+                            for spec in entry.inputs
+                        ],
+                    }
+                    for entry in every
+                ],
+                ensure_ascii=False,
+            )
+        )
+        return
+    for entry in every:
+        typer.echo(f"{entry.case_id}\t{entry.group_ar}\t{entry.title_ar}")
+
+
+@tax_app.command("compute")
+def tax_compute(  # noqa: PLR0917 - the arguments are the parts of one case
+    case_id: str = typer.Option(..., "--case", help="معرّف البند من `omni tax cases`"),
+    amount: str | None = typer.Option(None, "--amount", help="المبلغ أو القاعدة"),
+    day: str | None = typer.Option(None, "--day", help="التاريخ بصيغة YYYY-MM-DD"),
+    extra: list[str] = typer.Option([], "--set", help="مدخل إضافي بصيغة مفتاح=قيمة"),
+    as_json: bool = typer.Option(False, "--json", help="اطبع JSON"),
+) -> None:
+    """احسب بند ضريبي واحد واطبع الناتج بمصدره، أو سبب إنه مش محسوب."""
+    from omni.fiscal.taxcase import (  # noqa: PLC0415 - الأمر بيتحمّل عند الاستخدام
+        TaxCaseError,
+        case,
+        compute_case,
+    )
+
+    try:
+        definition = case(case_id)
+        outcome = compute_case(case_id, _tax_inputs(definition, amount, day, extra))
+    except TaxCaseError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    if as_json:
+        typer.echo(json.dumps(outcome.to_dict(), ensure_ascii=False))
+        return
+    typer.echo(f"{outcome.title_ar}\t{outcome.status_ar}")
+    if outcome.tax is not None:
+        typer.echo(f"{outcome.base}\t{outcome.rate}\t{outcome.tax}")
+    for note in outcome.notes_ar:
+        typer.echo(note)
+    typer.echo(f"{outcome.source.source_id}\t{outcome.source.path}\t{outcome.source.sha256}")
+
+
+@tax_app.command("export")
+def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
+    case_id: str = typer.Option(..., "--case", help="معرّف البند"),
+    out: Path = typer.Option(..., "--out", help="مسار التقرير (.docx أو .xlsx)"),
+    amount: str | None = typer.Option(None, "--amount", help="المبلغ أو القاعدة"),
+    day: str | None = typer.Option(None, "--day", help="التاريخ بصيغة YYYY-MM-DD"),
+    extra: list[str] = typer.Option([], "--set", help="مدخل إضافي بصيغة مفتاح=قيمة"),
+    client: str = typer.Option("", "--client", help="اسم العميل على التقرير"),
+    root: Path | None = typer.Option(None, "--root", help="جذر الشجرة (الافتراضي: جذر الحزمة)"),
+) -> None:
+    """اكتب تقرير حساب ضريبي، ومعاه ملف المدخلات ونسخة المستند اللي النسبة منه."""
+    from omni.core.frozen import resource_root  # noqa: PLC0415 - الأمر بيتحمّل عند الاستخدام
+    from omni.fiscal.taxcase import TaxCaseError, case, compute_case  # noqa: PLC0415
+    from omni.reporting.tax_report import write_tax_report  # noqa: PLC0415
+
+    base = root if root is not None else resource_root()
+    try:
+        definition = case(case_id)
+        values = _tax_inputs(definition, amount, day, extra)
+        outcome = compute_case(case_id, values, root=base)
+    except TaxCaseError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    written = write_tax_report(outcome, values, out=out, root=base, client=client)
+    typer.echo(
+        json.dumps(
+            {
+                "report": str(written.path),
+                "request": str(written.request),
+                "evidence": str(written.evidence),
+                "status": outcome.status,
+                "status_ar": outcome.status_ar,
+            },
+            ensure_ascii=False,
+        )
+    )

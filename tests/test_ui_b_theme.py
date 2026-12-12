@@ -201,8 +201,10 @@ def test_the_side_bar_opens_the_tab_it_names() -> None:
     assert window.tabs.currentWidget() is window.data_card
     assert window.data_card.isAncestorOf(window.grid)
     before = window.tabs.currentIndex()
-    # a key with no screen behind it opens nothing and does not move the tab
-    assert shell.navigate_side("tax") is False
+    # a key with no screen behind it opens nothing and does not move the tab.
+    # «الضرائب» كانت مثال الاختبار ده لحد ما شاشتها اتبنت (DF-74)، فبقى المثال
+    # «التقارير» — مدخل لسه شاشته ماوصلتش.
+    assert shell.navigate_side("reports") is False
     assert window.tabs.currentIndex() == before
 
 

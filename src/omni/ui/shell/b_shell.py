@@ -49,14 +49,15 @@ __all__ = [
 
 #: The destinations the side bar shows, with the tab each opens. A destination
 #: goes in only when a screen stands behind it: a button that does nothing is
-#: worse than a button that is not there. «الضرائب» and «التقارير» come back
-#: when their screens do.
+#: worse than a button that is not there. «الضرائب» بقت وراها شاشة
+#: (`ui/shell/tax_screen.py`)، و«التقارير» بترجع لما شاشتها تيجي.
 NAV_ITEMS: tuple[tuple[str, str], ...] = (
     ("home", t("shell.nav.home")),
     ("dashboards", t("shell.nav.dashboards")),
     ("data", t("shell.nav.data")),
     ("import", t("shell.nav.import")),
     ("quality", t("shell.nav.quality")),
+    ("tax", t("shell.nav.tax")),
     # شاشة إعدادات: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة. مش تحليل،
     # فمكانها آخر القايمة مش جنب «الفحص والضمان».
     ("reviewers", t("shell.reviewers.title")),
@@ -73,6 +74,7 @@ NAV_ICONS: dict[str, str] = {
     "data": "▤",
     "import": "⇩",
     "quality": "✓",
+    "tax": "٪",
     "reviewers": "✎",
 }
 
