@@ -197,6 +197,7 @@ hiddenimports += [
     "omni.fiscal.risk",
     "omni.fiscal.settings",
     "omni.fiscal.sourcecheck",
+    "omni.fiscal.taxcase",
     "omni.fiscal.transferpricing",
     "omni.fiscal.variance",
     "omni.fiscal.vat",
