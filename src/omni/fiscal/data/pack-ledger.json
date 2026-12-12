@@ -221,7 +221,7 @@
   "sha256": "393ff4db5aacfbc6ac5598683a97c815cccf45a306bc0572b471a75af9c77763",
   "effective_from": "2026-07-29",
   "effective_to": null,
-  "superseded_by": null
+  "superseded_by": "2026.1.8"
  },
  {
   "pack_id": "eg-income-91",
@@ -251,6 +251,22 @@
   "pack_id": "accounting-eg",
   "version": "2026.3.0",
   "sha256": "ee30d8215dd6dff0e157f7d7e1fe625d05b616b7d56087a2d0ba95015470f2e1",
+  "effective_from": "2005-01-01",
+  "effective_to": null,
+  "superseded_by": "2026.3.1"
+ },
+ {
+  "pack_id": "eg-income",
+  "version": "2026.1.8",
+  "sha256": "e89955b32bb6aae78c43bf868daf1046f0ed0e73d889196b8cbc7eef73b4587d",
+  "effective_from": "2026-07-29",
+  "effective_to": null,
+  "superseded_by": null
+ },
+ {
+  "pack_id": "accounting-eg",
+  "version": "2026.3.1",
+  "sha256": "873ced416e6ac830bb38fb523b1b5b297821192fc5e7bfbaee464b1743aad60d",
   "effective_from": "2005-01-01",
   "effective_to": null,
   "superseded_by": null

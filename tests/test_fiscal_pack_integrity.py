@@ -75,6 +75,7 @@ def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() ->
         "2026.1.5",
         "2026.1.6",
         "2026.1.7",
+        "2026.1.8",
     }
     superseded_versions = (
         "2026.1.0",
@@ -84,6 +85,7 @@ def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() ->
         "2026.1.4",
         "2026.1.5",
         "2026.1.6",
+        "2026.1.7",
     )
     for version in superseded_versions:
         superseded = ROOT / f"src/omni/fiscal/data/eg-income-{version}.json"

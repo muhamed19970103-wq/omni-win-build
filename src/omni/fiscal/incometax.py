@@ -26,9 +26,11 @@ from omni.fiscal.packs import PackError, RulePack, load_pack
 from omni.fiscal.settings import MoneySettings
 
 __all__ = [
+    "NOT_COMPUTED_AR",
     "IncomeTaxError",
     "bad_debt_check",
     "dividend_tax",
+    "exclusions",
     "load_income_pack",
     "presumptive_tax",
     "real_estate_tax",
@@ -37,6 +39,8 @@ __all__ = [
 PACK_PATH = Path(__file__).parent / "data" / "eg-income-2026.json"
 REVIEW_AR = "تحتاج مراجعة مهني"
 ZERO = Decimal("0")
+#: النتيجة اللي بتتعرض لما الحالة مستبعدة بنص مخزّن: مش صفر، ومش رقم ضريبة.
+NOT_COMPUTED_AR = "مش محسوب — محتاج قرار"
 
 
 class IncomeTaxError(ValueError):
@@ -79,6 +83,53 @@ def _amount(value: Any, field: str) -> Decimal:
     return number
 
 
+def exclusions(pack: RulePack | None = None, *, applies_to: str | None = None) -> dict[str, dict]:
+    """The disposal and dividend cases the stored text takes outside the tax.
+
+    Each entry is data in the pack: the kind, the Arabic label, the quoted words
+    it rests on, and the source. Nothing here decides whether a case applies; it
+    only says which cases the pack knows, so a caller can name one instead of the
+    code silently taxing it.
+    """
+    loaded = pack or load_income_pack()
+    found: dict[str, dict] = {}
+    for entry in _raw(loaded).get("exclusions") or ():
+        if applies_to is not None and entry.get("applies_to") != applies_to:
+            continue
+        kind = str(entry.get("kind") or "").strip()
+        if not kind:
+            raise IncomeTaxError("the pack holds an exclusion with no kind")
+        found[kind] = dict(entry)
+    return found
+
+
+def _excluded(kind: str, base: Decimal, entry: Mapping[str, Any], pack: RulePack, **more: Any) -> dict[str, Any]:
+    """A case the text excludes: no tax figure at all, and the reason named.
+
+    The result carries ``tax: None`` on purpose. A zero would read as «computed,
+    and the answer is nothing», while the true answer is «the program cannot
+    compute this one; a professional has to decide it».
+    """
+    return {
+        "kind": kind,
+        "base": str(base),
+        "rate": None,
+        "tax": None,
+        "status": "not_computed",
+        "status_ar": NOT_COMPUTED_AR,
+        "exclusion": entry["kind"],
+        "exclusion_ar": entry.get("label_ar", ""),
+        "exclusion_quoted_ar": entry.get("quoted_ar", ""),
+        "source_id": entry.get("source_id"),
+        "citation": entry.get("citation", ""),
+        "pack": f"{pack.pack_id}@{pack.version}",
+        "provisional": False,
+        "provisional_label_ar": "",
+        "review_note_ar": REVIEW_AR,
+        **more,
+    }
+
+
 def _result(
     kind: str, tax: Decimal, base: Decimal, rate: Decimal | None, pack: RulePack, **more: Any
 ) -> dict[str, Any]:
@@ -88,6 +139,8 @@ def _result(
         "base": str(base),
         "rate": str(rate) if rate is not None else None,
         "tax": str(tax),
+        "status": "computed",
+        "status_ar": "محسوب",
         "source_id": source_id,
         "citation": more.pop("citation"),
         "pack": f"{pack.pack_id}@{pack.version}",
@@ -104,6 +157,7 @@ def dividend_tax(
     day: date,
     listed: bool = False,
     bonus_shares: bool = False,
+    recipient: str = "other",
     settings: MoneySettings | None = None,
     pack: RulePack | None = None,
 ) -> dict[str, Any]:
@@ -111,9 +165,23 @@ def dividend_tax(
 
     Free (bonus) shares are outside the tax. A day before the law took effect
     raises :class:`PackError`, not a guess.
+
+    ``recipient`` names who receives the dividend. Article 56 bis takes a
+    dividend a resident company receives from another resident company out of
+    the tax, and that case is one of the pack's ``exclusions``; naming it here
+    answers «not computed», never a rate on a dividend the law excludes. An
+    unknown name is refused with the list of names the pack knows, because a
+    misspelt exclusion would otherwise compute tax on an excluded case.
     """
     loaded = pack or load_income_pack()
     base = _amount(amount, "amount")
+    known = exclusions(loaded, applies_to="dividend_tax")
+    if recipient not in known and recipient != "other":
+        raise IncomeTaxError(
+            f"unknown dividend recipient {recipient!r}; known: {', '.join(sorted([*known, 'other']))}"
+        )
+    if recipient in known:
+        return _excluded("dividend", base, known[recipient], loaded, listed=listed)
     rate_entry = loaded.rate_on("dividend_listed" if listed else "dividend_standard", day)
     cfg = settings or MoneySettings()
     if bonus_shares:
@@ -144,6 +212,7 @@ def real_estate_tax(
     gross_value: Any,
     *,
     day: date,
+    disposal: str = "sale",
     settings: MoneySettings | None = None,
     pack: RulePack | None = None,
 ) -> dict[str, Any]:
@@ -151,9 +220,26 @@ def real_estate_tax(
 
     The payment period is the pack's: Article 43 makes the disposer pay within
     sixty days of the disposal, and that number is data, not a constant here.
+
+    ``disposal`` names the kind of disposal. Article 43 and its definition
+    paragraph take six of them outside the tax (a forced sale, administrative or
+    judicial; expropriation for public benefit or improvement; a donation or gift
+    to the government, local administration, public legal persons or public-benefit
+    projects; a gift to ascendants, spouses or descendants; real estate contributed
+    as an in-kind share of a joint-stock company's capital with the shares locked
+    for five years), and each one is an entry in the pack's ``exclusions``. Naming
+    one answers «not computed» with the quoted words, never a tax figure; an
+    unknown name is refused with the names the pack knows.
     """
     loaded = pack or load_income_pack()
     base = _amount(gross_value, "gross_value")
+    known = exclusions(loaded, applies_to="real_estate_tax")
+    if disposal not in known and disposal != "sale":
+        raise IncomeTaxError(
+            f"unknown disposal {disposal!r}; known: {', '.join(sorted([*known, 'sale']))}"
+        )
+    if disposal in known:
+        return _excluded("real_estate", base, known[disposal], loaded)
     rate_entry = loaded.rate_on("real_estate_disposal", day)
     payment = _threshold(_raw(loaded), "real_estate_payment_days")
     tax = (settings or MoneySettings()).round(base * rate_entry.rate)
