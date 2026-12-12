@@ -5,6 +5,11 @@
 `check_accruals`، وبتعرض الفروق بس — الأصل أو المستند، والقاعدة، والمحسوب،
 والمسجّل، والفرق.
 
+الأساس هنا **دفتري**: النسبة والعمر من سجل الأصل اللي المستخدم كتبه، مش نسب
+المادة 25. الإهلاك الضريبي بنسب المادة 25 مساره `omni.fiscal.depreciation`،
+وشاشته شاشة الضرائب — والسطر على الكارت بيقول كده، عشان الرقم ميتاخدش في فحص
+ضريبي كأنه جدول القانون (DF-75).
+
 الشغلين دول شهر واحد: إهلاك الفترة واستحقاقات آخر الشهر. عشان كده هما كارتين
 جنب بعض، مش شاشتين يلف بينهم.
 
@@ -64,6 +69,12 @@ class MonthEndScreen(TokenWidget):
         )
         self._assets_summary = QLabel(t("shell.depreciation.empty"), self._assets_card)
         self._assets_summary.setObjectName("CardSub")
+        # «الإهلاك» كان عنوان مابيقولش على أي أساس الرقم: عمر الأصل ونسبته
+        # اللي المستخدم كتبهم، ولا نسب المادة 25. السطر ده بيقول «دفتري» صريح،
+        # والعمود في الجدول بيكرّرها على كل صف (DF-75).
+        self._assets_basis = QLabel(t("shell.depreciation.basis_note"), self._assets_card)
+        self._assets_basis.setObjectName("CardSub")
+        self._assets_basis.setWordWrap(True)
         self._assets_open = Button(
             t("shell.depreciation.open"), "primary", parent=self._assets_card
         )
@@ -74,6 +85,12 @@ class MonthEndScreen(TokenWidget):
                 Column("index", "", kind="index", align="center"),
                 Column("asset", t("shell.depreciation.columns.asset"), kind="text", align="start"),
                 Column("rule", t("shell.depreciation.columns.rule"), kind="text", align="start"),
+                Column(
+                    "basis",
+                    t("shell.depreciation.basis_column"),
+                    kind="text",
+                    align="center",
+                ),
                 Column(
                     "expected", t("shell.depreciation.columns.expected"), kind="number", align="end"
                 ),
@@ -96,6 +113,7 @@ class MonthEndScreen(TokenWidget):
         self._assets_signoff.setObjectName("CardSub")
         self._assets_signoff.setWordWrap(True)
         self._assets_card.body.addWidget(self._assets_summary, 0)
+        self._assets_card.body.addWidget(self._assets_basis, 0)
         self._assets_card.body.addWidget(self._assets_signoff, 0)
         self._assets_card.body.addWidget(self._assets_table, 1)
 
@@ -246,6 +264,7 @@ class MonthEndScreen(TokenWidget):
                     "index": position,
                     "asset": finding.asset_id,
                     "rule": finding.title_ar,
+                    "basis": t("shell.depreciation.basis_book"),
                     "expected": "" if finding.expected is None else f"{finding.expected:,.2f}",
                     "booked": "" if finding.booked is None else f"{finding.booked:,.2f}",
                     "difference": (
