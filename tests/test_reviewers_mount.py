@@ -24,8 +24,18 @@ def app():
 
 
 @pytest.fixture
-def window():
-    """نافذة كاملة بقشرة على جدول صغير."""
+def window(tmp_path, monkeypatch):
+    """نافذة كاملة بقشرة على جدول صغير، وقايمة خبراء مؤقتة.
+
+    الملف المسلَّم فاضي بقصد، فالتست بيكتب قايمته في مجلد مؤقت بدل ما يفترض
+    أسماء في الشجرة أو يلمس ملف المستخدم على الجهاز.
+    """
+    from omni.assurance import reviewers as registry  # noqa: PLC0415 - inside the test on purpose
+    from reviewer_fixtures import write_reviewers  # noqa: PLC0415 - inside the test on purpose
+
+    path = write_reviewers(tmp_path / "reviewers.json")
+    monkeypatch.setattr(registry, "default_path", lambda: path)
+    monkeypatch.setattr(registry, "user_path", lambda: path)
     import duckdb  # noqa: PLC0415 - inside the test on purpose
     import pandas as pd  # noqa: PLC0415 - inside the test on purpose
 
@@ -62,7 +72,7 @@ def test_the_side_bar_opens_it(window) -> None:
 
 @pytest.mark.usefixtures("app")
 def test_the_three_names_come_from_the_file_and_are_on_screen(window) -> None:
-    """الأسماء اللي في `config/reviewers.json` هي اللي بتظهر، بالمعرّفات."""
+    """الأسماء اللي في ملف الخبراء هي اللي بتظهر، بالمعرّفات."""
     shown = window.shell.reviewers
     expected = list(shown.reviewers.names())
     QApplication.processEvents()
