@@ -325,6 +325,17 @@ _UNSETTLED: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
 _REVERSED_DATES: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
     "reversed_dates", default=None
 )
+#: What a field says when the digits it was read from mix the two scripts.
+MIXED_SCRIPT_NOTE = "الرقم مختلط: أرقام عربية ولاتينية في نفس الرقم، فمش رقم واحد"
+#: An Arabic-Indic digit printed against a Latin one. A scan of Arabic digits
+#: sometimes comes back as "١1": one number in two scripts, which no amount is.
+_MIXED_DIGITS = re.compile(r"[٠-٩۰-۹][0-9]|[0-9][٠-٩۰-۹]")
+
+
+def _mixes_digit_scripts(text: str) -> bool:
+    """Whether one numeric token carries an Arabic-Indic and a Latin digit together."""
+    return bool(_MIXED_DIGITS.search(text or ""))
+
 
 #: Three fraction digits or more cannot be an amount.
 _IMPOSSIBLE_PLACES: Final[int] = 3
@@ -459,6 +470,12 @@ def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None
                 bucket.append((field, as_written or "", read_date))
         return read_date
     if field in AMOUNT_FIELDS:
+        if _mixes_digit_scripts(raw):
+            # "١1" is not eleven: it is one number printed in two scripts, and a
+            # scan that produces it has lost the shape of one digit. Measured on
+            # a 200 dpi scan of a real invoice, it was the source of a total of
+            # 11.00 read off a garbage line.
+            return None
         tokens = AMOUNT_TOKEN.findall(fold_digits(raw))
         if not tokens:
             return None
@@ -701,6 +718,23 @@ def extract_fields(
                     method="label",
                     page=None,
                     note="not found",
+                )
+            )
+            continue
+        if field in AMOUNT_FIELDS and _mixes_digit_scripts(hit.line.text):
+            # The digits this amount was read from are printed in two scripts, so
+            # the field says it was not read instead of showing a number built on
+            # a lost shape. Measured on a 200 dpi scan of a real invoice: "١1" on
+            # a garbage totals line came out as 11.00.
+            values.append(
+                ExtractedValue(
+                    field=field,
+                    value=None,
+                    confidence=0.0,
+                    method="ocr-label" if ocr else "text-label",
+                    page=hit.line.page,
+                    raw=hit.line.text,
+                    note=MIXED_SCRIPT_NOTE,
                 )
             )
             continue

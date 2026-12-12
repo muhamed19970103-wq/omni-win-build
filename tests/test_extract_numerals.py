@@ -236,3 +236,42 @@ def test_a_number_the_reader_read_stays_visible_with_its_warning() -> None:
     values = extract_fields(lines, ["total"], ocr=True, invented={0: {"11.00"}})
     assert values[0].value == "975310864.00"
     assert values[0].note.startswith("label=")
+
+
+def test_only_a_number_that_lost_a_glyph_is_marked_invented() -> None:
+    """`low_confidence` is doubt, not invention: the amount stays visible.
+
+    Measured on a real invoice at 300 dpi: every correct amount is a candidate
+    for one digit at 0.74-0.93, so gating on `uncertain` emptied amounts that
+    were right. Only `glyph_dropped` says a place has provably moved.
+    """
+    from omni.extract.engine import _invented_numbers
+    from omni.extract.models import BBox
+
+    def reading(value: str, reason: str) -> NumberReading:
+        return NumberReading(
+            value=value,
+            text=value,
+            bbox=BBox(0, 0, 10, 4),
+            page=0,
+            confidence=0.8,
+            uncertain=bool(reason),
+            reason=reason,
+        )
+
+    readings = [
+        reading("246801357", "low_confidence"),
+        reading("975310864", "glyph_dropped"),
+        reading("274", ""),
+    ]
+    assert _invented_numbers(readings) == {"975310864"}
+
+
+def test_an_amount_that_mixes_the_two_digit_scripts_is_not_a_number() -> None:
+    """A scan that returns «١1» has lost a shape: the field says so, and shows nothing."""
+    from omni.extract.documents import MIXED_SCRIPT_NOTE, extract_fields
+
+    lines = [_line("الإجمالي ١1 (ج.م) المبلغ اجمالي")]
+    values = extract_fields(lines, ["total"], ocr=True)
+    assert values[0].value is None
+    assert values[0].note == MIXED_SCRIPT_NOTE

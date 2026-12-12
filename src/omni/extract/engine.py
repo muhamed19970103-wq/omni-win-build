@@ -38,6 +38,7 @@ from omni.extract.models import (
     Word,
 )
 from omni.extract.numerals import (
+    NumberReading,
     NumeralsUnavailableError,
     merge_into_words,
     read_numbers,
@@ -204,10 +205,20 @@ def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> tuple[lis
         return words, set()
     if not readings:
         return words, set()
-    # الرقم اللي القارئ بناه على شكل مخترع بيتسجّل باسمه، والحقل اللي جاي منه
-    # ما بيتعرضش رقمًا (شوف documents._is_invented).
-    invented = {reading.value for reading in readings if reading.uncertain}
-    return merge_into_words(list(words), readings), invented
+    return merge_into_words(list(words), readings), _invented_numbers(readings)
+
+
+def _invented_numbers(readings: list[NumberReading]) -> set[str]:
+    """The numbers the reader itself says a glyph was lost inside.
+
+    ``uncertain`` is not this set: it also covers a digit the model was merely
+    less sure about, and on a real invoice every correct amount is one of those
+    (five of five at 300 dpi, confidence 0.74-0.93). Handing those to the field
+    gate emptied amounts that were right. ``glyph_dropped`` is the case where a
+    glyph inside the number was thrown away, so a place has provably moved and
+    the value cannot be trusted however plausible it looks.
+    """
+    return {reading.value for reading in readings if reading.reason == "glyph_dropped"}
 
 
 def _ocr_page(
