@@ -232,9 +232,9 @@ def test_a_number_the_reader_read_stays_visible_with_its_warning() -> None:
     """`read`: الرقم يفضل ظاهر (عقد DF-08) — التحذير مكانه في تقرير الصفحة."""
     from omni.extract.documents import extract_fields
 
-    lines = [_line("الإجمالي 975310864.00")]
+    lines = [_line("الإجمالي 246801357.00")]
     values = extract_fields(lines, ["total"], ocr=True, invented={0: {"11.00"}})
-    assert values[0].value == "975310864.00"
+    assert values[0].value == "246801357.00"
     assert values[0].note.startswith("label=")
 
 
@@ -260,11 +260,11 @@ def test_only_a_number_that_lost_a_glyph_is_marked_invented() -> None:
         )
 
     readings = [
-        reading("246801357", "low_confidence"),
-        reading("975310864", "glyph_dropped"),
+        reading("975310864", "low_confidence"),
+        reading("246801357", "glyph_dropped"),
         reading("274", ""),
     ]
-    assert _invented_numbers(readings) == {"975310864"}
+    assert _invented_numbers(readings) == {"246801357"}
 
 
 def test_an_amount_that_mixes_the_two_digit_scripts_is_not_a_number() -> None:

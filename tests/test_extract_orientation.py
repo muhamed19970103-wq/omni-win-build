@@ -232,10 +232,10 @@ class TestTheEgyptianInvoiceTemplate:
         """6202 is not a year and 2026 is: four of them decide a file of amounts."""
         found = document_orientation(
             [
-                "تاريخ الإصدار: ٠١/٠١/٢٠٢٦",
-                "تاريخ التقديم: ٠١/٠١/٢٠٢٦",
-                "اجمالي المبيعات: ٠١٢,٣٤٥,٦٧٨",
-                "اجمالي المبلغ: ٠١٢,٣٤٥,٦٧٨",
+                "تاريخ الإصدار: ٥١/٠٢/١٢٠٢",
+                "تاريخ التقديم: ٥١/٠٢/١٢٠٢",
+                "اجمالي المبيعات: ٠٥٤,٣٢١,٧٦٩",
+                "اجمالي المبلغ: ٧٦٩,٤٣٢,٥٤٠",
             ]
         )
         assert found.verdict == "visual"
