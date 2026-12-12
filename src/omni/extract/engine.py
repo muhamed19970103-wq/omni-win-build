@@ -180,7 +180,7 @@ def _page_speaks_arabic(words: list[Word]) -> bool:
     return letters > 0 and arabic >= ARABIC_PAGE_SHARE * letters
 
 
-def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> list[Word]:
+def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> tuple[list[Word], set[str]]:
     """Read the page's Arabic-Indic numbers and put them where the OCR's were.
 
     The numeral reader works on the shapes because no OCR model reads these
@@ -188,12 +188,12 @@ def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> list[Word
     numbers the reader cannot read keeps the engine's words unchanged.
     """
     if dpi < NUMERAL_MIN_DPI:
-        return words
+        return words, set()
     if not _page_speaks_arabic(words):
         # The reader is for Arabic-Indic numerals, and it reads shapes: on a page
         # of Latin digits it would put Arabic ones on top of numbers that were
         # already right. A page with no Arabic letters on it is left alone.
-        return words
+        return words, set()
     import numpy as np  # noqa: PLC0415 - only the OCR path needs an array
 
     pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
@@ -201,10 +201,13 @@ def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> list[Word
     try:
         readings = read_numbers(gray, page=page.number, dpi=dpi)
     except NumeralsUnavailableError:
-        return words
+        return words, set()
     if not readings:
-        return words
-    return merge_into_words(list(words), readings)
+        return words, set()
+    # الرقم اللي القارئ بناه على شكل مخترع بيتسجّل باسمه، والحقل اللي جاي منه
+    # ما بيتعرضش رقمًا (شوف documents._is_invented).
+    invented = {reading.value for reading in readings if reading.uncertain}
+    return merge_into_words(list(words), readings), invented
 
 
 def _ocr_page(
@@ -322,6 +325,8 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
     ocr_pages = 0
     form_values: list[Any] = []
     ocr_confidences: dict[int, float] = {}
+    # رقم كل صفحة اللي قارئ الأرقام نفسه قال إنه مبني على شكل مخترع.
+    invented_numbers: dict[int, set[str]] = {}
     ocr_page_numbers: set[int] = set()
     page_total = document.page_count
     limit = min(page_total, settings.max_pages) if settings.max_pages else page_total
@@ -392,7 +397,9 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
                 pages.append(layout)
                 continue
             if settings.numerals:
-                words = _read_numerals(page, words, render_dpi)
+                words, invented = _read_numerals(page, words, render_dpi)
+                if invented:
+                    invented_numbers[number] = invented
             ocr_pages += 1
             ocr_page_numbers.add(number)
             # The score cannot tell us about digits that never made it into a box.
@@ -444,7 +451,11 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
     wanted = DOCUMENT_FIELDS.get(kind, DOCUMENT_FIELDS["unknown"])
     ocr_used = ocr_pages > 0
     values = documents.extract_fields(
-        search_lines, wanted, ocr=ocr_used, confidences=ocr_confidences
+        search_lines,
+        wanted,
+        ocr=ocr_used,
+        confidences=ocr_confidences,
+        invented=invented_numbers,
     )
     # A filled form field is stored data, not a guess: it outranks anything read
     # from the text layer for the same field name.

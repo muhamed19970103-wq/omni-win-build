@@ -647,12 +647,41 @@ def _value_confidence(hit: FieldHit, *, ocr: bool, line_confidence: float | None
     return max(0.05, min(0.99, confidence))
 
 
+#: What a field says when the numeral reader itself called the number invented.
+INVENTED_NUMBER_NOTE = "الرقم مبني على أشكال مخترعة: قارئ الأرقام مش متأكد منه"
+
+
+def _same_number(left: str, right: str) -> bool:
+    """Whether two written numbers are the same number (commas and zeros aside)."""
+    try:
+        return Decimal(str(left).replace(",", "")) == Decimal(str(right).replace(",", ""))
+    except (ArithmeticError, ValueError):
+        return left.strip() == right.strip()
+
+
+def _is_invented(hit: FieldHit, invented: dict[int, set[str]] | None) -> bool:
+    """Whether the reader that produced this line called the number a guess.
+
+    The reader answers in two tiers: `read` when every digit cleared its bar, and
+    `candidate` when it had to invent one. A candidate is a shape it could not
+    identify, and a figure built on it is exactly the plausible-looking wrong
+    number a person signs without looking — so the field says it was not read
+    instead of showing it. This is the reader's own evidence, not a confidence
+    threshold: measured on a real 200 dpi invoice, the invented total carried a
+    *higher* field confidence (0.528) than a genuinely weak read (0.285).
+    """
+    if not invented:
+        return False
+    return any(_same_number(hit.value, value) for value in invented.get(hit.line.page) or ())
+
+
 def extract_fields(
     lines: list[TextLine],
     wanted: Iterable[str],
     *,
     ocr: bool,
     confidences: dict[int, float] | None = None,
+    invented: dict[int, set[str]] | None = None,
 ) -> list[ExtractedValue]:
     """Pull the wanted fields out of a page's lines."""
     orientation = document_orientation([line.text for line in lines])
@@ -676,6 +705,18 @@ def extract_fields(
             )
             continue
         line_confidence = (confidences or {}).get(hit.line.page)
+        if ocr and _is_invented(hit, invented):
+            values.append(
+                ExtractedValue(
+                    field=field,
+                    value=None,
+                    confidence=0.0,
+                    method="ocr-label",
+                    page=hit.line.page,
+                    note=INVENTED_NUMBER_NOTE,
+                )
+            )
+            continue
         values.append(
             ExtractedValue(
                 field=field,

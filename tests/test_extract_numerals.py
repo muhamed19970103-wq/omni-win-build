@@ -8,7 +8,7 @@ import numpy as np
 import pymupdf
 import pytest
 
-from omni.extract.models import BBox, Word
+from omni.extract.models import BBox, TextLine, Word
 from omni.extract.numerals import (
     ARABIC_INDIC,
     EXTENDED_INDIC,
@@ -207,3 +207,32 @@ def test_a_glyph_dropped_inside_a_number_makes_it_a_candidate() -> None:
     assert numerals._dropped_inside(run, [dropped]) is True
     outside = {"glyph": "?", "probability": 0.0, "x0": 60, "y0": 20, "x1": 62, "y1": 23}
     assert numerals._dropped_inside(run, [outside]) is False
+
+
+# --- القارئ بيقول «الرقم ده مخترع» -----------------------------------------
+
+
+def _line(text: str, page: int = 0, y: float = 10.0) -> TextLine:
+    """سطر واحد على صفحة، بعرض تقديري يكفي جمله."""
+    return TextLine(text=text, bbox=BBox(0.0, y, 6.0 * len(text), y + 12.0), page=page)
+
+
+def test_a_number_the_reader_called_invented_does_not_become_a_field() -> None:
+    """`candidate` من قارئ الأرقام: الخانة فاضية والسبب مكتوب، مش رقم يبان معقول."""
+    from omni.extract.documents import INVENTED_NUMBER_NOTE, extract_fields
+
+    lines = [_line("الإجمالي 11.00")]
+    values = extract_fields(lines, ["total"], ocr=True, invented={0: {"11.00"}})
+    assert values[0].value is None
+    assert values[0].note == INVENTED_NUMBER_NOTE
+    assert values[0].confidence == 0.0
+
+
+def test_a_number_the_reader_read_stays_visible_with_its_warning() -> None:
+    """`read`: الرقم يفضل ظاهر (عقد DF-08) — التحذير مكانه في تقرير الصفحة."""
+    from omni.extract.documents import extract_fields
+
+    lines = [_line("الإجمالي 975310864.00")]
+    values = extract_fields(lines, ["total"], ocr=True, invented={0: {"11.00"}})
+    assert values[0].value == "975310864.00"
+    assert values[0].note.startswith("label=")
