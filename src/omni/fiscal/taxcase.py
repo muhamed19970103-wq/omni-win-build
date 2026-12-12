@@ -375,7 +375,15 @@ def _income_cases(root: Path | None = None) -> tuple[TaxCase, ...]:
         for entry in pack.raw.get("exclusions") or ()
         if entry.get("applies_to") == "real_estate_tax"
     ]
-    dividend = [("other", "لغير شركة مقيمة"), ("bonus_shares", "أسهم مجانية")]
+    # The stored text of article 56 bis paragraph 4 names the non-resident
+    # natural person and the resident or non-resident legal person. Those are
+    # «covered»; «other» is the bucket a resident natural person falls in, and
+    # the text does not name them, so it answers «not computed» with the gap.
+    dividend = [
+        ("covered", "شخص طبيعي غير مقيم أو شخص اعتباري مقيم/غير مقيم (المادة 56 مكررًا)"),
+        ("other", "حالة تانية — مش محددة في النص"),
+        ("bonus_shares", "أسهم مجانية"),
+    ]
     dividend += [
         (entry["kind"], str(entry["label_ar"]))
         for entry in pack.raw.get("exclusions") or ()
@@ -581,7 +589,13 @@ def outcome_from_result(
     """
     status = str(result.get("status") or COMPUTED)
     if status not in STATUS_AR:
-        status = COMPUTED
+        # Reading an unknown state as «computed» prints a figure under a heading
+        # that says the program computed it, when nothing said it did. The engine
+        # wrote a word this build does not know: that is a defect to name.
+        raise TaxCaseError(
+            f"{definition.case_id}: the engine reported status {status!r}, which this "
+            f"build does not know: {', '.join(sorted(STATUS_AR))}"
+        )
     provisional = bool(result.get("provisional"))
     if status == COMPUTED and (provisional or not verified):
         status = PROVISIONAL
@@ -804,6 +818,8 @@ def _tax_depreciation(
     notes = [str(entry.get("note_ar", ""))] if entry.get("note_ar") else []
     if computed.fully_deducted:
         notes.append("القاعدة خلصت في الفترة دي، فالمبلغ ده آخر إهلاك ليها.")
+    if computed.review_note:
+        notes.append(computed.review_note)
     return outcome_from_result(
         definition,
         result,

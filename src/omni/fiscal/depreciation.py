@@ -45,6 +45,15 @@ DECLINING = "declining_base"
 #: The only part-period rule this module can compute from a stored source.
 NO_APPORTIONMENT = "none"
 
+#: The reading article 26 gets when the kind is not a declining-base one, and the
+#: reason a reviewer has to settle it: the article names no method, the Executive
+#: Regulations name a group's balance, and the pack stores both.
+ARTICLE_26_REVIEW_NOTE = (
+    "إعفاء المادة 26 اتطبق على نوع مش متناقص: النص المخزّن مبيقصرش الإعفاء على "
+    "طريقة، ولائحة 991/2005 م34 بند 1 (ج) بتتكلم عن «رصيد المجموعة» — محتاج "
+    "مراجعة خبير."
+)
+
 
 class AccountingPackError(ValueError):
     """Raised when the pack cannot answer, and the answer is not guessed."""
@@ -62,6 +71,9 @@ class Depreciation:
     fully_deducted: bool
     source_id: str
     verified: bool
+    #: Set when the answer rests on a reading of the stored text that another
+    #: stored article disagrees with. Empty means the pack settles it.
+    review_note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
@@ -74,6 +86,7 @@ class Depreciation:
             "fully_deducted": self.fully_deducted,
             "source_id": self.source_id,
             "verified": self.verified,
+            "review_note": self.review_note,
         }
 
 
@@ -129,11 +142,18 @@ def depreciate(
     limit = Decimal(
         str(_entry(pack, "thresholds", "depreciation_small_base_writeoff_egp")["value"])
     )
-    if method == DECLINING and base <= limit:
-        # Article 26: a base at or under the limit is a deductible cost in full.
+    if base <= limit:
+        # Article 26 as stored: "if the depreciation base does not exceed ten
+        # thousand EGP, the entire base shall be treated as a due deductible
+        # cost" — it names no method, so the exemption is not the declining
+        # method's alone. The Executive Regulations (991/2005) article 34 item 1
+        # paragraph (c) speak of a group's balance instead, and the two do not
+        # settle whether a straight-line kind is inside the exemption. The text
+        # wins here, and the reading carries a note so no report hides it.
         return Depreciation(
             kind, method, base, rate, round_by_law(base, law), True,
             str(entry["source_id"]), bool(entry.get("verified")),
+            "" if method == DECLINING else ARTICLE_26_REVIEW_NOTE,
         )  # fmt: skip
     return Depreciation(
         kind, method, base, rate, round_by_law(base * rate, law), False,

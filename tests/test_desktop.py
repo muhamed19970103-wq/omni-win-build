@@ -23,6 +23,20 @@ def test_check_builds_the_window_and_exits_cleanly(capsys) -> None:
     assert "دفتر أستاذ تجريبي" in printed
 
 
+def test_tax_check_computes_one_known_case_from_the_bundled_packs(capsys) -> None:
+    """The tax packs are data files: a build that dropped them still opens.
+
+    ``--tax-check`` is the only question that proves the built app can read them,
+    so it prints the figure and fails when it is not the one the stored pack
+    gives: one million of profit at 22.5% is 225,000.00.
+    """
+    code = main(["--tax-check"])
+    printed = capsys.readouterr().out
+    assert code == EXIT_OK
+    assert "tax case: corporate" in printed
+    assert "tax=225000.00" in printed
+
+
 def test_the_window_holds_the_sample_rows_and_tabs() -> None:
     _app, window, facts = build_window(["--check"])
     assert facts["rows"] == 36

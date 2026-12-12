@@ -33,13 +33,29 @@ def test_pack_loads_with_source_and_review_flag() -> None:
 
 
 def test_dividend_standard_is_ten_percent() -> None:
-    result = dividend_tax("1000", day=DAY)
+    result = dividend_tax("1000", day=DAY, recipient="covered")
     assert Decimal(result["tax"]) == Decimal("100.00")
     assert result["rate"] == "0.10"
 
 
+def test_a_resident_natural_person_is_not_computed_and_says_why() -> None:
+    """The stored text of article 56 bis paragraph 4 does not name them.
+
+    «other» is the one bucket a resident natural person can fall in, so it
+    answers «not computed» with the gap written down instead of the standard
+    rate on a reader the article omits.
+    """
+    result = dividend_tax("1000000", day=DAY, recipient="other")
+    assert result["status"] == "not_computed"
+    assert result["tax"] is None
+    assert result["rate"] is None
+    assert "الشخص الطبيعي المقيم" in result["note_ar"]
+
+
 def test_dividend_on_listed_shares_is_five_percent() -> None:
-    assert Decimal(dividend_tax("1000", day=DAY, listed=True)["tax"]) == Decimal("50.00")
+    assert Decimal(
+        dividend_tax("1000", day=DAY, listed=True, recipient="covered")["tax"]
+    ) == Decimal("50.00")
 
 
 def test_bonus_shares_carry_no_dividend_tax() -> None:
@@ -52,12 +68,16 @@ def test_day_before_the_law_is_refused_not_guessed() -> None:
 
 
 def test_the_effective_day_is_covered() -> None:
-    assert dividend_tax("100", day=date(2026, 7, 29))["tax"] == "10.00"
+    assert dividend_tax("100", day=date(2026, 7, 29), recipient="covered")["tax"] == "10.00"
 
 
 def test_dividend_rounding_follows_the_project_setting() -> None:
-    assert dividend_tax("0.25", day=DAY, settings=MoneySettings(law="half_up"))["tax"] == "0.03"
-    assert dividend_tax("0.25", day=DAY, settings=MoneySettings(law="half_even"))["tax"] == "0.02"
+    up = dividend_tax("0.25", day=DAY, recipient="covered", settings=MoneySettings(law="half_up"))
+    even = dividend_tax(
+        "0.25", day=DAY, recipient="covered", settings=MoneySettings(law="half_even")
+    )
+    assert up["tax"] == "0.03"
+    assert even["tax"] == "0.02"
 
 
 def test_a_float_amount_is_refused() -> None:

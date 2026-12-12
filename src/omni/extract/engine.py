@@ -140,7 +140,15 @@ class ExtractOptions:
     #: and put them where the OCR engine's wrong ones were. The engine cannot
     #: read those digits at all, so this is the difference between a scanned
     #: Arabic invoice having numbers and having none.
-    numerals: bool = True
+    #:
+    #: Off by default until the reader holds the three cases it still gets wrong:
+    #: the Arabic zero dropped in the ordinary faces (٣٧٤٨٢٥١٦٠ read as 37482516,
+    #: a hundred times small), separators swallowed (١,٢٣٤.٥٦ read as 123456), and
+    #: Latin digits on an Arabic page rewritten (2026/778899 read as 5). A wrong
+    #: number in an accountant's program is worse than no reader, so the caller
+    #: turns it on by name. See OPEN-DEFECTS: the numeral reader is not wired for
+    #: delivery.
+    numerals: bool = False
     timeout_seconds: float = 180.0
     preprocess: PreprocessOptions = field(default_factory=PreprocessOptions)
 

@@ -178,7 +178,7 @@ def dividend_tax(
     loaded = pack or load_income_pack()
     base = _amount(amount, "amount")
     known = exclusions(loaded, applies_to="dividend_tax")
-    if recipient not in known and recipient != "other":
+    if recipient not in known and recipient not in {"other", "covered"}:
         raise IncomeTaxError(
             f"unknown dividend recipient {recipient!r}; "
             f"known: {', '.join(sorted([*known, 'other']))}"
@@ -198,6 +198,31 @@ def dividend_tax(
             citation=rate_entry.citation,
             exempt_ar="الأسهم المجانية مستثناة",
         )
+    if recipient == "other":
+        # Article 56 bis paragraph 4 as stored names "the non-resident natural
+        # person and the resident or non-resident legal person". A resident
+        # natural person is not in that list, and "other" is the one name that
+        # can be one, so the honest answer is «not computed» with the gap
+        # written down — never the standard rate on a reader the text omits.
+        return {
+            "kind": "dividend",
+            "base": str(base),
+            "rate": None,
+            "tax": None,
+            "status": "not_computed",
+            "status_ar": NOT_COMPUTED_AR,
+            "source_id": "eg-income-tax-law-151-2026",
+            "citation": "المادة 56 مكررًا (النص المستبدل) — فقرة من يخضع للضريبة",
+            "pack": f"{loaded.pack_id}@{loaded.version}",
+            "provisional": False,
+            "provisional_label_ar": "",
+            "review_note_ar": REVIEW_AR,
+            "note_ar": (
+                "النص المخزّن لمادة 56 مكررًا بند 4 بيسمّي الشخص الطبيعي غير المقيم "
+                "والشخص الاعتباري المقيم أو غير المقيم؛ الشخص الطبيعي المقيم مش في "
+                "القايمة، فمفيش نسبة تتحسب عليها."
+            ),
+        }
     tax = cfg.round(base * rate_entry.rate)
     return _result(
         "dividend",

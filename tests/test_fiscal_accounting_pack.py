@@ -59,6 +59,24 @@ def test_a_base_at_or_under_the_article_26_limit_is_deducted_in_full() -> None:
     assert depreciate("depreciation_other_assets", "10000.01").fully_deducted is False
 
 
+def test_the_article_26_limit_is_not_limited_to_the_declining_method() -> None:
+    """The stored text names no method: a base under the limit is a full cost.
+
+    A buildings base of 8,000 used to be depreciated at 5% (400.00) because the
+    exemption was read as the declining method's alone. Article 26 as stored says
+    a base that does not exceed ten thousand is «treated as a due deductible
+    cost» without naming a method, so it applies here too — and the reading
+    carries a review note, because the Executive Regulations speak of a group's
+    balance instead.
+    """
+    result = depreciate("depreciation_buildings_ships_aircraft", "8000")
+    assert result.amount == Decimal("8000.00")
+    assert result.fully_deducted is True
+    assert "المادة 26" in result.review_note
+    # the declining kind reads the same article and carries no disputed note
+    assert depreciate("depreciation_other_assets", "8000").review_note == ""
+
+
 @pytest.mark.parametrize("kind", ["land", "artworks", "monuments", "jewelry"])
 def test_a_non_depreciable_asset_is_refused_by_name(kind: str) -> None:
     with pytest.raises(AccountingPackError, match="not depreciable"):
