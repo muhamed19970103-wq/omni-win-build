@@ -65,8 +65,8 @@ measured:
     measured on the tree, same head 691c94d:
       omni version          -> omni 0.1.8 (engine 0.1.0)
       omni-desktop --version -> OmniAnalyzer 0.1.8
-      omni-desktop --check   -> OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 13 تبويبًا • المظهر light
-      window.tabs.count()    -> 13 (الرئيسية، القوالب، استيراد، البيانات، التصميم، لوحات،
+      omni-desktop --check   -> OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 14 تبويبًا • المظهر light
+      window.tabs.count()    -> 14 (الرئيسية، القوالب، استيراد، البيانات، التصميم، لوحات،
                                 التحليل، المراجعة، الفحص والضمان، كشف البنك والمطابقة،
                                 مقارنة المصادر، الخبراء المعتمدون، قفل الشهر)
     OMNI-STARTUP-ENTER ... writable=True

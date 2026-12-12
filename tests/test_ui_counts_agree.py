@@ -11,6 +11,7 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni import desktop
+from omni.branding.counts import count_of
 from omni.ui.widgets.chrome import ProjectBar
 
 
@@ -37,11 +38,14 @@ def test_the_project_bar_and_the_status_bar_count_the_same_columns(window) -> No
     bar = built.findChild(ProjectBar)
     assert bar is not None
     chips = [chip.text() for chip in bar.chips]
-    column_chip = next(text for text in chips if "عمود" in text)
     status = built.status_text()
     assert "عمودًا" in status
 
     status_columns = int(re.search(r"(\d+) عمودًا", status).group(1))
+    # الشريحة بتقول صيغة العدد الصح («5 أعمدة» مش «5 عمود»)، فالمقارنة بالصيغة
+    # اللي الوحدة بتطلعها لنفس الرقم اللي في شريط الحالة، مش بكلمة ثابتة.
+    expected = count_of(status_columns, "shell.project.columns", latin=True)
+    column_chip = next(text for text in chips if text == expected)
     assert _first_number(column_chip) == status_columns
 
 
