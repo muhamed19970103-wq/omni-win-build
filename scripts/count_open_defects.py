@@ -15,18 +15,30 @@ from pathlib import Path
 DOC = Path(__file__).resolve().parents[1] / "docs" / "OPEN-DEFECTS.md"
 
 _STATUS = re.compile(r"\s*[-\s]*\*?\*?(الحالة|Status)\*?\*?\s*:?\s*(.+)")
+#: بند العيب بادئته كود: `DF-12` أو `XSRC-3`. العناوين التانية في الملف قرارات
+#: (`DEC-`) وجولات مراجعة وجداول، وعدّها كعيوب كان بيخلي الرقم 238 وهو 232.
+_DEFECT = re.compile(r"^(DF|XSRC)-[A-Z0-9]+-?\d*")
 _CLOSED = ("اتصلح", "مقفول")
 _OPEN = ("مفتوح",)
+#: «اتصلح جزئيًا» مش مقفول: البند لسه ناقص حاجة، فبيتعدّ مفتوح.
+_PARTIAL = ("جزئي", "partly", "partial")
 
 
 def statuses(text: str) -> list[str | None]:
-    """حالة كل إدخال، بترتيب الملف. `None` يعني إدخال مالوش سطر حالة أصلاً."""
+    """حالة كل **عيب**، بترتيب الملف. `None` يعني إدخال مالوش سطر حالة أصلاً.
+
+    العنوان اللي مش بادئته كود عيب بيتخطّى: الملف فيه قرارات وجولات مراجعة
+    وجداول بين البنود، وعدّها كان بيزوّد الرقم بستة.
+    """
     out: list[str | None] = []
     pending = False
     for line in text.splitlines():
         if line.startswith("## "):
-            out.append(None)
-            pending = True
+            if _DEFECT.match(line[3:].strip()):
+                out.append(None)
+                pending = True
+            else:
+                pending = False
             continue
         if pending:
             match = _STATUS.match(line)
@@ -37,29 +49,45 @@ def statuses(text: str) -> list[str | None]:
 
 
 def classify(status: str | None) -> str:
+    """حالة البند: مقفول، مفتوح، أو بلا حالة.
+
+    الترتيب مقصود: الجزئي قبل المقفول («اتصلح جزئيًا» فيه كلمة «اتصلح»)،
+    والمقفول قبل المفتوح، وأي كلمة مش معروفة بتسيب البند «بلا حالة» عشان
+    تبان وتتصلح في الملف نفسه.
+    """
     if status is None:
         return "neither"
-    if any(word in status for word in _CLOSED):
-        return "closed"
-    if any(word in status for word in _OPEN):
-        return "open"
     lowered = status.lower()
-    if lowered.startswith(("fixed", "closed")):
-        return "closed"
-    if lowered.startswith(("open", "still open")):
-        return "open"
+    checks: tuple[tuple[tuple[str, ...], str], ...] = (
+        (_PARTIAL, "open"),
+        (_CLOSED, "closed"),
+        (_OPEN, "open"),
+        (("fixed", "closed"), "closed"),
+        (("open", "still open"), "open"),
+    )
+    for words, kind in checks:
+        if any(word in status or word in lowered for word in words):
+            return kind
     return "neither"
 
 
 def counts(text: str | None = None) -> dict[str, int]:
     text = DOC.read_text(encoding="utf-8") if text is None else text
-    result = {"entries": 0, "closed": 0, "open": 0, "neither": 0}
+    result = {"entries": 0, "closed": 0, "open": 0, "partial": 0, "neither": 0}
     for status in statuses(text):
         result["entries"] += 1
-        result[classify(status)] += 1
+        kind = classify(status)
+        result[kind] += 1
+        # الجزئي جزء من المفتوح: البند لسه محتاج شغل، بس رقمه مفيد لوحده.
+        if kind == "open" and status and "جزئي" in status:
+            result["partial"] += 1
     return result
 
 
 if __name__ == "__main__":
     numbers = counts()
-    print("entries={entries} closed={closed} open={open} neither={neither}".format(**numbers))
+    print(
+        "entries={entries} closed={closed} open={open} partial={partial} neither={neither}".format(
+            **numbers
+        )
+    )

@@ -38,3 +38,37 @@ def test_the_doc_states_the_numbers_the_file_actually_holds() -> None:
         numbers["open"],
         numbers["neither"],
     ), f"the doc says {stated.group(0)}; the file holds {numbers}"
+
+
+def test_the_classifier_on_the_real_statuses_in_the_file() -> None:
+    """العدّاد كان بيصنّف غلط: «اتصلح جزئيًا» مقفول، و«partly» بلا حالة.
+
+    التست ده على الحالات الحقيقية اللي في الملف، مش على شكل الفقرة.
+    """
+    counter = _counter()
+    cases = {
+        "اتصلح — 13 ديسمبر 2026": "closed",
+        "مقفول ومتحقق": "closed",
+        "مفتوح — مستني قرار": "open",
+        "اتصلح جزئيًا (التست) — 13 ديسمبر 2026": "open",
+        "partly · open for محمد — مسجّل 2026-12-12": "open",
+        "**مؤقت** — أول رن ويندوز بيسجّل": "neither",
+        None: "neither",
+    }
+    for status, expected in cases.items():
+        assert counter.classify(status) == expected, (status, expected)
+
+
+def test_headings_that_are_not_defects_are_not_counted() -> None:
+    """قرارات وجداول وجولات مراجعة كانت بتتعدّ عيوب، فزيدت الرقم بستة."""
+    counter = _counter()
+    text = (
+        "## DEC-01 — نص المستخدم بيترسم زي ما كتبه\n- الحالة: مفتوح\n"
+        "## Gate numbers\n- الحالة: مفتوح\n"
+        "## DF-1 [S1] — عيب حقيقي\n- الحالة: مفتوح\n"
+        "## XSRC-PANES-1 — عيب حقيقي\n- الحالة: اتصلح\n"
+    )
+    numbers = counter.counts(text)
+    assert numbers["entries"] == 2, numbers
+    assert numbers["open"] == 1
+    assert numbers["closed"] == 1
