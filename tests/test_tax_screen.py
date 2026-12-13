@@ -89,6 +89,29 @@ def test_a_computed_case_shows_the_figure_and_its_source(screen: TaxScreen) -> N
     assert "المادة 3" in screen.legal.text()
 
 
+def test_the_source_is_read_in_full_above_the_table_not_cut_in_a_cell(
+    screen: TaxScreen,
+) -> None:
+    """المصدر القانوني كامل على الشاشة، مش مقصوص في خانة ٢٠٠ بكسل.
+
+    عنوان زي «قرار وزير المالية رقم 405 لسنة 2018 بتحديد نسب الخصم تحت حساب
+    الضريبة — الصفحة 2 من الوقائع المصرية العدد 195 تابع (ب)» في عمود أرضيته
+    ٢٠٠ بكسل طلع «... 405 لسنة» على الشاشة: دليل مقصوص مش دليل. فالسطر اللي
+    فوق الجدول بيحمله كامل بلف تلقائي، والعمود اتشال بدل ما يعيده ناقص.
+    """
+    screen.set_case("wht_contracting_and_supplies")
+    screen.set_value("amount", "1000")
+    screen.set_value("day", "2026-03-01")
+    outcome = screen.compute()
+    assert outcome is not None
+    title = outcome.source.title_ar
+    assert len(title) > 45  # العنوان اللي كان بيتقص
+    assert "source" not in [column.key for column in screen.table.columns]
+    assert title in screen.pack_line.text()
+    assert screen.pack_line.wordWrap() is True
+    assert outcome.pack in screen.pack_line.text()
+
+
 def test_an_excluded_case_shows_no_figure_and_says_why(screen: TaxScreen) -> None:
     """DF-73 من الشاشة: التصرف المستبعد مابيعرضش صفر، بيعرض «مش محسوب»."""
     screen.set_case("real_estate")

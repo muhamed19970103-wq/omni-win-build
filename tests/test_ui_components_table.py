@@ -182,9 +182,11 @@ def test_an_empty_table_says_it_is_empty() -> None:
     table = DataTable(COLUMNS, [], "light")
     assert table.empty_visible is True
     assert table.view.isVisibleTo(table) is False
-    # «عرض 0 إلى 0 من 0» تحت جدول فاضي بتتقري عطل عدّاد؛ الفوتر بقى يقول
-    # «لا صفوف لعرضها» بدلها.
-    assert table.range_text == "لا صفوف لعرضها"
+    # «عرض 0 إلى 0 من 0» تحت جدول فاضي بتتقري عطل عدّاد؛ الجملة بقت «لا صفوف
+    # لعرضها» في نص الكارت، والفوتر بيسكت بدل ما يعيدها تحته (قرار محمد
+    # 13 ديسمبر: مكان واحد للجملة، اللي المستخدم بيبص عليه).
+    assert table.range_text == ""
+    assert table.empty.text() == "لا صفوف لعرضها"
 
 
 def test_choosing_a_row_says_which_one() -> None:

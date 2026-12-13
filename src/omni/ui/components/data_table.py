@@ -872,7 +872,9 @@ class _Footer(QWidget):
         """Say which rows are on screen and offer the pages around this one."""
         if total <= 0:
             # «عرض ٠ إلى ٠ من ٠» تحت جدول فاضي بتتقري عطل عدّاد، مش «مفيش صفوف».
-            self.range.setText(label_text("components.table.empty"))
+            # والجملة نفسها بتتقال مرة واحدة، في نص الكارت (`self.empty`) حيث
+            # المستخدم بيبص؛ الفوتر بيسكت بدل ما يعيدها تحته (قرار محمد 13 ديسمبر).
+            self.range.setText("")
         else:
             self.range.setText(
                 label_text(
@@ -1145,38 +1147,77 @@ class DataTable(ThemedWidget):
         )
         return int(widest) + 2 * design.metric("table_cell_padding_x") + design.space("1_5")
 
+    def _index_width(self) -> int:
+        """عرض عمود الترقيم: أربع خانات ومسافة الخانة، مش نصيب من الجدول.
+
+        عمود الترقيم كان بياخد نصيبًا مساويًا في التوزيع، فـ«1» في صف واحد
+        كانت بتاخد ١٨٧ بكسل والعمود اللي جنبها بيتقصّ. الرقم اللي جواه رقم
+        صف، وعرضه معروف.
+        """
+        font = QFont(self.view.font())
+        font.setPixelSize(int(design.font_size("base")))
+        font.setFeature(QFont.Tag("tnum"), 1)
+        metrics = QFontMetrics(font)
+        return int(metrics.horizontalAdvance("9999")) + 2 * design.metric(
+            "table_cell_padding_x"
+        ) + design.space("1_5")
+
     def _fit_columns(self) -> None:
-        """Share the width out, but never take a column under its floor.
+        """Share the width out: every column its floor first, then the spare.
 
         عمود نصي بيتسحق لحد ما الجملة تبقى «… 5,000.00 … 0.00 …» مش كلام يتقرأ،
         ومبلغ مقصوص في برنامج محاسب = مبلغ غلط. فالأرقام ليها أرضية من أوسع رقم
         في العمود، وأعمدة النص من حد أدنى، واللي فاضل بيتوزّع عليهم. ولما
         الأعمدة متدخلش، الجدول بيتحرك أفقيًا بدل ما يسحقها.
+
+        الأرضيات كانت بتتوزّع على كل عمود بالتساوي، وأرضية العمود النصي (٢٠٠)
+        أكبر من النصيب، فمجموع الأعمدة بيزيد عن عرض الجدول: العمود الأخير كان
+        بيطلع برّه الحافة ومقطوع من غير «…» — على شاشة الضريبة ده كان عمود
+        «الحالة». فالحساب دلوقتي على مرحلتين: الأرضيات الأول، والباقي يقسم
+        عليهم، والمجموع بيساوي عرض الجدول.
         """
         try:
             header = self.view.horizontalHeader()
         except RuntimeError:  # pragma: no cover - the grid closed before the call ran
             return
+        counters = [
+            index
+            for index, column in enumerate(self.columns)
+            if not column.width and column.kind == "index"
+        ]
         stretch = [
             index
             for index, column in enumerate(self.columns)
-            if not column.width and not column.prose
+            if not column.width and not column.prose and column.kind != "index"
         ]
         prose = [index for index, column in enumerate(self.columns) if column.prose]
-        if not stretch and not prose:
+        if not stretch and not prose and not counters:
             return
-        for index in stretch:
+        for index in [*counters, *stretch]:
             header.setSectionResizeMode(index, QHeaderView.ResizeMode.Interactive)
+        for index in prose:
+            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
         fixed = sum(
             header.sectionSize(index) for index, column in enumerate(self.columns) if column.width
         )
-        share = max(1, (self.view.viewport().width() - fixed) // max(1, len(stretch) + len(prose)))
-        for index in stretch:
-            floor = self._number_floor(self.columns[index])
-            header.resizeSection(index, max(share, floor))
-        for index in prose:
-            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
-            header.resizeSection(index, max(MIN_TEXT_COLUMN_W, share))
+        counter_width = self._index_width()
+        for index in counters:
+            header.resizeSection(index, counter_width)
+        available = max(
+            1,
+            self.view.viewport().width() - fixed - counter_width * len(counters),
+        )
+        growers = [*prose, *stretch]
+        if not growers:
+            return
+        floors = {index: MIN_TEXT_COLUMN_W for index in prose}
+        floors.update({index: self._number_floor(self.columns[index]) for index in stretch})
+        spare = (available - sum(floors.values())) // len(growers)
+        # الأرضيات مش داخلة في المتاح: كل عمود ياخد أرضيته، والجدول بيتحرك
+        # أفقيًا بدل ما يسحق عمود تحت الأرضية.
+        extra = spare if spare > 0 else 0
+        for index in growers:
+            header.resizeSection(index, floors[index] + extra)
 
     def set_rows(self, rows: Sequence[Mapping[str, Any] | Sequence[Any]]) -> None:
         """Replace the data and go back to the first page."""

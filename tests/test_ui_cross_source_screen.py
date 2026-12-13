@@ -331,7 +331,10 @@ def test_the_mode_choice_does_not_stretch_across_the_card(window) -> None:
 def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
     """الفوتر تحت جدول فاضي: «مفيش صفوف»، مش «عرض ٠ إلى ٠ من ٠»."""
     table = DataTable(columns=[Column("a", "a")])
-    assert table.range_text == label_text("components.table.empty")
+    # الجملة في نص الكارت مرة واحدة، والفوتر بيسكت: مكانين لنفس الكلام تحت
+    # بعض بيتقروا تكرار مش تأكيد (قرار محمد 13 ديسمبر).
+    assert table.range_text == ""
+    assert table.empty.text() == label_text("components.table.empty")
     table.set_rows([{"a": "1"}])
     assert table.range_text == label_text(
         "components.table.range", first="1", last="1", rows=rows_word(1)

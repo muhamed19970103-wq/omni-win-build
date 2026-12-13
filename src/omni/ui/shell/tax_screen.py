@@ -117,15 +117,17 @@ class TaxScreen(TokenWidget):
                 Column("base", t("shell.tax.columns.base"), kind="text", align="end"),
                 Column("rate", t("shell.tax.columns.rate"), kind="text", align="end"),
                 Column("tax", t("shell.tax.columns.tax"), kind="text", align="end"),
+                # عمود «المصدر» اتشال من الجدول: عنوان المصدر القانوني بيوصل
+                # ١٠٠ حرف، وأرضية العمود ٢٠٠ بكسل، فكان بيطلع «... 405 لسنة»
+                # — دليل مقصوص أسوأ من دليل مش موجود. العنوان كامل في السطر
+                # اللي فوق الجدول (`pack_line`) بلف تلقائي، ومعه اسم الحزمة
+                # وحالة المراجعة، وفي تلميح الخانة لو المصدر رجع لعمود تاني.
                 Column(
                     "status",
                     t("shell.tax.columns.status"),
                     kind="text",
                     align="center",
                     prose=True,
-                ),
-                Column(
-                    "source", t("shell.tax.columns.source"), kind="text", align="start", prose=True
                 ),
             ],
             rows=[],
