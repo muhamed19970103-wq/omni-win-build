@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 
 import pytest
 from scripts.capture_shell import THEMES
@@ -10,7 +12,7 @@ from scripts.capture_shell import THEMES
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from omni import __version__
+from omni import __version__, desktop
 from omni.branding.catalog import t
 from omni.desktop import EXIT_OK, build_window, main
 
@@ -98,3 +100,21 @@ def test_a_file_named_on_the_command_line_reaches_every_screen(tmp_path) -> None
     assert shell.analysis._summary_label.text() != t("shell.analysis.empty")
     assert shell.assurance._source is not None, "الفحص لسه من غير مصدر"
     assert shell.review_screen._model is not None, "المراجعة لسه من غير موديل"
+
+
+def test_the_sample_folder_is_removed_when_the_program_exits(monkeypatch) -> None:
+    """DF-116: `mkdtemp` لوحده كان بيسيب مجلد في Temp مع كل تشغيل."""
+    registered: list[tuple[object, tuple[object, ...], dict[str, object]]] = []
+    monkeypatch.setattr(
+        atexit, "register", lambda fn, *args, **kwargs: registered.append((fn, args, kwargs))
+    )
+    directory = desktop._sample_directory()
+    try:
+        assert directory.is_dir()
+        assert registered, "the sample folder is not registered for cleanup"
+        function, args, kwargs = registered[0]
+        assert function is shutil.rmtree
+        assert args[0] == directory
+        assert kwargs == {"ignore_errors": True}
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)

@@ -10,8 +10,10 @@ verified without a display.
 from __future__ import annotations
 
 import argparse
+import atexit
 import multiprocessing
 import os
+import shutil
 import sys
 import tempfile
 import traceback
@@ -229,13 +231,24 @@ def _install_excepthook() -> None:
     sys.excepthook = hook
 
 
+def _sample_directory() -> Path:
+    """مجلد عيّنة مؤقت، بيتشال لما البرنامج يقفل.
+
+    `mkdtemp` لوحده بيسيب مجلد جديد في Temp مع كل تشغيل، ومحدش بيلاحظه غير لما
+    يفتح المجلد ويلاقي عشرات المجلدات الصغيرة (DF-116).
+    """
+    directory = Path(tempfile.mkdtemp(prefix="omni-sample-"))
+    atexit.register(shutil.rmtree, directory, ignore_errors=True)
+    return directory
+
+
 def _load_sample(connection: duckdb.DuckDBPyConnection, project_id: str) -> tuple[str, str]:
     """Write one sample project to a temp folder, load it, and name it."""
     project = next((item for item in list_projects() if item.project_id == project_id), None)
     if project is None:
         known = ", ".join(item.project_id for item in list_projects())
         raise SystemExit(f"مشروع نموذجي غير معروف: {project_id}؛ المتاح: {known}")
-    directory = Path(tempfile.mkdtemp(prefix="omni-sample-"))
+    directory = _sample_directory()
     written = materialise(project.project_id, directory)
     first = next(iter(written.values()))
     execute(ImportRequest(first, DEFAULT_TABLE), connection)

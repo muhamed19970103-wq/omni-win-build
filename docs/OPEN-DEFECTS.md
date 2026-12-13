@@ -1966,7 +1966,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/desktop.py:238
 - القياس: `tempfile.mkdtemp(prefix="omni-sample-")` من غير atexit ولا تنضيف، فنفس المسار بيتكرر كل تشغيل. مقروء من الكود مش متشغّل.
 - الأثر على محمد: مجلدات صغيرة بتتراكم في Temp مع كل فتح للبرنامج، ومحدش هيلاحظها غير لما يفتح المجلد.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `_sample_directory()` في `desktop.py` بيسجّل `shutil.rmtree(..., ignore_errors=True)` مع `atexit`، فالمجلد بيتشال لما البرنامج يقفل بدل ما يتراكم مجلد مع كل تشغيل.
+- تست: `tests/test_desktop.py::test_the_sample_folder_is_removed_when_the_program_exits` (بيمسك التسجيل نفسه: الدالة، المسار، و`ignore_errors`).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-117 [REG-1 · السجل] — جدول حالات السجل بيعلن أرقام مش موجودة في صفوفه [مانع]
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:20-25` (الجدول) و`:27` (الملاحظة) مقابل الصفوف `:475` P17-15، `:492` P18-02، `:516` P19-15، `:542` P21-09، `:545` P21-12، `:546` P21-13، `:555` P21-22، `:565` P21-32، `:595` P21-62، `:596` P21-63، `:441` P15-13.
