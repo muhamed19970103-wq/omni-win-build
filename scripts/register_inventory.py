@@ -140,9 +140,14 @@ def numbers(rows: list[tuple[Item, str, list[str]]]) -> dict[str, int]:
 
 
 def tree_files() -> int:
-    """عدد الملفات المتعقّبة في الـhead الحالي."""
+    """عدد الملفات المتعقّبة في **الـindex**، مش في الـHEAD.
+
+    الرقم كان بيتقاس من الـHEAD، والبلوك بيتولّد قبل `git add`، فأي كوميت بيضيف
+    ملفات كان بيسيب رقم قديم في نفس الكوميت: `2a9a85e` ضاف ٣ ملفات والسجل قال
+    1440 والرأس 1443 (عدسة الواجهة، جولة ٦). الـindex هو اللي بيتدفع، فمنه بيتقاس.
+    """
     result = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=False
+        ["git", "ls-files", "--cached"], cwd=ROOT, capture_output=True, text=True, check=False
     )
     return len([line for line in result.stdout.splitlines() if line.strip()])
 
@@ -168,7 +173,10 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
     )
     # عدّ الملفات كان مكتوب بإيد في هيدر السجل (1081) والواقع 1440. بيتولّد هنا
     # من `git ls-files` على الـhead اللي الجرد بيتقاس عليه.
-    lines += ["", f"عدد الملفات في الشجرة الحالية (`git ls-files`): **{tree_files()}**."]
+    lines += [
+        "",
+        f"عدد الملفات المتعقّبة في الـindex (`git ls-files --cached`): **{tree_files()}**.",
+    ]
     lines += ["", "### البنود اللي دليلها اتغيّر أو ناقص", ""]
     stale = [(item, status, missing) for item, status, missing in rows if missing]
     if not stale:

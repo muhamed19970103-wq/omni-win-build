@@ -175,12 +175,12 @@ def numbers() -> dict[str, Any]:
 
 
 def _ara_suffix(skipped: int) -> str:
-    """لاحقة سطر الفازنج: «بيانات ara» حقيقية ولا ناقصة.
+    """لاحقة سطر الفازنج: بيانات Tesseract/ara موجودة ولا ناقصة.
 
     كانت ثابتة في الكود، فعلى مكنة من غير بيانات ara السطر كان بيقول
     «1071 تست · 1069 passed · 2 skipped (بيانات ara)» — جملة بتناقض نفسها.
     """
-    return "بيانات ara" if skipped == 0 else "من غير بيانات ara"
+    return "Tesseract/ara" if skipped == 0 else "من غير Tesseract/ara"
 
 
 def block(values: dict[str, Any]) -> str:

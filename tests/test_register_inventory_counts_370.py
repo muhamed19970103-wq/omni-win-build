@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -65,3 +67,34 @@ def test_the_header_numbers_are_the_ones_the_script_computes() -> None:
         assert match is not None, label
         key = label if label != "مرفوض بقرار المستخدم" else "مرفوض"
         assert int(match.group(1)) == counted[key], (label, match.group(1), counted[key])
+
+
+def test_the_file_count_comes_from_the_index_not_the_head() -> None:
+    """الرقم في السجل بيتقاس من الـindex، فمش بيفضل قديم في كوميت بيضيف ملفات.
+
+    `2a9a85e` ضاف ٣ ملفات والبلوك قال 1440 والرأس 1443، لأن البلوك اتولّد قبل
+    `git add` وكان بيعدّ من الـHEAD (عدسة الواجهة، جولة ٦).
+    """
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "register_inventory", root / "scripts" / "register_inventory.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    git = shutil.which("git")
+    assert git is not None
+    staged = subprocess.run(  # noqa: S603 - git بمسار كامل، وأمر ثابت
+        [git, "ls-files", "--cached"], cwd=root, capture_output=True, text=True, check=False
+    )
+    expected = len([line for line in staged.stdout.splitlines() if line.strip()])
+    assert module.tree_files() == expected
+    text = (root / "docs" / "register" / "OMNI-PROMPTS-REGISTER-370-items.md").read_text(
+        encoding="utf-8"
+    )
+    match = re.search(
+        r"عدد الملفات المتعقّبة في الـindex \(`git ls-files --cached`\): \*\*(\d+)\*\*", text
+    )
+    assert match is not None, "the register no longer carries the generated file count"
+    assert int(match.group(1)) == expected, (match.group(1), expected)
