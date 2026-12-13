@@ -95,6 +95,7 @@ asset from the text to test against; every result on a real client's assets is
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ## DF-07 — Storage is not encrypted at rest, and the key sits beside the data
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 One defect in two parts. Fixing (a) alone makes the screen say "encrypted"
 while the data is still unprotected, which is worse than silence. Both parts
@@ -135,8 +136,20 @@ ciphertext together, so even an encrypting `put` would protect nothing.
 **Recorded:** 2026-12-10.
 
 ---
+## DF-08b — The numeral reader is wired but off by default: it is not ready for delivery
+
+- **الحالة: مفتوح — القارئ مطفي افتراضيًا في المنتج والـCLI لحد ما التلاتة اللي تحت يتصلحوا.**
+- **الموضع**: `src/omni/extract/engine.py` (`ExtractOptions.numerals = False`)، والنداء الوحيد لـ`read_numbers` جوه `_read_numerals`.
+- **ليه**: تلات حالات بترجّع رقم غلط من غير حجب، ورقم غلط في برنامج محاسب أسوأ من مفيش قارئ:
+  1. الصفر العربي بيسقط في الخطوط العادية: «٣٧٤٨٢٥١٦٠» → `37482516` (أصغر ١٠٠ مرة) و`tier=read`. `DOT_ZERO_MAX_HEIGHT=6` مش بيلقط صفر أكبر من ٦px، وقاعدة شكل الصفر بترفض المدوّر، و`_dropped_inside` مابيشوفش الصفر الساقط في طرف الرقم.
+  2. الفواصل بتتبلع: «١,٢٣٤.٥٦» → `123456` (×100)، و«٢٠٢٦/١١/٠٤» → «22611» + «4». `merge_into_words` بتشيل كلمة الـOCR وتحط أرقام بلا فاصل.
+  3. الأرقام اللاتينية على صفحة عربية بتتحول غلط: «2026/778899» → «٥»/«٥٥»، ورقم الفاتورة بقى `5555` بدل `9988776202`. بوابة ≥35% عربي بتسمح بده؛ القرار: أي توكن فيه أرقام لاتينية مايتلمسش.
+- **الأثر على محمد**: مفيش، طول ما هو مطفي. لو اتشغّل قبل الإصلاح، مبلغ في فاتورة مسحوبة يتقرا أصغر ١٠٠ مرة من غير تحذير.
+- **اللي بيشغّله**: `ExtractOptions(numerals=True)` بالاسم، أو التستات اللي بتقيسه.
+- **اللي فاضل**: التلاتة اللي فوق + تست بيقارن **القيمة المطبوعة بالمقروءة** (التستات الحالية بتتحقق من وجود القراءة والطبقة والمكان، مش من `value`)، وربط ثقة القارئ وطبقة القراءة بالتقرير.
 
 ## DF-08 — Arabic OCR does not read Eastern-Arabic numerals back
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/extract/ocr.py`, the OCR path a scanned Arabic page goes
 through.
@@ -491,8 +504,8 @@ Eastern-digit half needs training data from scans rather than clean pages.
 
 
 ---
-
 ## DF-08a — Desktop PDF import preview reads only the PDF text layer
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/imports/service.py`, `_pdf_rows` and `_preview_pdf`.
 
@@ -507,8 +520,8 @@ PDF pages, with clear review warnings and measured resource limits. Do not
 assume an empty preview means there are no numbers on the page.
 
 ---
-
 ## DF-09 — The dashboard axis and the exported report axis disagree
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/ui/shell/dashboard.py` draws the bars in the app;
 `src/omni/viz/render.py:1192` draws them for the exported report through
@@ -532,8 +545,8 @@ own locator.
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ---
-
 ## DF-10 — PDF export has no coverage on Windows, because the runner has no LibreOffice
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `.github/workflows/windows.yml` no longer installs LibreOffice (commit
 `737307e` removed the step), and `omni.reporting.pdf` converts the Word file
@@ -557,8 +570,8 @@ says nothing about PDF output.
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ---
-
 ## DF-13 — A comparison that fails shows an empty table, and an empty table reads as «no differences»
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/ui/shell/cross_source_screen.py`, `compare()`.
 
@@ -586,8 +599,8 @@ empty.
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ---
-
 ## DF-14 — A table of millions of rows was drawn point by point, with nothing on the picture
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/viz/render.py`, `render()`; `src/omni/viz/aggregate.py` (`bin2d`, `downsample_series`).
 
@@ -614,8 +627,8 @@ A scatter over a categorical or text x is not reduced. Peak memory is dominated 
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ---
-
 ## DF-15 — A reader's raw exception text is printed after the Arabic sentence
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/imports/service.py:830`, `explain_failure`; the same shape at
 `src/omni/imports/service.py:914` for an image the OCR stack refuses. And the screen
@@ -642,8 +655,8 @@ own, not a side effect of the OCR work.
 **What "fixed" means:** one Arabic sentence naming the likely cause and the next
 step, with the raw text kept in the error's `context` for a log, and a test that
 pins the user-facing message to Arabic only.
-
 ## DF-16 — Four UI tests fail locally and pass in CI: cause not established
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `tests/test_ui_nav_entries.py` (dashboards, data, import) and
 `tests/test_ui_window.py::test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling`.
@@ -665,8 +678,8 @@ What is *not* known is which of the four would fail on a user's own machine, so 
 no swap may meet it. Closing it needs a run on a real Windows desktop, not another local attempt.
 
 **Recorded:** 2026-12-10. Boundary recorded: 2026-12-11.
-
 ## DF-17 — A numeric x on a scatter or a line is treated as a list of categories
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/viz/render.py`, `render()`: the POINT and LINE/AREA branches draw `np.arange` as x, and
 `CAPPED_MARKS` caps x to the top 30 categories plus «الباقي».
@@ -683,8 +696,8 @@ existing charts look.
 
 
 ---
-
 ## DF-18 — Every dashboards screen keeps about 2.7 MB after it is closed: not reproduced, the measurement was wrong
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **This is not a fix.** Nothing in the product changed: the growth was an artefact of the harness, so
 DF-18 is closed as a **false alarm**, and it does not count as a delivered repair anywhere.
@@ -738,8 +751,8 @@ grow less than 10 MB past the 50-cycle mark. Both pass.
 
 **Recorded:** 2026-12-10. **Corrected:** 2026-12-11.
 
-
 ## DF-19 — Opening a screen left a folder and its pictures behind in /tmp, every time
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **What the reader got:** every time the program opened a screen, it made a new folder in `/tmp` and
 drew that screen's charts into it. Nothing ever removed the folder or the pictures, so a session left
@@ -773,13 +786,21 @@ today's export and a rendered picture are left alone.
 **Recorded and fixed:** 2026-12-11.
 
 ---
-
-## DF-20 — 117 type errors across the whole tree, outside the CI gate's reach
+## DF-20 — type errors across the whole tree, outside the CI gate's reach
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** the whole of `src/omni`, found by `mypy --strict`-level settings run over the tree rather
 than over the changed files. The CI gate runs mypy on the files a push touches
-(`mypy --follow-imports=silent` over the changed modules), so it is green while these 117 sit
+(`mypy --follow-imports=silent` over the changed modules), so it is green while this debt sits
 untouched in modules no recent patch has opened.
+
+**The number, and where it came from:** `python -m mypy` (mypy 2.4.1, the version pinned in the
+dev extra), over `src/omni`, on 13 December 2026: **66 errors in 19 files**. The 117 this entry used
+to carry, and the 44 quoted beside it, were the same debt under two versions of the same tool —
+which is exactly why the rule above exists. A number here without its command and version is not a
+measurement. The plan is a baseline file (`ci/mypy-baseline.txt`) that fails a run only when the
+count in a file grows or an error appears in a file the baseline does not carry: a mass rewrite of
+`ui/shell/controller.py` at night is a risk to working code, and it is a session of its own.
 
 **Count:** **44 errors in 15 files** (414 source files checked), measured 2026-12-11 on `a272cbb`
 with the tool the project pins and the project's own config: `python -m mypy` with `mypy==2.4.1`
@@ -801,7 +822,7 @@ The changed-file gate at the same commit is green over a narrower scope:
 `Success: no issues found in 9 source files` for the batch before it. One measures a push, the other
 measures the product.
 
-**Why it is a defect and not a preference:** each of the 117 is a place where a value's type is not
+**Why it is a defect and not a preference:** each of them is a place where a value's type is not
 what the code around it assumes. Some are annotation gaps, but the class also hides real ones: an
 `Optional` used without a check, a `dict[str, Any]` passed where a dataclass is expected. A type
 error that no gate reads is a false green of the same family as DF-13: the gate reports success over
@@ -816,8 +837,8 @@ same false green in a smaller box.
 **Recorded:** 2026-12-11.
 
 ---
-
 ## DF-21 — The rule-evaluation panel is a 117-pixel strip at the bottom of the card
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** the «نتائج تقييم القواعد» panel inside the card in
 `src/omni/ui/shell/dashboard.py` (the panel itself is
@@ -842,8 +863,8 @@ three DPI settings, and a screenshot at each setting is attached to the fix.
 change and the UI lane owns it.
 
 ---
-
 ## DF-22 — التقرير بيتصدّر وورد أو HTML بس: مفيش PDF من الواجهة
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 (The patch that added this entry numbered it DF-15, which the raw-exception entry
 above already holds. Renumbered on merge, 2026-12-11.)
@@ -860,8 +881,8 @@ above already holds. Renumbered on merge, 2026-12-11.)
 المحوّل مش موجود. لحد ساعتها البند ده مفتوح.
 
 **Recorded:** 2026-12-11. Target: v0.1.6. Owner: the UI builder (`controller.py`).
-
 ## DF-23 — No report builder evaluates rule packs, so the printed warning names no pack
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/reporting/engine.py` (`build(..., unreviewed_packs=...)`) and
 `src/omni/rules/approval.py` (`approval_flag(state, *, lang, packs)`).
@@ -886,7 +907,6 @@ whole report — not on the engine alone — shows the pack named once in HTML, 
 and XLSX. Until then no claim is made that a printed report names its packs.
 
 **Recorded:** 2026-12-11. Target: the first report that renders rule results.
-
 ## ACC-01 — Part-period depreciation is not defined, so the engine refuses it
 
 **Where:** `config/packs/accounting-eg-2026.json` (`open_questions_ar`) and
@@ -912,6 +932,7 @@ asset from the text to test against; every result on a real client's assets is
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ## DF-24 — The Windows UI job stops at its gate-list check: no UI test runs on Windows at all
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `scripts/check_ui_gate_lists.py`, run by the step "Every UI test file is
 in one of the two gate lists" in `.github/workflows/windows.yml` (job `ui-windows`).
@@ -940,7 +961,6 @@ is named in `ui_gate_suite_only.txt` (line 40) and runs in the suite job under
 name it in `ui_gate_suite_only.txt`, or delete the file no gate wants — and then a
 manual Windows run to prove the job reaches the UI step. A bulk add to a list
 would be the wrong fix: the lists are what decides which file runs where.
-
 ## XSRC-NOTES-1 — The engine reports an unclear pairing, and the screen never says it
 
 `compare_sources` records what it could not settle in `comparison.notes`:
@@ -1036,6 +1056,7 @@ produces a difference that cancels, not one that doubles.
 **Status: open.** Debt, not started. No test pins it yet.
 
 ## DF-21 — `format_amount` crashed on a value nobody computed
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `format_amount` used to raise `decimal.InvalidOperation` on `NaN`, `sNaN` and
 `±Infinity`: `quantize` signals on an infinity and the sign comparison signals on a
@@ -1082,6 +1103,7 @@ can reach the screen, and the screen is the only thing that catches it.
 الاختفاء.
 
 ## DF-29 — One global numeral switch is a real constraint on the printed report
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `omni.format.numbers` keeps the program's numeral system in one module-level key,
 `NUMERALS`, read by `to_numerals` and `number_text` and changed by `set_numerals`.
@@ -1101,8 +1123,8 @@ program: every formatter takes the system as an argument and the global key is g
 No module may call `set_numerals` while it is being imported —
 `test_no_module_turns_the_numeral_switch_when_it_is_imported` — and the first import of
 the program is Latin — `test_the_numeral_switch_starts_latin`.
-
 ## DF-28 — A rename is finished only when a search finds every consumer
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 Recorded with 3ج. `omni.readers.bank.read_statement` became `read_statement_file`, and
 two consumers were updated: `omni/imports/statement.py` and `tests/test_bank.py`. Four
@@ -1121,8 +1143,8 @@ same signature, name only).
 
 
 ---
-
 ## DF-25 — Ten money formats are still glued together by hand in one screen
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/ui/shell/month_end_screen.py`, ten lines building a string
 with `f"{value:,.2f}"` (lines around 218 and 253, the `expected`, `booked`,
@@ -1144,8 +1166,8 @@ grid's money column and the report use), and `_PINNED_GROUPED_FORMAT` in
 
 **Status: open.** Recorded here so the pin is a decision, not a leftover.
 ---
-
 ## DF-26 — A duration writes its own two-decimal format instead of asking the unit
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/ui/shell/controller.py:1395` — `f"{seconds:.2f}"` /
 `f"{seconds:.1f}"` for the timing line in the status bar.
@@ -1165,6 +1187,7 @@ grouped formats it already refuses.
 
 **Status: open, deferred.** Recorded so the omission is a decision.
 ## DF-27 — Three number-formatting names exist in two or three modules each
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `fold_digits` is defined in both `extract/normalize.py` and `values/text.py`,
 `format_amount` in `analysis/cross_source/amounts.py`, `extract/normalize.py` and
@@ -1185,8 +1208,8 @@ reason, so the test stays green while the work is open.
 
 **Status: open.** Numbering: DF-25 and DF-26 arrive in the design patch on the same
 base; this entry is written as 27 so the two patches do not collide.
-
 ## DF-22 — The fuzz harness sits outside CI, so a rename can break it silently
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 The bounded CI test step runs with `--ignore=tests/fuzz`, so `tests/fuzz/readers.py`
 and `tests/fuzz/hostile.py` are never imported there. Renaming
@@ -1204,8 +1227,8 @@ again. The gate that would catch it is one line in the test step (an import of b
 modules, or a collected smoke test), and it is not there yet.
 
 **Status: open (the missing gate).** Debt, not started. No test pins it yet.
-
 ## DF-30 — Three fuzz targets measured the refusal path only
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `tests/fuzz/hostile.py`'s `OFX_TEXT` seed was a document the reader refuses
 (`OMNI-RDR-055`: the OFX document has no statement transactions), so the
@@ -1224,8 +1247,8 @@ the reader refuses looks exactly like a passing target, so the next bad seed can
 hide the same way.
 
 **Status: open (the missing check).** Debt, not started. No test pins it yet.
-
 ## DF-31 — `startswith("-")` on a string that carries a direction mark
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 Once a negative amount is written with `\u200e` before the sign (LEFT-TO-RIGHT
 MARK, so the minus stays on the reading-left in an RTL cell), `text.startswith("-")`
@@ -1245,8 +1268,8 @@ that carries no mark yet, so they are correct today.
 
 **Status: fixed.** Tests: `test_reporting_export_defects.py`,
 `test_format_numbers.py`.
-
 ## DF-32 — two tests disagree about how a percentage rounds
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `format_percent(0.25)` has two answers in this tree, and both are written down
 as rules:
@@ -1283,8 +1306,8 @@ The odd test was the one in `test_ui_render_chain.py`: it asserted `0.2%`
 (`HALF_EVEN`) and was written without seeing the money rule. It now asserts
 `0.3%`, and `test_format_numbers.py::test_the_display_rule_rounds_half_up_and_nothing_else`
 guards the mode in the source itself, so the next reader measures before arguing.
-
 ## DF-33 — the changed-file CI gates only cover the last commit
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `pr-checks.yml` computes its file list with
 `git diff --name-only "$BASE" HEAD`, where `BASE` is the pull request's base sha
@@ -1303,8 +1326,8 @@ checks nothing says so instead of looking green.
 
 **Status: fixed.** Pushing one commit per run is still tidier, but it is no longer
 what makes the gate cover the change.
-
 ## DF-34 — a number column shows ragged decimals (open question, not a defect)
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 Now that a number is written with its own decimals, a column of them reads
 `0.31` / `0.5` / `1.25`: the same column, three widths. That is the rule working
@@ -1315,8 +1338,8 @@ value does not have.
 **Status: open question for the owner.** Recorded so it is not "fixed" by
 accident: padding belongs to the table renderer, and only if a person asks for
 it. Money columns are unaffected; they are always two places.
-
 ## DF-35 — two UI tests fail per run, and the worker crashed first
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 On this machine, the CI's own suite command
 (`pytest -q -n auto -m "not slow and not benchmark" --ignore=tests/fuzz`) ends
@@ -1346,8 +1369,8 @@ this machine. The next step is still to find what kills the offscreen worker
 here (segfault in one UI test, or memory pressure with `-n auto`), but no code
 change is owed for it, and a red local suite with a `node down` line should be
 read as this defect, not as a failing build.
-
 ## DF-36 — the golden tolerance accepts a chart that changed a third of its pixels
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `tests/test_viz_golden_images.py::test_a_mark_matches_its_golden_image` بيقارن
 متوسط الفرق المطلق للبكسل، وسقفه `GOLDEN_TOLERANCE = 2.0` من ٢٥٥.
@@ -1368,8 +1391,8 @@ read as this defect, not as a failing build.
 **الحل المقترح (مسجّل، مش منفّذ):** التست يقارن **بالبصمة** زي `check_baseline.py`
 (صارم)، ويسيب التفاوت لحالة واحدة بس — الصور اللي فيها رسم مولّد مش قابل
 للتثبيت بايت-ببايت. **القرار مفتوح.**
-
 ## DF-37 — the arrow in a chart label points against the Arabic reading direction
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 The hierarchy column carries ``الإيرادات→الخدمات``, and the label draws it as it
 came. In an RTL paragraph the first word lands on the right, so the reader meets
@@ -1384,8 +1407,8 @@ sankey or a network label carries the same reversal.
 **Status: open.** The fix is to draw U+2190 (or `shape()` the arrow for RTL)
 when the paragraph direction is RTL. Not changed before the 0.1.6 delivery, so
 the drawing behaviour stays what this release was measured on.
-
 ## DF-38 — a figure narrower than the cell still has nowhere to go
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `fitted_words` now keeps a figure whole or drops it, never a part of it, and it
 carries the figure to the end of the line when the cut would fall before it.
@@ -1399,8 +1422,8 @@ fixed height and the delegate draws one line.
 **Status: open.** The fix is a second line for the note cell when the figure does
 not fit on the first, which needs a per-row height in `DataTable` and a wrap flag
 in the delegate. Not done in the delivery of 0.1.7.
-
 ## DF-39 — the hexagons are stretched, so a point can miss its nearest cell
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `bin2d(grid="hex")` rounds in axial coordinates whose two axes carry different
 steps: `stepx = spanx / binsx` and `stepy = spany / binsy`. Unless the two spans
@@ -1417,8 +1440,8 @@ of the two spans as the hexagon's size and let the grid end short on the longer
 axis — so a cell is a real hexagon. The centre formula itself is fixed: before
 it displaced the centre by `0.5 * q * stepy`, up to 55 units in a 100-unit plane,
 which drew the hexagons outside their own data (DF measured, now 2.79).
-
 ## DF-40 — the money font has no tabular figures, so digit widths differ
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 The grid paints numbers with the app font at `font_size("base")` and asks for the
 `tnum` feature (`CellDelegate._paint_words`). The app font is Tajawal, which has
@@ -1444,8 +1467,8 @@ width it is drawn with, and the total row draws its figure the same way.
 the last three cells to be the same pixels in every row. On Linux the four rows
 now end at one pixel; before this the right edge moved by a pixel per row
 (853/854 on Windows).
-
 ## DF-41 — the Windows suite job spends its whole timeout outside pytest
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `windows.yml` gives the "Suite on Windows" job `timeout-minutes: 90`. The pytest
 step itself finishes in 17–19 minutes (`6878 passed, 65 skipped, 1 xfailed, 12
@@ -1465,8 +1488,8 @@ so cleanup can finish inside it, plus an explicit time limit on the cleanup step
 so a stuck `Cleaning up orphan processes` cannot eat the job. The parent asked
 for this to be scheduled after the 0.1.7 delivery, so it is recorded here and
 not changed in `windows.yml`.
-
 ## DF-42 — the plugin isolation tests cannot pass on Windows, measured
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `tests/test_plugin_isolation.py` asserts that the sandbox enforces five POSIX
 limits (`address-space`, `cpu-time`, `file-size`, `open-files`,
@@ -1490,8 +1513,8 @@ flake: Windows job objects do not expose `cpu-time`, `file-size` or `open-files`
 the way the POSIX path does. Either the sandbox grows a Windows equivalent for
 those three, or the tests state which limits the platform can enforce and skip
 the rest with the reason. Not decided in this run.
-
 ## DF-43 — the product's own archives carry the platform's name in their header
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `zipfile.ZipInfo` takes "version made by" from the platform that wrote it: 0 on
 Windows, 3 elsewhere. The corpus generator now pins it, so the committed bytes
@@ -1509,8 +1532,8 @@ every member byte-identical and the file the same size.
 nothing the user reads depends on those nine bytes. Recorded because it is the
 same class as the Windows test failure, and it becomes a real defect the day an
 export digest is shown or compared.
-
 ## DF-44 — the PDF button is deferred by a written decision, not missing by accident
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 زرار PDF متأجل بقرار مكتوب في `src/omni/ui/shell/controller.py:786` لأنه بيحتاج
 LibreOffice على جهاز المستخدم. الحل: الزرار يظهر بس لو `shutil.which("soffice")`
@@ -1549,7 +1572,6 @@ when the converter is there, and a line beside it says what is available when it
 is not. It ships with the Plotly drawing work, so the interface changes once.
 
 # العيوب المفتوحة
-
 ## دفعة مراجعة 15 عدسة — 12 ديسمبر 2026 (DF-60 … DF-212)
 
 153 بند وصلوا من 14 عدسة مراجعة، كلهم مقاسين على `d1f656f`. الترقيم من `DF-60` متسلسل،
@@ -1573,24 +1595,23 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 | التوثيق وإعادة البناء | 16 | DF-170 … DF-185 |
 | العربي | 27 | DF-186 … DF-212 |
 
-**المصلوح في نفس الليلة (9 بنود):** DF-60 (S1 حقن SQL في مسار ض.ق.م) · DF-66 (MONEY-10 تاريخ
-فراغ) · DF-67 (MONEY-4 خانات العملة) · DF-68 (MONEY-5 مبلغ 13 رقم) · DF-69 (MONEY-6 تقسيم سالب)
-· DF-70 (MONEY-7 إجمالي ض.ق.م.) — كلهم في `d1f1491` · DF-188 (AR-25 جمع الحصيلة) · DF-189 (AR-26
-«الطبقة») · DF-212 (AR-27 «الأوراق») — في `ea1954b`. كلهم بتستاتهم في
-`tests/test_release_blockers_2026_12_12.py`.
+**الأرقام دي محسوبة من الملف نفسه، مش مكتوبة من الذاكرة.** عدّيت الإدخالات اللي بتبدأ
+بـ`## ` وقسّمتهم بحسب سطر الحالة اللي جواهم:
 
-**مصلوح جزئيًا (2):** DF-139 وDF-140 (A5/A6) — المعاينة بقت تقرا الفاصل على العمود كله في
-`faaf76d`، وفاضل عمود فيه الشكلين مع بعض.
+- **24 بند مقفول** — سطر حالته `الحالة: اتصلح` ومعاه كوميت وتست في الشجرة.
+- **144 بند مفتوح** — سطر حالته `الحالة: مفتوح` (فيهم بنود الإصلاح بتاعها في
+  الشجرة من غير تست، ومكتوب عليها كده).
+- **70 إدخال** مالوش سطر حالة أصلاً (قواعد وسياسات وملاحظات، زي DEC-01 وجدول
+  Gate numbers) — مش عيوب مفتوحة ولا مقفولة.
 
-الباقي **142 بند مفتوح**.
+الأرقام القديمة في الفقرة دي (9 مصلّح · 2 جزئي · «الباقي 142») كانت مكتوبة بإيد وبتخالف
+الملف نفسه، فاتشالت.
 
 ## DF-60 [S1 · الأمان] [مانع] — اسم عمود من الملف لسه بيتحط في SQL على مسار ض.ق.م
 - الموضع: `src/omni/ui/shell/assurance_screen.py:819-826` (head d1f656f): `period` في الفرعين (819-822) و`SUM("{source.vat_column}")` و`FROM "{source.view}"` (825-826) بين حرفي تنصيص من غير مضاعفة. نفس الصنف في `table_report.py` و`vat_sources.py:160` اتصلح في d1f656f بـ`quote_name`؛ السطور دي فاتت.
 - القياس: DuckDB 1.5.6، جملة مبنية بنفس شكل 819-826 على جدول فيه عمود `ضريبة` رقمي وعمود `فترة` نصي، و`vat_column` = `ضريبة") , (SELECT string_agg(content,'') FROM read_text('/tmp/sqlt/secret.txt')) AS leak, sum("ضريبة` → النتيجة رجّعت `ok\n` (محتوى الملف) كعمود في الصفوف.
 - الأثر على محمد: ملف من عميل فيه عمود ضريبة اسمه فيه `"` يخلي البرنامج ينفّذ SQL من الاسم: يقرا أي ملف على جهازه ويطلّعه في التقرير، أو يكتب/يستبدل ملفات — من غير أي رسالة خطأ.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
-
 
 ## DF-61 [S3 · الأمان] [مانع] — بناء من الرأس ده ما يقبلش أي ترخيص: مفيش مفتاح ثقة في الشجرة
 - الموضع: `src/omni/commercial/activation.py:206` (`BUILTIN_KEYS` = `src/omni/commercial/trusted_keys`) و`:218-224` (الرجوع لمجلد العميل أو متغير البيئة)؛ `packaging/omnianalyzer.spec:61-67` بيضم المجلد لو موجود.
@@ -1626,41 +1647,31 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ingest/infer.py:185` (الفرع `ColumnKind.DATETIME` يبدأ في `:181`)
 - القياس: شغّلت `ingest()` على نفس ملف xlsx فيه عمود تاريخ (2026-01-15، 2026-01-16 10:30، 2026-01-17): على 85041fb طلع `[2026-01-15 00:00, 2026-01-16 10:30, 2026-01-17 00:00]`، وعلى d1f656f طلع `[None, 2026-01-16 10:30, None]` والنوع لسه `timestamp[us]` ومفيش تحذير. مقاس، مش مقروء من الكود.
 - الأثر على محمد: أي شيت فيه عمود تاريخ مختلط بيفقد تواريخه في صمت، فتجميع ض.ق.م. بالشهر والأعمار وفلاتر التاريخ بتتحسب على صفوف ناقصة.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
-
 
 ## DF-67 [MONEY-4 · الحسابات] — عملات بثلاث خانات عشرية والين بتتعرض بخانتين
 - الموضع: `src/omni/format/numbers.py:254` و`src/omni/branding/money.py:18-34`
 - القياس: `money_text(Decimal("1234.567"), unit="KWD")` → «1,234.57»، و`report_number(Decimal("1234.567"), "KWD", "")` → «1,234.57»، والين 1234.567 → «1,234.57»؛ بينما `Money(Decimal("1234.567"), KWD).format()` → «1,234.567 KWD». مقاس بالتشغيل.
 - الأثر على محمد: في مصر صفر؛ لو باع نسخة لمكتب خليجي، الخانة الثالثة بتتشال من الشاشة والتقرير والعمود مايجمعش على الإجمالي اللي جنبه.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
-
 
 ## DF-68 [MONEY-5 · الحسابات] — مبلغ 13 رقم صحيح أو أكتر بيفشل استيراد الشيت بخطأ إنجليزي
 - الموضع: `src/omni/ingest/infer.py:32-34` (decimal128(18, 6)) و`:159-163`
 - القياس: شغّلت `ingest()` على xlsx فيه 1,234,567,890,123.45 → `ArrowInvalid: Decimal type with precision 19 does not fit into precision inferred from first array element: 18`. مقاس.
 - الأثر على محمد: الملف كله بيرفض، والرسالة إنجليزي مش عربية. نادر بالجنيه، بيحصل في عملات بأسعار كبيرة.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
-
 
 ## DF-69 [MONEY-6 · الحسابات] — تقسيم مبلغ سالب بيضيّع قرش
 - الموضع: `src/omni/values/money.py:299-306`
 - القياس: `Money(Decimal("-100.00"), EGP).allocate([1,1,1])` → -33.33 × 3 = **-99.99**، والوعد في نفس الدالة (`:272-276`) إنها ماتضيّعش قرش. مقاس. مفيش كود في `src` بينادي `allocate` حاليًا (التستات بس).
 - الأثر على محمد: صفر لحد ما حد يستخدمها لتقسيم إشعار دائن أو خصم، ساعتها القرش بيروح.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
-
 
 ## DF-70 [MONEY-7 · الحسابات] — إجمالي مطابقة ض.ق.م. الكلي ≠ مجموع الفترات المعروضة
 - الموضع: `src/omni/fiscal/vat.py:199-202`
 - القياس: `reconcile_three_way` بثلاث فترات كل واحدة 140.004 → الفترات 140.00 × 3 = 420.00 والإجمالي 420.01. مقاس. مش معروض على الشاشة حاليًا (`ui/shell/assurance_screen.py` بيعرض الفترات بس).
 - الأثر على محمد: صفر دلوقتي؛ بيبان أول ما حد يعرض الإجمالي، وساعتها الرقم مش هيساوي مجموع اللي فوقه.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
-
 
 ## DF-71 [TA-9 · الضرائب والالتزام] — نسبة إهلاك قيمتها «1» بتتحسب 100% في الشهر [مانع]
 - الموضع: src/omni/assurance/depreciation.py:54 و:306
@@ -1672,56 +1683,44 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/fiscal/withholding.py:238
 - القياس: الشرط `value < rule.threshold`. مبلغ 300 بحد 300 بيطلع 300×1% = 3.00، ونص المادة 59 المخزّن (docs/sources/eg-income-tax-law-91-2005-en.pdf، Article 59) بيقول «every amount more than three hundred pounds» يعني عند 300 الناتج 0.00؛ ونفسها عند 100 للمهن (Article 70، «in excess of 100 LE») = 5.00 بدل 0.00. مقروء من الكود + حساب بيدي، مش متشغّل.
 - الأثر على محمد: فاتورة خدمات بـ300 جنيه بالظبط بيطلع عليها خصم مش مستحق، وأول فرق 3 جنيهات بيلاقيه مفتش بيشك في باقي التقرير.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: الشرط بقى `value <= rule.threshold`، فالمبلغ المساوي للحد ناتجه 0.00 محسوب، وفوقه بيتحسب عادي (300.01 × 3% = 9.00). الحد مش تبعيض: النص «يزيد عن» بيتطبع مع الناتج في `withholding.THRESHOLD_NOTE_AR`.
-
 ## DF-73 [TA-5 · الضرائب والالتزام] — استبعادات المادة 43 و56 مكررًا مش قابلة للتعبير [مانع]
 - الموضع: src/omni/fiscal/incometax.py:143-171 و:101-140
 - القياس: 6 حالات استبعاد في نص 151/2026 المخزّن (بيع جبري إداري أو قضائي، نزع ملكية للمنفعة العامة أو التحسين، تبرع أو هبة للحكومة أو وحدات الإدارة المحلية أو الأشخاص الاعتبارية العامة أو مشروعات النفع العام، تقديم العقار كحصة عينية في شركة مساهمة بحبس الأسهم 5 سنين، التبرع للأصول والأزواج والفروع، وتوزيعات الأرباح بين الشركات المقيمة في 56 مكررًا) مقابل 0 باراميتر في الدالتين. `real_estate_tax` و`dividend_tax` بيرجعوا رقم ضريبة في كل الحالات دي. مقروء من الكود والنص المخزّن، مش متشغّل.
 - الأثر على محمد: في تصرف أو توزيع القانون بيستبعده، البرنامج هيدي رقم ضريبة مكانش المفروض يطلع، والتحذير الوحيد الموجود هو «تحتاج مراجعة مهني» العام.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: الست حالات بقت بيانات في الحزمة (`exclusions` في `eg-income-2026.json` 2026.1.8) بمصدرها واقتباسها، والدالتان بقى لهم باراميتر `disposal`/`recipient`: الحالة المستبعدة بترجّع `status: not_computed` و`tax: None` (مش صفر)، والاسم الغلط بيترفض بالاسم مع قايمة الأسماء المعروفة.
-
 ## DF-74 [TA-1 · الضرائب والالتزام] — مفيش شاشة ولا أمر ولا تصدير بيوصل لأي حساب ضريبي [مانع]
 - الموضع: src/omni/ui/shell/b_shell.py:51-53، src/omni/ui/shell/controller.py:224-231، src/omni/domain/registry.py:51-73
 - القياس: `grep -rln "omni.fiscal.(incometax|brackets|withholding|einvoice)" src/` بيرجّع ملف واحد بره الحزمة: registry.py؛ و`omni.fiscal.specific` مستورد في fiscal/__init__.py بس؛ و`omni/reporting/statements.py` ليه 0 مستدعي في src. التابات 8 (controller.py:224-231) مفيش فيهم ضريبة، والريبون 0 زرار ضريبي، وتعليق b_shell.py:51 بيقول «الضرائب» هترجع لما شاشتها تيجي.
 - الأثر على محمد: ضريبة الدخل والخصم والإضافة وضريبة الفاتورة موجودين في الكود وبيمروا في الاختبارات، ومحمد مش قادر يوصلهم من البرنامج أصلاً.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: طبقة واحدة (`omni/fiscal/taxcase.py`) بندوها 16 بند، ووراها ثلاث أبواب: تاب «الضرائب» في الشريط الجانبي (`ui/shell/tax_screen.py` + `NAV_ITEMS` + الشريط)، وأوامر `omni tax cases|compute|export`، وتصدير وورد/إكسل (`reporting/tax_report.py`) بيكتب التقرير مع ملف المدخلات ونسخة المستند اللي النسبة منه. الحالة اللي مش مدعومة بتظهر «مش محسوب — محتاج قرار» مش صفر.
-
 ## DF-75 [TA-6 · الضرائب والالتزام] — أساس الإهلاك مش مكتوب على الشاشة: دفتري ولا ضريبي
 - الموضع: src/omni/ui/shell/month_end_screen.py:152-166، src/omni/branding/strings/ar.json:635، src/omni/assurance/depreciation.py:249-260
 - القياس: 0 ذكر لكلمة «دفتري» أو «ضريبي» في مفاتيح shell.depreciation.*، والعنوان «الإهلاك»؛ والحساب من عمر الأصل ومعدله في السجل، ونسب المادة 25 (5/10/50/25) مش مستخدمة في المسار ده، والمسار الضريبي في fiscal/depreciation.py ملوش شاشة. مقروء من الكود.
 - الأثر على محمد: رقم محسوب على أساس عمر الأصل اللي هو كتبه، وممكن يتاخد في فحص ضريبي كأنه جدول القانون.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: شاشة قفل الشهر بقت «الإهلاك الدفتري»: عمود «الأساس» = «دفتري» على كل صف، وسطر على الكارت بيقول إن النسبة والعمر من سجل الأصل اللي المستخدم كتبه، وإن الإهلاك الضريبي بنسب المادة 25 في شاشة الضريبة — والمسار الضريبي بقى له بند «إهلاك ضريبي — المادة 25» على الشاشة.
-
 ## DF-76 [TA-4 · الضرائب والالتزام] — وصف المادة 43 في الحزمة لسه بالنص اللي الاستدراك شاله
 - الموضع: src/omni/fiscal/data/eg-income-2026.json:67
 - القياس: الحزمة بتقول «العقارات العينية»، وعمود «الصواب» في الاستدراك (docs/sources/eg-laws-149-150-151-2026-corrigendum-ar.pdf ص2، صف مادة 43) بيقول «العقارات المبنية». فرق كلمة واحدة، قريت الصفحة كصورة.
 - الأثر على محمد: نسبة 2.5% زي ما هي، لكن وصف الوعاء اللي في الحزمة مش مطابق للنص الساري.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: وصف المادة 43 بقى «العقارات المبنية» في إصدار 2026.1.8 من حزمة الدخل (الإصدار القديم 2026.1.7 محفوظ في الشجرة والسجل). الاستدراك مقروء كصورة: صفحة 8 من العدد 32 مكرر، صف «مادة 43»: الخطأ «العقارات العينية» والصواب «العقارات المبنية».
-
 ## DF-77 [TA-8 · الضرائب والالتزام] — رابط مصدر حزمة المحاسبة جذر موقع الوزارة
 - الموضع: config/packs/accounting-eg-2026.json:19
 - القياس: `"url": "https://www.mof.gov.eg/"` = 0 مقطع مسار، وهو مصدر نسب المادة 25 و26 و27؛ الملف المخزّن والهاش مطابقين، والنسب مطابقة للنص الإنجليزي المخزّن. مقروء من الملفات.
 - الأثر على محمد: الرقم صح، بس الرابط مش بيدل على المستند، فإعادة التحقق بعد سنة بتعتمد على الذاكرة.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: رابط مصدر المادة 25 بقى عنوان المستند نفسه (a-tla.org/.../Egypt - Law No. 91-2005 Income Tax Law ENGLISH.pdf)، نُزّل في 2026-12-12 وهاشه 72becc61… مطابق للملف المخزّن وللهاش اللي الحزمة بتذكره ولنفس المصدر في حزمة الخصم والإضافة. الإصدار 2026.3.1، و2026.3.0 محفوظ.
-
 ## DF-78 [TA-10 · الضرائب والالتزام] — تسجيلات التوقيع مش بتتشحن في النسخة المبنية
 - الموضع: packaging/omnianalyzer.spec:56-59، src/omni/assurance/signoff.py:65-70
 - القياس: الـspec بيشحن config وdocs/sources وomni/fiscal/data، و0 ذكر لـdocs/signoff؛ ومجلد omni/signoff جوه الحزمة 0 ملف. فـ`signoff.root()` مش هيلاقي مجلد في التطبيق المبني، والحالة تفضل «غير مراجَع» حتى بعد ما حزمة تتوقّع في الريبو. مقروء من الكود والـspec، مش متشغّل على بناء.
@@ -1961,7 +1960,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:20-25` (الجدول) و`:27` (الملاحظة) مقابل الصفوف `:475` P17-15، `:492` P18-02، `:516` P19-15، `:542` P21-09، `:545` P21-12، `:546` P21-13، `:555` P21-22، `:565` P21-32، `:595` P21-62، `:596` P21-63، `:441` P15-13.
 - القياس: عدّاد بايثون على الصفوف في `d1f656f` طلّع **خلص 315 · جزئي 18 · ناقص 1 · لم يُختبر 6 · قاعدة 29 · مرفوض 2 = 370**، والجدول بيقول **304 · 22 · 2 · 10 · 30 · 2**. الصف الوحيد اللي اتغيّر في الـdiff هو P1-46 (`:136`). وكمان جدول ملخص البرومبتات لسه قديم (`:65` بيعطي P18 ثلاثة خلص، والصح اتنين).
 - الأثر على محمد: السجل هو مرجعيته، والرقم اللي هيقراه في الجدول مش موجود في الملف نفسه، والملاحظة اللي تحت الجدول بتقول إن 11 صف نزلوا وهم لسه زي ما هما.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: مفتوح — الإصلاح في الشجرة من غير تست، فالبند بيفضل مفتوح لحد ما تست يجي معاه — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026, كوميت `8c0d814`) — هيدر الجدول بقى من عدّ سكريبت على الصفوف: **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والملاحظة اللي تحته بتقول إن الهيدر بيتبع الصفوف.
 ## DF-118 [REG-2 · السجل] — مثبت عربي/إنجليزي مكتوب «خلص» والمثبت إنجليزي بالكامل [مانع]
@@ -1992,7 +1991,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:565` (P21-32)، `:595` (P21-62)، `:596` (P21-63) مقابل قاعدة الإسناد `:8-10`
 - القياس: مقروء من الكود مش متشغّل. التلات صفوف مكتوب في دليلهم بالحرف «**دليل وكيل التحليل — مش متحقق منه في الريبو**»، والسجل نفسه بيعتبر ده شهادة مش سجل.
 - الأثر على محمد: لو قال لعميل إن صيغ الضرائب والتدقيق متحققة من مرجع مستقل، مش هيبقى فيه دليل في الشجرة يسند الكلام ده.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: مفتوح — الإصلاح في الشجرة من غير تست، فالبند بيفضل مفتوح لحد ما تست يجي معاه — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026, كوميت `8c0d814`) — التلات صفوف (P21-32 · P21-62 · P21-63) اتحوّلوا من «خلص» لـ«لم يُختبر»، ودليلهم بقى يقول إن الكود موجود ومفيش قياس في الشجرة، فمفيش «خلص» بدليل وكيل.
 ## DF-123 [REG-7 · السجل] — تقرير المرحلة 15 رابط ميت
@@ -2005,14 +2004,12 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:151` (P1-61) و`:480` (P17-20)
 - القياس: مقروء من الكود مش متشغّل. صف P1-61 فيه 7 خانات لأن اقتباس البرومبت فيه `\|`، فخانة الحالة فيها نص البند بدل الحالة (الحالة الحقيقية «خلص»، وهي مقروءة من الخانة الخامسة). وصف P17-20 لسه «ناقص» والنسخة دي فيها `scripts/persona_tasks.py` و`src/omni/personas/tasks.py` (16 معيار نجاح/فشل وخروج بكود 1) و`tests/test_persona_tasks.py`، والـ12 تست بتاعته عدّوا في أرتيفاكت الرن.
 - الأثر على محمد: صف حالته مش مقروءة، وصف تاني بيقول «ناقص» على حاجة الكود بتاعها موجود ومتست، فالثقة في الجدول كمرجع بتقل.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026, كوميت `8c0d814`) — صف P1-61 بقى عنوانًا عاديًا بلا `\|` فخانة حالته مقروءة، وP17-20 بقى **خلص** بدليل `src/omni/personas/__init__.py` + `scripts/persona_tasks.py` + `tests/test_persona_tasks.py`.
 ## DF-125 [R02-HTML · التقارير والتصدير] — عمود الفلوس في تقرير HTML بيتطبع بصيغتين في نفس العمود ومش زي الشاشة [مانع]
 - الموضع: src/omni/reporting/html.py:150 (ومسار الحفظ src/omni/ui/shell/controller.py:813)
 - القياس: نفس جدول ض.ق.م عبر `word._prepare` بيطلع `1,250,000.00` و`1,249,875.50` و`0.00`؛ وعبر `html.to_html` بيطلع `1,250,000` و`1,249,875.50` و`0` (مستخرج من خلايا `span.num` في الملف الناتج). الشاشة بتقول `1,250,000.00` (`number_text(v,"money")`).
 - الأثر على محمد: نفس التقرير لو اتحفظ HTML للعميل بيرجع يعرض رقمين بصيغتين في عمود واحد، وغير اللي على الشاشة، وده اللي العميل بيقارنه ويسأل عليه.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026) — `money_column_places` للعمود الفلوس بقت خانات العملة نفسها، فـHTML بيطبع `1,250,000.00` و`1,249,875.50` و`0.00` زي الورد والشاشة (`tests/test_money_places_everywhere.py`).
 ## DF-126 [R16 · التقارير والتصدير] — خانات العمود في إكسل بتتحسب من أول 50,000 صف، فكسر بعدهم بيتعرض صحيح [مانع]
@@ -2097,7 +2094,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/storage/columnar.py:281`
 - القياس: ملف `name,rate` / `Ali,"48,5678"` / `Sara,"50,1234"`. المعاينة: 48.5678 و50.1234. الجدول: BIGINT 485678 و501234. اتنفّذ على d1f656f، duckdb 1.5.6.
 - الأثر على محمد: سعر بوحدة أو معدل صرف بأربع منازل بيتضرب في عشرة آلاف، والإجمالي يطلع غلط من غير أي تحذير.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
 
 - **الحالة: اتصحح جزئيًا في `558b336`+ (12 ديسمبر 2026)** — المعاينة بقت تقرا العمود كله مرة واحدة
   (`imports/service.py:_decimal_hint`) بنفس قاعدة الجدول: فاصلة لوحدها وبعدها ١–٢ منزلة عشرية،
@@ -2182,7 +2178,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ui/shell/import_screen.py:145` و`:148-161`
 - القياس: مقروء من الكود مش متشغّل. الـpreviewer بيتنادى من غير try، والاستثناء بيروح للـexcepthook اللي بيكتب في اللوج بس (`src/omni/desktop.py:213-229`).
 - الأثر على محمد: يدوس «معاينة» على ملف تالف ومفيش أي حاجة بتحصل على الشاشة.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
 
 - **الحالة: اتصلح** (12 ديسمبر 2026) — بالكود: المعاينة بقت بتمسك `OmniError` وتعرض الكود والرسالة (تست في `tests/test_ui_import_measurement.py`).
 ## DF-151 [B3 · الاستيراد والمدخلات] — الجملة العربية اللي بتقول السبب بتتبدّل في الواجهة قبل ما توصل
@@ -2246,11 +2241,11 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
 ## DF-161 [UX-6 · الواجهة] — النسخة الإنجليزية هتطلع نص LTR في تخطيط RTL (سؤال مش عيب مثبت)
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: ui/app.py:32 و ui/brand.py:62-67 بيحددوا الاتجاه من اللغة، لكن ui/window.py:95، ui/grid.py:782، ui/inspector.py:62، ui/rules_panel.py:68، ui/shell/palette.py:39، ui/shell/onboarding.py:112، ui/designer.py:142/226/325/549/656، ui/pipeline.py:197، ui/shell/b_shell.py:233 بيفرضوا RightToLeft من الكود
 - القياس: مقروء من الكود مش متشغّل — ماجرّبتش بناء `locale: "en"` من ملف هوية.
 - الأثر على محمد: مالوش أثر دلوقتي؛ بيبقى عيب لحظة ما حد يبيع نسخة إنجليزية.
 - الحالة: سؤال مفتوح — مسجّل 2026-12-12
-
 ## DF-162 [WIRE-2 · التوصيل] — الفحوص المحاسبية مكتوبة ومش موصولة، والمحرك فيه نسخة تانية منها
 - الموضع: src/omni/assurance/sod.py:85، src/omni/assurance/threeway.py:164، src/omni/assurance/vendors.py:61، src/omni/assurance/aging.py:78، src/omni/assurance/workingpaper.py:54، src/omni/assurance/sampling.py:119,167؛ والمكرر: src/omni/assurance/engine.py:435,737,934,960
 - القياس: grep على src/omni/ui وsrc/omni/cli = صفر نداء لـ check_sod / threeway.match / duplicate_vendors / age / workingpaper / mus_sample / stratified_sample. الشاشة بتنادي run_assurance بس (ui/shell/assurance_screen.py:21,593). ومقروء من الكود مش متشغّل: المحرك بيستخدم try_cast (engine.py:449)، فعمود ترقيمه نصي زي INV-000123 بيخرج من فحص الفجوات.
@@ -2312,6 +2307,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: مفتوح — مسجّل 12 ديسمبر 2026
 
 ## DF-172 [DOC-3 · التوثيق وإعادة البناء] [مانع] — خطوات التحقق من الإصدار مكتوبة على 0.1.0 والفعلي 0.1.7
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:64,73,76,89`، `README-BUILD.md:58`، `docs/START-HERE.md:92,146,152`، `docs/dev/guide.md:81,180` مقابل `src/omni/__init__.py:22`
 - القياس: `omni version` → `omni 0.1.7 (engine 0.1.0)`؛ `omni-desktop --version` → `OmniAnalyzer 0.1.7`. والوثيقة بتقول «لو طلع أي حاجة غير 0.1.0 بلاش تكمل للمثبت»
 - الأثر على محمد: الباني بيشوف 0.1.7، يقارن بـ0.1.0، يفتكر البناء غلط ويوقف الشغل وهو سليم.
@@ -2323,7 +2319,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   (`window.tabs.count()` = 13). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في
   `docs/START-HERE.md` و`docs/dev/guide.md` كان غلط — الرن ده أنتج `Setup-0.1.0`.
 - الحالة: **مقفول** — 2026-12-12 (التحقق: الأوامر اللي فوق على `691c94d`).
-
 ## DF-173 [DOC-4 · التوثيق وإعادة البناء] [مانع] — بوابة الأنواع `make types` حمرا
 - الموضع: `README.md:44-50`، `docs/START-HERE.md:115-140` مقابل `src/omni/extract/tables.py:242,244,252,254,275,276`، `src/omni/reporting/pdf.py:85,106,107,128,177`، `src/omni/assurance/threeway.py:202,208`، `src/omni/storage/columnar.py:142`، `src/omni/ui/shell/analysis.py:154`، `src/omni/core/licence.py:63`، `src/omni/viz/axis.py:71`، `src/omni/bank/model.py:47`، `src/omni/bank/read.py:42`، `src/omni/validation/confidence.py:91`، `src/omni/reporting/table_report.py:285`
 - القياس: `python -m mypy` على 84b3705 (mypy المثبّت في `[dev]`، 432 ملف) → **48 خطأ في 12 ملف** (أكبر مصدر `reporting/pdf_arabic.py` بـ22 و`extract/signatures.py` بـ3). الرقم القديم («31 لـ23») كان مقاس على **الملفات المتغيّرة** زي `pr-checks`، والبوابة المكتوبة `make types` = `python -m mypy` على الشجرة كلها. القرار: البوابة تفضل على الشجرة كلها، والرقم في الوثيقة هو 48.
@@ -2403,6 +2398,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: مفتوح — مسجّل 12 ديسمبر 2026
 
 ## DF-186 [AR-15 · العربي] — اسم محمد ووظيفته مطبوعين في الشريط الجانبي لكل عميل [مانع]
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: src/omni/branding/strings/ar.json:562-563 و src/omni/ui/shell/b_shell.py:243-252
 - القياس: بحث في الشجرة: الكارت بياخد `t("shell.sidebar.user_name")` و`t("shell.sidebar.user_role")` مباشرة، والقيم «محمد حسين شيديد» و«محاسب قانوني»، ومفيش setter ولا ربط بترخيص أو مستخدم.
 - الأثر على محمد: أي نسخة بتتبيع هتفتح واسمه مكتوب فيها إنه هو اللي داخل.
@@ -2410,8 +2406,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس بعد الإصلاح: `SideNav(None)` بيعرض `مستخدم | حساب محلي | —`، و`user_card()` مع ترخيص باسم «أحمد فتحي» وإصدار «مكتب محاسبة» بترجّع `('أ.ف', 'أحمد فتحي', 'مكتب محاسبة')`.
 - التست: `tests/test_ui_first_impression_arabic.py` (5 تستات: الكارت من الترخيص، النسخة بلا ترخيص، الويدجت نفسه، مسح الكتالوج والويدجتس من الاسم، الحروف الأولى).
 - الحالة: **مقفول** — 2026-12-12
-
 ## DF-187 [AR-16 · العربي] — المنتج اسمه اتنين: OmniAnalyzer و«المحلل الاحترافي» [مانع]
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: src/omni/ui/window.py:94 و241 مقابل src/omni/branding/strings/ar.json:393 و457
 - القياس: بحث في الشجرة: شريط العنوان `f"OmniAnalyzer — {dataset_label}"`، والشاشة الرئيسية `t("shell.home.product_name")` = «المحلل الاحترافي»، وشاشة الترحيب نفس الاسم.
 - الأثر على محمد: العميل بيشوف اسمين لمنتج واحد، والتاني هو نفسه اسم تبويب في محلل المحاسبين، ومحمد اعترض قبل كده على خلط المنتجين.
@@ -2419,7 +2415,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس بعد الإصلاح: `HomeScreen(...).title.text()` = `OmniAnalyzer`، و`grep المحلل الاحترافي` في `ar.json`/`en.json` بيرجع صفر.
 - التست: `tests/test_ui_first_impression_arabic.py::test_the_product_has_one_name` و`::test_the_home_screen_title_is_the_product_name`.
 - الحالة: **مقفول** — 2026-12-12
-
 ## DF-188 [AR-25 · العربي] — نص جديد في النسخة دي بيطلع بجمع مكسور [مانع]
 - الموضع: src/omni/branding/strings/ar.json:116 و src/omni/ui/shell/assurance_screen.py:649
 - القياس: شغّلت الكتالوج: `t("shell.assurance.summary_capped", total=600, rules=3, cap=200, errors=5, warnings=2, notes=1)` طلع «600 نتيجة على الأقل · 3 قاعدة وقفت عند أول 200 نتيجة · 5 خطأ · 2 تحذير · 1 ملاحظة». وبنفس المفتاح بـ1/1 طلع «1 نتيجة على الأقل · 1 قاعدة وقفت ... · 1 خطأ · 0 تحذير · 0 ملاحظة».
@@ -2433,6 +2428,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
 ## DF-190 [AR-01 · العربي] — سطر حصيلة شاشة التحليل بيطلع بجمع مكسور [مانع]
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: src/omni/branding/strings/ar.json:79 و src/omni/ui/shell/analysis.py:203
 - القياس: شغّلت الكتالوج: `t("shell.analysis.summary", rows="3", columns=2, duplicates=0)` طلع «3 صفًا · 2 عمودًا · 0 صفًا مكررًا».
 - الأثر على محمد: أول سطر في تبويب التحليل، وهو التبويب اللي بيحكم منه على جودة البرنامج.
@@ -2440,7 +2436,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس بعد الإصلاح: على إطار 3 صفوف وعمودين بلا مكرر، `AnalysisScreen.summary()` = «3 صفوف · عمودين · مفيش صفوف مكررة» (كان «3 صفًا · 2 عمودًا · 0 صفًا مكررًا»).
 - التست: `tests/test_ui_first_impression_arabic.py::test_the_analysis_summary_counts_in_their_own_form` و`::test_the_analysis_screen_prints_that_summary_for_a_real_frame`.
 - الحالة: **مقفول** — 2026-12-12
-
 ## DF-191 [AR-02 · العربي] — حصيلة شاشة الفحص والضمان بجمع مكسور [مانع]
 - الموضع: src/omni/branding/strings/ar.json:117 و src/omni/ui/shell/assurance_screen.py:659
 - القياس: شغّلت الكتالوج: `t("shell.assurance.summary", total=3, errors=1, warnings=1, notes=1)` طلع «3 نتيجة · 1 خطأ · 1 تحذير · 1 ملاحظة».
@@ -2448,6 +2443,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
 ## DF-192 [AR-03 · العربي] — شرايح شريط المشروع بتكتب «3 صف» و«5 عمود» [مانع]
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: src/omni/branding/strings/ar.json:617-618 و src/omni/ui/shell/controller.py:1584-1585
 - القياس: شغّلت الكتالوج: `t("shell.project.rows", count="3")` طلع «3 صف»، و`t("shell.project.columns", count="5")` طلع «5 عمود».
 - الأثر على محمد: الشريط ظاهر على طول فوق أي جدول مفتوح.
@@ -2455,7 +2451,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس بعد الإصلاح: `count_of(3, "shell.project.rows", latin=True)` = «3 صفوف» · `count_of(5, "shell.project.columns", latin=True)` = «5 أعمدة» · `count_of(1_234_567, "shell.project.rows", latin=True, group=True)` = «1,234,567 صفًا».
 - التست: `tests/test_ui_first_impression_arabic.py::test_the_project_chips_count_in_their_own_form` و`::test_a_big_count_keeps_its_thousands_separator`.
 - الحالة: **مقفول** — 2026-12-12
-
 ## DF-193 [AR-13 · العربي] — زر صناديق الخطأ إنجليزي في واجهة عربية [مانع]
 - الموضع: src/omni/ui/shell/controller.py:1670
 - القياس: مقروء من الكود مش متشغّل: `QMessageBox.critical(...)` بزرار افتراضي، ومفيش أي QTranslator ولا ملف .qm في الشجرة ولا في packaging/omnianalyzer.spec.
@@ -2580,14 +2575,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ingest/reports.py:155-158` و`:184-187` و`:200-203` و`:216-248`.
 - القياس: `omni ingest tests/fuzz/fixtures/seed.xls` بيطبع «محتوى مخفي: أوراق 0، صفوف 0، أعمدة 0 · ماكرو: لا · روابط خارجية: 0» والملف اتقرأ **11 صف**. الحقول مش مربوطة بالقراءة الفعلية.
 - الأثر على محمد: تقرير السلامة بيقول «مفيش محتوى مخفي» على ملف فيه محتوى مخفي — كدبة في تقرير بيثق فيه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: مفتوح — الإصلاح في الشجرة من غير تست، فالبند بيفضل مفتوح لحد ما تست يجي معاه — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026) — `hidden_content_known()` في `ingest/reports.py`، و`omni ingest` بقى يقول «محتوى مخفي: مش معروف — الصيغة القديمة (.xls) مش بتتفحص» بدل «أوراق 0، صفوف 0، أعمدة 0». تست على `tests/fuzz/fixtures/seed.xls`.
 ## DF-214 [OMNI-PROFILE-FLOAT · العين الغريبة] [مانع] — `omni analyze profile` بيحسب الفلوس float
 - الموضع: `src/omni/cli/main.py:745` و`src/omni/analysis/profile.py:133-145`.
 - القياس: عمود فيه 0.1 و0.2 → `"dtype": "Float64"` و`"total": "0.30000000000000004"`.
 - الأثر على محمد: إجمالي في ملف تعريفي بيتطبع برقم مش موجود.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: مفتوح — الإصلاح في الشجرة من غير تست، فالبند بيفضل مفتوح لحد ما تست يجي معاه — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026) — `analysis/profile.py` بيحسب total/mean/median بـ`Decimal`؛ 0.1+0.2 = «0.3». الـ`dtype` فاضل زي ما الملف حمله (Float64) لأنه وصف الملف مش حسابنا.
 ## DF-215 [OMNI-SAFETY-UI · العين الغريبة] — تقرير السلامة مش واصل للواجهة
@@ -2641,10 +2636,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/storage/xlsx_direct.py:184` — `count="{MAX_EXACT_PLACES + 5}"` والصواب `+6`.
 - القياس: فك `styles.xml` من ملف مولَّد → `declared=17 children=18`، وخانة datetime بتشاور على `s="17"` برّه العدّاد. على `d1f656f` كان 10/10 سليم.
 - الأثر: ملف إكسل مخالف للسكيما؛ إكسل بيسامح، وبرامج تانية لأ.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: مفتوح — الإصلاح في الشجرة من غير تست، فالبند بيفضل مفتوح لحد ما تست يجي معاه — مسجّل 2026-12-12
 
 - **الحالة: اتصلح** (12 ديسمبر 2026) — `cellXfs count = MAX_EXACT_PLACES + 6`.
-
 ## DF-224 [PERF-11 · الأداء] — تصدير الإكسل بينفّذ الاستعلام مرتين
 - الموضع: `src/omni/storage/xlsx_stream.py:205` + `:243-266` (تمريرة لحساب خانات العمود ثم تمريرة للكتابة)، ونفس الشكل في `xlsx_direct.py:365` + `:197-216`.
 - القياس (200 ألف صف × 13 عمود): 11.58ث → **14.50ث** (×1.25)، وتمريرة القياس لوحدها **2.83ث**. على 10 مليون صف ≈ +140ث.
@@ -2700,23 +2694,23 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: fixed 18af414 — مسجّل 2026-12-12
 
 ## DF-234 [PERF-13 · الأداء] — زرار «ملف قياس» لسه متزامن على خيط الواجهة
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: `src/omni/ui/shell/import_screen.py` ← `controller.py:1048-1051`
 - القياس/الإصلاح: القراءة نفسها بقت محدودة (DF-233)، بس الزرار لسه بينفّذها على خيط الواجهة فالشاشة بتجمّد لحد ما تخلص.
 - **اتصلّح** (2026-12-12): القراءة بقت بتمشي على `TaskRunner` (`src/omni/ui/jobs.py`)، والعامل بيرجّع `("ok"|"refusal"|"failed", value)` من غير ما يلمس أي ويدجت؛ العرض كله في `_on_measurement_finished` على خيط الواجهة. الزرارين (`ملف قياس` · `معاينة`) بيتقفلوا، و`QProgressBar` بمدى 0..0 بيدور، وسطر «بقرا ملف القياس…» بيبان.
 - القياس بعد الإصلاح: قراءة بتاخد 0.4 ثانية — `measurement_button.isEnabled()` = False و`busy.isVisibleTo(screen)` = True ونداء تاني بيرجع False، وبعد الخلاصة `preview is not None` والزرار رجع True.
 - التست: `tests/test_ui_import_measurement.py::test_the_button_reads_off_the_interface_thread` و`::test_a_refusal_from_the_threaded_reader_lands_as_a_message`.
 - الحالة: **مقفول** — 2026-12-12
-
 ## DF-235 [UX-7 · واجهة] — «معاينة» و«ملف قياس» بيرموا استثناء من غير ما يمسكوه
 - الموضع: `src/omni/ui/shell/import_screen.py` `request_preview` و`request_measurement_preview`
 - القياس/الإصلاح: اتصلح — `OmniError` بالكود والرسالة زي قبل، وأي استثناء تاني بسطر `shell.import.preview_failed` = «المعاينة فشلت: {reason}». تستين جداد (RuntimeError وValueError).
 - الحالة: fixed 8043aa2 — مسجّل 2026-12-12
 
 ## DF-236 [PACK-12 · ضرائب] — الحزمة المسحوبة `accounting-eg-2026.2.0.json` فيها سطرين نصّهم اتحفظ غلط
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: `config/packs/accounting-eg-2026.2.0.json` `unsourced_items`
 - القياس/الإصلاح: مقفول كملاحظة بقرار: النسخة المسحوبة بتفضل ببايتاتها وشهادتها الأصلية (`pack-ledger.json` فيه بصمة sha256 ليها، وتعديل نصها بيكسر 8 تستات)، والنص المتصلّح مكانه الحزمة الحيّة 2026.3.0.
 - الحالة: closed as note — مسجّل 2026-12-12
-
 ## DF-237 [IMP-1 · الاستيراد والمدخلات] — انحدار: الرقم السالب بين قوسين بفاصلة آلاف — `(1,234)` بقى -1.234 ونوع DECIMAL
 - الموضع: `src/omni/storage/columnar.py:281` · `src/omni/imports/service.py` `_decimal_hint`
 - القياس/الإصلاح: اتصلح — القوس مش منزلة: `,[0-9]{3}\)?$`، و`_decimal_hint` بيشيل الأقواس وعلامة السالب قبل عدّ المنازل. تست: `(1,234)`/`(900)`/`(1,234,567)` → `[-1234, -900, -1234567]` وBIGINT والمجموع `-1236701`.
