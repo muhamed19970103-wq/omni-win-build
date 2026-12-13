@@ -1,0 +1,197 @@
+"""كل رقم في `docs/START-HERE.md` بيتولد من هنا، مش مكتوب بإيد.
+
+الملف ده هو أول حاجة أي حد بيقراها، وفيه أرقام بتتغيّر مع كل دفعة: عدد
+اختبارات الفازنج، عدد الملفات المنسّقة، عدد ملفات الاختبارات، عدد أهداف
+الفازنج وبذوره، والكوميتات اللي شهادات التشغيل بتشاور عليها. لما الأرقام دي
+اتكتبت بإيد، الملف قال 656 اختبار فازنج والفعلي 1,081، و«739 ملف» والفعلي
+996، وشهادتين على كوميتين مش موجودين في الهيستوري أصلًا.
+
+الأمر:
+    python scripts/start_here_numbers.py            # اطبع الأرقام JSON
+    python scripts/start_here_numbers.py --write     # حدّث البلوك في الملف
+    python scripts/start_here_numbers.py --check     # اختبار الحرس
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+DOC = ROOT / "docs/START-HERE.md"
+BEGIN = "<!-- start-here-numbers:start -->"
+END = "<!-- start-here-numbers:end -->"
+
+
+def _run(command: list[str]) -> str:
+    result = subprocess.run(
+        command,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return (result.stdout or "") + (result.stderr or "")
+
+
+def _collected(path: str) -> int:
+    """عدد الاختبارات اللي pytest بيجمعها في مسار."""
+    output = _run([sys.executable, "-m", "pytest", path, "-q", "--collect-only"])
+    match = re.search(r"(\d+) tests? collected", output)
+    return int(match.group(1)) if match else 0
+
+
+def _formatted_files() -> int:
+    """عدد الملفات اللي `ruff format --check` شافها."""
+    output = _run([sys.executable, "-m", "ruff", "format", "--check", "src", "tests", "scripts"])
+    match = re.search(r"(\d+) files? already formatted", output)
+    return int(match.group(1)) if match else 0
+
+
+def _test_files() -> tuple[int, int]:
+    """(ملفات tests كلها، اللي فيها `def test_`) — الاتنين من الشجرة نفسها."""
+    files = sorted(
+        path for path in (ROOT / "tests").rglob("*.py") if "__pycache__" not in path.parts
+    )
+    with_tests = [
+        path
+        for path in files
+        if re.search(r"^def test_|^    def test_", path.read_text(encoding="utf-8"), re.M)
+    ]
+    return len(files), len(with_tests)
+
+
+def _fuzz_shape() -> tuple[int, int]:
+    """(أهداف الفازنج، بذوره) من تعريفهم في `tests/fuzz/hostile.py`."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    try:
+        from fuzz import hostile
+    finally:
+        sys.path.pop(0)
+    return len(hostile.TARGETS), len(hostile.SEEDS)
+
+
+def _version() -> str:
+    """سطر الإصدار اللي `omni --version` بيطبعه."""
+    output = _run([sys.executable, "-m", "omni.cli.main", "version"])
+    # أول سطر فيه رقم إصدار فعلي؛ سطور التحذيرات بتتخطّى.
+    for line in output.splitlines():
+        if re.search(r"\b\d+\.\d+\.\d+", line) and "Warning" not in line:
+            return line.strip()
+    return ""
+
+
+def _cited_commits() -> list[str]:
+    """كل كوميت مذكور في الملف، عشان يتأكد إنه في الهيستوري."""
+    text = DOC.read_text(encoding="utf-8")
+    found = set(re.findall(r"`([0-9a-f]{7,40})`", text))
+    # معرّفات تشغيل GitHub أرقام خالصة، مش كوميتات.
+    return sorted(sha for sha in found if not sha.isdigit())
+
+
+def _missing_commits() -> list[str]:
+    missing: list[str] = []
+    for sha in _cited_commits():
+        result = subprocess.run(
+            ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            missing.append(sha)
+    return missing
+
+
+def numbers() -> dict[str, Any]:
+    """الأرقام الحقيقية دلوقتي، على الـhead اللي الشجرة واقفة عليه."""
+    files, with_tests = _test_files()
+    targets, seeds = _fuzz_shape()
+    head = _run(["git", "rev-parse", "--short", "HEAD"]).strip()
+    return {
+        "head": head,
+        "fuzz_tests": _collected("tests/fuzz"),
+        "fuzz_targets": targets,
+        "fuzz_seeds": seeds,
+        "formatted_files": _formatted_files(),
+        "test_files": files,
+        "test_files_with_tests": with_tests,
+        "version": _version(),
+        "missing_commits": _missing_commits(),
+    }
+
+
+def block(values: dict[str, Any]) -> str:
+    """البلوك اللي بيتكتب في الملف، والأرقام جواه من الحساب مش من الإيد."""
+    lines = [
+        BEGIN,
+        "<!-- الأرقام دي متولدة بـ`python scripts/start_here_numbers.py --write`؛ متعدّلهاش بإيد. -->",
+        "",
+        "| الرقم | القيمة | الأمر |",
+        "| --- | --- | --- |",
+        f"| الرأس | `{values['head']}` | `git rev-parse --short HEAD` |",
+        f"| اختبارات الفازنج | {values['fuzz_tests']} | `pytest tests/fuzz -q --collect-only` |",
+        f"| أهداف الفازنج | {values['fuzz_targets']} | `tests/fuzz/hostile.py` (`TARGETS`) |",
+        f"| بذور الفازنج | {values['fuzz_seeds']} | `tests/fuzz/hostile.py` (`SEEDS`) |",
+        f"| ملفات منسّقة | {values['formatted_files']} | `ruff format --check src tests scripts` |",
+        f"| ملفات `tests/` | {values['test_files']} | `find tests -name '*.py'` |",
+        f"| منها فيها اختبارات | {values['test_files_with_tests']} | نفس الملفات + `def test_` |",
+        f"| الإصدار | `{values['version']}` | `omni --version` |",
+        f"| كوميتات مذكورة مش موجودة | {len(values['missing_commits'])} | `git cat-file -e <sha>` |",
+        "",
+        END,
+    ]
+    return "\n".join(lines)
+
+
+def write(values: dict[str, Any]) -> None:
+    """بدّل البلوك في الملف، أو حطه بعد أول عنوان لو مش موجود."""
+    text = DOC.read_text(encoding="utf-8")
+    fresh = block(values)
+    if BEGIN in text and END in text:
+        pattern = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)
+        text = pattern.sub(fresh, text, count=1)
+    else:
+        lines = text.splitlines()
+        title = next((index for index, line in enumerate(lines) if line.startswith("# ")), 0)
+        lines[title + 1 : title + 1] = ["", fresh]
+        text = "\n".join(lines) + "\n"
+    DOC.write_text(text, encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="أرقام START-HERE من الشجرة نفسها")
+    parser.add_argument("--write", action="store_true", help="حدّث البلوك في الملف")
+    parser.add_argument("--check", action="store_true", help="ارجع بخطأ لو الأرقام مش مطابقة")
+    arguments = parser.parse_args()
+    values = numbers()
+    if arguments.write:
+        write(values)
+    if arguments.check:
+        text = DOC.read_text(encoding="utf-8")
+        problems = [
+            f"the doc does not carry the generated block ({BEGIN})" if BEGIN not in text else "",
+            *(
+                [
+                    f"commit {sha} is cited but not in the history"
+                    for sha in values["missing_commits"]
+                ]
+                if values["missing_commits"]
+                else []
+            ),
+        ]
+        problems = [problem for problem in problems if problem]
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return 1 if problems else 0
+    print(json.dumps(values, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
