@@ -411,3 +411,27 @@ def test_the_display_rule_rounds_half_up_and_nothing_else() -> None:
     assert fmt.number_text(Decimal("0.005"), "money") == "0.01"
     assert fmt.number_text(Decimal("1.005"), "money") == "1.01"
     assert fmt.number_text(Decimal("12.25"), "percent") == "12.3%"
+
+
+def test_arabic_numerals_keep_latin_separators() -> None:
+    """الأرقام العربية بفواصل لاتينية: ١,٢٣٤٫٥٦ ممنوعة، والمطلوب ١,٢٣٤.٥٦.
+
+    القياس على الشجرة: `set_numerals("arabic")` وبعدها `number_text` لكل نوع —
+    الأرقام بتتحول وبس، والفواصل (`,`) والعشرية (`.`) بتفضل لاتيني.
+    """
+    from decimal import Decimal  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.format.numbers import number_text, numerals, set_numerals  # noqa: PLC0415
+
+    previous = numerals()
+    try:
+        set_numerals("arabic")
+        money = number_text(Decimal("1234567.89"), "money")
+        count = number_text(Decimal("1234567"), "count")
+    finally:
+        set_numerals(previous)
+    assert money == "١,٢٣٤,٥٦٧.٨٩", money
+    assert count == "١,٢٣٤,٥٦٧", count
+    for text in (money, count):
+        assert "\u066c" not in text, "Arabic thousands separator"
+        assert "\u066b" not in text, "Arabic decimal separator"
