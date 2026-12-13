@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
@@ -137,6 +138,10 @@ class MainWindow(QMainWindow):
         # آخر صف اتقص (اختبار الوصول لكل صف). الحل: المحتوى بيفضل بمقاسه الطبيعي
         # جوّه منطقة تمرير، فالنافذة تنزل والنافذة اللي جوّه تتزحلق.
         self.tabs.setMinimumSize(0, 0)
+        # أفقيًا بس: التبويبات ليها حد أدنى 876 والتخطيط بياخد بيه، فكان المحتوى
+        # أعرض من المتاح بـ35 بكسل وبيطلع سكرول بار أفقي. الحد الرأسي بيفضل زي
+        # ما هو — تصفيره هو اللي كان بيضغط لوحة التفاصيل ويقص آخر صف.
+        self.tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setCentralWidget(self.tabs)
         self._build_catalog(dataset_label)
         self._build_source_viewer()
