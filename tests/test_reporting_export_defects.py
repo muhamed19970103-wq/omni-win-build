@@ -672,7 +672,10 @@ def test_rp19_two_tables_get_a_sheet_each(ref: ProvenanceRef, tmp_path: Path) ->
     assert len(workbook.worksheets) == 4, [sheet.title for sheet in workbook.worksheets]
     for sheet in workbook.worksheets[1:]:
         assert sheet.auto_filter.ref is not None
-        assert sheet.freeze_panes == "A3"
+        # ورقة «المصادر» مالهاش صف عنوان فوق الجدول، فعنوانها الصف 1 والتثبيت A2؛
+        # الباقي عنده صف عنوان + صف عناوين، فالتثبيت A3.
+        expected = "A2" if sheet.title in ("المصادر", "Sources") else "A3"
+        assert sheet.freeze_panes == expected
 
 
 # --- RP-20: a table's columns were all the same width, so numbers broke -------

@@ -882,6 +882,8 @@
   "shell.tax.input.day": "التاريخ",
   "shell.tax.cases": "البند الضريبي",
   "shell.tax.no_cases": "الحزم مش مقروءة، فمفيش بنود تتعرض.",
+  "shell.tax.pack_failed": "الحزم الضريبية مش مقروءة، فمفيش بنود تتعرض.",
+  "shell.tax.pack_failed_next": "الخطوة اللي بعدها: راجع مجلد الحزم في تثبيت البرنامج، ولو المشكلة فضلت ابعت ملف اللوج.",
   "shell.tax.error_input": "المبلغ لازم يكون رقم، والتاريخ لازم يكون تاريخ.",
   "shell.tax.error_amount": "المبلغ مش رقم صحيح: {value}",
   "shell.ribbon.tax_group": "الضريبة",

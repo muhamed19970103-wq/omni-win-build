@@ -151,6 +151,7 @@ def block(values: dict[str, Any]) -> str:
         "| الرقم | القيمة | الأمر |",
         "| --- | --- | --- |",
         f"| الرأس | `{values['head']}` | `git rev-parse --short HEAD` |",
+        f"| مسموح بتأخر الرأس | {ALLOWED_LAG} كوميت | `git rev-list --count <الرأس>..HEAD` |",
         f"| اختبارات الفازنج | {values['fuzz_tests']} | `pytest tests/fuzz -q --collect-only` |",
         f"| أهداف الفازنج | {values['fuzz_targets']} | `tests/fuzz/hostile.py` (`TARGETS`) |",
         f"| بذور الفازنج | {values['fuzz_seeds']} | `tests/fuzz/hostile.py` (`SEEDS`) |",
@@ -172,6 +173,11 @@ def block_head(text: str | None = None) -> str:
     return match.group(1) if match else ""
 
 
+#: أقصى تأخر مسموح بين الرأس المكتوب والرأس الحالي. الصفر مش عملي: الكوميت اللي
+#: بيكتب البلوك بيحرّك الرأس بنفسه. أي تأخر أكبر من كده معناه إن الأرقام قِدمت.
+ALLOWED_LAG = 1
+
+
 def _head_problem(head: str) -> str:
     """الرأس اللي في البلوك لازم يكون كوميت في الهيستوري وسلف للرأس الحالي."""
     if not head:
@@ -189,6 +195,19 @@ def _head_problem(head: str) -> str:
     )
     if ancestor.returncode != 0:
         return f"the head row cites {head}, which is not an ancestor of HEAD"
+    counted = subprocess.run(
+        ["git", "rev-list", "--count", f"{head}..HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    lag = int((counted.stdout or "0").strip() or 0)
+    if lag > ALLOWED_LAG:
+        return (
+            f"the head row cites {head}, which is {lag} commits behind HEAD; "
+            f"the declared allowance is {ALLOWED_LAG}. Run --write."
+        )
     return ""
 
 

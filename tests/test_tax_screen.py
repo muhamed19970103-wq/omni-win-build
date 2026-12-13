@@ -419,3 +419,21 @@ def test_a_broken_pack_says_it_in_arabic_without_a_path(
     assert "/home/someone" not in notes, notes
     assert "Expecting" not in notes, notes
     assert any("\u0600" <= character <= "\u06ff" for character in notes), notes
+
+
+def test_a_broken_pack_card_names_the_pack_and_the_next_step(
+    screen: TaxScreen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """العنوان والملاحظة كانوا نفس الجملة بالحرف، فالمستخدم مش عارف السبب ولا الخطوة."""
+    import omni.ui.shell.tax_screen as module  # noqa: PLC0415 - patching the module the screen uses
+
+    def explode(*_args: object, **_kwargs: object) -> list[Any]:
+        raise ValueError("Expecting ',' delimiter: line 12 column 3 (char 289)")
+
+    monkeypatch.setattr(module, "cases", explode)
+    assert screen.reload_cases() == 0
+    title = screen.summary.text()
+    notes = screen.notes.text()
+    assert "الحزم الضريبية" in title, title
+    assert notes != title, (title, notes)
+    assert "الخطوة" in notes, notes

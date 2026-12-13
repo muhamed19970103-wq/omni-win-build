@@ -305,8 +305,9 @@ def _write_sources_sheet(workbook: Workbook, report: Report, lang: str) -> None:
     title = "المصادر" if lang == "ar" else "Sources"
     sheet = workbook.create_sheet(title[:31])
     sheet.sheet_view.rightToLeft = lang == "ar"
-    # صف العناوين مثبّت زي باقي الجداول.
-    sheet.freeze_panes = "A3"
+    # صف العناوين مثبّت. الورقة دي مالهاش صف عنوان فوق الجدول، فعنوانها في
+    # الصف 1 والتثبيت `A2` — `A3` كان بيثبّت أول صف مصدر مع العناوين.
+    sheet.freeze_panes = "A2"
     headers = (
         ("العنوان", "المعرّف", "الملف", "sha256")
         if lang == "ar"

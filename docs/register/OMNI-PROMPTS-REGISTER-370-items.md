@@ -17,24 +17,17 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 304 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 303 |
 | جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 24 |
-| ناقص | مفيش أثر للبند في الشجرة | 1 |
+| ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 2 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 9 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026، مثبّت 11 ديسمبر 2026 | 2 |
 
 
-> **تحديث 13 ديسمبر 2026 (`9e96993`):** الرقمين اتحركوا 306→**304** و22→**24** لأن بندين حالتهم بقت من دليل التشغيل مش من وجود الملف: **P1-37** (9 نسب خصم وإضافة لسه provisional) و**P15-07** (اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة). الجدول اللي بيقول كل ده: «جدول أدلة التشغيل» تحت.
+> **تحديث 13 ديسمبر 2026 (`4853fab`):** الرقمين اتحركوا 306→**303** و22→**24**، وناقص 1→**2** لأن بندين حالتهم بقت من دليل التشغيل مش من وجود الملف: **P1-37** (9 نسب خصم وإضافة لسه provisional) و**P15-07** (اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة). الجدول اللي بيقول كل ده: «جدول أدلة التشغيل» تحت.
 > **الأرقام دي بتتحسب من الصفوف:** `scripts/register_inventory.py --write` بيقرا الـ370 صف ويكتب قسم «جرد آلي على الشجرة الحالية» في آخر الملف. الأرقام اللي فوق اتحدّثت على `7b508ad` بعد أربع قرارات (13 ديسمبر 2026): P21-16 وP21-17 بقوا **خلص** (الوركفلو شغّال والمتغير `true`)، وP21-63 بقى **جزئي** (المرجع نص القانون، والناقص تعليم الصيغ اللي بلا مستند «بلا مرجع»)، وP1-19 فضل **جزئي** بقرار إن Rust في النطاق.
 >
-> **التعريف القديم (بيتحسب بسكريبت على الصفوف، مش مكتوب بإيد):** عدّ الصفوف الـ370 (كل صف ٧ خانات: البند · العنوان · المطلوب · الحالة · الدليل · ملاحظة) بيطلّع **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والهيدر بيتبع الصفوف مش العكس. الصفوف التلاتة اللي كان فيها خانة زيادة (P1-51، P3-13، P8-14: عمود حالة مزحزح من `|` زيادة قبل ملاحظة قرار) اتصلّحت، وخانة P1-61 اللي عنوانها فيه `\|` بقت عنوان عادي بلا شرطة.
->
-> **الرقم القديم (315 خلص) كان بيعد وجود ملف، مش تحقق من البند.** تدقيق صف بصف على 85041fb يوم 11 ديسمبر 2026 نزّل 11 صف من «خلص» لحالتهم الحقيقية (P18-02، P21-22، P17-15، P19-15، P21-13، P21-12، P21-09، P21-32، P21-62، P21-63، P1-61) وصف واحد من «جزئي» (P15-13)، وصفين بقوا «مرفوض بقرار المستخدم» بدل ما كانوا محسوبين جوّه «ناقص».
->
-> **تصحيح 12 ديسمبر 2026 (12 خانة):** الحالة بس اتغيّرت، وكل دليل فضل زي ما هو — P18-02 · P21-22 · P17-15 · P21-13 · P21-12 · P21-09 → **جزئي**، P19-15 → **ناقص**، P21-32 · P21-62 · P21-63 · P15-13 → **لم يُختبر**، P1-61 → **قاعدة**. و**P17-20 → خلص**: `src/omni/personas/__init__.py` + `scripts/persona_tasks.py` + `tests/test_persona_tasks.py` (خمس مهام بمعيار نجاح/فشل)، ومكان الهارنس جوه `src` مفتوح كبند معماري مش عيب في البند.
->
-> **حدود التدقيق:** مفيش تشغيل لأي تست ولا للبرنامج. «خلص» معناها الكود والتست موجودين واتحقق من البند نفسه، مش إن التست عدّى.
 
 **طريقة تحديد الحالة (ثابتة، وتتكرر بنفس النتيجة):** كل بند ليه مسار كود ومسار تست. «خلص» = كل مسارات الكود موجودة + مسار تست موجود. «جزئي» = بعضها. «ناقص» = ولا واحد. «لم يُختبر» = الكود موجود والتست مش موجود. مفيش تخمين ومفيش تقدير.
 
@@ -541,7 +534,7 @@
 | --- | --- | --- | --- | --- |
 | P21-01 | Adds to every earlier rule and does not weaken or replace any of them | Addendum adds to every earlier rule and weakens none | قاعدة | — |
 | P21-02 | If anything here conflicts with a prior rule, tell me and propose the best alternative. | Conflict with a prior rule: tell him and propose the best alternative | قاعدة | — |
-| P21-03 | First action: verify these numbers yourself on the latest commit and record them. | First action: verify the reported 384 files / 1570 tests on the latest commit and record them | خلص | `tests/BASELINE.json`: `source_commit: c3b1954…`، `tracked_paths: 1081`، `run_url: …/actions/runs/48587884002`، عدّادات `passed 5435` / `collected 5495` — التحقق مسجّل، و384/1570 بانوا قديم | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| P21-03 | First action: verify these numbers yourself on the latest commit and record them. | First action: verify the reported 384 files / 1570 tests on the latest commit and record them | خلص | `tests/BASELINE.json`: `source_commit: c3b1954…` (من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية)، `tracked_paths: 1081`، `run_url: …/actions/runs/48587884002`، عدّادات `passed 5435` / `collected 5495` — التحقق مسجّل، و384/1570 بانوا قديم | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 | P21-04 | STEP 1 (before touching anything): confirm your understanding in 5 lines, list the risks, and give a file-by-file change plan. | Step 1: 5-line understanding, risks, file-by-file change plan, before touching anything | قاعدة | — |
 | P21-05 | Then stop and wait for my "go". | Stop and wait for his "go" after Step 1 | قاعدة | — |
 | P21-06 | All 1570 existing tests must stay green after every step, and you report the counts. | Existing tests stay green after every step; counts reported | قاعدة | — |
@@ -584,7 +577,7 @@
 | P21-43 | Document what the isolation protects against and what it does not. If a plugin runs with the app's own privileges, call it "trusted" and do not claim isolation. | Document what isolation protects against and what not; a plugin with app privileges is called "trusted" | خلص | `docs/adr/0007-plugin-isolation-and-keys.md:12,31,35` — بيقول اللي **مش** محمي (مفيش سقف ذاكرة/ملفات، بيئة كاملة، `limits.NOT_ENFORCED`) وكل نتيجة نداء بتقول الحدود القائمة |
 | P21-44 | Keys: no signing or license keys in the repository. | No signing or license keys in the repository | قاعدة | grep على `BEGIN ... PRIVATE KEY` في الشجرة = 0 |
 | P21-45 | Signing happens in CI through secrets/OIDC. | Signing happens in CI via secrets/OIDC | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | مفيش خطوة توقيع في `.github/workflows/` (بحث signtool/osslsigncode/cosign/sigstore = صفر)، و`packaging/build-win.ps1:16` بيقول التوقيع اتشال من الخطة — · **قرار المستخدم ٢٠٢٦-١٢-١١: مرفوض** · `docs/adr/0007` اتصحح ليطابق القرار |
-| P21-46 | The app embeds only a public key for verification, with a rotation and revocation mechanism | App embeds only a public key, with rotation and revocation | خلص | `src/omni/licensing/revocation.py` + `tests/test_licensing_key_hygiene.py` + `tests/test_licensing_revocation.py` + `tests/test_cli_licence_revocation.py` · مفتاح عام + تدوير وإلغاء |
+| P21-46 | The app embeds only a public key for verification, with a rotation and revocation mechanism | App embeds only a public key, with rotation and revocation | ناقص | `src/omni/licensing/revocation.py` + `src/omni/licensing/verify.py` + `tests/test_licensing_key_hygiene.py` + `tests/test_licensing_revocation.py` + `tests/test_cli_licence_revocation.py` · **التدوير والإلغاء موجودين، والمفتاح العام المشحون مش موجود**: `src/omni/commercial/trusted_keys` مش في الشجرة و`find . -name '*.pub'` بيرجّع صفر ملف، و`commercial/activation.py:206` بيشاور على المجلد ده — ده DF-61 المفتوح [مانع]. حالتها كانت «خلص» على دليل تست بيلف على صفر ملف (13 ديسمبر 2026) |
 | P21-47 | plus tests that reject expired, tampered, and wrongly-signed files. | Tests reject expired, tampered and wrongly-signed files | خلص | `src/omni/commercial/updates.py` `expires` (0eb8ab4) · اختياري؛ بلا تاريخ = نفس البايتات |
 | P21-48 | RBAC in a local app: write an ADR stating who enforces it and what it actually protects. | ADR on RBAC in a local app: who enforces it, what it protects | خلص | `docs/adr/0008-rbac-local-app.md` — ADR مخصوص للـRBAC في تطبيق محلي |
 | P21-49 | If it cannot be enforced locally, call it "workflow organization", not "security". | If RBAC cannot be enforced locally, call it "workflow organization" | قاعدة | — |
@@ -779,6 +772,34 @@
 **دليل العدسة القانونية/الضريبية — جولة ٣ على `9e96993`:** مجموع التشغيل **313 passed / 0 failed على 15 ملف**، والست FAILs اللي كانت على `2ba4fc4` كلهم PASS بالقياس واحد واحد. البنود اللي العدسة ربطت نتايجها بيها: P10-09 · P1-13 · P21-62 · P10-10 · P1-18 · P21-63 · P21-36 · P21-37 · P10-16 · P10-18 · P21-38 · P21-61 · P21-65. **الدليل بالتفصيل لكل بند لسه ما وصلش المنسّق** — مكتوب هنا رقم المجموع بس، ومفيش دليل مكتوب من عندنا لبند مالوش قياس.
 
 **مفتوح على قرار محمد (مش محسوب خلص):** سؤال المادة 70 — 5% على الزيادة فوق الـ100 ولا على المبلغ كله. الكود بيضرب في المبلغ كله (`src/omni/fiscal/withholding.py:249`) والنص الإنجليزي سطر 1733 يقدر يتقرا على الزيادة؛ على 1,000: 50.00 مقابل 45.00. سايبه على حاله لحد ما يرد.
+
+### أدلة العدسات على `9e96993` — مربوطة بالبنود
+
+الدليل هنا **متحقق من العدسة صاحبة الجولة**، ومنقول بالحرف من تقريرها. الحكم مش من عندنا.
+
+| البند / العيوب | الحكم | الدليل المختصر | التاريخ | الكوميت |
+| --- | --- | --- | --- | --- |
+| بند P10-09 · P1-13 · P21-62 | PASS | الحدود من الـCLI (exit 0 للستة): 299→0 · 300→0 · **301→3.01** · 99→0 · 100→0 · **101→5.05**، و`withholding.py:247` | 13 ديسمبر 2026 | `9e96993` |
+| بند P1-13 | PASS | الحساب بالقرش مش float: 300.00→0 · 300.01→3.00 · 301→3.01 | 13 ديسمبر 2026 | `9e96993` |
+| بند P10-10 · P1-18 · P21-63 | PASS | الاستبعادات السبعة: 6 حالات `not_computed`/`tax=None` مع الاقتباس الحرفي، والصف السابع بيانات | 13 ديسمبر 2026 | `9e96993` |
+| بند P21-36 · P21-37 · P21-63 | PASS | «المادة 43» في الحزمة النشطة = **0** · «المادة 42» = **11** · الورق «المادة 42» · حارس `test_no_active_income_rule_cites_article_43_for_the_disposal` | 13 ديسمبر 2026 | `9e96993` |
+| بند P10-16 · P21-37 | PASS | بصمات على القرص: 405-p1 `e6bd0c86…` (92,502B) · 405-p2 `8ef5aa49…` (87,057B) · 91/2005 `72becc61…` = 3/3 MATCH، وVAT 4/4 MATCH (منهم 149/2026 `30730fb8…`) | 13 ديسمبر 2026 | `9e96993` |
+| بند P21-37 · P10-16 | PASS | 22 شريحة كلها `source_sha256` = هاش 7/2024 على القرص، و0 مشاكل إسناد · الليدجر 5/5 MATCH (eg-vat 2026.2.10 · eg-wht 2026.2.5 · accounting 2026.3.1 · eg-income 2026.1.9 · eg-income-91 2026.1.5) | 13 ديسمبر 2026 | `9e96993` |
+| بند P10-18 | PASS | 313 passed / 0 failed على 15 ملف (tax_layer · tax_screen · fiscal_incometax · income_brackets · wht_windows · withholding_mapping · income_pack_fields · pack_approval · pack_integrity · packs · pack_field_discipline · pack_startup · signoff_records · signoff_pending_review · signoff_gate) | 13 ديسمبر 2026 | `9e96993` |
+| بند P21-38 | PASS | اللافتة: الحزمة المشحونة 1/1/1 (docx/xlsx/pdf) · بعد حقن `reviewed_by` = 0/0/0. **الحدود: ده على التقارير؛ الشاشة عند عدسة الواجهة** | 13 ديسمبر 2026 | `9e96993` |
+| بند P21-61 | PASS | سجل `tax-eg-income.md:6` = `14fa4ead…c0020` = هاش الحزمة 2026.1.9 على القرص · `tax-eg-income-91.md:6` = `cfae5ddd…bf68` = هاش 2026.1.5 | 13 ديسمبر 2026 | `9e96993` |
+| بند P21-65 | PASS | كل رقم فوق من CLI أو ملف مقروء · سبب تعديل التست مكتوب في رسالة الكوميت `a29362e` | 13 ديسمبر 2026 | `9e96993` |
+| بند P1-09 · P21-62 · P1-18 | **معلّق على قرار محمد** | المادة 70: الكود بيضرب في المبلغ كله (`withholding.py:249`) والنص الإنجليزي سطر 1733 ينفع يتقرا على الزيادة. على 1,000: 50.00 مقابل 45.00 | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-248 + DF-74 (عدسة الواجهة) | PASS | عرض الأعمدة 857 مقابل viewport 858 (1366) · 902 مقابل 903 (1440) · 1382 مقابل 1383 (1920)، وتستات حراسة في `tests/test_tax_screen.py:305` و`:334` | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-231 [TL-13/MONEY-12] | PASS | `1,000,000.00` على 1366/1440/1920 والسالب `-1,000.00` · B10 = 0.025 بصيغة `0.0%` و`B9*B10` = 25,000 · D10 = `0.025` | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-241 [S8] | PASS | A2 `t="inlineStr"` وعدد `<f>` في الشيت = 0 | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-74 | PASS | `2.5%`/`10.0%`/`14.0%` بالحرف · صف «مش محسوب — محتاج قرار» جوه جدول الورق · «ملف المدخلات اللي كتبها المستخدم» بدل «tax-request» · رسالة الامتداد عربية exit 2 · شيت «المصادر» 3 صفوف بالهاش · بصمة الدليل `08b56d57625bdccadfe3feeb3c40225071a093a6a260211c967710db44b94bc9` | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-15 | PASS | رسالة المبلغ «المبلغ مش رقم صالح. اكتب رقم زي 10000 أو 10,000.00.» · رسالة الرفض «الحزمة مفيهاش نسبة سارية في التاريخ اللي اتكتب، فمفيش رقم يتحسب.» · `--set bogus` عربي exit 2 | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-29 / DF-210 [AR-23] | لم يتغيّر ومقصود | `set_numerals("arabic")` → `١,٠٠٠,٠٠٠.٠٠` و`(١,٢٥٠.٠٠)`، مثبّت بتست | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-80 [TL-10] | PASS من ناحية الإفصاح · **البند نفسه لسه مفتوح** | 0.01 × 2.5% = `0.00` + ملاحظة «الضريبة الحسابية 0.00025 جنيه… مش صفر حقيقي»؛ البند مفتوح لحالة 0.0000001 | 13 ديسمبر 2026 | `9e96993` |
+| عيب DF-250 + DF-230 | **FAIL لسه، ومتسق مع السجل** | `pdftotext -layout` بيعيد ترتيب العربي وعلامات «%» في غير مكانها، والصفحة سليمة بالعين والأرقام بتتقري من طبقة النص. القرار عند محمد، مش تصليح | 13 ديسمبر 2026 | `9e96993` |
+
+> **حدود العدستين:** الاتنين قاسوا **لينكس offscreen بس**. **ويندوز · فتح الملفات في Excel/Word نفسه · الطباعة الورقية = لم تُختبر**، ومفيش سطر في الجدول بيدّعي حاجة عنهم.
 
 > **حدود الدليل:** «خلص» هنا معناها إن آخر تشغيل للتستات اللي فوق عدّى على الكوميت المذكور. مجموعات البوابة التلاتة على `9e96993`: فازنج **1071 passed** · واجهة **816 passed, 3 skipped** · core **5700 passed, 34 skipped, 2 xfailed** بعد إصلاح 3 assertions قديمة. مفيش تشغيل ويندوز حقيقي — كل ما يخص ويندوز «لم يُختبر» لحد ما يتشغّل على مكنة محمد.
 

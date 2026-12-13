@@ -92,9 +92,24 @@ def test_only_the_signing_side_reads_a_private_key() -> None:
 
 
 def test_the_trusted_key_folder_holds_no_private_material() -> None:
-    """The folder that ships with the product is public keys only, or absent."""
+    """The folder that ships with the product is public keys only.
+
+    الغياب مسموح **بس** طول ما السجل بيقول إن البند P21-46 مش خالص. لما البند
+    كان «خلص» والتست بيرجع بهدوء على صفر ملف، كان فيه شهادة على مفتاح مش موجود
+    (DF-61، عدسة أمانة السجل جولة ٣).
+    """
     folder = ROOT / "src" / "omni" / "commercial" / "trusted_keys"
     if not folder.is_dir():
+        register = ROOT / "docs" / "register" / "OMNI-PROMPTS-REGISTER-370-items.md"
+        row = next(
+            line
+            for line in register.read_text(encoding="utf-8").splitlines()
+            if line.startswith("| P21-46 |")
+        )
+        status = row.split("|")[4].strip()
+        assert status in ("ناقص", "جزئي"), (
+            "the register says P21-46 is done, but no trusted key folder ships: " + status
+        )
         return
     for path in folder.iterdir():
         text = path.read_text(encoding="utf-8", errors="ignore")

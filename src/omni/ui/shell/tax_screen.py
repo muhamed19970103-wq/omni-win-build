@@ -177,10 +177,15 @@ class TaxScreen(TokenWidget):
         try:
             every = cases(self._root)
         except Exception as error:
-            self.summary.setText(t("shell.tax.no_cases"))
-            # حزمة تالفة: الرسالة عربية بس، والنص الخام (إنجليزي وفيه مسار
-            # مطلق) مكانه اللوج مش الشاشة.
-            self.notes.setText(arabic_reason(error, fallback_ar=t("shell.tax.no_cases")))
+            # حزمة تالفة: العنوان بيسمّي اللي وقع (الحزم الضريبية)، والملاحظة
+            # بتقول السبب والخطوة اللي بعدها. قبل كده الاتنين كانوا نفس الجملة،
+            # فالمستخدم ما كانش عارف لا أي حزمة ولا يعمل إيه (DF-15).
+            # النص الخام (إنجليزي وفيه مسار مطلق) مكانه اللوج مش الشاشة.
+            self.summary.setText(t("shell.tax.pack_failed"))
+            reason = arabic_reason(error, fallback_ar="")
+            lines = [reason] if reason and reason != t("shell.tax.pack_failed") else []
+            lines.append(t("shell.tax.pack_failed_next"))
+            self.notes.setText("\n".join(lines))
             return 0
         self.case_picker.combo.blockSignals(True)
         self.case_picker.combo.clear()

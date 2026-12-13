@@ -1,0 +1,67 @@
+"""السجل فيه 370 بند، وعدّاده ما بيعدّش صفوف الجداول اللي جوانه.
+
+لما اتضاف «جدول أدلة التشغيل»، أول خانة في صفوفه كانت بتبدأ برقم بند، فعدّاد
+`scripts/register_inventory.py` قرا 5 صفوف زيادة من الجدول نفسه وطلع 375.
+الحارس ده بيمنع الرجوع: العدّ من الملف لازم يفضل 370.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+from types import ModuleType
+
+REGISTER = (
+    Path(__file__).resolve().parents[1] / "docs" / "register" / "OMNI-PROMPTS-REGISTER-370-items.md"
+)
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "register_inventory.py"
+
+#: عدد البنود في السجل نفسه (P1–P20 = 303، وP21 = 67).
+ITEMS = 370
+
+
+def _script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("register_inventory", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # الـdataclass محتاجة الوحدة تكون في `sys.modules` وقت التنفيذ.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_parser_reads_exactly_the_register_rows() -> None:
+    found = _script().items()
+    assert len(found) == ITEMS, f"the parser read {len(found)} rows, the register has {ITEMS}"
+    ids = [item.item_id for item in found]
+    assert len(set(ids)) == len(ids), "a register row is counted twice"
+
+
+def test_the_status_table_in_the_header_adds_up_to_the_register() -> None:
+    text = REGISTER.read_text(encoding="utf-8")
+    rows = re.findall(
+        r"^\| (خلص|جزئي|ناقص|لم يُختبر|قاعدة|مرفوض بقرار المستخدم) \|[^\n]*\| (\d+) \|$", text, re.M
+    )
+    assert rows, "the status table is gone or changed shape; update this test with it"
+    total = sum(int(count) for _, count in rows)
+    assert total == ITEMS, f"the header counts add up to {total}, not {ITEMS}"
+
+
+def test_the_header_numbers_are_the_ones_the_script_computes() -> None:
+    """الهيدر والفقرة القديمة كانوا رقمين مختلفين لنفس الملف — رقم واحد بس دلوقتي."""
+    script = _script()
+    nodes = script.collected_nodes()
+    rows = []
+    for item in script.items():
+        status, missing = script.verdict(item, nodes)
+        rows.append((item, status, missing))
+    counted = script.numbers(rows)
+    text = REGISTER.read_text(encoding="utf-8")
+    for label in ("خلص", "جزئي", "ناقص", "لم يُختبر", "قاعدة", "مرفوض بقرار المستخدم"):
+        match = re.search(rf"^\| {re.escape(label)} \|[^\n]*\| (\d+) \|$", text, re.M)
+        assert match is not None, label
+        key = label if label != "مرفوض بقرار المستخدم" else "مرفوض"
+        assert int(match.group(1)) == counted[key], (label, match.group(1), counted[key])
