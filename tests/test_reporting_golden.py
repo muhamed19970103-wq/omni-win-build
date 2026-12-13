@@ -10,7 +10,7 @@ import pymupdf
 import pytest
 
 from omni.reporting import engine, html
-from omni.reporting.model import NumberCell, Report, ReportError, Table
+from omni.reporting.model import FormulaCell, NumberCell, Report, ReportError, Table
 from omni.reporting.provenance import ProvenanceError, ProvenanceRef, file_sha256
 
 GOLDEN = Path("tests/golden/report_golden.json")
@@ -141,3 +141,40 @@ def test_html_refuses_a_source_outside_the_index() -> None:
     section = engine.section("s", "s", [table])
     with pytest.raises(ReportError):
         engine.build("t", "t", profession="engineer", sections=[section], sources={}, root=".")
+
+
+def _formula(expression: str, dependencies: tuple[str, ...]) -> FormulaCell:
+    """قاعدة حسابية على خانتين، بمرجع حقيقي زي اللي التقرير بيستخدمه."""
+    reference = next(iter(_report().numbers())).ref
+    return FormulaCell(
+        label_ar="الإجمالي",
+        label_en="Total",
+        expression=expression,
+        dependencies=dependencies,
+        unit="EGP",
+        ref=reference,
+    )
+
+
+def test_a_formula_over_a_fifteen_digit_amount_keeps_its_cent() -> None:
+    """DF-84: القيمة كانت بتتحقن في نص التعبير، فبقت float literal والمبلغ الكبير بيغلط قرش."""
+    rule = _formula("{a} + {b}", ("a", "b"))
+    assert rule.value_from({"a": Decimal("99999999999999.99"), "b": Decimal("0")}) == Decimal(
+        "99999999999999.99"
+    )
+    assert rule.value_from({"a": Decimal("12345678901234567.89"), "b": Decimal("0")}) == Decimal(
+        "12345678901234567.89"
+    )
+
+
+def test_a_formula_still_adds_subtracts_multiplies_and_divides_exactly() -> None:
+    rule = _formula("{a} + {b}", ("a", "b"))
+    assert rule.value_from({"a": Decimal("1234.56"), "b": Decimal("0.44")}) == Decimal("1235.00")
+    divided = _formula("{a} / {b}", ("a", "b"))
+    assert divided.value_from({"a": Decimal("1"), "b": Decimal("8")}) == Decimal("0.125")
+
+
+def test_a_formula_refuses_a_dependency_that_is_not_in_the_rows() -> None:
+    rule = _formula("{a} + {b}", ("a", "b"))
+    with pytest.raises(ReportError):
+        rule.value_from({"a": Decimal("1")})

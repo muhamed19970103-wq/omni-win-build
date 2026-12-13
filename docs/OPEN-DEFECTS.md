@@ -1773,7 +1773,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: tests/test_reporting_golden.py:81-97 و70-72؛ والعيب في src/omni/reporting/model.py:162-165
 - القياس: شغّلته. `value_from` على 99,999,999,999,999.99 رجّع 99,999,999,999,999.98، وعلى 12,345,678,901,234,567.89 رجّع 12,345,678,901,234,568؛ ومفيش ولا تست بينادي `value_from` (فحص الشجرة كلها). الأثر صفر دلوقتي لأن `engine.formula` ملوش نداء في src خارج التستات.
 - الأثر على محمد: لا شيء اليوم؛ الخطر إن أول صف مجموع يتحسب في تقرير هيطبع رقم مختلف بأقرب قرش لو المبلغ ١٥ رقم وأكتر، والتست اللي المفروض يحرسه مش هيلقطه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح (العيب الحقيقي): `value_from` كان بيحقن قيمة كل خانة في **نص** التعبير (`f"({values[name]})"`) ويعيد تحليله، فالرقم بيبقى **float literal** في بايثون ويفقد الدقة. بقى بيستبدل كل اسم بـ`v0`, `v1`… ويبعت خريطة `Decimal` لـ`_evaluate`، و`ast.Name` بيتحلّ من الخريطة — مفيش نص رقمي في المسار. والعمليات الأربع اتلمّت في `_binary` عشان `_evaluate` تفضل مقروءة.
+- القياس بعد الإصلاح: `99999999999999.99 + 0` = `99999999999999.99` و`12345678901234567.89 + 0` = نفسه بالظبط (قبل: `…98` و`…568`).
+- تستان: `tests/test_reporting_golden.py::test_a_formula_over_a_fifteen_digit_amount_keeps_its_cent` و`test_a_formula_still_adds_subtracts_multiplies_and_divides_exactly` و`test_a_formula_refuses_a_dependency_that_is_not_in_the_rows`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-85 [TL-4 · الاختبارات] — تستات الملفات العدائية والبطيئة خارج بوابة الـPR
 - الموضع: .github/workflows/pr-checks.yml:174 مقابل .github/workflows/nightly.yml:49

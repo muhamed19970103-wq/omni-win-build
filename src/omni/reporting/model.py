@@ -125,13 +125,16 @@ class FormulaCell:
                     f"{self.label_ar}: dependency {name!r} is not in the rows above it"
                 )
         expression = self.expression
-        for name in self.dependencies:
-            expression = expression.replace("{" + name + "}", f"({values[name]})")
+        bound: dict[str, Decimal] = {}
+        for index, name in enumerate(self.dependencies):
+            token = f"v{index}"
+            expression = expression.replace("{" + name + "}", token)
+            bound[token] = values[name]
         try:
             tree = ast.parse(expression, mode="eval")
         except SyntaxError as exc:
             raise ReportError(f"{self.label_ar}: {self.expression!r} is not arithmetic") from exc
-        return _evaluate(tree.body, self.label_ar)
+        return _evaluate(tree.body, self.label_ar, bound)
 
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
@@ -159,26 +162,44 @@ class Paragraph:
         return {"kind": "paragraph", "ar": self.text_ar, "en": self.text_en}
 
 
-def _evaluate(node: ast.AST, label: str) -> Decimal:
-    """Work out one arithmetic expression over Decimals, and nothing else."""
+def _evaluate(node: ast.AST, label: str, bound: Mapping[str, Decimal]) -> Decimal:
+    """Work out one arithmetic expression over Decimals, and nothing else.
+
+    The inputs arrive as names bound to their Decimals, never spliced into the
+    source: a value spliced in becomes a float literal, and 99999999999999.99
+    came back 99999999999999.98 (DF-84).
+    """
+    if isinstance(node, ast.Name):
+        if node.id not in bound:
+            raise ReportError(f"{label}: {node.id!r} is not bound to a value")
+        return bound[node.id]
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, Decimal)):
         return Decimal(str(node.value))
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        inner = _evaluate(node.operand, label)
+        inner = _evaluate(node.operand, label, bound)
         return -inner if isinstance(node.op, ast.USub) else inner
     if isinstance(node, ast.BinOp):
-        left = _evaluate(node.left, label)
-        right = _evaluate(node.right, label)
-        if isinstance(node.op, ast.Add):
-            return left + right
-        if isinstance(node.op, ast.Sub):
-            return left - right
-        if isinstance(node.op, ast.Mult):
-            return left * right
-        if isinstance(node.op, ast.Div):
-            if right == 0:
-                raise ReportError(f"{label}: division by zero")
-            return left / right
+        return _binary(
+            node.op,
+            _evaluate(node.left, label, bound),
+            _evaluate(node.right, label, bound),
+            label,
+        )
+    raise ReportError(f"{label}: only arithmetic over figures is allowed")
+
+
+def _binary(op: ast.operator, left: Decimal, right: Decimal, label: str) -> Decimal:
+    """One operation between two figures; anything else is refused."""
+    if isinstance(op, ast.Add):
+        return left + right
+    if isinstance(op, ast.Sub):
+        return left - right
+    if isinstance(op, ast.Mult):
+        return left * right
+    if isinstance(op, ast.Div):
+        if right == 0:
+            raise ReportError(f"{label}: division by zero")
+        return left / right
     raise ReportError(f"{label}: only arithmetic over figures is allowed")
 
 
