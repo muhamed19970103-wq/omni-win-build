@@ -58,6 +58,9 @@ class TaxScreen(TokenWidget):
     #: آخر حساب اتعرض، عشان الشِل يحدّث اللي محتاج يتحدّث.
     computed = Signal(object)
 
+    #: المدخلات اللي أنتجت `_outcome` بالظبط، وقت الحساب (تُملأ عند أول حساب).
+    _outcome_inputs: dict[str, str] | None = None
+
     def __init__(
         self,
         theme_name: str = "light",
@@ -171,8 +174,14 @@ class TaxScreen(TokenWidget):
         self.compute()
 
     def set_case(self, case_id: str) -> None:
-        """اختار بند بالإسم، وابني مدخلاته."""
+        """اختار بند بالإسم، وابني مدخلاته.
+
+        نتيجة البند القديم بتتشال مع تبديل البند: رقم اتحسب على مدخلات بند تاني
+        تحت عنوان جديد هو تقرير مدموج من بندين، وأي مراجع بيعيد الحساب من الملف
+        بيطلع رقم غير اللي على الورق.
+        """
         entry = case_by_id(case_id)
+        self._forget_outcome()
         self._case = entry
         index = self.case_picker.combo.findData(case_id)
         if index >= 0 and self.case_picker.combo.currentIndex() != index:
@@ -180,6 +189,16 @@ class TaxScreen(TokenWidget):
             self.case_picker.combo.setCurrentIndex(index)
             self.case_picker.combo.blockSignals(False)
         self._build_inputs(entry)
+
+    def _forget_outcome(self) -> None:
+        """امسح كل أثر لنتيجة سابقة: الرقم والملخص والحزمة والمادة والملاحظات."""
+        self._outcome = None
+        self._outcome_inputs = None
+        self.table.set_rows([])
+        self.summary.setText(t("shell.tax.empty"))
+        self.pack_line.setText("")
+        self.legal.setText("")
+        self.notes.setText("")
 
     def _on_case_changed(self, _index: int) -> None:
         chosen = self.case_picker.combo.currentData()
@@ -309,12 +328,13 @@ class TaxScreen(TokenWidget):
             self.table.set_rows([])
             self._outcome = None
             return None
-        self.show_outcome(outcome)
+        self.show_outcome(outcome, inputs=values)
         return outcome
 
-    def show_outcome(self, outcome: TaxOutcome) -> None:
+    def show_outcome(self, outcome: TaxOutcome, *, inputs: dict[str, str] | None = None) -> None:
         """اعرض نتيجة جاهزة — نفس المسار اللي `compute` بيستخدمه."""
         self._outcome = outcome
+        self._outcome_inputs = dict(inputs) if inputs is not None else dict(self.inputs())
         self.table.set_rows([{"index": 1, **outcome.row()}])
         self.summary.setText(t("shell.tax.ready", case=outcome.title_ar, status=outcome.status_ar))
         self.pack_line.setText(
@@ -358,9 +378,20 @@ class TaxScreen(TokenWidget):
         if outcome is None:
             self.notes.setText(t("shell.tax.export_empty"))
             return None
+        chosen = self._case.case_id if self._case is not None else ""
+        if chosen != outcome.case_id:
+            # البند اللي في القايمة مش البند اللي الرقم اتحسب منه: التقرير ده
+            # هيكتب نتيجة بند على مدخلات بند تاني، وده أسوأ من مفيش تقرير.
+            self.notes.setText(t("shell.tax.export_stale_case"))
+            return None
         target = Path(path)
         try:
-            written = write_tax_report(outcome, self.inputs(), out=target, root=self._report_root())
+            written = write_tax_report(
+                outcome,
+                dict(self._outcome_inputs or self.inputs()),
+                out=target,
+                root=self._report_root(),
+            )
         except (OSError, ValueError) as error:
             self.notes.setText(t("shell.tax.export_failed", reason=error))
             return None

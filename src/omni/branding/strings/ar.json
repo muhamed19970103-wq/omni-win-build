@@ -794,6 +794,7 @@
   "shell.tax.export_excel": "تصدير إكسل",
   "shell.tax.export_done": "اتكتب: {path}",
   "shell.tax.export_failed": "التصدير ماحصلش: {reason}",
+  "shell.tax.export_stale_case": "النتيجة اللي على الشاشة اتحسبت على بند تاني. احسب البند الحالي الأول، وبعدين صدّر.",
   "shell.tax.export_empty": "مفيش حساب يتصدّر. احسب بند الأول.",
   "shell.tax.columns.case": "البند",
   "shell.tax.columns.base": "الأساس",

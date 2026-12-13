@@ -156,3 +156,75 @@ def test_the_book_depreciation_screen_names_its_basis(window: Any) -> None:
     assert any("الأساس" in title for title in columns)
     assert "دفتري" in screen._assets_basis.text()
     assert "دفتري" in screen._assets_card.heading.text()
+
+
+def test_changing_the_case_forgets_the_figure_it_was_computed_for(screen: TaxScreen) -> None:
+    """نتيجة البند القديم مش بتفضل تحت عنوان بند جديد.
+
+    dividend ثم اختيار vat_invoice من غير حساب كان بيسيب الملخص «الحساب جاهز:
+    ضريبة توزيعات الأرباح — محسوب» والمادة والحزمة وصف الرقم على الشاشة، وكلهم
+    تحت مدخلات بند تاني.
+    """
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "10000")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is not None
+    assert screen.rows
+
+    screen.set_case("dividend")
+    assert screen.outcome is None
+    assert screen.rows == []
+    assert screen.legal.text() == ""
+    assert screen.pack_line.text() == ""
+    assert "الحساب" not in screen.summary.text() or "لسه" in screen.summary.text()
+
+
+def test_export_refuses_a_figure_computed_for_another_case(
+    screen: TaxScreen, tmp_path: Path
+) -> None:
+    """التصدير بيكتب الرقم اللي على الشاشة على المدخلات اللي أنتجته.
+
+    بعد تغيير البند، التصدير بيمتنع ورسالة واضحة: تقرير فيه نتيجة بند على
+    مدخلات بند تاني هو أسوأ من مفيش تقرير، وأي مراجع يعيد الحساب من الملف
+    بيطلع رقم غير اللي على الورق.
+    """
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "1000")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is not None
+    screen.set_case("dividend")
+    # مفيش رقم يتصدّر بعد تبديل البند، فالتصدير بيمتنع — والملف مش بيتكتب.
+    assert screen.export(tmp_path / "stale.docx") is None
+    assert not (tmp_path / "stale.docx").exists()
+    assert "مفيش حساب" in screen.notes.text()
+
+
+def test_a_figure_shown_under_another_case_is_not_exported(
+    screen: TaxScreen, tmp_path: Path
+) -> None:
+    """حتى لو الرقم وصل الشاشة من مسار تاني، مش بيتصدّر تحت بند مش بتاعه."""
+    from omni.fiscal.taxcase import compute_case  # noqa: PLC0415 - the case is the point
+
+    screen.set_case("vat_invoice")
+    other = compute_case("dividend", {"amount": "5000", "day": "2026-12-12"}, root=ROOT)
+    screen.show_outcome(other)
+    assert screen.export(tmp_path / "crossed.docx") is None
+    assert not (tmp_path / "crossed.docx").exists()
+    assert "بند تاني" in screen.notes.text()
+
+
+def test_the_exported_request_keeps_the_inputs_that_made_the_figure(
+    screen: TaxScreen, tmp_path: Path
+) -> None:
+    """`-request.json` بيثبت المدخلات اللي اتولد منها الرقم، مش اللي على الشاشة دلوقتي."""
+    import json  # noqa: PLC0415 - local to the check
+
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "2000")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is not None
+    written = screen.export(tmp_path / "kept.docx")
+    assert written is not None
+    request = json.loads((tmp_path / "kept-request.json").read_text(encoding="utf-8"))
+    assert request["case_id"] == "vat_invoice"
+    assert request["inputs"]["value"] == "2000"

@@ -794,6 +794,7 @@
   "shell.tax.export_excel": "Export Excel",
   "shell.tax.export_done": "Written: {path}",
   "shell.tax.export_failed": "Export failed: {reason}",
+  "shell.tax.export_stale_case": "The figure on screen was computed for another case. Compute this case first, then export.",
   "shell.tax.export_empty": "Nothing to export. Compute a case first.",
   "shell.tax.columns.case": "Case",
   "shell.tax.columns.base": "Base",
