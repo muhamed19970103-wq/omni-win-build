@@ -42,6 +42,9 @@ def create_app(argv: list[str] | None = None) -> QApplication:
 #: answers an error with an English button (DF-193).
 QT_TRANSLATION = "qtbase_ar"
 
+#: The translators handed to Qt, kept alive for as long as the process runs.
+_INSTALLED_TRANSLATORS: list[Any] = []
+
 
 def install_arabic_dialog_buttons(app: QApplication) -> bool:
     """Load Qt's Arabic strings so its own buttons stop answering in English.
@@ -59,8 +62,10 @@ def install_arabic_dialog_buttons(app: QApplication) -> bool:
     if not translator.load(QT_TRANSLATION, folder):
         return False
     app.installTranslator(translator)
-    # Qt keeps the translator alive only while a reference exists.
-    app._omni_translator = translator
+    # Qt keeps a translator alive only while a Python reference exists, so the
+    # module holds it: the app object would need an attribute its Qt type does
+    # not have, and a list here outlives every call.
+    _INSTALLED_TRANSLATORS.append(translator)
     return True
 
 
