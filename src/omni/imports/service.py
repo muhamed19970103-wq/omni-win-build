@@ -493,16 +493,26 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
     guess = resolved_encoding(request)
     delimiter = request.delimiter or sniff_delimiter(request.path, guess.encoding)
     rows: list[list[Any]] = []
+    skipped_blank_head = 0
     for index, row in enumerate(_text_rows(request, limit)):
         if index < request.header_row:
             continue
         if not rows and not any(str(cell).strip() for cell in row):
             # سطور فاضية قبل الهيدر: التحميل بيتخطاها، فالمعاينة لازم تتخطاها
             # كمان بدل ما تاخد سطر فاضي كهيدر وتقول «صفر أعمدة».
+            skipped_blank_head += 1
             continue
         rows.append(row)
         if len(rows) > limit:
             break
+    if not rows and skipped_blank_head:
+        # التخطي بيخص السطور اللي قبل الهيدر. ملف كله سطور فاضية مالوش هيدر
+        # ومالوش بيانات، ورده الصحيح هو الرفض اللي الشاشة بتطبعه، مش جدول فاضي.
+        raise OmniValueError(
+            "الملف مافيهوش صفوف بيانات — كل السطور فاضية",
+            code="OMNI-IO-011",
+            context={"path": str(request.path), "rows": skipped_blank_head},
+        )
     # علامة BOM بتفضل في أول خلية من الهيدر لما الترميز UTF-16: العمود الأول
     # بيبقى اسمه «\ufeffالاسم»، فمش بيتلاقى بالاسم اللي المستخدم شايفه.
     columns = tuple(str(name).lstrip("\ufeff") for name in rows[0]) if rows else ()
