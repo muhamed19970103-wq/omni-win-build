@@ -26,6 +26,7 @@ cannot answer raises rather than guesses. No network is used here.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -419,7 +420,7 @@ def _income_cases(root: Path | None = None) -> tuple[TaxCase, ...]:
             title_ar="ضريبة التصرف في العقارات",
             title_en="Real estate disposal tax",
             group_ar="ضريبة الدخل",
-            summary_ar="نسبة على إجمالي قيمة التصرف في العقد دون تخفيض (المادة 43).",
+            summary_ar="نسبة على إجمالي قيمة التصرف في العقد دون تخفيض (المادة 42).",
             inputs=(
                 _money("amount", "إجمالي قيمة التصرف"),
                 _day("day", "تاريخ التصرف"),
@@ -903,7 +904,9 @@ _REFUSAL_AR: tuple[tuple[str, str], ...] = (
         "المبلغ أكبر من الحد اللي المادة بتغطيه، فالحالة دي برّه الحساب ده.",
     ),
     (
-        "no rate covering",
+        # المحرك بيكتب «has no 'real_estate_disposal' rate covering»، فالماركر
+        # لازم يكون الجزء اللي مش بيتغير، مش الجملة كاملة.
+        "rate covering",
         "الحزمة مفيهاش نسبة سارية في التاريخ اللي اتكتب، فمفيش رقم يتحسب.",
     ),
     (
@@ -928,7 +931,9 @@ GENERIC_REFUSAL_AR = (
 
 def arabic_refusal(text: str) -> str:
     """جملة عربية عن سبب رفض المحرك، من غير ما نص المحرك يطلع للشاشة."""
-    lowered = (text or "").lower()
+    # أسماء البنود بين علامتي تنصيص بيتغيّر شكلها مع كل بند، فبتتشال قبل
+    # المطابقة عشان الماركر يلاقي مكانه.
+    lowered = re.sub(r"'[^']*'", "", (text or "").lower())
     for marker, sentence in _REFUSAL_AR:
         if marker in lowered:
             return sentence

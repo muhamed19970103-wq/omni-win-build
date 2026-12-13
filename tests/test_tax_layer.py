@@ -123,7 +123,11 @@ def test_the_six_exclusions_are_data_in_the_pack_with_their_article() -> None:
     """الست حالات في الحزمة بمصدرها واقتباسها، مش أرقام مكتوبة في الشفرة."""
     pack = load_pack(INCOME_PACK)
     found = incometax.exclusions(pack)
-    assert set(found) == {*EXCLUDED_DISPOSALS, "resident_intercompany_dividend"}
+    assert set(found) == {
+        *EXCLUDED_DISPOSALS,
+        "resident_intercompany_dividend",
+        "resident_intercompany_dividend_base",
+    }
     for kind, entry in found.items():
         assert entry["source_id"] in pack.sources, kind
         assert entry["citation"], kind
@@ -226,16 +230,16 @@ def test_article_43_describes_built_property_after_the_corrigendum() -> None:
 def test_the_pack_release_is_a_new_version_and_the_old_one_is_kept() -> None:
     """الحزم مابتتعدلش بعد الإصدار: الإصلاح إصدار جديد، والقديم بيتحفظ للتدقيق."""
     raw = json.loads(INCOME_PACK.read_text(encoding="utf-8"))
-    assert raw["version"] == "2026.1.8"
-    archive = ROOT / "src/omni/fiscal/data/eg-income-2026.1.7.json"
+    assert raw["version"] == "2026.1.9"
+    archive = ROOT / "src/omni/fiscal/data/eg-income-2026.1.8.json"
     assert archive.is_file()
     ledger = json.loads(LEDGER.read_text(encoding="utf-8"))
     old = next(
-        row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.7"
-    )
-    assert old["superseded_by"] == "2026.1.8"
-    new = next(
         row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.8"
+    )
+    assert old["superseded_by"] == "2026.1.9"
+    new = next(
+        row for row in ledger if row["pack_id"] == "eg-income" and row["version"] == "2026.1.9"
     )
     digest = hashlib.sha256(INCOME_PACK.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     assert new["sha256"] == digest
@@ -348,3 +352,112 @@ def test_the_printed_base_times_the_rate_is_the_printed_tax() -> None:
             Decimal("0.01"), rounding=ROUND_HALF_UP
         ) == outcome.tax, (amount, outcome.base, outcome.rate, outcome.tax)
     assert checked > 100, "the sweep did not reach the amounts this test is about"
+
+
+# ------------------------------------------------ the corrigendum, by the letter
+def test_no_active_income_rule_cites_article_43_for_the_disposal() -> None:
+    """الاستدراك الرسمي بيصحح رقم المادة من 43 لـ«مادة (42)».
+
+    الاستدراك (الوقائع المصرية العدد 32 مكرر، 2026-08-08، صفحة 8) في صف «مادة
+    (43)»: «رقم المادة خطأ» والصواب «مادة (42)»، وفي نفس الصف «العقارات العينية»
+    تصحيحها «العقارات المبنية». نص 91 لسنة 2005 بالإنجليزية يحمل النسبة 2.5% في
+    Article 42، وArticle 43 للإعفاءات.
+    """
+    text = INCOME_PACK.read_text(encoding="utf-8")
+    assert "المادة 43" not in text
+    assert text.count("المادة 42") >= 7
+    raw = json.loads(text)
+    corrigendum = next(s for s in raw["sources"] if s["id"] == "eg-income-151-2026-corrigendum")
+    assert "مادة (42)" in corrigendum["citation"]
+    assert "رقم المادة خطأ" in corrigendum["citation"]
+    stored = ROOT / corrigendum["local_file"]
+    assert stored.is_file()
+    assert hashlib.sha256(stored.read_bytes()).hexdigest() == corrigendum["document_sha256"]
+
+
+def test_every_bracket_slice_cites_the_article_it_came_from() -> None:
+    """22 شريحة في جدول المادة 8 كانت أرقام بلا إسناد جوّه الحزمة."""
+    raw = json.loads((ROOT / "src/omni/fiscal/data/eg-income-91-2005.json").read_text("utf-8"))
+    sources = {source["id"]: source for source in raw["sources"]}
+    counted = 0
+    for schedule in raw["natural_person"]["schedules"]:
+        for one in schedule["slices"]:
+            assert one["source_id"] in sources, one
+            assert one["citation"], one
+            assert one["source_sha256"] == sources[one["source_id"]]["document_sha256"], one
+            assert one["verified"] is True, one
+            counted += 1
+    assert counted == 22
+
+
+def test_the_sixth_exclusion_names_the_base_it_excludes_from() -> None:
+    """نص الحالة السادسة استبعاد من وعاء أرباح الأشخاص الاعتبارية، مش من التوزيعات.
+
+    المادة 56 مكررًا فيها فقرتين: واحدة بتستبعد التوزيع ومقابله من تكلفة من وعاء
+    أرباح الأشخاص الاعتبارية (الكتاب الثالث)، وتانية بتستبعد التوزيع من وعاء
+    ضريبة التوزيعات. الحالة كانت مسمّاة بالتانية ومقتبسة الأولى.
+    """
+    pack = load_pack(INCOME_PACK)
+    base = incometax.exclusions(pack, applies_to="corporate_profit_tax")
+    assert "resident_intercompany_dividend_base" in base
+    assert (
+        "وعاء الضريبة على أرباح الأشخاص الاعتبارية"
+        in base["resident_intercompany_dividend_base"]["quoted_ar"]
+    )
+    dividend = incometax.exclusions(pack, applies_to="dividend_tax")
+    entry = dividend["resident_intercompany_dividend"]
+    assert "من وعاء ضريبة التوزيعات" in entry["quoted_ar"]
+    assert "الكتاب الثالث" not in entry["quoted_ar"]
+
+
+# ------------------------------------------------ the report tells the truth
+def _outcome(case_id: str, **values: str) -> Any:
+    definition = taxcase.case(case_id)
+    inputs = {spec.key: spec.default for spec in definition.inputs if spec.default}
+    inputs.update(values)
+    return compute_case(case_id, inputs)
+
+
+def test_an_approved_pack_gets_no_unreviewed_banner(tmp_path: Path) -> None:
+    """اللافتة «غير معتمد» كانت بتتحط على طول، حتى على حزمة موقّعة."""
+    from dataclasses import replace  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.reporting.tax_report import build_tax_report  # noqa: PLC0415
+
+    outcome = _outcome("vat_invoice", value="10000", day=DAY.isoformat())
+    approved = replace(outcome, pack_approved=True)
+    unreviewed = replace(outcome, pack_approved=False)
+    for value, flag_expected in ((approved, False), (unreviewed, True)):
+        built = build_tax_report(
+            value, {"value": "10000", "day": DAY.isoformat()}, out=tmp_path / "r.docx", root=ROOT
+        )
+        assert bool(built.report.approval_flag) is flag_expected
+        if flag_expected:
+            assert value.pack in built.report.approval_flag
+
+
+def test_a_bad_amount_is_an_arabic_message_and_not_a_traceback(tmp_path: Path) -> None:
+    """`--amount abc` كان بيرمي MoneyError (وارث ValueError) بره الـtry."""
+    from typer.testing import CliRunner  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.cli.main import app  # noqa: PLC0415
+
+    runner = CliRunner()
+    for command in ("compute", "export"):
+        arguments = [
+            "tax",
+            command,
+            "--case",
+            "vat_invoice",
+            "--amount",
+            "abc",
+            "--day",
+            "2026-12-12",
+        ]
+        if command == "export":
+            arguments += ["--out", str(tmp_path / "r.docx")]
+        result = runner.invoke(app, arguments)
+        assert result.exit_code == 2, (command, result.exit_code, result.output)
+        assert "Traceback" not in result.output, command
+        assert "المبلغ مش رقم" in result.output, (command, result.output)
+        assert "is not a number" not in result.output, (command, result.output)

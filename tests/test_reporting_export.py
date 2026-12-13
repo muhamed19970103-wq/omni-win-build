@@ -312,3 +312,26 @@ def test_a_paragraph_that_starts_with_equals_is_text_not_a_formula(report, tmp_p
     ]
     assert written, "the paragraph is not in the workbook"
     assert all(cell.data_type == "s" for cell in written)
+
+
+def test_a_client_name_that_looks_like_a_formula_is_text_in_the_workbook(
+    report, tmp_path: Path
+) -> None:
+    """اسم العميل في A2 كان بيتحوّل صيغة حيّة: `=cmd|' /C calc'!A0`.
+
+    الخلايا اللي جوه الجداول كانت محمية، واسم العميل والغلاف لأ.
+    """
+    hostile = replace(
+        report,
+        client_ar="=cmd|' /C calc'!A0",
+        client_en="=cmd|' /C calc'!A0",
+        stamp="2026-12-13",
+        title_ar="=1+1",
+    )
+    for lang in ("ar", "en"):
+        sheet = load_workbook(xlsx.to_xlsx(hostile, tmp_path / f"{lang}.xlsx", lang=lang)).active
+        for row in sheet.iter_rows(min_row=1, max_row=4):
+            for cell in row:
+                if isinstance(cell.value, str) and cell.value.startswith("="):
+                    assert cell.data_type == "s", (lang, cell.coordinate, cell.value)
+        assert sheet["A2"].data_type == "s"

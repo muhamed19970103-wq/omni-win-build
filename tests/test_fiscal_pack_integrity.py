@@ -76,6 +76,7 @@ def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() ->
         "2026.1.6",
         "2026.1.7",
         "2026.1.8",
+        "2026.1.9",
     }
     superseded_versions = (
         "2026.1.0",
@@ -86,6 +87,7 @@ def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() ->
         "2026.1.5",
         "2026.1.6",
         "2026.1.7",
+        "2026.1.8",
     )
     for version in superseded_versions:
         superseded = ROOT / f"src/omni/fiscal/data/eg-income-{version}.json"
@@ -94,8 +96,15 @@ def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() ->
 
 def test_the_superseded_income_91_packs_are_kept_so_the_ledger_can_be_verified() -> None:
     versions = {e.version for e in read_ledger(LEDGER) if e.pack_id == "eg-income-91"}
-    assert versions == {"2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3", "2026.1.4"}
-    for version in ("2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3"):
+    assert versions == {
+        "2026.1.0",
+        "2026.1.1",
+        "2026.1.2",
+        "2026.1.3",
+        "2026.1.4",
+        "2026.1.5",
+    }
+    for version in ("2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3", "2026.1.4"):
         superseded = ROOT / f"src/omni/fiscal/data/eg-income-91-2005-{version}.json"
         assert superseded.is_file(), "the replaced version must stay on disk to be checkable"
     assert check(read_ledger(LEDGER), PACKS) == []
@@ -220,4 +229,7 @@ def test_a_manifest_entry_that_disagrees_with_the_pack_is_reported(tmp_path: Pat
     )
     assert any("disagrees" in p for p in integrity.manifest_problems(tmp_path))
     packs = {c.pack_id: c for c in integrity.check(tmp_path)}
-    assert "eg-vat-law-149-2026" in packs["eg-vat"].unstored, "a disagreeing copy is not evidence"
+    # الحزمة بقت شايلة ملفها بنفسها (local_file) ببصمة مخزّنة، فالفهرس المتلاعب
+    # عليه مش بيلغي دليل الحزمة؛ اللي بيتلغى هو الفهرس نفسه، وده اللي بيتقرا
+    # فوق. المهم إن المصدر ما يبقاش «مكسور».
+    assert "eg-vat-law-149-2026" not in packs["eg-vat"].broken

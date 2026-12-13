@@ -19,6 +19,7 @@ from typing import Any, Final, Protocol, runtime_checkable
 
 from PySide6.QtCore import (
     QAbstractTableModel,
+    QEvent,
     QModelIndex,
     QPersistentModelIndex,
     QRect,
@@ -1003,6 +1004,7 @@ class DataTable(ThemedWidget):
         self._total: dict[str, Any] | None = None
         self._sort_column = -1
         self._descending = False
+        self._fitting = False
         self.model = TableModel(columns, self)
         self._build_view()
         # شبكة من غير اسم: قارئ الشاشة بيقف على «جدول» وبس، ومش عارف بيانات إيه
@@ -1027,6 +1029,11 @@ class DataTable(ThemedWidget):
         self.view.setHorizontalHeader(NumberHeader(Qt.Orientation.Horizontal, self.view))
         self.view.verticalHeader().setFixedWidth(design.metric("col_index_w"))
         self.view.verticalHeader().setSectionsClickable(False)
+        # الأعمدة كانت بتتقسم مرة واحدة على عرض الشبكة وقت البناء، ولما الـ
+        # viewport يكبر بعد ما الـlayout يستقر (تاب بيتفتح، نافذة بتكبر) مفيش
+        # حاجة بتعيد التوزيع، فتلات أعمدة أرقام بتطلع صفر بكسل. الإشارة بقت من
+        # الـviewport نفسه.
+        self.view.viewport().installEventFilter(self)
         self._apply_metrics()
         header = self.view.horizontalHeader()
         header.setFixedHeight(design.metric("table_header_h"))
@@ -1163,6 +1170,23 @@ class DataTable(ThemedWidget):
             + 2 * design.metric("table_cell_padding_x")
             + design.space("1_5")
         )
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802 - the name Qt calls
+        """أعد توزيع الأعمدة لما عرض الـviewport يتغيّر فعلًا."""
+        if watched is self.view.viewport() and event.type() == QEvent.Type.Resize:
+            self._fit_on_viewport()
+        return super().eventFilter(watched, event)
+
+    def _fit_on_viewport(self) -> None:
+        """التوزيع من غير ما يستدعي نفسه: resizeSection بيولّد حدث مقاس تاني."""
+        if self._fitting:
+            return
+        self._fitting = True
+        try:
+            self._fit_columns()
+            self._sync_widths()
+        finally:
+            self._fitting = False
 
     def _fit_columns(self) -> None:
         """Share the width out: every column its floor first, then the spare.

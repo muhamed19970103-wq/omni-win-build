@@ -114,9 +114,9 @@ class TaxScreen(TokenWidget):
             columns=[
                 Column("index", "", kind="index", align="center"),
                 Column("case", t("shell.tax.columns.case"), kind="text", align="start", prose=True),
-                Column("base", t("shell.tax.columns.base"), kind="text", align="end"),
-                Column("rate", t("shell.tax.columns.rate"), kind="text", align="end"),
-                Column("tax", t("shell.tax.columns.tax"), kind="text", align="end"),
+                Column("base", t("shell.tax.columns.base"), kind="number", align="end"),
+                Column("rate", t("shell.tax.columns.rate"), kind="number", align="end"),
+                Column("tax", t("shell.tax.columns.tax"), kind="number", align="end"),
                 # عمود «المصدر» اتشال من الجدول: عنوان المصدر القانوني بيوصل
                 # ١٠٠ حرف، وأرضية العمود ٢٠٠ بكسل، فكان بيطلع «... 405 لسنة»
                 # — دليل مقصوص أسوأ من دليل مش موجود. العنوان كامل في السطر

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -959,6 +960,39 @@ tax_app = typer.Typer(add_completion=False, help="حساب ضريبي من ال�
 app.add_typer(tax_app, name="tax")
 
 
+#: أسباب رفض المدخل، بالماركر اللي الطبقة بتكتبه وبالجملة اللي الشاشة بتقولها.
+_INPUT_ERRORS: tuple[tuple[str, str], ...] = (
+    ("is not an ISO date", "التاريخ لازم يكون بصيغة YYYY-MM-DD، زي 2026-12-13."),
+    ("is not a number", "المبلغ مش رقم صالح. اكتب رقم زي 10000 أو 10,000.00."),
+    ("is empty", "المبلغ فاضي — اكتب رقم."),
+    ("is a float", "المبلغ لازم يتكتب نص أو Decimal بالظبط، مش float."),
+    ("unknown tax case", "مفيش بند ضريبي بالاسم ده. اعرض البنود بـ`omni tax cases`."),
+    ("is not one of", "القيمة دي مش من الاختيارات المتاحة للبند."),
+)
+
+
+def _arabic_input_error(definition: Any, error: Exception) -> str:
+    """جملة عربية لخطأ إدخال جاي من الطبقة، من غير نص إنجليزي على الشاشة.
+
+    الأخطاء في الطبقة مكتوبة بالإنجليزي للّوج والتستات، واللي بيقرا الشاشة
+    مستخدم عربي. التحويل هنا عند الحدّ، والتفصيل التقني بيتطبع بس لو
+    `OMNI_DEBUG` مظبوط.
+    """
+    text = str(error)
+    match = re.match(r"the case needs '(.+)'", text)
+    if match:
+        key = match.group(1)
+        label = next((spec.label_ar for spec in definition.inputs if spec.key == key), key)
+        return f"البند محتاج «{label}» — اكتبها بـ--{key}."
+    for marker, sentence in _INPUT_ERRORS:
+        if marker in text:
+            return sentence
+    message = "المدخل مش مقبول، والبرنامج مش عارف يشرحه بالعربي."
+    if os.environ.get("OMNI_DEBUG"):
+        message += f" ({text})"
+    return message
+
+
 def _tax_inputs(
     definition: Any, amount: str | None, day: str | None, extra: list[str]
 ) -> dict[str, str]:
@@ -1031,6 +1065,11 @@ def tax_compute(
     except TaxCaseError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2) from error
+    except ValueError as error:
+        # مبلغ مش رقم أو اختيار مش من القايمة: خطأ إدخال بيتقال بالعربي، مش
+        # traceback. MoneyError وارث ValueError، فالفخ ده بيغطيه.
+        typer.echo(_arabic_input_error(definition, error), err=True)
+        raise typer.Exit(code=2) from error
     if as_json:
         typer.echo(json.dumps(outcome.to_dict(), ensure_ascii=False))
         return
@@ -1045,7 +1084,7 @@ def tax_compute(
 @tax_app.command("export")
 def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
     case_id: str = typer.Option(..., "--case", help="معرّف البند"),
-    out: Path = typer.Option(..., "--out", help="مسار التقرير (.docx أو .xlsx)"),
+    out: Path = typer.Option(..., "--out", help="مسار التقرير (.docx أو .xlsx أو .pdf أو .html)"),
     amount: str | None = typer.Option(None, "--amount", help="المبلغ أو القاعدة"),
     day: str | None = typer.Option(None, "--day", help="التاريخ بصيغة YYYY-MM-DD"),
     extra: list[str] = typer.Option([], "--set", help="مدخل إضافي بصيغة مفتاح=قيمة"),
@@ -1064,6 +1103,9 @@ def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
         outcome = compute_case(case_id, values, root=base)
     except TaxCaseError as error:
         typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    except ValueError as error:
+        typer.echo(_arabic_input_error(definition, error), err=True)
         raise typer.Exit(code=2) from error
     written = write_tax_report(outcome, values, out=out, root=base, client=client)
     typer.echo(

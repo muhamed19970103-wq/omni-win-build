@@ -17,6 +17,7 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from omni.fiscal.taxcase import NOT_COMPUTED, cases
@@ -291,3 +292,55 @@ def test_a_case_the_program_does_not_compute_does_not_say_the_figure_is_ready(
     message = screen.summary.text()
     assert "الحساب جاهز" not in message
     assert "مش محسوبة" in message
+
+
+# ------------------------------------------------------- the figures must show
+@pytest.mark.parametrize(("width", "height"), [(1366, 768), (1440, 900), (1920, 1080)])
+def test_the_figures_have_width_and_a_number_at_every_screen_size(
+    screen: TaxScreen, width: int, height: int
+) -> None:
+    """الأساس والنسبة والضريبة بيبانوا على 1366 و1440 و1920.
+
+    الأعمدة التلاتة كانت `kind="text"` فأرضيتهم صفر، والتوزيع كان بيحصل مرة
+    واحدة على viewport لسه 66 بكسل: على 1440×900 طلعوا [48, 200, 0, 0, 0, 200]
+    في 6 تشغيلات من 6، يعني الأرقام مش على الشاشة أصلًا.
+    """
+    screen.resize(width, height)
+    screen.show()
+    for _ in range(4):
+        QApplication.processEvents()
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "10000")
+    screen.set_value("day", "2026-12-12")
+    outcome = screen.compute()
+    assert outcome is not None
+    for _ in range(4):
+        QApplication.processEvents()
+    header = screen.table.view.horizontalHeader()
+    keys = [column.key for column in screen.table.columns]
+    figures = ("base", "rate", "tax")
+    sizes = {key: header.sectionSize(keys.index(key)) for key in figures}
+    assert all(size > 0 for size in sizes.values()), sizes
+    # الأرضية نفسها هي العيب: عمود نصي أرضيته صفر، فالعمود بيقدر ينزل لصفر بكسل.
+    for key in figures:
+        column = next(column for column in screen.table.columns if column.key == key)
+        assert screen.table._number_floor(column) > 0, key
+    row = screen.rows[0]
+    for key in figures:
+        assert any(character.isdigit() for character in row[key]), (key, row[key])
+    screen.close()
+
+
+def test_the_columns_are_reshared_when_the_viewport_changes(
+    screen: TaxScreen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """التوزيع بيتنادى على تغيّر الـviewport، مش على تغيّر الويدجت بس.
+
+    `resizeEvent` على الويدجت مش بيتنادى لما الـviewport الداخلي هو اللي يكبر
+    (تاب بيتفتح، layout بيستقر)، وده اللي كان بيسيب الأعمدة على تقسيمة
+    viewport = 66 بكسل.
+    """
+    calls: list[int] = []
+    monkeypatch.setattr(screen.table, "_fit_columns", lambda: calls.append(1))
+    QApplication.sendEvent(screen.table.view.viewport(), QEvent(QEvent.Type.Resize))
+    assert calls, "the viewport resize must re-share the columns"

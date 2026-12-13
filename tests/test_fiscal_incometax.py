@@ -180,7 +180,7 @@ def test_the_presumptive_window_starts_in_2023_after_the_corrigendum() -> None:
     """Article 4 printed "January 2022"; the Official Gazette corrigendum corrects it to 2023."""
     pack_file = Path(__file__).resolve().parents[1] / "src/omni/fiscal/data/eg-income-2026.json"
     raw = json.loads(pack_file.read_text(encoding="utf-8"))
-    assert raw["version"] == "2026.1.8"
+    assert raw["version"] == "2026.1.9"
     assert raw["presumptive"]["period_start_min"] == "2023-01-01"
     rule = next(r for r in raw["rules"] if r["rule_id"] == "eg-income-presumptive")
     assert "2023-01-01" in rule["statement_ar"]
@@ -209,7 +209,7 @@ def test_the_payment_period_is_the_packs_number() -> None:
     result = real_estate_tax("1000000", day=DAY)
     assert result["payment_days"] == 60
     assert result["payment_days_source_id"] == "eg-income-tax-law-151-2026"
-    assert result["payment_days_citation"].startswith("المادة 43")
+    assert result["payment_days_citation"].startswith("المادة 42")
     raw = json.loads(PACK_FILE.read_text(encoding="utf-8"))
     entry = next(t for t in raw["thresholds"] if t["kind"] == "real_estate_payment_days")
     assert entry["value"] == "60"

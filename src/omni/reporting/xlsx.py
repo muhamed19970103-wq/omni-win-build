@@ -14,6 +14,7 @@ written over them and lost both the exact text and the source link.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as WorkbookImage
@@ -181,6 +182,17 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
     return row + 1
 
 
+def _plain(worksheet: Any, row: int, column: int, value: str) -> Any:
+    """اكتب نص **صراحة**: openpyxl بيعلّم أي قيمة بتبدأ بـ`=` صيغة حيّة.
+
+    اسم عميل اتكتب `=cmd|' /C calc'!A0` كان بيتحول معادلة في A2، وده تنفيذ
+    كود على جهاز اللي بيفتح الملف. كل خانة نصية في الشيت بتمر من هنا.
+    """
+    cell = worksheet.cell(row=row, column=column, value=str(value))
+    cell.data_type = "s"
+    return cell
+
+
 def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     """Write the report to a workbook, with formulas left as formulas."""
     from omni.commercial.guards import require_export  # noqa: PLC0415 - the gate loads when a file is written
@@ -194,7 +206,7 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     # An Arabic report opens on the right, like the Word and HTML exports: without
     # this the sheet reads left to right and the first column lands on the left.
     cover.sheet_view.rightToLeft = lang == "ar"
-    cover.cell(row=1, column=1, value=report.title_ar if lang == "ar" else report.title_en)
+    _plain(cover, 1, 1, report.title_ar if lang == "ar" else report.title_en)
     cover.cell(row=1, column=1).font = Font(bold=True, size=14)
     # من التقرير ده لمين وبيتكلم عن أنهي يوم: الورد بيطبعهم في الهيدر والفوتر،
     # والإكسل كان بيطلع بلا هوية — ملف بيتسلّم لعميل ومفيهوش اسمه ولا تاريخه.
@@ -207,10 +219,10 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         if part
     )
     if identity:
-        cover.cell(row=2, column=1, value=identity).font = Font(size=10)
+        _plain(cover, 2, 1, identity).font = Font(size=10)
     if report.approval_flag:
         # العلامة على الغلاف: اللي بيفتح الشيت لازم يشوفها قبل ما يلمس رقم.
-        cover.cell(row=3, column=1, value=report.approval_flag).font = Font(bold=True, size=10)
+        _plain(cover, 3, 1, report.approval_flag).font = Font(bold=True, size=10)
     tables = [
         block for section in report.sections for block in section.blocks if isinstance(block, Table)
     ]
@@ -220,7 +232,7 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     row = 4
     for section in report.sections:
         heading = section.heading_ar if lang == "ar" else section.heading_en
-        cover.cell(row=row, column=1, value=heading).font = Font(bold=True, size=12)
+        _plain(cover, row, 1, heading).font = Font(bold=True, size=12)
         row += 1
         for block in section.blocks:
             if isinstance(block, Table):
@@ -235,28 +247,16 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
                 # caption, so the header row is row two and the data starts at row
                 # three: the frozen row is the one a reader has to keep in sight.
                 _write_table(sheet, block, 1, lang)
-                cover.cell(
-                    row=row,
-                    column=1,
-                    value=f"{caption} → {name}",
-                )
+                _plain(cover, row, 1, f"{caption} → {name}")
                 row += 1
             elif isinstance(block, Figure):
                 drawn = Path(block.image_path) if block.image_path else None
                 if drawn is not None and drawn.exists():
                     cover.add_image(WorkbookImage(str(drawn)), f"A{row}")
-                    cover.cell(
-                        row=row + 22,
-                        column=1,
-                        value=f"[chart {block.chart_id}] {block.spec_path}",
-                    )
+                    _plain(cover, row + 22, 1, f"[chart {block.chart_id}] {block.spec_path}")
                     row += 24
                 else:
-                    cover.cell(
-                        row=row,
-                        column=1,
-                        value=f"[chart {block.chart_id}] {block.spec_path}",
-                    )
+                    _plain(cover, row, 1, f"[chart {block.chart_id}] {block.spec_path}")
                     row += 2
             else:
                 written = cover.cell(

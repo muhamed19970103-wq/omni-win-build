@@ -246,7 +246,10 @@ def build_tax_report(
         client_ar=client,
         client_en=client,
         stamp=stamp.strftime("%Y-%m-%d"),
-        unreviewed_packs=(outcome.pack,),
+        # اللافتة بتتبع الحزمة نفسها: حزمة موقّعة ما بتاخدش «غير معتمد»، ولو
+        # الحزمة مش موقّعة اللافتة بتسمّيها. قبل كده كانت بتتحط على طول،
+        # فالتقرير كان بيكذّب على حزمة موقّعة.
+        unreviewed_packs=() if outcome.pack_approved else (outcome.pack,),
     )
     return TaxReportFile(
         report=report,
