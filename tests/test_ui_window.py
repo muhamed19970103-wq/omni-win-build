@@ -170,10 +170,6 @@ def test_the_window_really_shrinks_to_1280x720() -> None:
     window.close()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="N6 مفتوح: النافذة بتفتح 1396×820 بعد show لحد ما محتوى التبويبات يبقى بيتمرّر",
-)
 def test_n6_the_window_stays_inside_the_screen_after_show(app) -> None:
     """N6: القياس على مسار الفتح الحقيقي — `resize` ثم `show` — وبعد `show`.
 

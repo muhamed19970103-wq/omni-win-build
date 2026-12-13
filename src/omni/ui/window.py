@@ -132,10 +132,10 @@ class MainWindow(QMainWindow):
             self.designer_scroll.setWidget(self.designer)
             self.tabs.addTab(self.designer_scroll, "التصميم")
         # التخطيط جوّه التبويبات بيفرض حدًا أدنى ~1396×820 على النافذة، وQt
-        # بيطبّقه عند `show()`. سياسة `Ignored` نزّلت الحد لكنها خلّت التخطيط
-        # يضغط اللوحة اللي تحت لحد ما آخر صف بيتقص (اختبار الوصول لكل صف)، فالحد
-        # الأدنى هنا صريح: النافذة تقبل 1280×720 وتحت، والمحتوى بيتمرّر جوّه
-        # التبويبات نفسها.
+        # بيطبّقه عند `show()`، فالنافذة كانت بتفتح أكبر من شاشة 1366×768.
+        # تصغير الحد الأدنى للعناصر نزّل النافذة لكنه ضغط اللوحة اللي تحت لحد ما
+        # آخر صف اتقص (اختبار الوصول لكل صف). الحل: المحتوى بيفضل بمقاسه الطبيعي
+        # جوّه منطقة تمرير، فالنافذة تنزل والنافذة اللي جوّه تتزحلق.
         self.tabs.setMinimumSize(0, 0)
         self.setCentralWidget(self.tabs)
         self._build_catalog(dataset_label)
@@ -156,6 +156,25 @@ class MainWindow(QMainWindow):
             self.tabs.currentChanged.connect(lambda _index: self.shell.refresh_breadcrumbs())
             self.build_project_menu()
         self.statusBar().showMessage(self.status_text())
+        self._scroll_the_content()
+
+    def _scroll_the_content(self) -> None:
+        """لفّ محتوى النافذة في منطقة تمرير، فالنافذة تقدر تنزل تحت حد التخطيط.
+
+        التخطيط محتاج ~1396×820، والشاشات 1366×768 و1280×720. بدون المنطقة دي،
+        إما النافذة بتطلع أوسع من الشاشة أو التخطيط بيضغط اللوحة اللي تحت لحد ما
+        آخر صف يتقص. المنطقة بتخلّي المحتوى بمقاسه الطبيعي والنافذة بحجم الشاشة.
+        """
+        content = self.centralWidget()
+        if content is None or isinstance(content, QScrollArea):
+            return
+        scroll = QScrollArea(self)
+        scroll.setObjectName("contentScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setWidget(content)
+        self.setCentralWidget(scroll)
+        self.content_scroll = scroll
 
     def build_project_menu(self) -> QMenu | None:
         """One «الملف» menu: save the project, open a project.
