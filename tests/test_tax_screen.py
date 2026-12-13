@@ -228,6 +228,11 @@ def test_the_exported_request_keeps_the_inputs_that_made_the_figure(
     request = json.loads((tmp_path / "kept-request.json").read_text(encoding="utf-8"))
     assert request["case_id"] == "vat_invoice"
     assert request["inputs"]["value"] == "2000"
+    # الملف بيثبت الرقم كله: الوعاء والنسبة والنتيجة والمادة، مش النتيجة لوحدها
+    for field in ("base", "rate", "tax"):
+        assert request[field], field
+    assert request["citation"]
+    assert request["source_sha256"]
 
 
 def test_a_bad_amount_says_what_is_wrong_and_not_that_export_failed(screen: TaxScreen) -> None:

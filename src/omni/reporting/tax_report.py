@@ -52,7 +52,16 @@ def _request_file(outcome: TaxOutcome, inputs: dict[str, Any], path: Path) -> Pa
         "source_id": outcome.source.source_id,
         "source_path": outcome.source.path,
         "source_sha256": outcome.source.sha256,
+        # الرقم اللي في التقرير لازم الملف ده يثبته كله: الوعاء اللي النسبة
+        # اتحسبت عليه، والنسبة نفسها، والنتيجة. من غيرهم المراجع مش عارف
+        # 3% اتحسبت على أي أساس ولا يقدر يعيد الحساب.
+        "base": None if outcome.base is None else str(outcome.base),
+        "rate": None if outcome.rate is None else str(outcome.rate),
         "tax": None if outcome.tax is None else str(outcome.tax),
+        "citation": outcome.citation,
+        "pack_approved": outcome.pack_approved,
+        "verified": outcome.verified,
+        "notes_ar": list(outcome.notes_ar),
     }
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
@@ -131,7 +140,11 @@ def build_tax_report(
                     t("report.tax.base"),
                     "base",
                     lambda value=outcome.base: value,
-                    unit="",
+                    # الأساس مبلغ بالجنيه مش عدد مجرّد: بلا وحدة كان بيتطبع
+                    # «10,000» على الورق و«10,000.00» على الشاشة، ومش عارف
+                    # جنيه ولا حاجة تانية (قرار محمد 13 ديسمبر: المبالغ على
+                    # الورق بخانتين دايمًا).
+                    unit="EGP",
                     ref=request_ref,
                     places=2,
                 ),
