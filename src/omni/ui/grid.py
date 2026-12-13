@@ -590,8 +590,8 @@ class FilterRow(QWidget):
             # الحقل بيفضل بلا كلمة مكتوبة: الكلمة نفسها تحت كل عمود بتتقري
             # صف ترويسة تاني. الاسم اللي بيفسر الحقل في التلميح وفي قارئ الشاشة.
             field.setPlaceholderText("")
-            field.setToolTip(f"فلترة عمود «{name}»")
-            field.setAccessibleName(f"فلترة عمود {name}")
+            field.setToolTip(t("ui.grid.filter_tooltip", name=name))
+            field.setAccessibleName(t("ui.grid.filter_accessible", name=name))
             field.setClearButtonEnabled(True)
             # The design gives the filter row 24 pixels; a field that grows past it
             # would hang over the first data row.

@@ -507,7 +507,7 @@ class ChartEditor(QWidget):
         except Exception:  # the editor reports in Arabic, never prints an exception
             # An exception's text is English and names Python types; the reader
             # gets a sentence and a way forward instead.
-            self.preview.setText("مش قادرين نرسم الاختيار ده. جرّب عمود أرقام على المحور الرأسي.")
+            self.preview.setText(t("ui.designer.preview_failed"))
             self.last_path = None
             self.changed.emit()
             return None
@@ -553,9 +553,9 @@ class FilterPanel(QWidget):
         self.field = QComboBox(self)
         self.field.addItems([str(column) for column in frame.columns])
         self.low = QLineEdit(self)
-        self.low.setPlaceholderText("من")
+        self.low.setPlaceholderText(t("ui.designer.low"))
         self.high = QLineEdit(self)
-        self.high.setPlaceholderText("إلى")
+        self.high.setPlaceholderText(t("ui.designer.high"))
         self.add_button = QPushButton("إضافة فلتر", self)
         self.add_button.clicked.connect(self.add_filter)
         self.listing = QListWidget(self)

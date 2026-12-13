@@ -174,7 +174,7 @@ def _card(
     more = QToolButton(head)
     more.setObjectName("Ghost")
     more.setText("⋯")
-    more.setToolTip("خيارات العنصر")
+    more.setToolTip(t("ui.dashboards.item_options"))
     row.addWidget(more)
     layout.addWidget(head)
     layout.addWidget(body, 1)
@@ -303,7 +303,7 @@ class DashboardsScreen(QWidget):
         more = QToolButton(bar)
         more.setObjectName("Ghost")
         more.setText("⋯")
-        more.setToolTip("أوامر أخرى")
+        more.setToolTip(t("ui.dashboards.more_commands"))
         more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(more)
         for key, label in MORE_COMMANDS:
@@ -738,7 +738,7 @@ class DashboardsScreen(QWidget):
             label.setText(f"تعذّر رسم العنصر: {error}")
             return
         if not label.set_image(result.path):
-            label.setText("لا نتائج للفلتر الحالي")
+            label.setText(t("ui.dashboards.no_results"))
 
     def _mode(self) -> str:
         """The mode the application shows now; the window owns that choice."""

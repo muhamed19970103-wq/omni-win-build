@@ -75,3 +75,4 @@ tests/test_ui_money_never_cut.py
 tests/test_ui_money_column_metrics.py
 tests/test_ui_dialog_buttons_are_arabic.py
 tests/test_ui_counts_use_latin_digits.py
+tests/test_ui_text_comes_from_the_catalogue.py

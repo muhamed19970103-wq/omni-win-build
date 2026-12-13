@@ -350,10 +350,10 @@ class MainWindow(QMainWindow):
 
     def _build_catalog(self, dataset_label: str) -> None:
         """The project and catalog browser."""
-        dock = QDockWidget("كتالوج المشروع", self)
+        dock = QDockWidget(t("ui.dock.catalog"), self)
         dock.setObjectName("catalogDock")
         self.catalog_filter = QLineEdit(dock)
-        self.catalog_filter.setPlaceholderText("ابحث عن عنصر أو عمود…")
+        self.catalog_filter.setPlaceholderText(t("ui.catalog.filter_placeholder"))
         tree = QTreeWidget(dock)
         tree.setHeaderLabels(["العنصر", "النوع"])
         root = QTreeWidgetItem([dataset_label, "مجموعة بيانات"])
@@ -393,7 +393,7 @@ class MainWindow(QMainWindow):
 
     def _build_source_viewer(self) -> None:
         """The panel that names the exact cell behind a value."""
-        dock = QDockWidget("عارض المصدر", self)
+        dock = QDockWidget(t("ui.dock.source"), self)
         dock.setObjectName("sourceDock")
         body = QWidget(dock)
         layout = QVBoxLayout(body)
@@ -422,7 +422,7 @@ class MainWindow(QMainWindow):
 
     def _build_review_queue(self) -> None:
         """Cells the data leaves empty, with an accept and a reject action."""
-        dock = QDockWidget("طابور المراجعة", self)
+        dock = QDockWidget(t("ui.dock.review"), self)
         dock.setObjectName("reviewDock")
         # The shell hides this dock while the review screen is in front, so one
         # item is never shown twice.
@@ -544,7 +544,7 @@ class MainWindow(QMainWindow):
             self.source_dock.setVisible(True)
         pixmap = highlight_pixmap(image_path, box)
         if pixmap.isNull():
-            self.source_image.setText("تعذّر تحميل صورة الرسم.")
+            self.source_image.setText(t("ui.source.image_failed"))
             return
         self.source_image.setPixmap(
             pixmap.scaled(
@@ -565,29 +565,34 @@ class MainWindow(QMainWindow):
         # مش بتقول على إيه بتعمل.
         for text, shortcut, slot, hint in (
             (
-                "تحديث",
+                t("ui.shortcut.refresh"),
                 QKeySequence.StandardKey.Refresh,
                 self._refresh,
-                "يقرأ الملف تاني ويحدّث الأرقام والجدول.",
+                t("ui.shortcut.refresh.hint"),
             ),
             (
-                "الانتقال إلى آخر صف",
+                t("ui.shortcut.last_row"),
                 QKeySequence("Ctrl+End"),
                 self.go_to_last_row,
-                "ينزّل الجدول على آخر صف فيه.",
+                t("ui.shortcut.last_row.hint"),
             ),
-            ("المظهر", QKeySequence("Ctrl+T"), self.toggle_theme, "يبدّل بين الوضع الفاتح والداكن."),
             (
-                "نسخ الخلية",
+                t("ui.shortcut.theme"),
+                QKeySequence("Ctrl+T"),
+                self.toggle_theme,
+                t("ui.shortcut.theme.hint"),
+            ),
+            (
+                t("ui.shortcut.copy_cell"),
                 QKeySequence("Ctrl+Shift+C"),
                 self.copy_cell,
-                "ينسخ قيمة الخلية المحددة كنص جاهز للّصق.",
+                t("ui.shortcut.copy_cell.hint"),
             ),
             (
-                "بحث في الكتالوج",
+                t("ui.shortcut.find"),
                 QKeySequence.StandardKey.Find,
                 self.focus_catalog_filter,
-                "يحط المؤشر في مربع بحث كتالوج المشروع، مش في بحث الويب.",
+                t("ui.shortcut.find.hint"),
             ),
         ):
             action = QAction(text, self)
@@ -600,9 +605,9 @@ class MainWindow(QMainWindow):
         # them again as toolbar buttons printed the same six words twice on one
         # screen. The keys stay: they are window actions, not buttons.
         for text, shortcut, slot in (
-            ("تبويب البيانات", QKeySequence("Ctrl+1"), lambda: self._show_tab("data")),
-            ("تبويب المسار", QKeySequence("Ctrl+2"), lambda: self._show_tab("pipeline")),
-            ("تبويب التصميم", QKeySequence("Ctrl+3"), lambda: self._show_tab("design")),
+            (t("ui.tab.data"), QKeySequence("Ctrl+1"), lambda: self._show_tab("data")),
+            (t("ui.tab.pipeline"), QKeySequence("Ctrl+2"), lambda: self._show_tab("pipeline")),
+            (t("ui.tab.design"), QKeySequence("Ctrl+3"), lambda: self._show_tab("design")),
         ):
             action = QAction(text, self)
             action.setShortcut(shortcut)
@@ -674,7 +679,7 @@ class MainWindow(QMainWindow):
         name = self._model.column_label(column)
         value = self._model.raw_value(row, column)
         if self._model.is_row_number(column):
-            self.cell_label.setText(f"رقم الصف = {value:,}")
+            self.cell_label.setText(t("ui.cell.row_number", value=f"{value:,}"))
         else:
             self.cell_label.setText(f"{name} = {value}")
         self.provenance_label.setText(

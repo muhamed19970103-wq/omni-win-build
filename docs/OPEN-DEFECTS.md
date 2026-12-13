@@ -2566,7 +2566,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/ui/window.py:353,356,396,425,547,677؛ src/omni/ui/designer.py:509,553,555؛ src/omni/ui/grid.py:593,594؛ وجدول الاختصارات في src/omni/ui/window.py:568-590
 - القياس: بحث في الشجرة على نصوص عربية حرفية في نداءات الواجهة (setText/setToolTip/setPlaceholderText/QDockWidget/setAccessibleName): 15 نداء، منها 4 في src/omni/ui/views/dashboards.py لشاشة مش موصولة بتبويبات البرنامج.
 - الأثر على محمد: هتفضل عربي في أي بناء إنجليزي، ولهجتها مختلفة عن الكتالوج.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: **٢٧** نص عربي اتنقلوا للكتالوجين تحت `ui.*` (عناوين الـdocks، placeholder بحث الكتالوج، رسالة صورة الرسم، رسائل المصمم، تلميحات وأسماء الأزرار في جدول الاختصارات، تلات أسماء تبويبات، عدّاد رقم الصف، تلميح/اسم فلتر العمود). الكلام اللي بيظهر ما اتغيرش حرف، بس بقى بييجي من الكتالوج. و`tests/test_ui_text_comes_from_the_catalogue.py` بيقرا شجرة `src/omni/ui` بـAST وبيرفض أي نص عربي حرفي في `setText`/`setToolTip`/`setPlaceholderText`/`setAccessibleName`/`setStatusTip`/`setWindowTitle`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-209 [AR-22 · العربي] — نفس المعنى بصيغتين على نفس الشاشة
 - الموضع: src/omni/branding/strings/ar.json:218 مقابل 221؛ 48,120,142 مقابل 144؛ 632,636؛ 21,30,276,292,665؛ 88 مقابل 90؛ 142
