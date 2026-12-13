@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
+import PySide6  # noqa: E402 - the translation path is read from the installed package
 
 ROOT = Path(SPECPATH).parent
 PKG = ROOT / "src" / "omni"
@@ -31,7 +32,15 @@ FLAGS_DIR.mkdir(parents=True, exist_ok=True)
     encoding="utf-8",
 )
 
+# Qt's own Arabic strings: the buttons on a message box («OK», «Cancel») and the
+# menus inside a text field are drawn by Qt, not by our catalogue, so an Arabic
+# screen answered an error with an English button. PyInstaller does not follow
+# these files because nothing imports them — they are data the translator loads
+# by name at run time — so a build without them falls back to English silently.
+_QT_TRANSLATIONS = Path(PySide6.__file__).parent / "Qt" / "translations"
+
 datas = [
+    (str(_QT_TRANSLATIONS / "qtbase_ar.qm"), "PySide6/Qt/translations"),
     (str(PKG / "ui" / "tokens"), "omni/ui/tokens"),
     (str(PKG / "ui" / "fonts"), "omni/ui/fonts"),
     (str(PKG / "ui" / "assets" / "theme"), "omni/ui/assets/theme"),

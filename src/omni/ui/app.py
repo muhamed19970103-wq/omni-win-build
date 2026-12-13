@@ -31,8 +31,37 @@ def create_app(argv: list[str] | None = None) -> QApplication:
     app: QApplication = existing if isinstance(existing, QApplication) else QApplication(argv or [])
     app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     app.setApplicationName("OmniAnalyzer")
+    install_arabic_dialog_buttons(app)
     register_fonts()
     return app
+
+
+#: Qt's own translations for the widgets this app does not draw itself: the
+#: buttons on a QMessageBox («OK» / «Cancel») and the context menus inside a text
+#: field come from Qt, not from our catalogue. Without this, an Arabic screen
+#: answers an error with an English button (DF-193).
+QT_TRANSLATION = "qtbase_ar"
+
+
+def install_arabic_dialog_buttons(app: QApplication) -> bool:
+    """Load Qt's Arabic strings so its own buttons stop answering in English.
+
+    The file ships with PySide6; a build that drops it keeps working and falls
+    back to English, which is why this returns a bool instead of raising: a
+    missing translation is a smaller fault than a window that will not open. The
+    installer ships the file (packaging/omnianalyzer.spec lists it), and
+    ``tests/test_ui_dialog_buttons_are_arabic.py`` fails when it does not load.
+    """
+    from PySide6.QtCore import QLibraryInfo, QTranslator  # noqa: PLC0415 - Qt at call time
+
+    translator = QTranslator(app)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if not translator.load(QT_TRANSLATION, folder):
+        return False
+    app.installTranslator(translator)
+    # Qt keeps the translator alive only while a reference exists.
+    app._omni_translator = translator
+    return True
 
 
 def apply_theme(app: QApplication, name: str = "light") -> str:
