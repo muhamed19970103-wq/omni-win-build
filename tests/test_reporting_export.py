@@ -255,7 +255,9 @@ def test_a_tax_figure_carries_its_unit_into_word_and_excel(tmp_path: Path) -> No
         cell.number_format for row in sheet.iter_rows() for cell in row if cell.value is not None
     ]
     assert any('"EGP"' in number_format for number_format in formats)
-    assert any('"%"' in number_format for number_format in formats)
+    # النسبة بقت نسبة إكسل حقيقية (`0.00%`)، فعلامة % في الصيغة نفسها مش بين
+    # علامتي تنصيص زي وحدة العملة.
+    assert any("%" in number_format for number_format in formats)
 
 
 def test_the_workbook_carries_who_it_is_for_and_the_day_it_speaks_about(
@@ -335,3 +337,35 @@ def test_a_client_name_that_looks_like_a_formula_is_text_in_the_workbook(
                 if isinstance(cell.value, str) and cell.value.startswith("="):
                     assert cell.data_type == "s", (lang, cell.coordinate, cell.value)
         assert sheet["A2"].data_type == "s"
+
+
+def test_a_percentage_cell_is_a_real_percentage_so_a_formula_recomputes(
+    report, tmp_path: Path
+) -> None:
+    """خانة النسبة كانت 2.5 بعلامة % نصية، فـ`=B9*B10` طلعت 2,500,000.
+
+    النسبة في الإكسل لازم تكون 0.025 بخانة `0.00%`: الرقم اللي بيتعرض زي ما هو،
+    وأي معادلة بتضرب فيه تطلع صح.
+    """
+    from omni.reporting import engine, model  # noqa: PLC0415 - building the table here
+
+    ref = next(iter(report.sources()))
+    rate = engine.number("النسبة", "Rate", lambda: Decimal("2.5"), unit="%", ref=ref, places=4)
+    base = engine.number("الأساس", "Base", lambda: Decimal("1000000"), unit="EGP", ref=ref)
+    table_block = engine.table(
+        "الحساب",
+        "Computation",
+        ["البند", "القيمة"],
+        ["Item", "Value"],
+        [("الأساس", base), ("النسبة", rate)],
+    )
+    hostile = replace(report, sections=(model.Section("الحساب", "Computation", (table_block,)),))
+    sheet = load_workbook(xlsx.to_xlsx(hostile, tmp_path / "p.xlsx")).active
+    # القيمة اللي اتكتبت في خانة «النسبة» في عمود القيمة
+    rate_cell = None
+    for row in sheet.iter_rows():
+        if row and isinstance(row[0].value, str) and row[0].value == "النسبة":
+            rate_cell = row[1]
+    assert rate_cell is not None
+    assert abs(float(rate_cell.value) - 0.025) < 1e-9, rate_cell.value
+    assert "%" in rate_cell.number_format

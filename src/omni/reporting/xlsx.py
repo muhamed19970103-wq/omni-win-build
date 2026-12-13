@@ -93,6 +93,28 @@ def _number_format(cell: NumberCell) -> str:
     return f'{body} "{cell.unit}"' if cell.unit else body
 
 
+def _write_number(target: Any, cell: NumberCell) -> None:
+    """رقم في خلية: النسبة نسبة حقيقية، والباقي رقم بعمله.
+
+    النسبة كانت بتتخزن 2.5 بعلامة % نصية، فأي معادلة بتعيد الحساب
+    (`=B9*B10`) كانت بتطلع 2,500,000 بدل 250,000. بقت 0.025 بخانة `0.00%`.
+    """
+    if cell.unit == "%":
+        target.value = float(cell.value) / 100
+        target.number_format = _percent_format(cell)
+        return
+    target.value = float(cell.value)
+    target.number_format = _number_format(cell)
+
+
+def _percent_format(cell: NumberCell) -> str:
+    """خانة النسبة في الإكسل: نسبة حقيقية بعشرين خانة، والوحدة جوه الصيغة."""
+    printed = report_number(cell.value, cell.unit, cell.note_ar).strip()
+    decimals = len(printed.partition(".")[2].rstrip("% ").rstrip())
+    body = "0" + ("." + "0" * decimals if decimals else "")
+    return f"{body}%"
+
+
 def _count_headers(
     widths: dict[int, int], lang: str, exact_column: int, source_column: int
 ) -> None:
@@ -140,8 +162,7 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
         for column, cell in enumerate(cells, start=1):
             if isinstance(cell, NumberCell):
                 target = worksheet.cell(row=row, column=column)
-                target.value = float(cell.value)
-                target.number_format = _number_format(cell)
+                _write_number(target, cell)
                 addresses[cell.label_ar] = target.coordinate
                 written[cell.label_ar] = cell.value
                 printed = report_number(cell.value, cell.unit, cell.note_ar)
