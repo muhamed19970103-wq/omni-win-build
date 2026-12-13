@@ -155,10 +155,6 @@ def test_arabic_indic_digits_load_as_numbers(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- E1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="E1: عدّاد الصفوف في المعاينة بيعدّ سطور مش صفوف (imports/service.py:386-390)",
-)
 def test_the_preview_row_count_counts_records_not_lines(tmp_path: Path) -> None:
     """خلية فيها تلات سطور هي صف واحد. العدّاد بيقول 4 والجدول فيه 2.
 
@@ -176,10 +172,6 @@ def test_the_preview_row_count_counts_records_not_lines(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- E2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="E2: سطور فاضية قبل الهيدر بتخلي المعاينة تقول 0 أعمدة (imports/service.py:404-445)",
-)
 def test_leading_blank_lines_do_not_hide_the_header(tmp_path: Path) -> None:
     """ملف بيبدأ بسطور فاضية: الهيدر هو أول سطر فيه بيانات، مش أول سطر في الملف.
 
@@ -197,10 +189,6 @@ def test_leading_blank_lines_do_not_hide_the_header(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- C2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="C2: تصدير إكسل UTF-16 بيتعاين صح وبيترفض عند التحميل (ingest/encoding.py:21-22)",
-)
 def test_a_utf16_export_from_excel_can_be_imported(tmp_path: Path) -> None:
     """«Unicode Text» من إكسل ملف UTF-16LE بعلامة BOM، ولازم يتقرا ويتحمّل.
 

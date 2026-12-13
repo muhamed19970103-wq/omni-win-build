@@ -483,7 +483,9 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
         rows.append(row)
         if len(rows) > limit:
             break
-    columns = tuple(str(name) for name in rows[0]) if rows else ()
+    # علامة BOM بتفضل في أول خلية من الهيدر لما الترميز UTF-16: العمود الأول
+    # بيبقى اسمه «\ufeffالاسم»، فمش بيتلاقى بالاسم اللي المستخدم شايفه.
+    columns = tuple(str(name).lstrip("\ufeff") for name in rows[0]) if rows else ()
     body = rows[1 : limit + 1]
     hints = [
         _decimal_hint(row[index] for row in body if index < len(row))

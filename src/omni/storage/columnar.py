@@ -201,6 +201,34 @@ def _types_clause(money: dict[str, str]) -> str:
     return f", types={{{pairs}}}"
 
 
+#: الأسماء اللي قارئ CSV بتاع DuckDB بيفهمها. الكشف بيرجّع أسماء أدق
+#: (`utf-16-le`)، والقارئ بيرفضها: «The CSV Reader does not support the encoding».
+#: «utf-16» عنده بيعرف يقرا الملفين بعلامة BOM.
+_DUCKDB_ENCODINGS = {
+    "utf-8": "utf-8",
+    "utf8": "utf-8",
+    "utf-8-sig": "utf-8",
+    "utf-16": "utf-16",
+    "utf-16-le": "utf-16",
+    "utf-16-be": "utf-16",
+    "utf-32": "utf-16",
+    "utf-32-le": "utf-16",
+    "utf-32-be": "utf-16",
+}
+
+
+def duckdb_encoding(name: str) -> str:
+    """اسم الترميز اللي القارئ بيقبله، من الاسم اللي الكشف طلّعه.
+
+    ملف «Unicode Text» من إكسل بيطلع UTF-16 بعلامة BOM: المعاينة كانت بتقراه
+    صح والتحميل بيرفضه، فالملف اللي المستخدم شايفه قدامه مش بيتحمّل.
+    """
+    key = (name or "utf-8").strip().lower().replace("_", "-")
+    if key in _DUCKDB_ENCODINGS:
+        return _DUCKDB_ENCODINGS[key]
+    return key
+
+
 def write_parquet(
     connection: Any,
     *,
@@ -222,13 +250,14 @@ def write_parquet(
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
+    reader_encoding = duckdb_encoding(encoding)
     connection.execute(
         f"COPY (SELECT * FROM read_csv({quote_path(Path(source))}, delim=?, header=true, "
         f"all_varchar=false, sample_size={int(sample_size)}, encoding=?"
-        f"{_types_clause(_money_columns(connection, Path(source), delimiter, encoding))})) "
+        f"{_types_clause(_money_columns(connection, Path(source), delimiter, reader_encoding))})) "
         f"TO {quote_path(target)} (FORMAT PARQUET, COMPRESSION {compression}, "
         f"ROW_GROUP_SIZE {ROW_GROUP})",
-        [delimiter, encoding],
+        [delimiter, reader_encoding],
     )
     if cancellation is not None:
         cancellation.raise_if_cancelled()
@@ -442,10 +471,16 @@ def parquet_rows(path: Path) -> int:
 
 
 def parquet_columns(path: Path) -> tuple[str, ...]:
-    """Column names from the Parquet footer: no row is read."""
+    """Column names from the Parquet footer: no row is read.
+
+    علامة BOM في أول اسم عمود بتفضل مع الاسم: ملف UTF-16 من إكسل بيطلع عمود
+    اسمه «\ufeffالاسم»، فالعمود الأول مش بيتلاقى بالاسم اللي المستخدم شايفه.
+    """
     import pyarrow.parquet as pq
 
-    return tuple(str(name) for name in pq.ParquetFile(str(path)).schema_arrow.names)
+    return tuple(
+        str(name).lstrip("\ufeff") for name in pq.ParquetFile(str(path)).schema_arrow.names
+    )
 
 
 def register_view(connection: Any, name: str, path: Path) -> None:

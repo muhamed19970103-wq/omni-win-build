@@ -2146,7 +2146,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ingest/encoding.py:21-22` و`src/omni/storage/columnar.py:225-232`
 - القياس: ملف UTF-16LE بعلامة BOM: المعاينة قرأته صح، والتحميل فشل بـ`The CSV Reader does not support the encoding: "utf-16-le"`. واسم أول عمود طلع فيه BOM. اتنفّذ على d1f656f.
 - الأثر على محمد: تصدير «Unicode Text» من إكسل بيتشاف في المعاينة وبيترفض عند التحميل.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `duckdb_encoding` بتحوّل اسم الترميز اللي الكشف بيطلّعه لأسم من التلاتة اللي قارئ CSV بيقبلها (`utf-16-le/be` و`utf-32-*` ← `utf-16`)، والنداءين في `write_parquet` بيمروا عليها. وعلامة BOM اتشالت من أول اسم عمود في المعاينة وفي `parquet_columns`. القياس بعد الإصلاح على نفس الملف: `rows=1` والأعمدة `('الاسم','المبلغ')` من غير `\ufeff`. تست `test_a_utf16_export_from_excel_can_be_imported` بقى بيمشي عادي (اتشال عنه `xfail`)، وكذلك E1 وE2 بتوع DF-152 وDF-153.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-144 [C3 · الاستيراد والمدخلات] — ملف cp1256 بيتقال عليه utf-8 بثقة 100%، ومفيش مكان يختار فيه الترميز
 - الموضع: `src/omni/ingest/encoding.py:73-83` و`src/omni/ui/shell/import_screen.py:99-126`
