@@ -93,6 +93,7 @@ def test_a_loss_bar_hangs_below_the_zero_line() -> None:
     الشاشة بترسم بـ``_value_y`` (نفس الدالة اللي `paintEvent` بيستخدمها)،
     فالتست بيتحقق من الأرقام اللي بترسم فعلًا مش من صورة.
     """
+    pytest.importorskip("PySide6")  # بلا PySide6 الموديول بيرمي عند الاستيراد (DF-86)
     from omni.ui.shell.dashboard import _value_y  # noqa: PLC0415 - Qt في موديول الواجهة
 
     top, base = 22, 386

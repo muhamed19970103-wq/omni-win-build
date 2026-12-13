@@ -1794,7 +1794,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: tests/test_p1_46_negative_axis.py:96 (بيستورد omni.ui.shell.dashboard جوه التست)، وأخوه في :116 بيعمل importorskip صح
 - القياس: شغّلته: `pytest tests/test_p1_46_negative_axis.py` من غير PySide6 → 1 failed, 1 skipped (ModuleNotFoundError من src/omni/ui/shell/breadcrumbs.py:5).
 - الأثر على محمد: مفيش على النسخة اللي بتتسلّم (الـCI بينصّب [ui])؛ بيضر أي حد بيشغّل الشجرة بـ.[dev] بس.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `test_a_loss_bar_hangs_below_the_zero_line` بقى يبدأ بـ`pytest.importorskip("PySide6")` قبل استيراد `omni.ui.shell.dashboard` — زي أخوه في السطر ١١٦ بالظبط. على جهاز بـ`.[dev]` بس التست بيتخطى بدل ما يفشل.
+- تحقق: `tests/test_p1_46_negative_axis.py` = **8 passed** على الشجرة (PySide6 مثبّت). مسار التخطي مش متشغّل هنا لأن PySide6 موجود في البيئة — نفس السطر المستخدم في التست المجاور اللي اتقاس قبل كده `1 skipped`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-87 [TL-6 · الاختبارات] — تستان بيقارنوا القيمة بنفسها
 - الموضع: tests/test_assurance_sampling.py:160 (`sample.fingerprint() == sample.fingerprint()`) وtests/test_errors_quantity_text_lineage.py:262 (`record.content_hash == record.content_hash`)
