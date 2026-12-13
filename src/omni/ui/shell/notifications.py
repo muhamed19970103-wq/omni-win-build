@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.ui.components.base import check_tone
 from omni.ui.tokens import load_tokens
 
@@ -121,7 +122,8 @@ class NotificationCenter(QWidget):
         """Repaint the header and announce the new unread count."""
         unread = self.unread_count
         if unread:
-            text = t("shell.notifications.unread", count=unread)
+            # «3 غير مقروء» كلمة مكسورة: العدّاد لازم يقول اسمه بصيغته.
+            text = count_of(unread, "shell.notifications.unread", latin=True)
         else:
             text = t("shell.common.nothing_new")
         self.counter.setText(text)

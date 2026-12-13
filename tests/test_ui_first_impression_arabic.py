@@ -116,6 +116,29 @@ def test_the_home_screen_title_is_the_product_name() -> None:
 # --------------------------------------------------------------- DF-190
 
 
+# --------------------------------------------------------------- DF-196
+
+
+def test_the_unread_counter_names_what_it_counts() -> None:
+    """«3 غير مقروء» كلمة مكسورة؛ العدّاد لازم يقول الاسم بصيغته: تنبيه/تنبيهان/تنبيهات."""
+    assert count_of(1, "shell.notifications.unread", latin=True) == "تنبيه واحد غير مقروء"
+    assert count_of(2, "shell.notifications.unread", latin=True) == "تنبيهان غير مقروءين"
+    assert count_of(3, "shell.notifications.unread", latin=True) == "3 تنبيهات غير مقروءة"
+    assert count_of(11, "shell.notifications.unread", latin=True) == "11 تنبيهًا غير مقروءًا"
+
+
+def test_the_notifications_header_shows_that_phrase_not_a_bare_adjective() -> None:
+    """نفس الجملة على الويدجت اللي المستخدم بيشوفها."""
+    from omni.ui.shell.notifications import NotificationCenter  # noqa: PLC0415 - Qt widget
+
+    centre = NotificationCenter()
+    centre.push("sales.xlsx اتقرا")
+    centre.push("3 تحذيرات")
+    centre.push("الحزمة اتحدثت")
+    shown = centre.counter.text()
+    assert shown == "3 تنبيهات غير مقروءة", shown
+
+
 def test_the_analysis_summary_counts_in_their_own_form() -> None:
     """سطر الحصيلة: «3 صفوف» و«عمودين» و«11 صفًا»، مش «3 صفًا» ولا «2 عمود»."""
     assert (

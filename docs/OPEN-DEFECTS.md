@@ -2483,7 +2483,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:448 و src/omni/ui/shell/notifications.py:124
 - القياس: شغّلت الكتالوج: `t("shell.notifications.unread", count=3)` طلع «3 غير مقروء».
 - الأثر على محمد: العدّاد جنب مركز التنبيهات.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: المفتاح بقى أربع صيغ (`shell.notifications.unread.one|two|few|many`) في الكتالوجين، والعدّاد بينادي `count_of(unread, ..., latin=True)`: «تنبيه واحد غير مقروء» · «تنبيهان غير مقروءين» · «3 تنبيهات غير مقروءة» · «11 تنبيهًا غير مقروءًا». تستان في `tests/test_ui_first_impression_arabic.py`: الصيغ الأربع، والجملة على ويدجت `NotificationCenter` نفسه.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-197 [AR-06 · العربي] — حصيلة الإهلاك «3 أصل»
 - الموضع: src/omni/branding/strings/ar.json:640-641 و src/omni/ui/shell/month_end_screen.py:260,264
