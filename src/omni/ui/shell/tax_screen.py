@@ -340,7 +340,16 @@ class TaxScreen(TokenWidget):
         self._outcome = outcome
         self._outcome_inputs = dict(inputs) if inputs is not None else dict(self.inputs())
         self.table.set_rows([{"index": 1, **outcome.row()}])
-        self.summary.setText(t("shell.tax.ready", case=outcome.title_ar, status=outcome.status_ar))
+        if outcome.computed:
+            self.summary.setText(
+                t("shell.tax.ready", case=outcome.title_ar, status=outcome.status_ar)
+            )
+        else:
+            # «الحساب جاهز» على حالة مش محسوبة بتوعد برقم مش موجود. العنوان
+            # بيقول الحالة نفسها، والسبب تحتيه في الملاحظات.
+            self.summary.setText(
+                t("shell.tax.not_computed", case=outcome.title_ar, status=outcome.status_ar)
+            )
         self.pack_line.setText(
             t(
                 "shell.tax.pack_line",

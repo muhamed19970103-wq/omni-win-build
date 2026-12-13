@@ -784,6 +784,7 @@
   "shell.tax.case": "البند",
   "shell.tax.compute": "احسب",
   "shell.tax.empty": "لسه مفيش حساب. اختار بند من القايمة واكتب المبلغ.",
+  "shell.tax.not_computed": "الحالة دي مش محسوبة: {case} — {status}. السبب في الملاحظات تحت.",
   "shell.tax.ready": "الحساب جاهز: {case} — {status}.",
   "shell.tax.pack_line": "الحزمة: {pack} · المصدر: {source} · الحالة: {review}",
   "shell.tax.pack_unreviewed": "محتاجة مراجعة خبير",

@@ -784,6 +784,7 @@
   "shell.tax.case": "Case",
   "shell.tax.compute": "Compute",
   "shell.tax.empty": "No computation yet. Pick a case and enter the amount.",
+  "shell.tax.not_computed": "This case is not computed: {case} — {status}. The reason is in the notes below.",
   "shell.tax.ready": "Computed: {case} — {status}.",
   "shell.tax.pack_line": "Pack: {pack} · Source: {source} · Review: {review}",
   "shell.tax.pack_unreviewed": "needs professional review",

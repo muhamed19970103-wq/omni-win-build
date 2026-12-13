@@ -249,3 +249,22 @@ def test_a_bad_amount_says_what_is_wrong_and_not_that_export_failed(screen: TaxS
     message = screen.summary.text()
     assert "التصدير" not in message
     assert "المبلغ" in message
+
+
+def test_a_case_the_program_does_not_compute_does_not_say_the_figure_is_ready(
+    screen: TaxScreen,
+) -> None:
+    """«الحساب جاهز» على حالة مش محسوبة بتوعد برقم مش موجود.
+
+    الحالة الوحيدة اللي البرنامج بيرفض يحسبها (توزيعات لشخص طبيعي مقيم) كانت
+    بتطلع بنفس سطر «الحساب جاهز: … — مش محسوب»، وده تناقض في سطر واحد.
+    """
+    screen.set_case("dividend")
+    screen.set_value("amount", "1000000")
+    screen.set_value("day", "2026-09-01")
+    outcome = screen.compute()
+    assert outcome is not None
+    assert not outcome.computed
+    message = screen.summary.text()
+    assert "الحساب جاهز" not in message
+    assert "مش محسوبة" in message
