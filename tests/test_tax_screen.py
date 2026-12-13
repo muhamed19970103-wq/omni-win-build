@@ -228,3 +228,19 @@ def test_the_exported_request_keeps_the_inputs_that_made_the_figure(
     request = json.loads((tmp_path / "kept-request.json").read_text(encoding="utf-8"))
     assert request["case_id"] == "vat_invoice"
     assert request["inputs"]["value"] == "2000"
+
+
+def test_a_bad_amount_says_what_is_wrong_and_not_that_export_failed(screen: TaxScreen) -> None:
+    """مبلغ «abc» رسالته عن المبلغ، مش «التصدير ماحصلش».
+
+    المسار ده حساب مش تصدير: الرسالة القديمة كانت بتقول للمستخدم إن التصدير
+    ماحصلش وهو لسه بيحسب، والمفتاحين المخصصين (`shell.tax.error_input` و
+    `shell.tax.error_amount`) كانوا في الكتالوج ومش مستخدمين.
+    """
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "abc")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is None
+    message = screen.summary.text()
+    assert "التصدير" not in message
+    assert "المبلغ" in message

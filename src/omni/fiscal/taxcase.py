@@ -672,6 +672,16 @@ def _withholding(definition: TaxCase, inputs: Mapping[str, Any], root: Path | No
         withholding.THRESHOLD_NOTE_AR if rule.threshold is not None else "",
         f"حالة القاعدة: {rule.status_ar}.",
     ]
+    if rule.threshold is not None and amount <= rule.threshold:
+        # صفر من غير سبب بيبان عطل: القارئ مش عارف إذا الصفر صح ولا البرنامج
+        # مالقاش حاجة. الرقمين بيتكتبوا صريحين، والفرق بين «أقل من» و«يساوي»
+        # بيقول أي فرع من النص اتطبق.
+        below = "أقل من" if amount < rule.threshold else "يساوي"
+        notes.append(
+            f"المبلغ {number_text(amount, 'money', places=2)} {below} حد المادة "
+            f"{number_text(rule.threshold, 'money', places=2)}، والنص بيخصم على "
+            f"«كل مبلغ يزيد عن» الحد، فمفيش خصم مستحق."
+        )
     if not rule.verified:
         notes.append("النسبة مش متحققة مقابل النص الرسمي المخزّن، فبتتعرض معلّمة.")
     threshold_source = None

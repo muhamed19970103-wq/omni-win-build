@@ -302,3 +302,20 @@ def test_a_provisional_rate_is_labelled_and_not_hidden() -> None:
 
 def _unused(value: Any) -> Any:  # pragma: no cover - keeps the import honest
     return value
+
+
+def test_an_amount_under_the_threshold_says_so_in_numbers() -> None:
+    """صفر من غير سبب بيبان عطل: 190.27 تحت حد 300.00 لازم يتقال بالنص.
+
+    wht_services بـ190.271 كان بيطلع «محسوب» وضريبة 0.00، والملاحظة اللي
+    معاه عامة عن الحد ومش بتقول إن المبلغ ده تحت الحد. القارئ مش عارف إذا
+    الصفر صح ولا البرنامج مالقاش حاجة.
+    """
+    from omni.fiscal.taxcase import compute_case  # noqa: PLC0415 - الحالة هي الموضوع
+
+    outcome = compute_case("wht_services", {"amount": "190.271", "day": "2026-06-01"})
+    assert outcome.tax == 0
+    reason = [note for note in outcome.notes_ar if "أقل من حد المادة" in note]
+    assert reason, outcome.notes_ar
+    assert "190.27" in reason[0]
+    assert "300.00" in reason[0]

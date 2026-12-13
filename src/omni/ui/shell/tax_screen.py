@@ -324,7 +324,11 @@ class TaxScreen(TokenWidget):
         try:
             outcome = compute_case(entry.case_id, values, root=self._root)
         except (TaxCaseError, ValueError) as error:
-            self.summary.setText(t("shell.tax.export_failed", reason=error))
+            # مسار الحساب مش مسار التصدير: «التصدير ماحصلش» على مبلغ غلط بتقول
+            # للمستخدم حاجة ماحصلتش، والمفتاحين المخصصين كانوا موجودين ومش مستخدمين.
+            self.summary.setText(
+                t("shell.tax.error_input") + " " + t("shell.tax.error_amount", value=error)
+            )
             self.table.set_rows([])
             self._outcome = None
             return None
