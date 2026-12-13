@@ -1700,6 +1700,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: الشرط بقى `value <= rule.threshold`، فالمبلغ المساوي للحد ناتجه 0.00 محسوب، وفوقه بيتحسب عادي (300.01 × 3% = 9.00). الحد مش تبعيض: النص «يزيد عن» بيتطبع مع الناتج في `withholding.THRESHOLD_NOTE_AR`.
+- إعادة قياس (13 ديسمبر 2026، `a12773e`) على الـCLI نفسه: `omni tax compute --case wht_contracting_and_supplies --amount 299|300|301 --day 2026-06-15` → `0` · `0` · `3.01`، و`--case wht_non_commercial_professions --amount 99|100|101` → `0` · `0` · `5.05`. كلها exit 0.
 ## DF-73 [TA-5 · الضرائب والالتزام] — استبعادات المادة 43 و56 مكررًا مش قابلة للتعبير [مانع]
 - الموضع: src/omni/fiscal/incometax.py:143-171 و:101-140
 - القياس: 6 حالات استبعاد في نص 151/2026 المخزّن (بيع جبري إداري أو قضائي، نزع ملكية للمنفعة العامة أو التحسين، تبرع أو هبة للحكومة أو وحدات الإدارة المحلية أو الأشخاص الاعتبارية العامة أو مشروعات النفع العام، تقديم العقار كحصة عينية في شركة مساهمة بحبس الأسهم 5 سنين، التبرع للأصول والأزواج والفروع، وتوزيعات الأرباح بين الشركات المقيمة في 56 مكررًا) مقابل 0 باراميتر في الدالتين. `real_estate_tax` و`dividend_tax` بيرجعوا رقم ضريبة في كل الحالات دي. مقروء من الكود والنص المخزّن، مش متشغّل.
@@ -1707,6 +1708,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: الست حالات بقت بيانات في الحزمة (`exclusions` في `eg-income-2026.json` 2026.1.8) بمصدرها واقتباسها، والدالتان بقى لهم باراميتر `disposal`/`recipient`: الحالة المستبعدة بترجّع `status: not_computed` و`tax: None` (مش صفر)، والاسم الغلط بيترفض بالاسم مع قايمة الأسماء المعروفة.
+- إعادة قياس (13 ديسمبر 2026، `a12773e`): `--case real_estate --set disposal=forced_sale` → `not_computed`, `tax: null`, والاقتباس «المادة 43 (النص المستبدل) — فقرة البيوع الجبرية»؛ ونفس البند بـ`disposal=sale` → `computed`, `2.5%`, `25,000.00` على مليون. `--case dividend --set recipient=resident_intercompany_dividend` → `not_computed` (المادة 56 مكررًا)، و`recipient=covered` → `10,000.00` على 100 ألف. الست حالات كلها في الحزمة: ٥ تصرفات + ١ توزيعات.
 ## DF-74 [TA-1 · الضرائب والالتزام] — مفيش شاشة ولا أمر ولا تصدير بيوصل لأي حساب ضريبي [مانع]
 - الموضع: src/omni/ui/shell/b_shell.py:51-53، src/omni/ui/shell/controller.py:224-231، src/omni/domain/registry.py:51-73
 - القياس: `grep -rln "omni.fiscal.(incometax|brackets|withholding|einvoice)" src/` بيرجّع ملف واحد بره الحزمة: registry.py؛ و`omni.fiscal.specific` مستورد في fiscal/__init__.py بس؛ و`omni/reporting/statements.py` ليه 0 مستدعي في src. التابات 8 (controller.py:224-231) مفيش فيهم ضريبة، والريبون 0 زرار ضريبي، وتعليق b_shell.py:51 بيقول «الضرائب» هترجع لما شاشتها تيجي.
@@ -1714,6 +1716,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: طبقة واحدة (`omni/fiscal/taxcase.py`) بندوها 16 بند، ووراها ثلاث أبواب: تاب «الضرائب» في الشريط الجانبي (`ui/shell/tax_screen.py` + `NAV_ITEMS` + الشريط)، وأوامر `omni tax cases|compute|export`، وتصدير وورد/إكسل (`reporting/tax_report.py`) بيكتب التقرير مع ملف المدخلات ونسخة المستند اللي النسبة منه. الحالة اللي مش مدعومة بتظهر «مش محسوب — محتاج قرار» مش صفر.
+- إعادة قياس (13 ديسمبر 2026، `a12773e`): `omni tax cases` بيطلّع 16 بند؛ والـ16 اتجربوا: **7 محسوب** (dividend · real_estate · presumptive · natural_person · corporate · vat_invoice · tax_depreciation) و**9 provisional** (كل الخصم والإضافة). الشاشة (رندر offscreen بمقاس 1440×900 وبعد `processEvents`) بتعرض الأساس 1,000,000.00 والنسبة 2.5% والضريبة 25,000.00، والحالة المستبعدة بتعرض «مش محسوب» مع السبب. `omni tax export --case real_estate --amount 1000000 --day 2026-08-01 --set disposal=sale --out report.docx` → exit 0 وطلع 3 ملفات: `report.docx` (40,162 بايت، جواه 25,000.00 EGP والمادة 43 وبصمة المصدر)، `report-request.json`، و`report-evidence.pdf` ببصمة `08b56d57…` = نفس بصمة `docs/sources/eg-income-tax-law-151-2026-ar.pdf`.
 ## DF-75 [TA-6 · الضرائب والالتزام] — أساس الإهلاك مش مكتوب على الشاشة: دفتري ولا ضريبي
 - الموضع: src/omni/ui/shell/month_end_screen.py:152-166، src/omni/branding/strings/ar.json:635، src/omni/assurance/depreciation.py:249-260
 - القياس: 0 ذكر لكلمة «دفتري» أو «ضريبي» في مفاتيح shell.depreciation.*، والعنوان «الإهلاك»؛ والحساب من عمر الأصل ومعدله في السجل، ونسب المادة 25 (5/10/50/25) مش مستخدمة في المسار ده، والمسار الضريبي في fiscal/depreciation.py ملوش شاشة. مقروء من الكود.
