@@ -46,10 +46,27 @@ def hiddenimports() -> set[str]:
 
 
 def qt_translations() -> Path:
-    """نفس المجلد اللي الـspec بيقرا منه ملفات Qt نفسها (`_QT_TRANSLATIONS`)."""
+    r"""نفس المجلد اللي الـspec بيقرا منه ملفات Qt نفسها (`_QT_TRANSLATIONS`).
+
+    PySide6 مش بيحط الترجمة في نفس المكان على كل منصة: على ويندوز في الرن
+    `49092196268` مكانتش في `Qt/translations` والبناء وقف على
+    `Unable to find ...\\PySide6\\Qt\\translations\\qtbase_ar.qm`. فالبحث عن
+    الملف نفسه، مش عن مسار مفترض.
+    """
     import PySide6  # noqa: PLC0415 - the spec resolves it the same way, at build time
 
-    return Path(PySide6.__file__).parent / "Qt" / "translations"
+    base = Path(PySide6.__file__).parent
+    for candidate in (base / "Qt" / "translations", base / "translations"):
+        if (candidate / "qtbase_ar.qm").is_file():
+            return candidate
+    raise AssertionError(f"qtbase_ar.qm is not under {base} in either known layout")
+
+
+def test_the_spec_looks_for_qt_translations_in_both_layouts() -> None:
+    """حراسة: مسار واحد مفترض هو اللي وقّف بناء ويندوز."""
+    text = SPEC.read_text(encoding="utf-8")
+    assert 'Path(PySide6.__file__).parent / "Qt" / "translations"' in text
+    assert 'Path(PySide6.__file__).parent / "translations"' in text
 
 
 def datas_paths() -> list[Path]:

@@ -37,7 +37,31 @@ FLAGS_DIR.mkdir(parents=True, exist_ok=True)
 # screen answered an error with an English button. PyInstaller does not follow
 # these files because nothing imports them — they are data the translator loads
 # by name at run time — so a build without them falls back to English silently.
-_QT_TRANSLATIONS = Path(PySide6.__file__).parent / "Qt" / "translations"
+#
+# PySide6 does not put them in the same place on every platform: the wheel this
+# build ran against on Windows kept them outside `Qt/`, and PyInstaller stopped
+# with `Unable to find ...\PySide6\Qt\translations\qtbase_ar.qm`. The directory
+# is found by looking for the file itself, and a build that cannot find it says
+# where it looked and what it saw instead of shipping English buttons.
+_QT_TRANSLATION_CANDIDATES = (
+    Path(PySide6.__file__).parent / "Qt" / "translations",
+    Path(PySide6.__file__).parent / "translations",
+)
+
+
+def _qt_translations() -> Path:
+    """The directory that actually holds `qtbase_ar.qm` in this environment."""
+    for candidate in _QT_TRANSLATION_CANDIDATES:
+        if (candidate / "qtbase_ar.qm").is_file():
+            return candidate
+    seen = {
+        str(candidate): (sorted(p.name for p in candidate.iterdir())[:8] if candidate.is_dir() else None)
+        for candidate in _QT_TRANSLATION_CANDIDATES
+    }
+    raise SystemExit(f"qtbase_ar.qm is not where PySide6 keeps its translations: {seen}")
+
+
+_QT_TRANSLATIONS = _qt_translations()
 
 datas = [
     (str(_QT_TRANSLATIONS / "qtbase_ar.qm"), "PySide6/Qt/translations"),
