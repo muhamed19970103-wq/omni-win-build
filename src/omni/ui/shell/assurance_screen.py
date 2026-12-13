@@ -666,7 +666,10 @@ class AssuranceScreen(TokenWidget):
             else:
                 self._summary = t("shell.assurance.summary", **parts)
         else:
-            self._summary = t("shell.assurance.clean", roles=self._rules_run)
+            self._summary = t(
+                "shell.assurance.clean",
+                roles=count_of(self._rules_run, "shell.assurance.noun.roles", latin=True),
+            )
         self._summary_label.setText(self._summary)
 
         rows: list[dict[str, Any]] = []

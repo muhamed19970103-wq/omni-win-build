@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from omni.branding.catalog import CatalogError
+from omni.branding.catalog import CatalogError, t
 from omni.branding.counts import count_of
 from omni.format.numbers import numerals, set_numerals, to_numerals
 
@@ -51,6 +51,84 @@ HUNDREDS = {
 def test_zero_and_the_hundreds_take_the_noun(key: str, number: int) -> None:
     """«0 صفًا» و«100 صفًا» غلط: الصفر بياخد الجمع، والمئات بتاخد المفرد بلا تنوين."""
     assert count_of(number, key, latin=True) == HUNDREDS[(key, number)]
+
+
+#: الجمل اللي بيتبني فيها عدّ فوق اسم، والعبارة الصح لكل عدد (DF-197..DF-201).
+SENTENCES = {
+    (
+        "shell.depreciation.clean",
+        "assets",
+        "shell.depreciation.assets",
+        1,
+    ): "السجل مطابق للجدول المحسوب: أصل واحد، مفيش فروق.",
+    (
+        "shell.depreciation.clean",
+        "assets",
+        "shell.depreciation.assets",
+        2,
+    ): "السجل مطابق للجدول المحسوب: أصلان، مفيش فروق.",
+    (
+        "shell.depreciation.clean",
+        "assets",
+        "shell.depreciation.assets",
+        3,
+    ): "السجل مطابق للجدول المحسوب: 3 أصول، مفيش فروق.",
+    (
+        "shell.depreciation.clean",
+        "assets",
+        "shell.depreciation.assets",
+        11,
+    ): "السجل مطابق للجدول المحسوب: 11 أصلًا، مفيش فروق.",
+    (
+        "shell.assurance.clean",
+        "roles",
+        "shell.assurance.noun.roles",
+        1,
+    ): "الفحص تم، مفيش ملاحظات على الجدول المفتوح (قرأ دور واحد).",
+    (
+        "shell.assurance.clean",
+        "roles",
+        "shell.assurance.noun.roles",
+        11,
+    ): "الفحص تم، مفيش ملاحظات على الجدول المفتوح (قرأ 11 دورًا).",
+    ("shell.controller.loaded", "rows", "shell.project.rows", 3): "تم فتح sales.xlsx — 3 صفوف",
+}
+
+
+@pytest.mark.parametrize(("template", "slot", "family", "number"), sorted(SENTENCES))
+def test_a_sentence_carries_the_counted_noun_in_its_own_form(
+    template: str, slot: str, family: str, number: int
+) -> None:
+    """الجملة كاملة، مش العبارة لوحدها: القالب لازم ياخد العبارة المتكوّنة.
+
+    «3 أصل» و«3 صفًا» و«قرأ 1 أدوار» كانوا بيطلعوا على الشاشة قبل كده.
+    """
+    filled = {"name": "sales.xlsx"} if template == "shell.controller.loaded" else {}
+    rendered = t(template, **{slot: count_of(number, family, latin=True)}, **filled)
+    assert rendered == SENTENCES[(template, slot, family, number)]
+
+
+def test_the_accruals_sentence_counts_both_of_its_nouns() -> None:
+    """«3 مصروف، 2 استحقاق» ← «3 مصروفات، استحقاقان» (DF-198)."""
+    rendered = t(
+        "shell.accruals.clean",
+        expenses=count_of(3, "shell.accruals.expenses", latin=True),
+        accruals=count_of(2, "shell.accruals.items", latin=True),
+    )
+    assert rendered == "كل مصروف مغطّى وكل استحقاق اتعكس: 3 مصروفات، استحقاقان."
+
+
+def test_the_chart_cap_notice_counts_its_categories() -> None:
+    """«3 فئة» و«11 فئة» ← «3 فئات» و«11 فئة» (DF-200)."""
+    rendered = t(
+        "viz.cap.notice",
+        hidden=count_of(3, "viz.noun.categories", latin=True),
+        total="1,200",
+        categories=count_of(11, "viz.noun.categories", latin=True),
+        limit=count_of(8, "viz.noun.categories", latin=True),
+    )
+    assert rendered.startswith("اتجمّعت 3 فئات في عمود «الباقي»: الإجمالي 1,200 عبر 11 فئة")
+    assert "والحد 8 فئات في الرسم الواحد" in rendered
 
 
 def test_digits_follow_the_one_numeral_switch() -> None:

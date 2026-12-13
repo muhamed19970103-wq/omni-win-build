@@ -41,6 +41,7 @@ from omni.assurance.depreciation import (
 )
 from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.core.exceptions import OmniError
 from omni.ingest import ingest
 from omni.ui.components.base import TokenWidget
@@ -276,7 +277,12 @@ class MonthEndScreen(TokenWidget):
         )
         self._assets_summary.setToolTip(source)
         if report.clean:
-            self._assets_summary.setText(t("shell.depreciation.clean", assets=report.checked))
+            self._assets_summary.setText(
+                t(
+                    "shell.depreciation.clean",
+                    assets=count_of(report.checked, "shell.depreciation.assets", latin=True),
+                )
+            )
         else:
             self._assets_summary.setText(
                 t(
@@ -313,8 +319,10 @@ class MonthEndScreen(TokenWidget):
             self._accruals_summary.setText(
                 t(
                     "shell.accruals.clean",
-                    expenses=report.expenses_checked,
-                    accruals=report.accruals_checked,
+                    expenses=count_of(
+                        report.expenses_checked, "shell.accruals.expenses", latin=True
+                    ),
+                    accruals=count_of(report.accruals_checked, "shell.accruals.items", latin=True),
                 )
             )
         else:

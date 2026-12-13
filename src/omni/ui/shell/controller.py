@@ -1650,7 +1650,11 @@ class Shell(QObject):
         started = self.load_state.get("started")
         if started is not None:
             self.load_state["elapsed_ms"] = (time.perf_counter() - started) * 1000.0
-        summary = t("shell.controller.loaded", name=facts["dataset"], rows=f"{facts['rows']:,}")
+        summary = t(
+            "shell.controller.loaded",
+            name=facts["dataset"],
+            rows=count_of(facts["rows"], "shell.project.rows", latin=True, group=True),
+        )
         self.notify(summary, "success")
         self.update_project_bar(facts)
         self.show_tab(getattr(self.window, "grid", None))

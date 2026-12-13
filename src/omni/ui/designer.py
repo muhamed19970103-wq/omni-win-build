@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.dataset.temporal import looks_temporal
 from omni.format.numbers import number_text
 from omni.ui.inspector import SourceInspector
@@ -516,10 +517,12 @@ class ChartEditor(QWidget):
             self.cap_notice.setText(
                 t(
                     "viz.cap.notice",
-                    hidden=f"{cap.hidden:,}",
+                    hidden=count_of(cap.hidden, "viz.noun.categories", latin=True, group=True),
                     total=number_text(cap.total_value, "money"),
-                    categories=f"{cap.total_categories:,}",
-                    limit=f"{cap.limit:,}",
+                    categories=count_of(
+                        cap.total_categories, "viz.noun.categories", latin=True, group=True
+                    ),
+                    limit=count_of(cap.limit, "viz.noun.categories", latin=True),
                 )
             )
             self.cap_notice.setVisible(True)

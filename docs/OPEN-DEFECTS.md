@@ -2491,31 +2491,36 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:640-641 و src/omni/ui/shell/month_end_screen.py:260,264
 - القياس: شغّلت الكتالوج: `t("shell.depreciation.clean", assets=3)` طلع «السجل مطابق للجدول المحسوب: 3 أصل، مفيش فروق.»
 - الأثر على محمد: شاشة قفل الشهر.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: عائلة `shell.depreciation.assets` (خمس صيغ) والقالب بقى `{assets}`: «أصل واحد» · «أصلان» · «3 أصول» · «11 أصلًا» · «100 أصل». تستان في `tests/test_branding_counts.py` (الجملة كاملة، مش العبارة لوحدها).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-198 [AR-07 · العربي] — حصيلة الاستحقاقات «3 مصروف، 2 استحقاق»
 - الموضع: src/omni/branding/strings/ar.json:651 و src/omni/ui/shell/month_end_screen.py:296
 - القياس: شغّلت الكتالوج: `t("shell.accruals.clean", expenses=3, accruals=2)` طلع «كل مصروف مغطّى وكل استحقاق اتعكس: 3 مصروف، 2 استحقاق.»
 - الأثر على محمد: نفس الشاشة، القسم التاني.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: عائلتين (`shell.accruals.expenses` و`shell.accruals.items`) والقالب بقى `{expenses}، {accruals}`: «3 مصروفات، استحقاقان». تستان في `tests/test_branding_counts.py` (الجملة كاملة، مش العبارة لوحدها).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-199 [AR-08 · العربي] — «قرأ 1 أدوار» و«11 أدوار»
 - الموضع: src/omni/branding/strings/ar.json:81 و src/omni/ui/shell/assurance_screen.py:666
 - القياس: شغّلت الكتالوج: `t("shell.assurance.clean", roles=1)` طلع «الفحص تم، مفيش ملاحظات على الجدول المفتوح (قرأ 1 أدوار).» وبنفس القالب roles=11 بيدّي «11 أدوار».
 - الأثر على محمد: رسالة «الفحص تم» وهي الرسالة اللي بيبني عليها قرار إن الملف سليم.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: عائلة `shell.assurance.noun.roles` والقالب بقى `(قرأ {roles})`: «قرأ دور واحد» · «قرأ 11 دورًا». تستان في `tests/test_branding_counts.py` (الجملة كاملة، مش العبارة لوحدها).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-200 [AR-09 · العربي] — «3 فئة» في إشعار تجميع الرسم
 - الموضع: src/omni/branding/strings/ar.json:596 و src/omni/ui/designer.py:518
 - القياس: شغّلت الكتالوج: `t("viz.cap.notice", hidden=3, total="1,200", categories=11, limit=8)` طلع «اتجمّعت 3 فئة في عمود «الباقي» ... عبر 11 فئة ... والحد 8 فئة».
 - الأثر على محمد: إشعار تحت الرسم في شاشة التصميم، بيشرح له إن عمود «الباقي» مجموع مش فئة.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: عائلة `viz.noun.categories` والقالب بياخد العبارة في التلات خانات: «3 فئات» · «11 فئة» · «8 فئات». تستان في `tests/test_branding_counts.py` (الجملة كاملة، مش العبارة لوحدها).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-201 [AR-10 · العربي] — «تم فتح sales.xlsx — 3 صفًا»
 - الموضع: src/omni/branding/strings/ar.json:185 و src/omni/ui/shell/controller.py:1593
 - القياس: شغّلت الكتالوج: `t("shell.controller.loaded", name="sales.xlsx", rows="3")` طلع «تم فتح sales.xlsx — 3 صفًا».
 - الأثر على محمد: إشعار نجاح فتح الملف.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: القالب بقى `{rows}` من عائلة `shell.project.rows` الموجودة: «تم فتح sales.xlsx — 3 صفوف». تستان في `tests/test_branding_counts.py` (الجملة كاملة، مش العبارة لوحدها).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-202 [AR-11 · العربي] — الصفر والمئات بتطلع بصيغة نصب
 - الموضع: src/omni/branding/counts.py:30-39
