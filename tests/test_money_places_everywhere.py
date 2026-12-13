@@ -113,8 +113,9 @@ def test_a_yen_column_in_a_report_table_shows_no_decimals(tmp_path: Path) -> Non
         for row in table.rows
         for cell in row.cells
     ]
-    assert "1,234" in texts
-    assert "1,234.00" not in texts
+    # الخانة بقت بتحمل وحدتها جنب الرقم، والين لسه بلا خانات: «1,234 JPY».
+    assert "1,234 JPY" in texts
+    assert not any("1,234.00" in text for text in texts)
 
 
 def test_a_kwd_amount_in_the_excel_report_keeps_three_places(
@@ -130,9 +131,10 @@ def test_a_kwd_amount_in_the_excel_report_keeps_three_places(
         for cell in row
         if isinstance(cell.value, (int, float))
     }
-    assert "#,##0.000;(#,##0.000)" in formats
-    assert "#,##0;(#,##0)" in formats
-    assert "#,##0.00;(#,##0.00)" in formats
+    # الصيغة بتحمل الوحدة وخاناتها مع بعض: الدينار تلاتة والين صفر والجنيه اتنين.
+    assert '#,##0.000 "KWD";(#,##0.000) "KWD"' in formats
+    assert '#,##0 "JPY";(#,##0) "JPY"' in formats
+    assert '#,##0.00 "EGP";(#,##0.00) "EGP"' in formats
 
 
 def test_a_kwd_cell_on_the_screen_table_shows_three_places() -> None:
@@ -182,7 +184,7 @@ def test_a_fractional_yen_amount_rounds_to_whole_yen_everywhere(tmp_path: Path) 
         for row in table.rows
         for cell in row.cells
     ]
-    assert "1,235" in texts
+    assert "1,235 JPY" in texts
     assert "1,234.57" not in texts
 
 

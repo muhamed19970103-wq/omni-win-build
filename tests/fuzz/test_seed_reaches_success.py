@@ -21,6 +21,7 @@ from tests.fuzz import hostile
 from tests.fuzz.readers import READERS
 
 from omni.core.exceptions import OmniError
+from omni.extract import ocr
 
 #: الحالة اللي بتحمل البذرة السليمة في كل عائلة تلف.
 SEED_CASE = "valid"
@@ -86,6 +87,20 @@ EXPECTED: dict[tuple[str, str], tuple[str, str, str]] = {
 PARAMS = [pytest.param(target, id=f"{target.id}:{target.seed}") for target in hostile.TARGETS]
 
 
+def expected_for_this_machine() -> dict[tuple[str, str], tuple[str, str, str]]:
+    """الاستثناءات اللي بتقوم على البيئة بتتشال لما البيئة تتغيّر.
+
+    استثناء صورة الـOCR مكتوب على بيئة مفيهاش `ara` (القارئ بيقول OMNI-EXT-033،
+    المحرك مش جاهز). على جهاز اللغة فيه مسطّبة، نفس البذرة بتتقرا فعلًا،
+    والاستثناء بيبقى ادعاء قديم. التوقع بيتحسب من المحرك نفسه مش من الجهاز:
+    `available_languages()` هي اللي بتقول.
+    """
+    table = dict(EXPECTED)
+    if "ara" in ocr.available_languages():
+        table.pop(("ocr_image.png", "png"), None)
+    return table
+
+
 def _read(target: hostile.Target, payload: bytes) -> tuple[str, Any]:
     """اقرا البذرة، وارجع ("content", النتيجة) أو ("refusal", الكود)."""
     directory = Path(tempfile.mkdtemp())
@@ -109,7 +124,9 @@ def test_no_stale_exception_is_left_behind() -> None:
 @pytest.mark.parametrize("target", PARAMS)
 def test_the_seed_reaches_the_success_path(target: hostile.Target) -> None:
     """البذرة السليمة بتتقرا فعلًا، أو الاستثناء المكتوب بيتحقق."""
-    kind, code, reason = EXPECTED.get((target.id, target.seed), ("content", "", ""))
+    kind, code, reason = expected_for_this_machine().get(
+        (target.id, target.seed), ("content", "", "")
+    )
     outcome, value = _read(target, _seed_payload(target))
     if kind == "content":
         assert outcome == "content", f"{target.id}: the valid seed was refused with {value}"

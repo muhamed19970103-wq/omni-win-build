@@ -45,6 +45,13 @@ def hiddenimports() -> set[str]:
     return names
 
 
+def qt_translations() -> Path:
+    """نفس المجلد اللي الـspec بيقرا منه ملفات Qt نفسها (`_QT_TRANSLATIONS`)."""
+    import PySide6  # noqa: PLC0415 - the spec resolves it the same way, at build time
+
+    return Path(PySide6.__file__).parent / "Qt" / "translations"
+
+
 def datas_paths() -> list[Path]:
     """مسارات المصدر في قايمة datas، محسوبة بـPKG/ROOT الحقيقيين."""
     pkg = REPO / "src" / "omni"
@@ -63,7 +70,13 @@ def datas_paths() -> list[Path]:
             ast.fix_missing_locations(source)
             value = eval(  # noqa: S307 - the file is this repository's own spec
                 compile(source, str(SPEC), "eval"),
-                {"PKG": pkg, "ROOT": REPO, "str": str, "__builtins__": {}},
+                {
+                    "PKG": pkg,
+                    "ROOT": REPO,
+                    "str": str,
+                    "_QT_TRANSLATIONS": qt_translations(),
+                    "__builtins__": {},
+                },
             )
             found.append(Path(value))
     return found
