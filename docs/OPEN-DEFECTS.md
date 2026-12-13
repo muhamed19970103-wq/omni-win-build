@@ -2656,7 +2656,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/branding/counts.py:30-39` + `ar.json` مفتاح `shell.assurance.summary_capped.rules`.
 - القياس: «3 نتائج · 0 خطأ · 0 تحذير» (الأفصح «بلا أخطاء»)، و«قاعدتان وقفت» (الأفصح «وقفتا»).
 - الأثر: جملة عربية مكسورة على الشاشة عند الصفر والمثنى.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `count_of(0, key)` بيستخدم `{key}.none` لو العائلة عندها المفتاح («بلا أخطاء»/«بلا تحذيرات»/«بلا ملاحظات»)، وبيفضل على «صفر X» لو ماعندهاش (`shell.assurance.noun.roles` مثلًا). والمثنى في جملة «وقفت» بقى ليه صيغته: `shell.assurance.summary_capped.rules.two` = «{rules} وقفتا عند أول {cap} نتيجة»، والشاشة بتختاره لما عدد القواعد المتوقفة = 2.
+- تستان: `tests/test_branding_counts.py` (الصفر بالكلمة، والعائلة اللي ماعندهاش `none` زي ما هي) و`tests/test_ui_assurance_screen.py::test_two_capped_rules_take_the_dual_verb`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-221 [MONEY-11 · الحسابات] — `money_sum` بيرمي `InvalidOperation` على عمود فيه فراغ
 - الموضع: `src/omni/analysis/relational.py:198`.
