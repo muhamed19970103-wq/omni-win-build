@@ -205,6 +205,20 @@ def _number_in(column: Column, number: float | Decimal) -> str:
     return number_text(number, column=column.title)
 
 
+def _number_cell(column: Column, value: Any) -> str:
+    """خلية في عمود رقمي: الرقم بصيغته، والنص الجاهز زي ما هو، والفاضي شرطة.
+
+    نص جاهز زي «14.0%» جاي من مُنسّق النسبة: الشرطة «—» مكانه كانت بتتقري
+    «مفيش قيمة»، والنسبة كانت بتطلع شرطة على الشاشة والملف مكتوب فيه 14.0%.
+    """
+    number = _as_number(value)
+    if number is None:
+        return value if isinstance(value, str) and value.strip() else DASH
+    # `_as_number` بيرجّع float للترتيب؛ أما العرض فبياخد الـDecimal زي ما هو،
+    # لأن `format_amount` بيتعهد يحفظ آخر قرش في المبلغ الطويل.
+    return _number_in(column, value if isinstance(value, Decimal) else number)
+
+
 class TableModel(QAbstractTableModel):
     """The grid's data: the design's columns, and the rows the engine handed over."""
 
@@ -327,12 +341,7 @@ class TableModel(QAbstractTableModel):
             # الشرطة «—» بتتقري صفر عند بعض الناس.
             return ""
         if column.kind == "number":
-            number = _as_number(value)
-            if number is None:
-                return DASH
-            # `_as_number` بيرجّع float للترتيب؛ أما العرض فبياخد الـDecimal زي
-            # ما هو، لأن `format_amount` بيتعهد يحفظ آخر قرش في المبلغ الطويل.
-            return _number_in(column, value if isinstance(value, Decimal) else number)
+            return _number_cell(column, value)
         return str(value)
 
     @staticmethod

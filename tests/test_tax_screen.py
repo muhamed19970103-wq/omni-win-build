@@ -354,3 +354,20 @@ def test_the_row_number_is_shown_once(screen: TaxScreen) -> None:
     assert screen.compute() is not None
     assert screen.table.view.verticalHeader().isVisible() is False
     assert screen.table.model.data(screen.table.model.index(0, 0)) == "1"
+
+
+def test_the_rate_cell_shows_the_rate_and_not_a_dash(screen: TaxScreen) -> None:
+    """عمود النسبة كان بيطلع «—» على الشاشة والملف مكتوب فيه 14.0%.
+
+    `_shown` في العمود الرقمي بتحوّل النص اللي مش رقم لشرطة، والنسبة بقت نص
+    منسّق («14.0%») فكانت بتختفي. الخلية بقت تعرض النص زي ما هو.
+    """
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "10000")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is not None
+    keys = [column.key for column in screen.table.columns]
+    rate = keys.index("rate")
+    shown = screen.table.model.data(screen.table.model.index(0, rate))
+    assert shown == "14.0%", shown
+    assert shown != "—"
