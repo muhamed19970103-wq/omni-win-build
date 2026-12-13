@@ -2160,7 +2160,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ingest/readers.py:32` و`:209`، و`src/omni/ui/window.py:213-215`
 - القياس: خلية 1.5 ميجا: المعاينة فشلت والتحميل فشل، ومحرك التحميل نفسه (duckdb) قرأ نفس الملف عادي (صفين). اتنفّذ على d1f656f.
 - الأثر على محمد: ملف فيه عمود نص طويل (ملاحظات أو JSON) بيترفض، والرسالة بتقول الترميز أو الفاصل.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `CSV_FIELD_LIMIT` بقى ١٦ ميجا بدل ١ ميجا. القياس بعد الإصلاح: ملف فيه خلية ١.٥ ميجا بقى `columns=('id','note')` و`row_count=2`. تست في `tests/test_imports.py`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-146 [C4 · الاستيراد والمدخلات] — ملف CSV بامتداد xlsx. بيترفض كإنه مصنف تالف
 - الموضع: `src/omni/imports/service.py:243-282`
@@ -2179,7 +2180,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `pyproject.toml:26` (`duckdb>=1.0,<2`) مقابل `src/omni/storage/columnar.py:226-227`
 - القياس: duckdb 1.0.0 و1.1.3: كل استيراد CSV بيفشل بـ`Binder Error: Invalid named parameter "encoding" for function read_csv`. على 1.2.2 و1.5.6 شغال.
 - الأثر على محمد: لو البيئة ركّبت الحد المعلن، كل ملف CSV بيترفض، والرسالة بتقول ترميز أو فاصل.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: الحد المعلن في `pyproject.toml` بقى `duckdb>=1.2,<2` (النسخة اللي `read_csv(encoding=?)` موجودة فيها؛ المثبّت على 1.5.6 أصلًا). تست في `tests/test_packaging_completeness.py` بيقرا الحد من الملف ويرفض أي حد أقدم من 1.2.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-149 [D2 · الاستيراد والمدخلات] — مفيش حد لحجم المدخلات غير JSON وPDF
 - الموضع: `src/omni/ingest/engine.py:246` و`:328`، و`src/omni/imports/service.py:1018`، و`src/omni/readers/structured.py:537`

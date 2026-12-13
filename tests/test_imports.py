@@ -51,6 +51,21 @@ def parquet_file(tmp_path: Path) -> Path:
     return target
 
 
+def test_a_long_text_cell_does_not_make_the_file_unreadable(tmp_path) -> None:
+    """خلية ١.٥ ميجا (ملاحظات أو JSON في عمود) بتتقري، مش بتوقّع الملف (DF-145).
+
+    حد الخلية كان ميجا واحدة، والرسالة كانت تقول «الترميز أو الفاصل» — وduckdb
+    نفسه بيقرا نفس الملف عادي.
+    """
+    path = tmp_path / "long_cell.csv"
+    path.write_text(f"id,note\n1,{'x' * 1_500_000}\n2,عادي\n", encoding="utf-8")
+
+    result = preview(ImportRequest(path, "ledger"))
+
+    assert result.columns == ("id", "note"), result.columns
+    assert result.row_count == 2, result.row_count
+
+
 def test_blank_lines_before_the_header_do_not_make_the_file_look_broken(tmp_path) -> None:
     """ملف بيبدأ بتلات سطور فاضية: المعاينة تقول عمودين وصفّين، مفيش ملاحظة غلط (DF-153).
 

@@ -129,6 +129,19 @@ def test_every_module_imported_by_name_is_in_the_spec() -> None:
     )
 
 
+def test_the_declared_duckdb_floor_accepts_the_encoding_argument() -> None:
+    """`read_csv(..., encoding=?)` مش موجود في duckdb 1.0/1.1، والحد المعلن كان بيسمح بيهم (DF-148).
+
+    البيئة اللي ركّبت الحد المعلن كانت بترفض كل ملف CSV بـ
+    `Invalid named parameter "encoding"`.
+    """
+    text = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r'"duckdb>=([0-9.]+),<', text)
+    assert match is not None, "pyproject.toml no longer declares a duckdb floor"
+    floor = tuple(int(part) for part in match.group(1).split("."))
+    assert floor >= (1, 2), f"the floor {match.group(1)} predates read_csv(encoding=...)"
+
+
 def test_the_installer_version_matches_the_program() -> None:
     init = (REPO / "src" / "omni" / "__init__.py").read_text(encoding="utf-8")
     version = re.search(r'__version__ = "([^"]+)"', init)

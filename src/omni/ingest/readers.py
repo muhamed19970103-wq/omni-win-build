@@ -29,7 +29,10 @@ from typing import Any, Final
 from omni.core.exceptions import OmniError
 
 SNIFF_BYTES: Final[int] = 64 * 1024
-CSV_FIELD_LIMIT: Final[int] = 1024 * 1024
+#: أقصى طول لخلية نص واحدة. ميجا واحدة كانت بتخلي عمود ملاحظات طويل (أو JSON
+#: في خلية) يوقّع الملف كله، والرسالة تقول «الترميز أو الفاصل» — وduckdb نفسه
+#: بيقرا نفس الملف عادي. ١٦ ميجا بتشيل خلية نص طويلة وباقي سقف للذاكرة.
+CSV_FIELD_LIMIT: Final[int] = 16 * 1024 * 1024
 
 
 class ReaderError(OmniError):
