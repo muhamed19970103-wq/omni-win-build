@@ -45,6 +45,11 @@ class FakeApplication:
     def setApplicationName(self, *_args):
         pass
 
+    def installTranslator(self, _translator):
+        # Qt's own Arabic strings (DF-193) go in through here; the stand-in
+        # only has to accept them, the platform question is the one being asked.
+        return True
+
 
 module.QApplication = FakeApplication
 module.register_fonts = lambda: None

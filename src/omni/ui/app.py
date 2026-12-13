@@ -57,7 +57,10 @@ def install_arabic_dialog_buttons(app: QApplication) -> bool:
     """
     from PySide6.QtCore import QLibraryInfo, QTranslator  # noqa: PLC0415 - Qt at call time
 
-    translator = QTranslator(app)
+    # مفيش أب: `QTranslator(app)` بيربط الـtranslator بكائن Qt، و`create_app`
+    # بتنادي بـ`app` اللي ممكن يكون غلاف مش QObject (تست البدء بيدّي
+    # `FakeApplication`)، فـQt بترفض الوسيط. القايمة تحت هي اللي بتحفظه حي.
+    translator = QTranslator()
     folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
     if not translator.load(QT_TRANSLATION, folder):
         return False
