@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from omni.branding import money
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -46,3 +48,23 @@ def test_start_here_documents_the_second_line_of_version() -> None:
     start = (REPO / "docs" / "START-HERE.md").read_text(encoding="utf-8")
     assert "سطرين" in start, "START-HERE still promises one line"
     assert printed.group(1) in start, "START-HERE does not carry the line the command prints"
+
+
+def test_readme_does_not_promise_an_option_the_cli_does_not_have() -> None:
+    """DF-175: `omni --version` مش موجود؛ الأمر `omni version`."""
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "omni --version" not in readme
+    assert "omni version" in readme
+
+
+def test_the_build_readme_shows_both_lines_of_the_startup_check() -> None:
+    """DF-174: `omni-desktop --check` بيطبع سطرين، والوثيقة كانت بتوعد بسطر."""
+    build = (REPO / "README-BUILD.md").read_text(encoding="utf-8")
+    assert "المتوقع سطرين" in build, "README-BUILD still promises one line"
+    assert "commercial=False licence=open" in build
+
+
+def test_the_dead_money_helper_stays_removed() -> None:
+    """DF-88: حماية «-0.00» في `omni.format.numbers`، والدالة الميتة اتشالت."""
+    assert not hasattr(money, "without_negative_zero")
+    assert "without_negative_zero" not in money.__all__

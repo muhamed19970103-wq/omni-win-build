@@ -52,11 +52,15 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 omni-desktop --check
 ```
 
-المتوقع سطر واحد مثل:
+المتوقع سطرين مثل:
 
 ```
 OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 14 تبويبًا • المظهر light
+commercial=False licence=open
 ```
+
+السطر التاني بيقول إن مفتاح الترخيص مش موجود (الطبقة التجارية مقفولة)؛ في النسخة
+المرخّصة بيطلع `commercial=True`.
 
 لفتح الواجهة نفسها:
 

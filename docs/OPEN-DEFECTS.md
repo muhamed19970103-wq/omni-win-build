@@ -1795,7 +1795,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/money.py:71-80 (مصدّرة في __all__ سطر 14)
 - القياس: شغّلته: مفيش ولا نداء في src ولا في tests (فحص نصي)، و`number_text("-0.004","money")` رجّع "0.00" — يعني الحماية الفعلية في omni/format/numbers.py مش هنا.
 - الأثر على محمد: لا شيء مباشر؛ دالة بتوهم قارئ الكود إنها هي اللي بتمنع «-0.00».
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `without_negative_zero` اتشالت من `src/omni/branding/money.py` ومن `__all__`؛ الحماية الحقيقية في `omni.format.numbers` و`tests/test_format_numbers.py::test_negative_zero_is_written_without_a_sign` بيثبتها.
+- تست: `tests/test_build_docs_match_the_tree.py::test_the_dead_money_helper_stays_removed` (بيمنع رجوعها).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-89 [TL-8 · الاختبارات] — توثيق قديم في ملف تستات الأعطال
 - الموضع: tests/fuzz/test_fuzz_defects.py:3-15
@@ -2352,13 +2354,17 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `README-BUILD.md:56-59` مقابل `src/omni/desktop.py:507-513`
 - القياس: `QT_QPA_PLATFORM=offscreen omni-desktop --check` → `OmniAnalyzer 0.1.7: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 13 تبويبًا • المظهر light` وسطر تاني `commercial=False licence=open`. المكتوب: 0.1.0 و4 تبويبات وسطر واحد
 - الأثر على محمد: أي مقارنة بين الناتج والمكتوب بتطلع فرق، فيفتكر فيه عيب.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `README-BUILD.md` بقى يقول «المتوقع سطرين» وبيوري السطر التاني `commercial=False licence=open` ومعناه. الناتج المقاس على الشجرة: `OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 14 تبويبًا • المظهر light`.
+- تست: `tests/test_build_docs_match_the_tree.py::test_the_build_readme_shows_both_lines_of_the_startup_check`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-175 [DOC-6 · التوثيق وإعادة البناء] — أمر في README مش موجود
 - الموضع: `README.md:35` مقابل `src/omni/cli/main.py:94-97`
 - القياس: `omni --version` → exit 2، `No such option: --version`. الصح `omni version`
 - الأثر على محمد: أول أمر في قسم الاستخدام بيفشل.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `README.md` بقى `omni version` بدل `omni --version` (اللي بيرجع `No such option: --version`).
+- تست: `tests/test_build_docs_match_the_tree.py::test_readme_does_not_promise_an_option_the_cli_does_not_have`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-176 [DOC-7 · التوثيق وإعادة البناء] — الزيب المسلَّم مش من السكربت اللي دليل البناء بيشترطه
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:17-24` مقابل `scripts/make_source_zip.sh:21,28-34` و`.gitignore:17` و`docs/START-HERE.md:6`

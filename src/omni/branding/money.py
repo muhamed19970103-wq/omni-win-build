@@ -11,7 +11,7 @@ from typing import Any, Final
 
 from omni.format.numbers import number_text as _unified
 
-__all__ = ["MONEY_UNITS", "MONEY_WORDS", "is_money", "number_text", "without_negative_zero"]
+__all__ = ["MONEY_UNITS", "MONEY_WORDS", "is_money", "money_text", "number_text"]
 
 
 #: الوحدات اللي الرقم جنبها فلوس.
@@ -84,18 +84,6 @@ def is_money(unit: str = "", column: str = "") -> bool:
         return True
     name = column.strip().lower()
     return any(word in name for word in MONEY_WORDS)
-
-
-def without_negative_zero(text: str) -> str:
-    """«-0.00» مش رقم: صفر بإشارة سالبة بيتقري غلط في عمود فلوس.
-
-    مبلغ -0.004 بيتقرّب لخانتين فبيطلع `-0.00`. اللي بيقرا الشاشة بيشوف إشارة
-    سالبة على صفر، وده بيوحي بفرق مش موجود؛ والشاشة بقت تقول `0.00`.
-    """
-    body = text.lstrip("-\u200e")
-    if body and set(body) <= set("0.,"):
-        return body
-    return text
 
 
 def money_text(

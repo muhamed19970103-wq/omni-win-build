@@ -32,7 +32,7 @@ pip install -e ".[dev]"
 ## الاستخدام / Usage
 
 ```bash
-omni --version
+omni version
 omni schema export --out schemas      # regenerate JSON Schemas
 omni schema check --out schemas       # fail if they drifted
 omni demo                             # Phase 1 CLI demo (trace + replay)
