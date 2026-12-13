@@ -833,6 +833,8 @@ today's export and a rendered picture are left alone.
 **Recorded and fixed:** 2026-12-11.
 
 ---
+- **نتيجة CI على `4f76c1d` (48668131657) و`aa5ee55`: CI محجوب، مش قابل للقياس** — Actions على الريبو محجوب لحد ١ يناير، فمفيش نتيجة تشغيل تتقرا. اللي يتقاس محليًا هو اللي في البنود التانية.
+
 ## DF-20 — type errors across the whole tree, outside the CI gate's reach
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
