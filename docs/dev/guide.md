@@ -78,7 +78,7 @@ python -c "import omni, sys; print(sys.version.split()[0]); print(omni.__file__)
 ## ٤. تشغيل البرنامج
 
 ```powershell
-omni version          # المتوقع: omni 0.1.8 (engine 0.1.0)
+omni version          # المتوقع: omni 0.1.8 (engine 0.1.0) + سطر «نسخة بلا مفتاح ثقة — الطبقة التجارية مش متفعلة»
 omni demo             # مشروع تجريبي كامل بأمر واحد
 omni schema check     # المتوقع: schemas up to date (5 files)
 ```
@@ -170,7 +170,7 @@ make verify    # الأربعة مع بعض
 | `omnianalyzer.spec` | وصف البناء (إيه اللي بيدخل، وإيه اللي بيتشال) |
 | `requirements-win-build.txt` | مكتبات البناء على ويندوز |
 | `build-msi.ps1` + `wix/` | مثبّت MSI بـWiX |
-| `installer.nsi` | مثبّت Inno Setup |
+| `installer.nsi` | سكربت **NSIS** (`makensis`) لمثبّت الملف الواحد. مثبّت **Inno Setup** بيتولّد من `.github/workflows/windows.yml` نفسه، و`build-msi.ps1` + `wix/` طريق تالت (MSI) — اللي بيتسلّم للعميل هو اللي الـworkflow بيبنيه ويرفعه كأرتيفاكت (`installer/*.exe`) |
 | `ocr_bundle.py` + `BUNDLED-OCR.md` | تجهيز بيانات OCR العربية مع النسخة |
 
 ```powershell

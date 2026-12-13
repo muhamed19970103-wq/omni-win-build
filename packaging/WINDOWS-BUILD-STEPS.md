@@ -42,7 +42,7 @@ cd C:\omni-build\omnianalyzer
 python -m venv .venv-win
 .\.venv-win\Scripts\python -m pip install --upgrade pip
 .\.venv-win\Scripts\pip install -e ".[ui]"
-.\.venv-win\Scripts\pip install pyinstaller==6.11.1
+.\.venv-win\Scripts\pip install pyinstaller==6.22.3
 .\.venv-win\Scripts\pyinstaller packaging\omnianalyzer.spec --noconfirm
 ```
 

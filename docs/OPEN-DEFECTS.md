@@ -2382,13 +2382,17 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/dev/guide.md:171` مقابل `packaging/installer.nsi:12-20`، `packaging/build-win.ps1:95`، `.github/workflows/windows.yml:538-613`
 - القياس: مقروء من الكود مش متشغّل. `installer.nsi` سكربت NSIS (بيتبني بـ`makensis`)، ومثبّت Inno بيتولّد جوه الـworkflow. وفيه طريق تالت MSI في `packaging/build-msi.ps1`
 - الأثر على محمد: مش واضح أنهي مثبت هو اللي بيتسلّم للعميل، وده سؤال بيتكرر.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `docs/dev/guide.md` بقى يقول `installer.nsi` سكربت **NSIS** (`makensis`)، وإن مثبّت **Inno Setup** بيتولّد في `.github/workflows/windows.yml`، وإن `build-msi.ps1`+`wix/` طريق تالت — واللي بيتسلّم هو اللي الـworkflow بيرفعه كأرتيفاكت.
+- تست: `tests/test_build_docs_match_the_tree.py::test_the_guide_names_the_installer_it_actually_ships`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-180 [DOC-11 · التوثيق وإعادة البناء] — إصدار PyInstaller مكتوب مرتين بشكلين
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:45` (6.11.1) مقابل `README-BUILD.md:78` و`packaging/requirements-win-build.txt:49` (6.22.3) و`packaging/omnianalyzer.spec:193-196`
 - القياس: مقروء من الكود مش متشغّل. الاتنين موجودين على PyPI، فمش عطل بناء
 - الأثر على محمد: الطريق اليدوي بيركّب نسخة غير اللي الباقي بيتكلم عنها، وأي فرق في البناء بيتحسب على النسخة الغلط.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `packaging/WINDOWS-BUILD-STEPS.md` بقى `pyinstaller==6.22.3`، نفس المثبّت في `packaging/requirements-win-build.txt`.
+- تست: `tests/test_build_docs_match_the_tree.py::test_the_build_steps_name_the_pinned_pyinstaller` (بيقارن الرقمين).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-181 [DOC-12 · التوثيق وإعادة البناء] — خرائط الشجرة قديمة
 - الموضع: `README.md:9-11,54-67`، `docs/START-HERE.md:214-272`
@@ -2418,7 +2422,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/cli/main.py` (الأمر `version`) مقابل `docs/START-HERE.md:92` و`docs/dev/guide.md:81`
 - القياس: `omni version` على d1f656f بيطبع سطرين: `omni 0.1.7 (engine 0.1.0)` و`نسخة بلا مفتاح ثقة — الطابعة التجارية مش متفعلة`
 - الأثر على محمد: سطر مش متوقع في أول أمر بيتشغّل، ومفيش وثيقة بتفسّره.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `docs/START-HERE.md` و`docs/dev/guide.md` بقوا يذكرون السطر التاني اللي `omni version` بيطبعه («نسخة بلا مفتاح ثقة — الطبقة التجارية مش متفعلة») ومعناه.
+- تست: `tests/test_build_docs_match_the_tree.py::test_start_here_documents_the_second_line_of_version` (بيقرا النص من `cli/main.py` نفسه).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-186 [AR-15 · العربي] — اسم محمد ووظيفته مطبوعين في الشريط الجانبي لكل عميل [مانع]
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
