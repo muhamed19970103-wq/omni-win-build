@@ -17,14 +17,16 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 304 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 23 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 306 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 22 |
 | ناقص | مفيش أثر للبند في الشجرة | 1 |
-| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 10 |
+| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 9 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026، مثبّت 11 ديسمبر 2026 | 2 |
 
-> **الأرقام دي محسوبة بسكريبت على الصفوف، مش مكتوبة بإيد.** عدّ الصفوف الـ370 (كل صف ٧ خانات: البند · العنوان · المطلوب · الحالة · الدليل · ملاحظة) بيطلّع **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والهيدر بيتبع الصفوف مش العكس. الصفوف التلاتة اللي كان فيها خانة زيادة (P1-51، P3-13، P8-14: عمود حالة مزحزح من `|` زيادة قبل ملاحظة قرار) اتصلّحت، وخانة P1-61 اللي عنوانها فيه `\|` بقت عنوان عادي بلا شرطة.
+> **الأرقام دي بتتحسب من الصفوف:** `scripts/register_inventory.py --write` بيقرا الـ370 صف ويكتب قسم «جرد آلي على الشجرة الحالية» في آخر الملف. الأرقام اللي فوق اتحدّثت على `7b508ad` بعد أربع قرارات (13 ديسمبر 2026): P21-16 وP21-17 بقوا **خلص** (الوركفلو شغّال والمتغير `true`)، وP21-63 بقى **جزئي** (المرجع نص القانون، والناقص تعليم الصيغ اللي بلا مستند «بلا مرجع»)، وP1-19 فضل **جزئي** بقرار إن Rust في النطاق.
+>
+> **التعريف القديم (بيتحسب بسكريبت على الصفوف، مش مكتوب بإيد):** عدّ الصفوف الـ370 (كل صف ٧ خانات: البند · العنوان · المطلوب · الحالة · الدليل · ملاحظة) بيطلّع **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والهيدر بيتبع الصفوف مش العكس. الصفوف التلاتة اللي كان فيها خانة زيادة (P1-51، P3-13، P8-14: عمود حالة مزحزح من `|` زيادة قبل ملاحظة قرار) اتصلّحت، وخانة P1-61 اللي عنوانها فيه `\|` بقت عنوان عادي بلا شرطة.
 >
 > **الرقم القديم (315 خلص) كان بيعد وجود ملف، مش تحقق من البند.** تدقيق صف بصف على 85041fb يوم 11 ديسمبر 2026 نزّل 11 صف من «خلص» لحالتهم الحقيقية (P18-02، P21-22، P17-15، P19-15، P21-13، P21-12، P21-09، P21-32، P21-62، P21-63، P1-61) وصف واحد من «جزئي» (P15-13)، وصفين بقوا «مرفوض بقرار المستخدم» بدل ما كانوا محسوبين جوّه «ناقص».
 >
@@ -110,7 +112,7 @@
 | P1-16 | Reproducibility: every analysis is a replayable, versioned pipeline | Replayable versioned pipeline with deterministic output and immutable audit trail | خلص | `src/omni/audit/trail.py`, `src/omni/oplog/engine.py`, `tests/test_dataset_oplog.py` |
 | P1-17 | Honest uncertainty: OCR, ML, and heuristic outputs carry confidence | OCR/ML/heuristic outputs carry confidence; low-confidence values flagged for human review | خلص | `src/omni/extract/review.py`, `src/omni/validation/confidence.py`, `tests/test_validation_confidence.py` |
 | P1-18 | Separation of fact and judgment | Fact vs judgment separated: no ML score or tax interpretation presented as a conclusion without rule, data and assumptions | خلص | `src/omni/ui/shell/trust.py`, `src/omni/validation/findings.py`, `tests/test_trust.py` |
-| P1-19 | Python 3.12 core; fast engines: Polars, DuckDB, Apache Arrow, Parquet | Python 3.12 core with Polars/DuckDB/Arrow/Parquet, plus Rust (PyO3) hot paths (parsers, number normalization, fuzzy matching) | جزئي | `.github/smoke/create_project.py`, `.github/workflows/windows.yml`, `pyproject.toml`, `rust/omni_dedup`, `tests/test_analysis_dedup.py` · Rust extension exists for dedup only (rust/omni_dedup, 174 lines); no Rust parsers or number normalization |
+| P1-19 | Python 3.12 core; fast engines: Polars, DuckDB, Apache Arrow, Parquet | Python 3.12 core with Polars/DuckDB/Arrow/Parquet, plus Rust (PyO3) hot paths (parsers, number normalization, fuzzy matching) | جزئي | **قرار محمد (13 ديسمبر 2026): Rust فاضل في النطاق.** الموجود: `rust/omni_dedup` (174 سطر، PyO3) لمسار fuzzy matching فقط — مبني ومستورد في `tests/test_analysis_dedup.py`. **الناقص بالاسم، تلاتة:** (١) **parsers** — قراءة xlsx/csv/pdf كلها بايثون خالص (`src/omni/ingest/readers.py`، `src/omni/extract/pdf.py`)، مفيش أي مسار Rust. (٢) **number normalization** — `src/omni/normalization/numbers.py` بايثون، وده المسار اللي كل رقم بيمر عليه. (٣) **fuzzy matching** موجود لـdedup بس، مش للكيانات (`src/omni/analysis/cross_source/` بايثون). والـbuild الحالي بيبني الـextension على لينكس بس؛ على ويندوز البناء مش مقيس |
 | P1-20 | Out-of-core, streaming, chunked, parallel processing | Out-of-core/streaming/chunked/parallel processing, hard memory budgets, spill-to-disk | خلص | `src/omni/ingest/streaming.py`, `src/omni/storage/budget.py`, `src/omni/storage/chunking.py`, `tests/test_ingest_streaming.py` |
 | P1-21 | No layer depends on the UI. | Layered architecture connectors to reporting; no layer depends on the UI | خلص | `tests/test_architecture.py` |
 | P1-22 | Content-addressed storage and caching of parsed results | Content-addressed store, parsed-result caching, incremental re-processing | خلص | `src/omni/storage/cache.py`, `src/omni/storage/store.py`, `tests/test_storage.py` |
@@ -550,8 +552,8 @@
 | P21-13 | CI fails if any count drops or any benchmark regresses beyond a declared threshold. | CI fails on a dropped count or a benchmark regression beyond a declared threshold | جزئي | `scripts/check_baseline.py` (بيفشل على تست ناقص، FAILED، XPASS، وانحدار مقيس) + `.github/workflows/pr-checks.yml:73`، `verification.yml:40`، `windows.yml:1039` |
 | P21-14 | Matrix: ubuntu and windows, Python 3.12. | CI matrix: ubuntu and windows, Python 3.12 | خلص | `.github/workflows/ci.yml:26` matrix + `:33` py3.12 · مصفوفة ويندوز+أوبونتو على ٣.١٢ |
 | P21-15 | Jobs: ruff, type checks, the full test suite, test_architecture, token lint, Hypothesis tests, offscreen golden screenshots, and the Rust build if present. | CI jobs: ruff, type checks, full suite, test_architecture, token lint, Hypothesis, offscreen golden screenshots, Rust build | خلص | `pr-checks.yml:168` + `verification.yml:39,41,43` + `ci.yml:80-88` · ruff/format/mypy/architecture/tokens/goldens/rust/hypothesis كلهم jobs |
-| P21-16 | Security: CodeQL (for supported languages) | CodeQL in CI | جزئي | `.github/workflows/security.yml` codeql + `vars.OMNI_ENABLE_PRIVATE_SECURITY=true` (2026-12-11) · مفعّل عبر متغير الريبو، مش عبر ملف |
-| P21-17 | dependency-review | dependency-review in CI | جزئي | نفس P21-16 (dependency-review) · مفعّل عبر المتغير؛ على PR محتاج قرار سياسة |
+| P21-16 | Security: CodeQL (for supported languages) | CodeQL in CI | خلص | `.github/workflows/security.yml` — جوب `codeql` بخطوتي `github/codeql-action/init@v4` و`analyze@v4`، والزناد `pull_request` + `workflow_dispatch` · المتغير `OMNI_ENABLE_PRIVATE_SECURITY` قيمته على الريبو **`true`** (API، 13 ديسمبر 2026) فالجوب شغّال · الوركفلو في جدول `CI.md` المولّد ومغطّى بـ`tests/test_ci_doc_matches_the_tree.py` |
+| P21-17 | dependency-review | dependency-review in CI | خلص | نفس الوركفلو: جوب `dependency-review` بخطوة `actions/dependency-review-action@v4` على `pull_request`، والمتغير `OMNI_ENABLE_PRIVATE_SECURITY` = **`true`** · سياسة الرفض بتتحدد في إعدادات الريبو مش في الـYAML، والبند المطلوب كان وجود الفحص في الـCI |
 | P21-18 | Dependabot (pip/cargo) | Dependabot for pip and cargo | خلص | `.github/dependabot.yml` + `dependabot_security_updates=enabled` · الملف موجود والخاصية اتفعّلت 2026-12-11 |
 | P21-19 | pip-audit | pip-audit in CI | خلص | `.github/workflows/verification.yml:82` `pip-audit` · بيشتغل في CI |
 | P21-20 | secret scanning | Secret scanning | خلص | GitHub API: `secret_scanning=enabled`, `secret_scanning_push_protection=enabled` · إعداد ريبو متحقق منه بالـAPI |
@@ -597,7 +599,7 @@
 | P21-60 | Either close each gap or record a deferral decision with a reason. | Each chart gap closed or recorded as a deferral decision with a reason | خلص | `docs/chart-coverage.md:23` و`:110` — كل فرق مسجّل كقرار تأجيل بسببه: histogram, heatmap, candlestick, gantt, small_multiples |
 | P21-61 | docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>). | docs/signoff/ with a file per audit/tax/sampling pack: formula, reference, review status | خلص | `docs/signoff/` ٢٢ ملف: README + ٢٠ حزمة (١٢ تدقيق، ٣ معاينة، ٥ ضرائب) + `index.json`؛ كل ملف فيه الصيغة/الإجراء والمرجع والحالة (مثال `audit-accruals.md`: الحالة `unreviewed`، معرّف الحزمة، الملف، بند A9) |
 | P21-62 | Tests must show that the code equals the chosen formula, and must state explicitly that this does NOT prove the formula itself is correct. | Tests show code equals the chosen formula and state this does NOT prove the formula correct | لم يُختبر | `tests/` صيغ المحاسبة (دليل وكيل التحليل) · (لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
-| P21-63 | Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so. | Independent reference per formula (published or second implementation); say so if unsure | لم يُختبر | مرجع مستقل لكل صيغة (دليل وكيل التحليل) · (لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
+| P21-63 | Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so. | Independent reference per formula (published or second implementation); say so if unsure | جزئي | **قرار محمد (13 ديسمبر 2026): المرجع هو نص القانون نفسه، ومقارنة ببرنامج تاني مش إثبات.** الموجود فعلًا: كل صيغة ضريبية بتشير لمصدر مخزّن ببصمته — `src/omni/fiscal/data/eg-income-2026.json` (نسبة 2.5٪ ← المادة 43 من `docs/sources/eg-income-tax-law-151-2026-ar.pdf`، بصمة `08b56d57…`)، `config/packs/eg-wht-2026.json` (حدود 300/100 ← `docs/sources/eg-mof-405-2018/405-p2.jpg`، بصمة `8ef5aa49…`)، و`config/packs/accounting-eg-2026.json` (المادة 25 ← النص المخزّن). **الناقص:** الصيغ اللي مصدرها `citation` بس من غير مستند مخزّن لازم تتعلّم «بلا مرجع» في الحزمة نفسها — البند ده لسه مفتوح |
 | P21-64 | Do not print all code in the reply. Push to the repository and deliver a report: PR link, files changed, new tests, counts before/after, CI results, benchmarks with their machine, and "not tested". | Delivery style: no full code in the reply; push to the repo and report PR link, files, tests, counts, CI, benchmarks with machine, "not tested" | قاعدة | — |
 | P21-65 | Never say something works if it was not actually run. Do not modify an existing test unless the reason is written in the PR. | Never claim it works unless run; modify an existing test only with the reason written in the PR | قاعدة | — |
 | P21-66 | ORDER A1, A2, A3, A4, A6, A5, A7, A8, A9. | Execution order: A1, A2, A3, A4, A6, A5, A7, A8, A9 | قاعدة | — |
@@ -739,10 +741,10 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 304 |
-| جزئي | 23 |
+| خلص | 306 |
+| جزئي | 22 |
 | ناقص | 1 |
-| لم يُختبر | 10 |
+| لم يُختبر | 9 |
 | قاعدة | 30 |
 | مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **0** |
