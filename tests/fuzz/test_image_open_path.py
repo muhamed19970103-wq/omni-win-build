@@ -19,8 +19,9 @@ from omni.imports import SUPPORTED_KINDS, ImportRequest, detect_kind, execute, p
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp")
 
+
 def _has_arabic_ocr() -> bool:
-    """هل مكنة التشغيل فيها بيانات عربي للـOCR؟ (`ara.traineddata`)
+    """هل مكنة التشغيل فيها بيانات عربي للـOCR (`ara.traineddata`)؟
 
     على مكنة من غير بيانات عربي، التستين اللي بيقروا صورة عربية كانوا **بيفشلوا**
     (OMNI-EXT-034) — يعني الشجرة بتبان حمرا على جهاز نضيف بسبب بيئة ناقصة، مش
@@ -32,7 +33,6 @@ def _has_arabic_ocr() -> bool:
 ARABIC_OCR = pytest.mark.skipif(
     not _has_arabic_ocr(), reason="OCR Arabic data (ara.traineddata) is not on this machine"
 )
-
 
 
 @pytest.fixture
