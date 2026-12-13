@@ -41,3 +41,18 @@ def test_the_date_style_is_not_the_last_thing_in_the_file_by_accident() -> None:
     assert max(xlsx_direct._STYLE_NUMBERS.values()) + 1 == xlsx_direct._STYLE_DATE
     assert xlsx_direct._STYLE_DATETIME == xlsx_direct._STYLE_DATE + 1
     assert declared > xlsx_direct._STYLE_DATETIME
+
+
+def test_a_value_that_needs_more_than_four_places_keeps_them() -> None:
+    """السقف بقى 12 خانة، والتست كان لسه على 0.0035 (٤ خانات) — DF-222.
+
+    الكاتب كان بيوقف عند أربع خانات، فـ`0.0000123` كان بيتكتب `0.0000`: صفر
+    كدّاب على الورق. التست بيطلب التنسيق اللي بيحمل سبع خانات ويتأكد إنه مكتوب
+    فعلًا في الملف، وإن الستايل بتاعه جوّه العدّاد.
+    """
+    needed = 7
+    expected = "#,##0." + "0" * needed
+    assert f'formatCode="{expected}"' in xlsx_direct._NUM_FMTS, expected
+    declared, _children = _cell_xfs()
+    assert xlsx_direct._style_for(needed) < declared
+    assert needed <= MAX_EXACT_PLACES

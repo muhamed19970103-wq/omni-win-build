@@ -2688,7 +2688,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-222 [TL-12 · الاختبارات] — إصلاح TL-9 من غير تست بيحرسه
 - الموضع: تست السقف لسه على 0.0035 = ٤ خانات (السقف القديم)، والسقف بقى 12.
 - القياس: القيمة 0.0000001 مش مغطاة بتست في مكان السقف.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: التست القديم فضل على 0.0035 (٤ خانات) والسقف بقى 12، فالقيم اللي محتاجة أكتر من أربع خانات مكانتش متغطية.
+- تست: `tests/test_xlsx_direct_styles.py::test_a_value_that_needs_more_than_four_places_keeps_them` — بيطلب `formatCode="#,##0.0000000"` (سبع خانات) في `_NUM_FMTS`، وبيتأكد إن الستايل بتاعه جوّه `cellXfs` وإن السبعة ≤ `MAX_EXACT_PLACES`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-223 [BLD-9 · البناء] — `cellXfs` معلن ١٧ وفيه ١٨ في الكاتب المباشر
 - الموضع: `src/omni/storage/xlsx_direct.py:184` — `count="{MAX_EXACT_PLACES + 5}"` والصواب `+6`.
