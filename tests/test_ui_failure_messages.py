@@ -81,6 +81,15 @@ def test_the_services_own_arabic_sentence_reaches_the_user() -> None:
         "OmniValueError: صيغة غير مدعومة: .heic — صور الآيفون بصيغة HEIC مش مدعومة "
         "في النسخة دي؛ حوّلها إلى JPG من الهاتف"
     )
-    assert user_reason(service_text) == service_text
+    sentence = (
+        "صيغة غير مدعومة: .heic — صور الآيفون بصيغة HEIC مش مدعومة في النسخة دي؛ "
+        "حوّلها إلى JPG من الهاتف"
+    )
+    # الجملة بتوصل زي ما هي، واسم الاستثناء اللي قبلها بيتشال: المستخدم بيقرا
+    # سبب، مش `OmniValueError:`.
+    assert user_reason(service_text) == sentence
+    assert user_reason(sentence) == sentence
+    # والسياق اللي `str` بيحطه في الآخر للدعم، مش للشاشة
+    assert user_reason(f"OmniValueError: {sentence} (path='/tmp/x.heic')") == sentence
     # والاستثناء اللي لسه إنجليزي بيتترجم زي الأول
     assert user_reason("BadZipFile: File is not a zip file") == t("shell.failure.zip")

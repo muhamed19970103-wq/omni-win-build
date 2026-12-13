@@ -35,6 +35,11 @@ KNOWN: Final[tuple[tuple[str, str], ...]] = (
 #: حروف عربية: علامة إن النص جملة مكتوبة للمستخدم، مش نص استثناء.
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
 
+#: «OmniValueError: [OMNI-IO-008] تعذّر… (path='…')» — اسم الاستثناء وسياقه
+#: للدعم، مش للمستخدم. الجملة العربية بتوصل، والاسم والسياق بيتشالوا.
+_EXC_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Warning):\s*")
+_EXC_CONTEXT = re.compile(r"\s*\([a-z_]+=.*\)\s*$", re.DOTALL)
+
 
 def user_reason(message: str) -> str:
     """الجملة اللي المستخدم بيقراها: نص الخدمة لو هو عربي، وإلا الترجمة.
@@ -42,10 +47,17 @@ def user_reason(message: str) -> str:
     الخدمة بتبني جملة عربية فيها السبب والخطوة («صيغة غير مدعومة: .heic — …»)،
     والواجهة كانت بتبعت النص ده لـ`explain` فتبدّله بجملة عامة، فالسبب اللي
     اتكتب بيضيع قبل الشاشة.
+
+    والرسالة بتوصل من `_on_load_failed` على شكل `f"{type(error).__name__}: {error}"`،
+    و`str` للاستثناء بيحط السياق في الآخر: الجملة العربية كانت بتوصل ومعاها
+    `OmniValueError:` و`(path='…')`، والمستخدم بيقرا اسم كلاس مش سبب. الاتنين
+    بيتشالوا هنا، والتفاصيل الكاملة بتفضل في `load_state["error"]` للدعم.
     """
-    if _ARABIC.search(message):
-        return message
-    return explain(message)
+    text = _EXC_NAME.sub("", message.strip())
+    text = _EXC_CONTEXT.sub("", text).strip()
+    if _ARABIC.search(text):
+        return text
+    return explain(text)
 
 
 def explain(text: str) -> str:
