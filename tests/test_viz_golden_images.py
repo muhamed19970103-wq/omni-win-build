@@ -32,6 +32,14 @@ GOLDEN_DIR = Path(__file__).parent / "golden" / "viz"
 GOLDEN_TOLERANCE = 2.0
 GOLDEN_SIZE = (4.0, 2.24)
 
+#: A change that is small on the average but local — one bar ten percent taller —
+#: barely moves the mean and moves a band of pixels a lot: the mean alone let it
+#: through (DF-81). Measured on this tree with matplotlib 3.11.2: an identical
+#: render has 0 pixels off by more than 48 levels, and one bullet bar at +10% has
+#: 3,100 of 806,400 (0.384%). The limit below sits four times under that.
+STRONG_DELTA = 48
+STRONG_LIMIT_FRACTION = 0.001
+
 
 def _field(name: str, dtype: str) -> FieldRef:
     return FieldRef(field=name, dtype=dtype)
@@ -245,6 +253,16 @@ def _render(mark: str, target: Path, *, variant: bool = False) -> Path:
     return render.render(spec, rows, target, strict=False, size=GOLDEN_SIZE).path
 
 
+def _strong_fraction(one: Path, other: Path) -> float:
+    """The share of pixels whose strongest channel moved more than ``STRONG_DELTA``."""
+    first = np.asarray(Image.open(one).convert("RGB"), dtype=float)
+    second = np.asarray(Image.open(other).convert("RGB"), dtype=float)
+    if first.shape != second.shape:
+        return 1.0
+    moved = np.abs(first - second).max(axis=2) > STRONG_DELTA
+    return float(moved.mean())
+
+
 def _difference(one: Path, other: Path) -> float:
     """Mean absolute pixel difference on the 0-255 scale."""
     first = np.asarray(Image.open(one).convert("RGB"), dtype=float)
@@ -265,6 +283,10 @@ def test_a_mark_matches_its_golden_image(mark: str, tmp_path: Path) -> None:
         pytest.skip(f"no golden image for {mark}; run with OMNI_REGEN_GOLDEN=1 to store one")
 
     assert _difference(golden, drawn) <= GOLDEN_TOLERANCE
+    share = _strong_fraction(golden, drawn)
+    assert share <= STRONG_LIMIT_FRACTION, (
+        f"{mark}: {share:.3%} of the pixels moved by more than {STRONG_DELTA} levels"
+    )
 
 
 def test_the_golden_comparison_rejects_a_chart_with_different_numbers(tmp_path: Path) -> None:
@@ -275,3 +297,24 @@ def test_the_golden_comparison_rejects_a_chart_with_different_numbers(tmp_path: 
     changed = _render("treemap", tmp_path / "changed.png", variant=True)
 
     assert _difference(golden, changed) > GOLDEN_TOLERANCE
+
+
+def test_the_gate_rejects_one_bar_ten_percent_taller(tmp_path: Path) -> None:
+    """البوابة لازم تلقط تغيير ١٠٪ في عمود واحد — ده اللي كان بيعدّي (DF-81).
+
+    المقاس على الشجرة دي: المتوسط 0.87 (تحت السماحية 2.0، فبيعدّي)، لكن 3,100
+    بكسل اتحركوا بأكتر من 48 درجة. الشرط التاني هو اللي بيلقطه.
+    """
+    golden = GOLDEN_DIR / "bullet.png"
+    if not golden.exists():
+        pytest.skip("no golden image stored yet")
+    spec, rows = BUILDERS["bullet"]()
+    scaled = [
+        {**row, "val": float(row["val"]) * 1.10} if index == 0 else row
+        for index, row in enumerate(rows)
+    ]
+    changed = render.render(spec, scaled, tmp_path / "ten.png", strict=False, size=GOLDEN_SIZE).path
+    assert _difference(golden, changed) <= GOLDEN_TOLERANCE, "the mean alone should miss it"
+    assert _strong_fraction(golden, changed) > STRONG_LIMIT_FRACTION, (
+        "the gate still cannot see a ten percent change in one bar"
+    )
