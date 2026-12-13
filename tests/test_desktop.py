@@ -118,3 +118,8 @@ def test_the_sample_folder_is_removed_when_the_program_exits(monkeypatch) -> Non
         assert kwargs == {"ignore_errors": True}
     finally:
         shutil.rmtree(directory, ignore_errors=True)
+
+
+def test_the_selftest_reports_ok_and_says_what_it_checked() -> None:
+    """`--selftest` هو اللي الـworkflow بيسأله على الـexe المبني والمثبت."""
+    assert desktop.report_selftest() == 0

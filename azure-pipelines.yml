@@ -77,6 +77,11 @@ parameters:
 
 variables:
   PYTHON_VERSION: '3.12'
+  # The build job runs on a self-hosted Windows machine (Muhammad's laptop), the
+  # same machine that carries the GitHub labels [self-hosted, windows, omni]. On
+  # Azure that machine is an agent pool: register an agent in a pool and set this
+  # variable to the pool's name. Until then the build job waits for an agent.
+  selfHostedPool: 'omni-windows'
   # The agent has no display. Qt runs offscreen so the app can build its window
   # and count tabs. NOT a substitute for the visual check on a real desktop.
   QT_QPA_PLATFORM: 'offscreen'
@@ -530,6 +535,33 @@ jobs:
           Write-Host ("--- what the default folder holds afterwards ({0}):" -f $default)
           Get-ChildItem -Path $default -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_.Name + " " + $_.Length) }
         displayName: Open the real window from the built exe
+      # Run the built exe's selftest
+      - pwsh: |
+          # --check answers "did a window build". --selftest answers the next
+          # questions: did the table load with rows, did the screens take it (or
+          # did they stay on «مفيش جدول مفتوح», DF-216), and does the export the
+          # user keeps actually write a file. It exits non-zero on the first
+          # failed check, so an empty build stops here instead of reaching a user.
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $out = Join-Path $env:RUNNER_TEMP "selftest.out.txt"
+          $err = Join-Path $env:RUNNER_TEMP "selftest.err.txt"
+          Remove-Item $out, $err -ErrorAction SilentlyContinue
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--selftest") -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(180 * 1000)) {
+            try { $proc.Kill() } catch { }
+            throw "the selftest did not return within 180 seconds"
+          }
+          $text = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + (Get-Content $err -Raw -ErrorAction SilentlyContinue))
+          if (-not $text) { $text = "" }
+          ($text -split "`n") | ForEach-Object { if ($_) { Write-Host ("  " + $_) } }
+          Write-Host ("selftest exit={0}" -f $proc.ExitCode)
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          Set-Content -Path "gate-logs/selftest.txt" -Value $text -Encoding utf8
+          if ($proc.ExitCode -ne 0) { throw ("the built exe's selftest exited {0}" -f $proc.ExitCode) }
+          if ($text -notmatch "selftest: ok") { throw "the selftest printed no 'selftest: ok' line" }
+        displayName: Run the built exe's selftest
       # Create a project in the real user folder and open it again
       - pwsh: |
           # The "new project" button writes under %LOCALAPPDATA%\OmniAnalyzer, not
@@ -812,6 +844,24 @@ jobs:
           $packed = $packedLine.Matches[0].Groups[1].Value
           if ($text -notmatch [regex]::Escape("OmniAnalyzer $packed")) { throw ("the installed copy said '{0}' but the installer was built for {1}" -f $text.Trim(), $packed) }
 
+          # The installed copy runs the same selftest the built one did: what a
+          # person installs is what has to open with a table in it.
+          $selfOut = Join-Path $env:RUNNER_TEMP "installed-selftest.out.txt"
+          $selfErr = Join-Path $env:RUNNER_TEMP "installed-selftest.err.txt"
+          Remove-Item $selfOut, $selfErr -ErrorAction SilentlyContinue
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--selftest") -NoNewWindow -PassThru -RedirectStandardOutput $selfOut -RedirectStandardError $selfErr
+          if (-not $proc.WaitForExit(180 * 1000)) {
+            try { $proc.Kill() } catch { }
+            throw "the installed copy's selftest did not return within 180 seconds"
+          }
+          $selfText = ((Get-Content $selfOut -Raw -ErrorAction SilentlyContinue) + (Get-Content $selfErr -Raw -ErrorAction SilentlyContinue))
+          if (-not $selfText) { $selfText = "" }
+          ($selfText -split "`n") | ForEach-Object { if ($_) { Write-Host ("  " + $_) } }
+          Write-Host ("installed selftest exit={0}" -f $proc.ExitCode)
+          Add-Content -Path "gate-logs/selftest.txt" -Value ("--- installed copy`n" + $selfText) -Encoding utf8
+          if ($proc.ExitCode -ne 0) { throw ("the installed copy's selftest exited {0}" -f $proc.ExitCode) }
+          if ($selfText -notmatch "selftest: ok") { throw "the installed copy's selftest printed no 'selftest: ok' line" }
+
           $uninstall = Get-ChildItem -Path $app -Filter "unins*.exe" | Select-Object -First 1
           if (-not $uninstall) { throw "the installer left no uninstaller, so it cannot be removed" }
           $proc = Start-Process -FilePath $uninstall.FullName -PassThru -Wait -ArgumentList @(
@@ -851,6 +901,27 @@ jobs:
           Select-String -Path "gate-logs/theme-timing.txt" -Pattern "fonts:|SUBSTITUTED|setStyleSheet|switch" | ForEach-Object { Write-Host $_.Line }
           exit 0
         displayName: Theme switch timing on this machine
+      # Capture the shell's screens
+      - pwsh: |
+          # Real grabs of real widgets, offscreen: three themes over the screens a
+          # person is shown. They are the picture a reviewer looks at without a
+          # Windows desktop, and they are captured from the tree the exe was built
+          # from, in the same run.
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
+          python scripts/capture_shell.py "artifacts/screens"
+          if ($LASTEXITCODE -ne 0) { throw ("capture_shell exited {0}" -f $LASTEXITCODE) }
+          $shots = Get-ChildItem -Path "artifacts/screens" -Filter *.png -Recurse
+          Write-Host ("captured {0} screenshots" -f $shots.Count)
+          if ($shots.Count -eq 0) { throw "capture_shell wrote no screenshots" }
+          $shots | ForEach-Object { Write-Host ("  " + $_.Name + " " + $_.Length) }
+        displayName: Capture the shell's screens
+      - task: PublishPipelineArtifact@1
+        displayName: Upload the screenshots
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: artifacts/screens
+          artifact: ui-screenshots
       # Summary
       - pwsh: |
           $lines = New-Object System.Collections.ArrayList

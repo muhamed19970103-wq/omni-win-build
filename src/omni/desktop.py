@@ -420,6 +420,97 @@ def _previewer(path: str, sheet: str | None = None) -> dict[str, Any]:
     return preview(ImportRequest(Path(path), DEFAULT_TABLE, sheet=sheet or None)).as_dict()
 
 
+def _selftest_window() -> tuple[tuple[str, bool, str], tuple[str, bool, str], Any]:
+    """يبني النافذة ويرجّع فحصين: نافذة اتعملت، وجدول فيه صفوف وأعمدة."""
+    try:
+        _app, window, facts = build_window(["--demo", "--check"])
+    except SystemExit as error:  # build_window raises SystemExit for a bad argument
+        return (("window", False, f"failed ({error})"), ("table", False, "no window"), None)
+    except Exception as error:  # the report is the point, not the traceback
+        name = type(error).__name__
+        return (("window", False, f"failed ({name}: {error})"), ("table", False, "no window"), None)
+    tabs = int(facts["tabs"])
+    rows = int(facts["rows"])
+    columns = int(facts["columns"])
+    window_check = ("window", tabs > 0, f"tabs={tabs} theme={facts['theme']}")
+    table_check = ("table", rows > 0 and columns > 0, f"rows={rows} columns={columns}")
+    return window_check, table_check, window
+
+
+def _selftest_screens(shell: Any) -> tuple[str, bool, str]:
+    """الشاشات بتاخد الجدول وتقرأ منه، ولا بتفضل «مفيش جدول مفتوح» (DF-216)."""
+    grid_model = getattr(shell, "_grid_model", None)
+    model = grid_model() if callable(grid_model) else None
+    if shell is None or model is None:
+        return ("screens", False, "no grid model")
+    counts: list[str] = []
+    failures: list[str] = []
+    wired = False
+    reached = 0
+    for name in ("analysis", "assurance"):
+        screen = getattr(shell, name, None)
+        if screen is None:
+            failures.append(f"{name}=missing")
+            continue
+        try:
+            # نفس الربط اللي بيحصل لما المستخدم يفتح ملف: الشاشة تاخد الجدول
+            # وتقرأ منه، ومش بس تتعمل.
+            rows = int(screen.set_source(model.connection, model.source))
+        except Exception as error:  # الشاشة اللي مش عارفة تاخد الجدول هي الفشل
+            failures.append(f"{name}=failed({type(error).__name__})")
+            continue
+        counts.append(f"{name}={rows}")
+        reached += 1
+        wired = wired or rows > 0
+    ok = wired and not failures and reached == len(("analysis", "assurance"))
+    return ("screens", ok, " ".join(counts + failures) or "no screen took the table")
+
+
+def _selftest_export(window: Any) -> tuple[str, bool, str]:
+    """التصدير اللي المستخدم بياخده معاه: نفس المسار اللي زرار التصدير بينده عليه."""
+    grid = getattr(window, "grid", None)
+    grid_model = getattr(grid, "model", None)
+    model = grid_model() if callable(grid_model) else None
+    if model is None or not hasattr(model, "export"):
+        return ("export", False, "no grid model to export")
+    folder = Path(tempfile.mkdtemp(prefix="omni-selftest-"))
+    target = folder / "selftest-export.xlsx"
+    rows = 0
+    size = 0
+    try:
+        result = model.export(target, writer="xlsxwriter")
+        rows = int(result.get("rows", 0))
+        size = target.stat().st_size if target.exists() else 0
+    except Exception as error:  # التصدير اللي بيرمي هو الفشل نفسه
+        return ("export", False, f"failed ({type(error).__name__}: {error})")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    return ("export", rows > 0 and size > 0, f"rows={rows} bytes={size}")
+
+
+def report_selftest() -> int:
+    """فحص ذاتي بيتشغّل على الـexe المبني وعلى النسخة المثبتة، وبيخرج بكود.
+
+    `--check` بيطبع حقائق النافذة؛ ده بيسأل السؤال اللي بعده: هل الجدول اتفتح
+    وفيه صفوف، وهل الشاشات شافت الجدول ولا فضلت «مفيش جدول مفتوح» (DF-216)،
+    وهل التصدير بيكتب ملف فيه صفوف. كل سطر بيطلع على stdout، وأول فحص بيفشل
+    بيخلّي كود الخروج 1 عشان الـworkflow يوقف بدل ما يعدّي على نسخة فاضية.
+    """
+    window_check, table_check, window = _selftest_window()
+    checks = [window_check, table_check]
+    shell = getattr(window, "shell", None)
+    checks.append(_selftest_screens(shell))
+    checks.append(_selftest_export(window))
+    for name, ok, detail in checks:
+        sys.stdout.write(f"selftest {name}: {'ok' if ok else 'FAILED'} ({detail})\n")
+    failed = [name for name, ok, _detail in checks if not ok]
+    if failed:
+        sys.stdout.write(f"selftest: FAILED in {', '.join(failed)}\n")
+        return 1
+    sys.stdout.write("selftest: ok\n")
+    return 0
+
+
 def report_ocr() -> int:
     """Print what OCR can do in this build, and exit.
 
@@ -500,10 +591,13 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:  # noqa: S110 - reporting must never be the thing that stops the app
         pass
     tokens = list(sys.argv[1:] if argv is None else argv)
-    if "--ocr-check" in tokens:
-        return report_ocr()
-    if "--tax-check" in tokens:
-        return report_tax()
+    for flag, report in (
+        ("--selftest", report_selftest),
+        ("--ocr-check", report_ocr),
+        ("--tax-check", report_tax),
+    ):
+        if flag in tokens:
+            return report()
     request = worker_request(tokens)
     if request is not None:
         return run_worker(*request)
