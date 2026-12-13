@@ -1004,6 +1004,7 @@ screen shows it as a warning chip under the table. Tests:
 `test_a_merged_cluster_names_rows_the_way_the_file_numbers_them`.
 
 **Status: fixed.** The note now names the key the way the file writes it, and the screen
+- التغطية: `tests/test_cross_source_compare.py::test_the_three_states_a_reviewer_cares_about` (اتظبط في الاختبار ده)
 shows it as a warning chip under the table.
 
 ## XSRC-PANES-1 — Closing the screen while its timer is running raises after the widgets are gone
@@ -1052,6 +1053,7 @@ now says «مجموع الصفوف 4,300.00 · فرق 700.00», and `gap_lines` 
 total row as a row that explains the difference.
 
 **Status: fixed.** Tests:
+- التغطية: `tests/test_cross_source_compare.py::test_the_total_row_stays_visible_and_stays_out_of_every_sum` (اتظبط في الاختبار ده)
 `test_the_total_row_stays_visible_and_stays_out_of_every_sum`,
 `test_a_total_row_out_of_place_is_reported_and_never_guessed` and
 `test_the_file_total_row_is_marked_and_stays_out_of_the_difference`.
@@ -2250,6 +2252,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: تصدير بنك أو نظام قديم بامتداد xlsx. بيترفض رغم إن البرنامج عنده قارئ CSV شغال.
 - الإصلاح: `detect_kind` بيسأل المحتوى قبل ما يثق في الامتداد: لو الامتداد من اللي لازم يكون أرشيف zip (`xlsx`/`xlsm`/`xlsb`/`ods`/`docx`/`pptx`) والملف مش أرشيف (أول ٤ بايتات مش `PK\x03\x04`)، النوع بييجي من البصمة بالبايتات. تست `test_a_csv_named_xlsx_is_read_as_csv` بقى بيمشي عادي (اتشال عنه `xfail`).
 - الحالة: اتصلح — 13 ديسمبر 2026
+- التغطية: `tests/test_import_lens_gate.py::test_a_csv_named_xlsx_is_read_as_csv` (اتظبط في الاختبار ده)
 
 ## DF-147 [C5 · الاستيراد والمدخلات] — ملف PDF محمي بكلمة سر: مفيش خطوة يعملها المستخدم جوه البرنامج
 - الموضع: `src/omni/extract/pdf.py:83-89`، وخيار كلمة السر موجود في `src/omni/cli/main.py:828` بس
@@ -2813,16 +2816,19 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/imports/service.py` `_measurement_notes`.
 - القياس/الإصلاح: اتصلح — `count_of` على `imports.measurement.readings/channels`: «5 قراءات على 3 قنوات»، «قراءة واحدة على قناة واحدة»، «قراءتان على قناتين». `9 passed`.
 - الحالة: fixed febb757 — مسجّل 2026-12-12
+- التغطية: `tests/test_arabic_counts_in_screens.py::test_five_readings_on_three_channels_read_as_a_plural` (اتظبط في الاختبار ده)
 
 ## DF-227 [AR-30 · عربي] — «فاصل القراءات: 5 ثانية»
 - الموضع: `src/omni/imports/service.py` `_interval_text`.
 - القياس/الإصلاح: اتصلح — «5 ثوانٍ»، «ثانيتان»، «ثانية واحدة»، و0.5 ثانية زي ما هي.
 - الحالة: fixed febb757 — مسجّل 2026-12-12
+- التغطية: `tests/test_arabic_counts_in_screens.py::test_a_five_second_interval_reads_as_seconds` (اتظبط في الاختبار ده)
 
 ## DF-228 [AR-31 · عربي] — «3 خلية قراءة فاضية اتجاهلت»
 - الموضع: `src/omni/readers/measurement.py` `_notes`.
 - القياس/الإصلاح: اتصلح — «3 خلايا قراءة فاضية اتجاهلت»، و11 «11 خلية».
 - الحالة: fixed febb757 — مسجّل 2026-12-12
+- التغطية: `tests/test_arabic_counts_in_screens.py::test_three_skipped_cells_read_as_cells` (اتظبط في الاختبار ده)
 
 ## DF-229 [AR-32 · عربي] — «محتوى مخفي: أوراق 1، صفوف 1، أعمدة 1» — ومعاه `TypeError` كامن
 - الموضع: `src/omni/cli/main.py` أمر `ingest`.
@@ -2838,11 +2844,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `reporting/numbers.py` `money_column_places` · `reporting/xlsx.py` `_number_format` · `ui/components/data_table.py` `Column`
 - القياس/الإصلاح: اتصلح — خانات العمود = خانات العملة (JPY ٠، KWD ٣، EGP ٢) مع أوسع قيمة كأرضية؛ `xlsx` بيولّد `#,##0.000;(#,##0.000)` للدينار و`#,##0;(#,##0)` للين؛ `Column.decimals` بقت `int | None` و`Column.unit` جديد. تستات: `test_a_yen_column_in_a_report_table_shows_no_decimals`, `test_a_kwd_amount_in_the_excel_report_keeps_three_places`, `test_a_kwd_cell_on_the_screen_table_shows_three_places`.
 - الحالة: fixed 568f04e — مسجّل 2026-12-12
+- التغطية: `tests/test_money_places_everywhere.py::test_a_fractional_yen_amount_rounds_to_whole_yen_everywhere` (اتظبط في الاختبار ده)
 
 ## DF-232 [PDF-11 · تقارير] — `pdf_arabic._format_cell` بيطبع اسم الخانة جوه القيمة والرقم خام: «a1 1000.5 جنيه»
 - الموضع: `src/omni/reporting/pdf_arabic.py` `_format_cell` (بينادى من `_report_table`).
 - القياس/الإصلاح: اتصلح — `report_number` بس: «1,000.50» · «(250.25)» · «1,234.567»، ومفيش label في القيمة.
 - الحالة: fixed 568f04e — مسجّل 2026-12-12
+- التغطية: `tests/test_money_places_everywhere.py::test_the_arabic_pdf_cell_prints_the_figure_not_the_label` (اتظبط في الاختبار ده)
 
 ## DF-233 [PERF-12 · الأداء] — قارئ ملفات القياس بيقرا الملف كله في الرام ومفيش سقف
 - الموضع: `src/omni/readers/measurement.py` `_table`
@@ -2861,6 +2869,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ui/shell/import_screen.py` `request_preview` و`request_measurement_preview`
 - القياس/الإصلاح: اتصلح — `OmniError` بالكود والرسالة زي قبل، وأي استثناء تاني بسطر `shell.import.preview_failed` = «المعاينة فشلت: {reason}». تستين جداد (RuntimeError وValueError).
 - الحالة: fixed 8043aa2 — مسجّل 2026-12-12
+- التغطية: `tests/test_ui_import_measurement.py::test_a_preview_that_blows_up_says_so_instead_of_escaping_the_button` (اتظبط في الاختبار ده)
 
 ## DF-236 [PACK-12 · ضرائب] — الحزمة المسحوبة `accounting-eg-2026.2.0.json` فيها سطرين نصّهم اتحفظ غلط
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
@@ -2887,6 +2896,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس (عدسة ٠٦، رابع جولة): 900 ألف صف / 34 ميجا / 4 أعمدة — تحت كل السقوف — ذروة **946 ميجا** في 6.5 ث، وتقدير الكود لنفس الملف 2.7 مليون قراءة × 96 = 259 ميجا. وفوق السقف الرفض سليم (`OMNI-RDR-079` في 1.4 ث وذروة 379 ميجا). وملف فيه مليون صف بالظبط كان بيترفض لأن سطر العناوين بيتحسب في `MAX_ROWS`، فالحد الفعلي 999,999.
 - الإصلاح: `BYTES_PER_READING = 320` (مقاس: 946 ميجا ÷ 2.7 مليون قراءة)، والفحص كل 10,000 صف بدل 50,000، وسطر العناوين مش صف قراءة (`data_rows = len(rows) - 1`). تستان: ملف بـ`MAX_ROWS` صف بالظبط بيعدّي وزيادة صف واحد بيترفض، والتقدير ≥ 320.
 - الحالة: اتصلح — 12 ديسمبر 2026
+- التغطية: `tests/test_readers_measurement.py::test_the_memory_estimate_matches_what_a_reading_really_costs` (اتظبط في الاختبار ده)
 
 ## DF-241 [S8 · الأمان] — خلية نصية بتبدأ بـ`=` بتتكتب صيغة حيّة في تقرير الإكسل
 - الموضع: `src/omni/reporting/xlsx.py:152` (`worksheet.cell(..., value=str(cell))`)، والنصوص بتيجي من الملف عبر `table_report.py:194` و`:204` (اسم العمود) و`:280` (`str(item.period)`).
@@ -2894,12 +2904,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر: مش موصول بالواجهة النهاردة (`to_xlsx` مالوش نداء في `src`، وتصدير الشاشة بيروح لـ`xlsx_stream.write_string`)، فمش مانع تسليم — بس أول ما يتوصل بيبقى حقن صيغ.
 - الإصلاح: الخلية النصية بتتكتب `data_type = "s"` صريحة، وتست بيتأكد إن `=1+1` و`=cmd|'/c calc'!A1` بيترجعوا نص بعد الحفظ.
 - الحالة: اتصلح — 12 ديسمبر 2026
+- التغطية: `tests/test_money_places_everywhere.py::test_a_text_cell_that_starts_with_an_equals_sign_stays_text` (اتظبط في الاختبار ده)
 
 ## DF-242 [R25 · التقارير والتصدير] — رقم سالب في الـPDF بيطلع بمربع فاضي قبل الإشارة
 - الموضع: `src/omni/reporting/pdf_arabic.py` (`_format_cell` و`_cell`).
 - القياس: الخانة كانت بتتحط قبلها `\u200e` (LRM) عشان `display()` يقلب `-3,250.25` لـ«3,250.25-»، والخط `IBMPlexSansArabic` مالوش شكل للحرف ده، فالصفحة كانت بتطلع «▯-3,250.25» (صورة عدسة ١١ على b54fe6b).
 - الإصلاح: مفيش حرف تحكم خالص. الخانة الرقمية ما بتعديش على `display()` أصلاً (`_cell(rtl=False)`)، و`report_number` بترجّع الأرقام بترتيب LTR صح. تستان: (١) رقم سالب غير مالي في PDF بيطلع `-3,250.25` ومفيش `\u200e` ولا `\x00` في الـrawdict؛ (٢) كل حرف بيرسمه الـPDF موجود في cmap الخط المسجّل (`fontTools`).
 - الحالة: اتصلح — 12 ديسمبر 2026
+- التغطية: `tests/test_money_places_everywhere.py::test_a_negative_number_in_the_pdf_keeps_its_sign_on_the_left` (اتظبط في الاختبار ده)
 
 ## DF-247 [BASE-2 · بناء] — البيزلاين مابيعرفش ٧٦ تست جديد، فرن الويندوز بيموت عند خطوة البيزلاين قبل ما يشغّل حاجة [مانع]
 - الموضع: `tests/baseline-windows-nodes.json` (مكتوب على `e699af3`)، والخطوة `python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log` في `windows.yml`.
