@@ -65,6 +65,7 @@ from omni.analysis.cross_source.records import SourceKind
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.core.sql_ident import quote_name
+from omni.format.reasons import arabic_reason
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
@@ -689,7 +690,7 @@ class CrossSourceScreen(QWidget):
             # الاستثناء بيتسجل في اللوج وبيتحتفظ بيه، والشاشة بتقول إن المقارنة فشلت.
             self._last_error = error
             logger.exception("cross-source comparison failed: %s vs %s", left.label, right.label)
-            self._summary.setText(t("shell.cross_source.failed", reason=str(error)))
+            self._summary.setText(t("shell.cross_source.failed", reason=arabic_reason(error)))
             self._table.set_rows([])
             self._unmapped.hide()
             self._inferred_keys = []
@@ -1060,7 +1061,9 @@ class CrossSourceScreen(QWidget):
             # وبيتحتفظ بيه، والشاشة بتقول إن التجميع فشل.
             self._last_error = error
             logger.exception("cross-source linking failed: %s", [spec.view for spec in specs])
-            self._linked_summary.setText(t("shell.cross_source.failed", reason=str(error)))
+            self._linked_summary.setText(
+                t("shell.cross_source.failed", reason=arabic_reason(error))
+            )
             self._linked_table.set_rows([])
             self._linked_detail_head.setText(t("shell.cross_source.linked.note"))
             self._linked_detail.set_rows([])

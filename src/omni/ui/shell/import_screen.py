@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.core.exceptions import OmniError
+from omni.format.reasons import arabic_reason
 from omni.imports.service import supported_file_patterns
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
@@ -191,7 +192,7 @@ class ImportScreen(QWidget):
         except Exception as error:
             # أي حاجة تانية من القارئ (ملف تالف، محرك ناقص) بتوصل كسطر عربي.
             # قبل كده كانت بتطلع من الزرار كاستثناء، فالمستخدم ما يشوفش أي رسالة.
-            self.status.setText(t("shell.import.preview_failed", reason=str(error)))
+            self.status.setText(t("shell.import.preview_failed", reason=arabic_reason(error)))
             return None
         self.set_preview(payload)
         return payload
@@ -214,7 +215,7 @@ class ImportScreen(QWidget):
             self.show_refusal(refusal)
             return None
         except Exception as error:
-            self.status.setText(t("shell.import.preview_failed", reason=str(error)))
+            self.status.setText(t("shell.import.preview_failed", reason=arabic_reason(error)))
             return None
         self.set_preview(payload)
         return payload
@@ -264,12 +265,12 @@ class ImportScreen(QWidget):
         elif kind == "refusal":
             self.show_refusal(value)
         else:
-            self.status.setText(t("shell.import.preview_failed", reason=str(value)))
+            self.status.setText(t("shell.import.preview_failed", reason=arabic_reason(value)))
 
     def _on_measurement_failed(self, message: str) -> None:
         """خطأ مش متوقع في الـrunner نفسه: الزرار يرجع يتفتح، والرسالة عربية."""
         self._set_busy(False)
-        self.status.setText(t("shell.import.preview_failed", reason=message))
+        self.status.setText(t("shell.import.preview_failed", reason=arabic_reason(message)))
 
     def _set_busy(self, busy: bool) -> None:
         """مؤشر الشغل والزرارين: مقفولين طول ما القراءة شغالة، ومفتوحين بعدها."""

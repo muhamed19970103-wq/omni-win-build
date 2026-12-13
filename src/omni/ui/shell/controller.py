@@ -28,6 +28,7 @@ from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.commercial.demo import DemoSession
+from omni.format.reasons import arabic_reason
 from omni.imports.service import (
     ImportRequest,
     preview_measurement,
@@ -847,7 +848,7 @@ class Shell(QObject):
             )
             written = write_report(built.report, target)
         except Exception as error:
-            self.notify(t("shell.controller.report_failed", reason=str(error)), "danger")
+            self.notify(t("shell.controller.report_failed", reason=arabic_reason(error)), "danger")
             return None
         window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
@@ -912,7 +913,9 @@ class Shell(QObject):
         try:
             written = export_html(screen, target)
         except Exception as error:
-            self.notify(t("shell.controller.dashboard_failed", reason=str(error)), "danger")
+            self.notify(
+                t("shell.controller.dashboard_failed", reason=arabic_reason(error)), "danger"
+            )
             return None
         window.statusBar().showMessage(t("shell.controller.dashboard_saved", name=written.name))
         self.notify(t("shell.controller.dashboard_saved", name=written.name), "success")
@@ -1287,7 +1290,7 @@ class Shell(QObject):
         try:
             project = load_project(path)
         except (OSError, ValueError) as error:
-            self.notify(t("shell.project.open_failed", reason=error), "danger")
+            self.notify(t("shell.project.open_failed", reason=arabic_reason(error)), "danger")
             return False
         matches, message = verify_source(project)
         if not matches and not choice:

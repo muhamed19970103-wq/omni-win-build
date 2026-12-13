@@ -39,6 +39,7 @@ from omni.branding.counts import count_of
 from omni.connectors.sql import SqliteConnector
 from omni.core.exceptions import OmniError, OmniValueError
 from omni.extract.pdf import has_text_layer, open_document, page_words
+from omni.format.reasons import GENERIC_AR, arabic_reason
 from omni.imports.quality import check_rows
 from omni.imports.statement import STATEMENT_COLUMNS, read_statement_table
 from omni.ingest import IngestOptions, ingest
@@ -1153,9 +1154,16 @@ def explain_failure(kind: str, error: Exception) -> OmniValueError:
             code="OMNI-IO-016",
             context={**context, "reason": "busy"},
         )
-    if not detail:
-        return OmniValueError(base, code="OMNI-IO-010", context=context)
-    return OmniValueError(f"{base} — التفصيل: {detail[:300]}", code="OMNI-IO-010", context=context)
+    # DF-15: الرسالة للمستخدم عربي بس. نص القارئ الخام (إنجليزي، وفيه المسار
+    # وكود داخلي واسم كلاس بايثون) مكانه `context` — للّوج، مش للشاشة.
+    reason_ar = arabic_reason(error, fallback_ar=base)
+    if reason_ar == GENERIC_AR:
+        reason_ar = base
+    return OmniValueError(
+        reason_ar,
+        code="OMNI-IO-010",
+        context={**context, "detail": detail[:300]},
+    )
 
 
 def _coded(error: Exception, kind: str) -> OmniValueError:

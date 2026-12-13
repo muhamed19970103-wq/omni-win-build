@@ -648,7 +648,14 @@ def outcome_from_result(
     )
 
 
-def _refusal(definition: TaxCase, reason: str, *, source: SourceRef, pack: str) -> TaxOutcome:
+def _refusal(
+    definition: TaxCase,
+    reason: str,
+    *,
+    source: SourceRef,
+    pack: str,
+    reason_en: str = "",
+) -> TaxOutcome:
     """An answer the program cannot give, said plainly instead of as a zero."""
     return TaxOutcome(
         case_id=definition.case_id,
@@ -662,7 +669,12 @@ def _refusal(definition: TaxCase, reason: str, *, source: SourceRef, pack: str) 
         citation="",
         verified=False,
         notes_ar=(reason,),
-        detail={"status": NOT_COMPUTED, "status_ar": STATUS_AR[NOT_COMPUTED], "reason": reason},
+        detail={
+            "status": NOT_COMPUTED,
+            "status_ar": STATUS_AR[NOT_COMPUTED],
+            "reason": reason,
+            "reason_en": reason_en,
+        },
     )
 
 
@@ -879,6 +891,50 @@ _ENGINE_REFUSALS: tuple[type[Exception], ...] = (
 )
 
 
+#: نص المحرك الإنجليزي ← الجملة العربية اللي بتوصل للمستخدم. اللي مش هنا
+#: بياخد الجملة العامة، ومش بنترجم كلمة بكلمة: بنقول السبب والخطوة اللي بعدها.
+_REFUSAL_AR: tuple[tuple[str, str], ...] = (
+    (
+        "outside the window",
+        "الفترة المطلوبة برّه الفترة اللي المادة بتغطيها، فمفيش حساب عليها من غير قرار مراجع.",
+    ),
+    (
+        "not covered by the article",
+        "المبلغ أكبر من الحد اللي المادة بتغطيه، فالحالة دي برّه الحساب ده.",
+    ),
+    (
+        "no rate covering",
+        "الحزمة مفيهاش نسبة سارية في التاريخ اللي اتكتب، فمفيش رقم يتحسب.",
+    ),
+    (
+        "cannot be withheld from",
+        "المبلغ سالب، ومينفعش يتخصم منه خصم وإضافة.",
+    ),
+    (
+        "negative",
+        "فيه قيمة سالبة في مدخلات البند، والحساب مش بيمشي على سالب.",
+    ),
+    (
+        "is not an ISO date",
+        "التاريخ مكتوب بصيغة مش مفهومة. اكتبه سنة-شهر-يوم.",
+    ),
+)
+
+#: الجملة العربية اللي بتوصل لما السبب مش من الحالات المعروفة.
+GENERIC_REFUSAL_AR = (
+    "الحزمة المخزّنة مش بتسمح بالحساب ده. السبب التفصيلي مسجّل في الناتج، والقرار لمراجع."
+)
+
+
+def arabic_refusal(text: str) -> str:
+    """جملة عربية عن سبب رفض المحرك، من غير ما نص المحرك يطلع للشاشة."""
+    lowered = (text or "").lower()
+    for marker, sentence in _REFUSAL_AR:
+        if marker in lowered:
+            return sentence
+    return GENERIC_REFUSAL_AR
+
+
 def _pack_source(pack_path: str, root: str | Path | None) -> tuple[SourceRef, str]:
     """A reference to the pack file itself, for an answer that cites no article."""
     base = _root(root)
@@ -915,4 +971,12 @@ def compute_case(
         raise
     except _ENGINE_REFUSALS as error:
         source, pack = _pack_source(definition.pack_path, root)
-        return _refusal(definition, f"مش قادر يحسبها من الحزمة: {error}", source=source, pack=pack)
+        # DF-15: السبب اللي على الشاشة عربي. نص المحرك (إنجليزي) بيفضل في
+        # `detail` بتاع الناتج، عشان اللي بيقرا اللوج يشوفه واللي بيقرا الشاشة يفهم.
+        return _refusal(
+            definition,
+            arabic_refusal(str(error)),
+            source=source,
+            pack=pack,
+            reason_en=str(error),
+        )

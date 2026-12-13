@@ -656,7 +656,7 @@ A scatter over a categorical or text x is not reduced. Peak memory is dominated 
 
 ---
 ## DF-15 — A reader's raw exception text is printed after the Arabic sentence
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 **Where:** `src/omni/imports/service.py:830`, `explain_failure`; the same shape at
 `src/omni/imports/service.py:914` for an image the OCR stack refuses. And the screen
@@ -683,6 +683,24 @@ own, not a side effect of the OCR work.
 **What "fixed" means:** one Arabic sentence naming the likely cause and the next
 step, with the raw text kept in the error's `context` for a log, and a test that
 pins the user-facing message to Arabic only.
+
+**ما اتغيّر (13 ديسمبر 2026، `7105be8`+):** موديول واحد `src/omni/format/reasons.py`
+هو الطريق الوحيد من استثناء لرسالة للمستخدم:
+- `arabic_reason(error)` بيرجّع جملة عربية بس: رسالة `OmniError` لو هي عربي، أو
+  جملة من جدول `ARABIC_BY_EXCEPTION` (BadZipFile · FileNotFoundError · PermissionError ·
+  UnicodeDecodeError · EmptyDataError · PdfError · TesseractNotFound · Timeout …)،
+  أو جملة عامة عربية. أي نص فيه جملة إنجليزي (تلات كلمات لاتينية ورا بعض) بيتشال
+  وبيتبدّل بجملة عربية.
+- `explain_failure` بقى يرجّع عربي بس، ونص القارئ الخام بقى في `context["detail"]`.
+- كل الشاشات اللي كانت بتحط `reason=str(error)` جوّه جملة عربية بقت
+  `arabic_reason(error)`: الاستيراد (٣ مواضع + الرسالة الجاية من الخيط)، تصدير
+  التقرير، تصدير اللوحة، فتح المشروع، كشف البنك، ومقارنة المصادر (موضعين).
+- الرفض الضريبي بقى عربي (`arabic_refusal`): «الفترة برّه اللي المادة بتغطيها…»،
+  ونص المحرك الإنجليزي في `detail["reason_en"]` للّوج.
+**تست:** `tests/test_arabic_messages_are_arabic_only.py` — 9 اختبارات: الحارس بيمسك
+الرسالتين اللي الإدخال سجّلهم حرفيًا، وكل نصوص `ar.json` نضيفة، وكل قالب فيه
+`{reason}` بيفضل عربي لما يتعبّى بسبعة أخطاء حقيقية، والرفض الضريبي عربي، وسكان
+على `src/omni/ui` بيمنع رجوع `reason=str(error)`.
 ## DF-16 — Four UI tests fail locally and pass in CI: cause not established
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
@@ -1610,7 +1628,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 `الحالة:` أو `Status:` بعده هو حالته — فيه `اتصلح`/`مقفول`/`fixed`/`closed` يبقى
 مقفول، وفيه `مفتوح`/`open` يبقى مفتوح، واللي مالوش سطر حالة خالص يبقى مش عيب.
 
-العدّ على 13 ديسمبر 2026 (`dccb98c`): **238 إدخال** — **87 مقفول**، **142 مفتوح**،
+العدّ على 13 ديسمبر 2026 (`7105be8`): **238 إدخال** — **88 مقفول**، **141 مفتوح**،
 **9** مالهمش سطر حالة (قواعد وسياسات وملاحظات، زي DEC-01 وجدول Gate numbers).
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
@@ -1716,7 +1734,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 - **الحالة: اتصلح** (12 ديسمبر 2026، طبقة الضريبة) — تست في `tests/test_tax_layer.py` و`tests/test_tax_screen.py`
 - ما اتغيّر: طبقة واحدة (`omni/fiscal/taxcase.py`) بندوها 16 بند، ووراها ثلاث أبواب: تاب «الضرائب» في الشريط الجانبي (`ui/shell/tax_screen.py` + `NAV_ITEMS` + الشريط)، وأوامر `omni tax cases|compute|export`، وتصدير وورد/إكسل (`reporting/tax_report.py`) بيكتب التقرير مع ملف المدخلات ونسخة المستند اللي النسبة منه. الحالة اللي مش مدعومة بتظهر «مش محسوب — محتاج قرار» مش صفر.
-- إعادة قياس (13 ديسمبر 2026، `a12773e`): `omni tax cases` بيطلّع 16 بند؛ والـ16 اتجربوا: **7 محسوب** (dividend · real_estate · presumptive · natural_person · corporate · vat_invoice · tax_depreciation) و**9 provisional** (كل الخصم والإضافة). الشاشة (رندر offscreen بمقاس 1440×900 وبعد `processEvents`) بتعرض الأساس 1,000,000.00 والنسبة 2.5% والضريبة 25,000.00، والحالة المستبعدة بتعرض «مش محسوب» مع السبب. `omni tax export --case real_estate --amount 1000000 --day 2026-08-01 --set disposal=sale --out report.docx` → exit 0 وطلع 3 ملفات: `report.docx` (40,162 بايت، جواه 25,000.00 EGP والمادة 43 وبصمة المصدر)، `report-request.json`، و`report-evidence.pdf` ببصمة `08b56d57…` = نفس بصمة `docs/sources/eg-income-tax-law-151-2026-ar.pdf`.
+- إعادة قياس (13 ديسمبر 2026، `a12773e`): `omni tax cases` بيطلّع 16 بند؛ والـ16 اتجربوا: **7 محسوب** (dividend · real_estate · presumptive · natural_person · corporate · vat_invoice · tax_depreciation) و**9 provisional** (كل الخصم والإضافة).
+- **سبب الـprovisional (مسجّل عشان قرار):** التسعة دول (الخصم والإضافة) نسبتهم جاية من `docs/sources/eg-mof-405-2018/405-p2.jpg` — **صورة مسح** لقرار وزير المالية 405/2018، مش نص رسمي مقروء للآلة. بصمة الملف المخزّن `8ef5aa49070720903789a8adf5de2f12de1044c51f388e45ead89e4a1012f598` طابقناها وطلعت **مطابقة** للبصمة المسجلة في الحزمة (`config/packs/eg-wht-2026.json`، `document_sha256`)، وتاريخ التنزيل `2026-12-08`. يعني النسبة **ليها مصدر وبصمة وتاريخ** — الـprovisional معناه «المصدر مسح مش نص مقروء»، مش «النسبة بلا مصدر». ونسبة ٢٫٥٪ العقارية بالمقابل `computed` و`verified: true` لأن مصدرها PDF نصي (`docs/sources/eg-income-tax-law-151-2026-ar.pdf`، بصمة `08b56d57…`، والنص نفسه بيقول «بسعر ٢,٥٪»). الشاشة (رندر offscreen بمقاس 1440×900 وبعد `processEvents`) بتعرض الأساس 1,000,000.00 والنسبة 2.5% والضريبة 25,000.00، والحالة المستبعدة بتعرض «مش محسوب» مع السبب. `omni tax export --case real_estate --amount 1000000 --day 2026-08-01 --set disposal=sale --out report.docx` → exit 0 وطلع 3 ملفات: `report.docx` (40,162 بايت، جواه 25,000.00 EGP والمادة 43 وبصمة المصدر)، `report-request.json`، و`report-evidence.pdf` ببصمة `08b56d57…` = نفس بصمة `docs/sources/eg-income-tax-law-151-2026-ar.pdf`.
 ## DF-75 [TA-6 · الضرائب والالتزام] — أساس الإهلاك مش مكتوب على الشاشة: دفتري ولا ضريبي
 - الموضع: src/omni/ui/shell/month_end_screen.py:152-166، src/omni/branding/strings/ar.json:635، src/omni/assurance/depreciation.py:249-260
 - القياس: 0 ذكر لكلمة «دفتري» أو «ضريبي» في مفاتيح shell.depreciation.*، والعنوان «الإهلاك»؛ والحساب من عمر الأصل ومعدله في السجل، ونسب المادة 25 (5/10/50/25) مش مستخدمة في المسار ده، والمسار الضريبي في fiscal/depreciation.py ملوش شاشة. مقروء من الكود.

@@ -185,7 +185,10 @@ def test_the_detail_panel_is_adjustable_and_every_row_is_reachable() -> None:
 
 
 def test_a_failed_link_says_so_instead_of_an_empty_table(window, monkeypatch) -> None:
-    """فشل التجميع ما يتقراش «مفيش كيانات»: الشاشة بتقول فشل وسببها."""
+    """فشل التجميع ما يتقراش «مفيش كيانات»: الشاشة بتقول فشل وسببها بالعربي.
+
+    DF-15: نص الاستثناء الخام مكانه `last_error()` واللوج، مش الشاشة.
+    """
 
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("ledger is locked")
@@ -194,5 +197,8 @@ def test_a_failed_link_says_so_instead_of_an_empty_table(window, monkeypatch) ->
     screen = _pick(_open(window), ("sales", "invoice"))
     assert screen.link() is None
     assert screen.last_error() is not None
-    assert "ledger is locked" in screen._linked_summary.text()
+    shown = screen._linked_summary.text()
+    assert shown.startswith("المقارنة ما اشتغلتش")
+    assert "ledger is locked" not in shown
+    assert "ledger is locked" in str(screen.last_error())
     assert screen._linked_table.rows == []
