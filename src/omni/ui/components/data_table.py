@@ -1118,6 +1118,10 @@ class DataTable(ThemedWidget):
     def set_columns(self, columns: Sequence[Column]) -> None:
         """Replace the columns and set their widths from the design."""
         self.model.set_columns(columns)
+        # جدول عنده عمود ترقيم بيخصّه مش محتاج ترقيم تاني من الـvertical header:
+        # الاتنين كانوا بيظهروا مع بعض، فالصف الأول كان بيتقرا «1 1».
+        has_index = any(column.kind == "index" for column in columns)
+        self.view.verticalHeader().setVisible(not has_index)
         header = self.view.horizontalHeader()
         for index, column in enumerate(columns):
             if column.width:

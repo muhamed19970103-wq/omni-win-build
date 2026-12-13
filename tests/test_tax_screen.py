@@ -344,3 +344,13 @@ def test_the_columns_are_reshared_when_the_viewport_changes(
     monkeypatch.setattr(screen.table, "_fit_columns", lambda: calls.append(1))
     QApplication.sendEvent(screen.table.view.viewport(), QEvent(QEvent.Type.Resize))
     assert calls, "the viewport resize must re-share the columns"
+
+
+def test_the_row_number_is_shown_once(screen: TaxScreen) -> None:
+    """الصف الأول كان بيتقرا «1 1»: عمود الترقيم + ترقيم الـvertical header."""
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "10000")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is not None
+    assert screen.table.view.verticalHeader().isVisible() is False
+    assert screen.table.model.data(screen.table.model.index(0, 0)) == "1"
