@@ -2229,7 +2229,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/readers/dxf.py:57-62` و`:248-249` مقابل `src/omni/imports/service.py:59-95`
 - القياس: ملف `plan.dwg`: رفض بـOMNI-IO-003 بقائمة امتدادات مدعومة، مش خطوات التحويل المكتوبة في `dxf.py`. اتنفّذ على d1f656f.
 - الأثر على محمد: التعليمات اللي بتقول له يحوّل الملف من AutoCAD أو Revit مابتوصلهوش.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `detect_kind` في `imports/service.py` بيرفض `.dwg` بـ`DWG_STEPS` اللي في `readers/dxf.py` (خطوات AutoCAD وRevit) بدل الرفض العام بقايمة الامتدادات. الاستيراد بيستوردها جوّه الفرع عشان `ezdxf` بيتحمّل مع القارئ.
+- تست: `tests/test_readers_dxf.py::test_the_import_screen_gets_the_same_dwg_steps` — الرسالة فيها «Save As» و«DXF» و«Revit»، ومفيهاش «المدعوم:» (يعني مش قايمة الامتدادات).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-156 [UX-1 · الواجهة] — التشغيل العادي بيعرض بيانات وشاشات بتقول «مفيش جدول» [مانع]
 - الموضع: src/omni/desktop.py:298 (فرع المشروع النموذجي) مقابل src/omni/desktop.py:318 (توصيل الشاشات بيحصل بس لو الملف جاي من سطر الأوامر أو --demo)

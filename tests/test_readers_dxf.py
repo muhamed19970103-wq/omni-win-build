@@ -177,3 +177,16 @@ def test_the_reader_imports_without_a_home_directory(monkeypatch: pytest.MonkeyP
     finally:
         monkeypatch.setattr(Path, "expanduser", real_expanduser)
         importlib.reload(dxf)
+
+
+def test_the_import_screen_gets_the_same_dwg_steps(tmp_path: Path) -> None:
+    """الرفض بيحصل في `detect_kind` قبل القارئ، فكان بيدي قايمة امتدادات بس (DF-155)."""
+    path = tmp_path / "plan.dwg"
+    path.write_bytes(b"AC1032" + b"\x00" * 100)
+    with pytest.raises(OmniError) as refused:
+        detect_kind(path)
+    message = str(refused.value)
+    assert "Save As" in message and "DXF" in message, message
+    assert "Revit" in message, message
+    # مش قايمة الامتدادات اللي كان بياخدها قبل كده
+    assert "المدعوم:" not in message, message

@@ -302,6 +302,16 @@ def detect_kind(path: Path | str) -> str:
             code="OMNI-IO-015",
             context={"suffix": suffix, "path": str(target)},
         )
+    if kind is None and suffix == ".dwg":
+        # التعليمات مكتوبة في قارئ الـDXF، والرفض العام كان بيحجبها: المستخدم
+        # بياخد قايمة امتدادات ومش عارف يعمل إيه بملف AutoCAD عنده (DF-155).
+        from omni.readers.dxf import DWG_STEPS  # noqa: PLC0415 - the reader loads ezdxf at import
+
+        raise OmniValueError(
+            DWG_STEPS,
+            code="OMNI-IO-003",
+            context={"suffix": suffix, "path": str(target), "reason": "dwg"},
+        )
     if kind is None:
         # A refusal with a code, not a bare ValueError: the screen has to be able to
         # tell "this file is not supported" from a bug in the program.
