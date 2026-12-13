@@ -38,7 +38,7 @@ OmniAnalyzer برنامج ويندوز لتحليل بيانات الشركات:
 | تصدير JSON Schemas وفحص انحرافها | `omni schema check` | ✅ جرّبت |
 | سيناريو قبول كامل (تتبّع + إعادة تشغيل) | `omni demo` | ✅ جرّبت |
 | الواجهة الرسومية (عربي RTL) | `omni-desktop` | ✅ جرّبت (offscreen على لينكس) |
-| بناء تقرير من نسخة مسجّلة | `omni report build …` | ❌ **بيفشل** — عيب NF-01 تحت |
+| بناء تقرير من نسخة مسجّلة | `omni report build …` | ✅ جرّبت — بيطلّع تقرير بيهش النسخة نفسها (قياس 13 ديسمبر 2026 على `dccb98c`) |
 
 ## ٤. اللي هيتسطّب على ويندوز
 
@@ -173,15 +173,23 @@ omni-desktop --version  # المفروض: OmniAnalyzer 0.1.8
 | --- | --- | --- |
 | DF-01 … DF-06 | عيوب القراءة اللي كانت مفتوحة: ترميز JSON بره الـ`try`، تداخل بيرجع `RecursionError`، رقم كبير بيرجع `ValueError`، parquet تالف بيرجع `ArrowInvalid` خام، مصنفات فيها DTD، ومقبض ملف مفتوح | **مقفولة** — اتقفلوا في `556c828` و`020b68a` بالأكواد `OMNI-RDR-042/045/046/063-065` و`OMNI-ING-046`، وقوائم العيوب المعروفة فاضية. متفتحهاش تاني |
 | DF-07 | `SqliteConnector.tables` بلا `except sqlite3.Error` | **مقفول** — `src/omni/connectors/sql.py` بيمسك `sqlite3.Error` في 3 مواضع (81، 124، 265) |
-| **NF-01** | `omni report build` بيفشل على مشروع الأداة نفسها بتعمله | **مفتوح** — أعيد قياسه على الشجرة دي وطلع بنفس الرسالة. مفيش اختبار بيغطيه. مكانه `reporting/` بره نطاق `docs/` و`tests/fuzz/` |
+| **NF-01** | `omni report build` بيفشل على مشروع الأداة نفسها بتعمله | **مقفول** — أعيد قياسه على `dccb98c`: الأوامر التلاتة خرجت بكود ٠، والتقرير بيشير لهش النسخة المسجّل نفسه (`dataset.content_hash` = `sha256` المصدر = `9137e79e…`) و`repaired_versions: []` |
 
-تفاصيل NF-01 (اتكرر مرتين):
+تفاصيل NF-01 (تاريخية — اتقفلت): الرسالة القديمة كانت
 
 ```text
-omni project init demo2
-omni project commit-csv demo2 --csv data.csv --dataset sales
-omni report build --project demo2 --dataset sales --out report.json
 → ReportError: بايتات النسخة 1 بتهش لـc24c33adcc050021… مش للهاش المسجل 9d5cdfcb2db8db0f…
+```
+
+القياس الحالي (13 ديسمبر 2026، `dccb98c`) — نفس التلات أوامر بالظبط:
+
+```text
+omni project init /tmp/nf1                                    → exit 0
+omni project commit-csv /tmp/nf1 --dataset sales --csv a.csv   → exit 0
+omni report build --project /tmp/nf1 --dataset sales --out report.json → exit 0
+التقرير: dataset.content_hash = 9137e79e4df77b5b7d604fd94eb550861b63c7be08455361e7d845c5484df681
+        source.sha256        = 9137e79e4df77b5b7d604fd94eb550861b63c7be08455361e7d845c5484df681
+        rows = 2, repaired_versions: []
 ```
 
 ### عيوب في حالة الشجرة نفسها

@@ -1,40 +1,77 @@
 # CI في المستودع ده / CI in this repository
 
-الوركفلو الوحيد الشغّال هنا: `.github/workflows/windows.yml` — على `windows-latest`،
-بيتشغّل بـ`workflow_dispatch` بس (دقايق ويندوز بتتحاسب الضعف، والشجرة عندها اختبار
-`tests/test_workflows_are_manual_only.py` بيمنع أي زناد تلقائي في أي وركفلو).
+**الملف اللي بيبني ويندوز هو `.github/workflows/windows.yml` بس.** بيتشغّل
+بـ`workflow_dispatch` بس، ومحتاج input إجباري اسمه `expected_sha` (40 حرف hex):
+أول خطوة في جوب البناء بتطبع `GITHUB_SHA` وبتوقف الجوب قبل أي بناء لو مش هو نفس
+الكوميت المطلوب. دقايق ويندوز بتتحاسب الضعف، والريبو خاص.
 
-The only workflow wired up here is `.github/workflows/windows.yml`, on
-`windows-latest`, started by `workflow_dispatch` only: private repos bill Windows
-minutes at 2x, and `tests/test_workflows_are_manual_only.py` forbids an automatic
-trigger in any workflow of this repository.
+**The only workflow that builds Windows is `.github/workflows/windows.yml`.**
+It is started by `workflow_dispatch` only, with a required `expected_sha` input (40
+hex characters): the first step of the build job prints `GITHUB_SHA` and stops the
+job before anything is built unless it is that commit.
 
-## جوبين، ومش مربوطين ببعض / Two jobs, no `needs`
+الشجرة فيها وركفلوهات تانية كتير، وبعضها بيشتغل لوحده. الجدول تحت هو الحقيقة،
+و`tests/test_ci_doc_matches_the_tree.py` بيقارنه بالملفات نفسها فمستحيل يقدم.
 
-**١. `build-and-gate` — ده اللي بيطلّع النتيجة:**
+The tree carries other workflows, and some of them start on their own. The table
+below is the fact, and `tests/test_ci_doc_matches_the_tree.py` compares it against
+the files themselves so it cannot go stale.
 
-1. Python 3.12 + `pip install -r packaging/requirements-win-build.txt` (النسخ المقفولة: pyinstaller 6.22.3، PySide6-Essentials) + `pip install -e .`.
-2. تجهيز OCR: تثبيت Tesseract، إضافة `ara` و`osd`، التأكد إن `ara/eng/osd`
-   موجودين، نسخهم في `vendor/tesseract` في **جذر المستودع** (مش جوه `packaging/`)،
-   وبعدين سؤال الحارس نفسه
-   (`packaging/ocr_bundle.py:problems`) — لو رجّع أي نقص، الجوب يفشل هنا.
-3. بناء `packaging/omnianalyzer.spec`.
-4. بوابات على الـexe المبنية: `--version` · `--ocr-check` (لازم `arabic: yes`) ·
-   `--check` · `--check --file <csv>` · `--check --file <pdf>` — كل واحدة لازم
-   ترجّع عدّ صفوف، وكل تشغيل له مهلة محدودة. البوابات بتشتغل كلها الأول وبتفشل
-   في الآخر، فالبوابة اللي بتفشل مش بتخفي أرقام اللي بعدها.
-5. العاملان على بروتوكولهم الحقيقي: `omni.readers.worker` (pickle داخل/خارج) و
-   `omni.plugins.worker` (JSON داخل/خارج) — بيشتغل حتى لو بوابة فشلت.
-6. رفع الـartifact: `OmniAnalyzer.exe` + لستة كل ملفات `dist/` بأحجامها +
-   لوج كل بوابة.
-7. ملخص في صفحة التشغيل.
+<!-- workflows:begin -->
+| الملف / File | الزناد / Trigger | الجوبات / Jobs |
+| --- | --- | --- |
+| `build-windows.yml` | `workflow_dispatch` | `build` · `smoke` · `diagnose` · `installer` |
+| `ci.yml` | `push` (main) · `workflow_dispatch` | `quality` · `fuzz` · `windows-paths` · `build` |
+| `connectors-db-extra.yml` | `workflow_dispatch` | `real-servers-mssql-oracle` |
+| `connectors-db.yml` | `workflow_dispatch` | `real-servers` |
+| `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` |
+| `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
+| `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
+| `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |
+| `windows.yml` | `workflow_dispatch` | `build-and-gate` · `ui-linux` · `suite-linux` |
+<!-- workflows:end -->
 
-**٢. `suite-windows`:** السويت لوحدها (`python -m pytest -q`). فشلها بيحمّر
-الوركفلو، بس **مش بيمنع** الجوب الأول من إنه يبني ويقيس ويطلّع أرقام.
+## اللي بيشتغل لوحده / What starts by itself
 
-**١. `build-and-gate`** answers one question with numbers: does the built exe open
-a CSV and a PDF and show rows on Windows. **٢. `suite-windows`** runs the suite
-on its own, so a Windows-only collection error is visible without hiding the exe.
+<!-- automatic:begin -->
+| الزناد | الوركفلو | السبب المسجّل |
+| --- | --- | --- |
+| `push` على `main` | `ci.yml` | الفحص الرخيص اللي بيمسك الغلط بدري (لينت وتايبس وتستات محدودة). بوابة بتحتاج حد يفتكر يشغّلها مش بوابة |
+| `pull_request` | `pr-checks.yml` | جوب واحد على أوبنتو بمدة محدودة |
+| `pull_request` | `security.yml` | فاحصات (CodeQL + dependency review)، مش رن تست، ومراجعة التبعيات مالهاش طريق غير الـPR نفسه |
+| `schedule` | `nightly.yml` | الفازنج: 1,021 تست في 64 ثانية، مش عملي على كل PR |
+<!-- automatic:end -->
+
+الأسباب دي مكتوبة كمان في `tests/test_workflows_are_manual_only.py`، والتست بيمنع
+أي زناد تلقائي تاني في أي وركفلو.
+
+`nightly.yml` فيه جوب `soak-24h` على مشغّل self-hosted بلabels
+`[self-hosted, linux, soak]` — ده مشغّل لينكس منفصل، مش المشغّل اللي بيبني ويندوز.
+
+## `windows.yml` — تلات جوبات / three jobs
+
+**١. `build-and-gate`** — ويندوز. ده اللي بيطلّع النتيجة، بالترتيب:
+
+1. بوابة الـcommit: تطبع `expected_sha` و`GITHUB_SHA` وتخرج `exit 1` قبل أي بناء
+   لو مش متطابقين.
+2. Python 3.12 + `pip install -r packaging/requirements-win-build.txt` + `pip install -e .`.
+3. `ruff check` / `ruff format --check` / `scripts/check_mypy_baseline.py` — كلها بكود الخروج.
+4. تجهيز OCR (Tesseract + `ara`/`eng`/`osd` في `vendor/tesseract`) وسؤال الحارس
+   `packaging/ocr_bundle.py:problems`.
+5. بناء `packaging/omnianalyzer.spec` (PyInstaller).
+6. بوابات على الـexe المبني: `--version` · `--ocr-check` · `--check` ·
+   `--check --file <csv>` · `--check --file <pdf>` · فتح النافذة الحقيقية.
+7. `--selftest` على الـexe: الجدول فتح بصفوف، الشاشات (تحليل + فحص) خدوا الجدول،
+   والتصدير كتب ملف فيه صفوف. أول فحص بيفشل بيوقف الجوب.
+8. مثبّت Inno Setup + أرشيف 7z، وبعدين **تثبيت صامت**، و`--selftest` تاني على
+   النسخة المثبتة، وبعدها إزالة التثبيت.
+9. لقطات الشاشات (`scripts/capture_shell.py`) ورفعها كـartifact، ورفع الـexe
+   والمثبّت ولوجات البوابات.
+10. آخر خطوة بتنضّف `_work` بتاع المشغّل.
+
+**٢. `ui-linux`** و**٣. `suite-linux`** — على `ubuntu-latest`: ملفات الواجهة
+والثيم كل ملف في عملية لوحده، والسويت الكاملة. أي واحد فيهم بيفشل بيحمّر
+الوركفلو، ومش بيمنع جوب ويندوز من إنه يبني ويقيس ويطلّع أرقام.
 
 ## حدوده / Limits
 
@@ -43,9 +80,15 @@ on its own, so a Windows-only collection error is visible without hiding the exe
   ده بيفضل على جهاز ويندوز حقيقي.
 - **الـOCR نفسه مش بيتقاس هنا:** البوابات بتتأكد إن المحرّك موجود وإنه بيشوف
   `ara`، مش إن صفحة عربية ممسوحة رجعت كلام صح. ده محتاج صفحة حقيقية على ويندوز.
+- **مفيش رن واحد اشتغل من ١٢ ديسمبر ٢٠٢٦:** GitHub Actions موقوف على الحساب
+  (فوترة) لحد ٢٠٢٧-٠١-٠١، والمشغّل الـself-hosted لسه مش شغال. اللي في الملف ده
+  مُعدّ ومقروء، مش مُنفَّذ.
 
-## ملفات الوركفلو التانية في الشجرة
+## ملفات الوركفلو التانية / the other workflow files
 
-الشجرة فيها `.github/workflows/build-windows.yml` و`ci.yml` و`connectors-db*.yml`،
-وكلها `workflow_dispatch` بس. `build-windows.yml` مالوش خطوة vendor للـOCR، فلو
-اتشغّل بإيده هيفشل عند PyInstaller — الـvendor بيتجهّز في `windows.yml` وقت التشغيل.
+- `build-windows.yml` — نسخة قديمة من بناء ويندوز، `workflow_dispatch` بس، ومالهاش
+  خطوة vendor للـOCR: لو اتشغّلت بإيدها بتفشل عند PyInstaller. `windows.yml` هو
+  المسار اللي بيتسلّم منه.
+- `verification.yml` — فحوص وتحقّق تبعيات على matrix، يدوي.
+- `connectors-db.yml` و`connectors-db-extra.yml` — اختبارات موصّلات على سيرفرات
+  حقيقية، يدوي.
