@@ -371,3 +371,20 @@ def test_the_rate_cell_shows_the_rate_and_not_a_dash(screen: TaxScreen) -> None:
     shown = screen.table.model.data(screen.table.model.index(0, rate))
     assert shown == "14.0%", shown
     assert shown != "—"
+
+
+def test_the_base_keeps_its_two_decimals_on_the_screen(screen: TaxScreen) -> None:
+    """الأساس كان «1,000,000» والملف «1,000,000.00» في نفس الصف اللي فيه 25,000.00.
+
+    السبب: الفلوس كانت بتتستنتج من عنوان العمود، و«أساس» مش في كلمات الفلوس.
+    العمودين بقوا `money=True` و`unit="EGP"` صريح.
+    """
+    screen.set_case("real_estate")
+    screen.set_value("amount", "1000000")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is not None
+    model = screen.table.model
+    keys = [column.key for column in screen.table.columns]
+    shown = {key: model.data(model.index(0, keys.index(key))) for key in ("base", "tax")}
+    assert shown["base"] == "1,000,000.00", shown
+    assert shown["tax"] == "25,000.00", shown

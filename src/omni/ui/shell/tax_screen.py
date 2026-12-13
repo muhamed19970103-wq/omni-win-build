@@ -114,9 +114,26 @@ class TaxScreen(TokenWidget):
             columns=[
                 Column("index", "", kind="index", align="center"),
                 Column("case", t("shell.tax.columns.case"), kind="text", align="start", prose=True),
-                Column("base", t("shell.tax.columns.base"), kind="number", align="end"),
+                # الفلوس بتتحدد صريح، مش باستنتاج من عنوان العمود: «أساس» مش
+                # في MONEY_WORDS، فالأساس كان بيطلع 1,000,000 والملف 1,000,000.00
+                # في نفس الصف اللي فيه 25,000.00.
+                Column(
+                    "base",
+                    t("shell.tax.columns.base"),
+                    kind="number",
+                    align="end",
+                    money=True,
+                    unit="EGP",
+                ),
                 Column("rate", t("shell.tax.columns.rate"), kind="number", align="end"),
-                Column("tax", t("shell.tax.columns.tax"), kind="number", align="end"),
+                Column(
+                    "tax",
+                    t("shell.tax.columns.tax"),
+                    kind="number",
+                    align="end",
+                    money=True,
+                    unit="EGP",
+                ),
                 # عمود «المصدر» اتشال من الجدول: عنوان المصدر القانوني بيوصل
                 # ١٠٠ حرف، وأرضية العمود ٢٠٠ بكسل، فكان بيطلع «... 405 لسنة»
                 # — دليل مقصوص أسوأ من دليل مش موجود. العنوان كامل في السطر
