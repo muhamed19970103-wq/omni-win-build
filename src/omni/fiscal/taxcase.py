@@ -29,7 +29,7 @@ import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -566,9 +566,21 @@ def _as_day(inputs: Mapping[str, Any], key: str) -> date:
         raise TaxCaseError(f"{key} is not an ISO date: {value!r}") from exc
 
 
+#: المبالغ المالية بتقيّد لخانتين عند المدخل (قرار 13 ديسمبر 2026، DEC-02): رقم
+#: زي 2,869.497 مش مبلغ بيتدفع، والضريبة عليه بتطلع بفرق قرش عن «الأساس المطبوع ×
+#: النسبة». التقريب عند المدخل بيخلي الحساب كله على المبلغ اللي على الورق، فالورق
+#: بيثبت نفسه.
+MONEY_QUANTUM = Decimal("0.01")
+
+
 def _amount(inputs: Mapping[str, Any], key: str) -> Decimal:
-    """A money input as a Decimal, refused by name when it is not a number."""
-    return as_decimal(_need(inputs, key), field=key)
+    """A money input as a Decimal, refused by name when it is not a number.
+
+    The value is rounded to two places here, once, before any arithmetic: every
+    later figure is computed from the amount the paper shows, so
+    «base × rate = tax» holds for every case instead of for 98% of them.
+    """
+    return as_decimal(_need(inputs, key), field=key).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
 
 
 def outcome_from_result(

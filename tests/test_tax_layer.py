@@ -22,6 +22,7 @@ import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from random import Random
 from typing import Any
 
 import pytest
@@ -319,3 +320,31 @@ def test_an_amount_under_the_threshold_says_so_in_numbers() -> None:
     assert reason, outcome.notes_ar
     assert "190.27" in reason[0]
     assert "300.00" in reason[0]
+
+
+def test_the_printed_base_times_the_rate_is_the_printed_tax() -> None:
+    """الورق لازم يثبت نفسه: الأساس المطبوع × النسبة = الضريبة المطبوعة.
+
+    قبل القرار ده، 22 حالة من 1,366 كان فيها فرق قرش: المدخل 2,869.497 كان
+    بيتحسب عليه 3% قبل التقريب (86.085 → 86.08) والورق بيطبع الأساس 2,869.50
+    (× 3% = 86.09). المبالغ بتقيّد لخانتين عند المدخل، فالحساب كله على المبلغ
+    اللي على الورق (DEC-02).
+    """
+    from decimal import ROUND_HALF_UP, Decimal  # noqa: PLC0415
+
+    from omni.fiscal.taxcase import compute_case  # noqa: PLC0415
+
+    # مولّد بذرة ثابتة: نفس الحالات على كل رن، وفشل بيتكرر بنفس الأرقام.
+    random = Random(20261213)  # noqa: S311 - بذرة ثابتة لاختبار حسابي، مش سر
+    checked = 0
+    for _ in range(120):
+        amount = f"{random.randint(301000, 900000) / 1000:.3f}"
+        outcome = compute_case("wht_services", {"amount": amount, "day": "2026-06-01"})
+        if outcome.tax is None or outcome.tax == 0:
+            continue
+        checked += 1
+        assert outcome.base == Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        assert (outcome.base * outcome.rate).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        ) == outcome.tax, (amount, outcome.base, outcome.rate, outcome.tax)
+    assert checked > 100, "the sweep did not reach the amounts this test is about"
