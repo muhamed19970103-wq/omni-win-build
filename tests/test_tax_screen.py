@@ -388,3 +388,34 @@ def test_the_base_keeps_its_two_decimals_on_the_screen(screen: TaxScreen) -> Non
     shown = {key: model.data(model.index(0, keys.index(key))) for key in ("base", "tax")}
     assert shown["base"] == "1,000,000.00", shown
     assert shown["tax"] == "25,000.00", shown
+
+
+def test_a_bad_amount_says_it_in_arabic_only(screen: TaxScreen) -> None:
+    """الرسالة كانت مخلوطة: «…: amount is not a number: 'abc'»."""
+    screen.set_case("vat_invoice")
+    screen.set_value("value", "abc")
+    screen.set_value("day", "2026-12-12")
+    assert screen.compute() is None
+    text = screen.summary.text()
+    assert "المبلغ مش رقم" in text, text
+    assert "is not a number" not in text, text
+    assert "amount" not in text, text
+
+
+def test_a_broken_pack_says_it_in_arabic_without_a_path(
+    screen: TaxScreen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """حزمة تالفة: العنوان عربي والملاحظة كانت إنجليزي خام بمسار مطلق."""
+    import omni.ui.shell.tax_screen as module  # noqa: PLC0415 - patching the module the screen uses
+
+    def explode(*_args: object, **_kwargs: object) -> list[Any]:
+        raise ValueError(
+            "Expecting ',' delimiter: line 12 column 3 (char 289) at /home/someone/omni/data/x.json"
+        )
+
+    monkeypatch.setattr(module, "cases", explode)
+    assert screen.reload_cases() == 0
+    notes = screen.notes.text()
+    assert "/home/someone" not in notes, notes
+    assert "Expecting" not in notes, notes
+    assert any("\u0600" <= character <= "\u06ff" for character in notes), notes

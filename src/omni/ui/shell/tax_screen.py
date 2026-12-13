@@ -36,12 +36,14 @@ from omni.fiscal.taxcase import (
     TaxCase,
     TaxCaseError,
     TaxOutcome,
+    arabic_input_error,
     cases,
     compute_case,
 )
 from omni.fiscal.taxcase import (
     case as case_by_id,
 )
+from omni.format.reasons import arabic_reason
 from omni.reporting.tax_report import write_tax_report
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
@@ -176,7 +178,9 @@ class TaxScreen(TokenWidget):
             every = cases(self._root)
         except Exception as error:
             self.summary.setText(t("shell.tax.no_cases"))
-            self.notes.setText(str(error))
+            # حزمة تالفة: الرسالة عربية بس، والنص الخام (إنجليزي وفيه مسار
+            # مطلق) مكانه اللوج مش الشاشة.
+            self.notes.setText(arabic_reason(error, fallback_ar=t("shell.tax.no_cases")))
             return 0
         self.case_picker.combo.blockSignals(True)
         self.case_picker.combo.clear()
@@ -345,9 +349,10 @@ class TaxScreen(TokenWidget):
         except (TaxCaseError, ValueError) as error:
             # مسار الحساب مش مسار التصدير: «التصدير ماحصلش» على مبلغ غلط بتقول
             # للمستخدم حاجة ماحصلتش، والمفتاحين المخصصين كانوا موجودين ومش مستخدمين.
-            self.summary.setText(
-                t("shell.tax.error_input") + " " + t("shell.tax.error_amount", value=error)
-            )
+            # الرسالة العربية من طبقة الضريبة نفسها اللي الـCLI بيستخدمها: القالب
+            # `error_amount` كان بيحط نص الاستثناء الإنجليزي جوّه جملة عربية
+            # («…: amount is not a number: 'abc'»).
+            self.summary.setText(arabic_input_error(entry, error))
             self.table.set_rows([])
             self._outcome = None
             return None

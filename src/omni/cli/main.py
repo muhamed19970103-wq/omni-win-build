@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,6 +24,7 @@ from omni.audit.trail import AuditTrail
 from omni.branding.counts import count_of
 from omni.core.exceptions import OmniError
 from omni.dataset.frame import Dataset, load_csv
+from omni.fiscal.taxcase import arabic_input_error, looks_like_input_error
 from omni.lineage.graph import LineageGraph
 from omni.lineage.models import LineageNode, NodeKind
 from omni.oplog.engine import Engine, OperationLog, Pipeline, Step
@@ -961,49 +961,6 @@ tax_app = typer.Typer(add_completion=False, help="حساب ضريبي من ال�
 app.add_typer(tax_app, name="tax")
 
 
-#: أسباب رفض المدخل، بالماركر اللي الطبقة بتكتبه وبالجملة اللي الشاشة بتقولها.
-_INPUT_ERRORS: tuple[tuple[str, str], ...] = (
-    ("is not an ISO date", "التاريخ لازم يكون بصيغة YYYY-MM-DD، زي 2026-12-13."),
-    ("is not a number", "المبلغ مش رقم صالح. اكتب رقم زي 10000 أو 10,000.00."),
-    ("is empty", "المبلغ فاضي — اكتب رقم."),
-    ("is a float", "المبلغ لازم يتكتب نص أو Decimal بالظبط، مش float."),
-    ("unknown tax case", "مفيش بند ضريبي بالاسم ده. اعرض البنود بـ`omni tax cases`."),
-    ("is not one of", "القيمة دي مش من الاختيارات المتاحة للبند."),
-)
-
-
-def _looks_like_input_error(text: str) -> bool:
-    """خطأ إدخال ولا رفض من الطبقة؟ الإدخال ليه ماركر معروف أو خانة ناقصة."""
-    return bool(re.match(r"the case needs '", text)) or any(
-        marker in text for marker, _ in _INPUT_ERRORS
-    )
-
-
-def _arabic_input_error(definition: Any, error: Exception) -> str:
-    """جملة عربية لخطأ إدخال جاي من الطبقة، من غير نص إنجليزي على الشاشة.
-
-    الأخطاء في الطبقة مكتوبة بالإنجليزي للّوج والتستات، واللي بيقرا الشاشة
-    مستخدم عربي. التحويل هنا عند الحدّ، والتفصيل التقني بيتطبع بس لو
-    `OMNI_DEBUG` مظبوط.
-    """
-    text = str(error)
-    if definition is None:
-        # البند نفسه مش موجود: مفيش خانات نسمّيها، والرسالة عن الاسم.
-        return "مفيش بند ضريبي بالاسم ده. اعرض البنود المتاحة بـ`omni tax cases`."
-    match = re.match(r"the case needs '(.+)'", text)
-    if match:
-        key = match.group(1)
-        label = next((spec.label_ar for spec in definition.inputs if spec.key == key), key)
-        return f"البند محتاج «{label}» — اكتبها بـ--{key}."
-    for marker, sentence in _INPUT_ERRORS:
-        if marker in text:
-            return sentence
-    message = "المدخل مش مقبول، والبرنامج مش عارف يشرحه بالعربي."
-    if os.environ.get("OMNI_DEBUG"):
-        message += f" ({text})"
-    return message
-
-
 def _tax_inputs(
     definition: Any, amount: str | None, day: str | None, extra: list[str]
 ) -> dict[str, str]:
@@ -1077,8 +1034,8 @@ def tax_compute(
     except TaxCaseError as error:
         # خطأ إدخال بيتقال عربي؛ الرفض اللي الطبقة كتبته بنفسها بيفضل زي ما هو.
         message = (
-            _arabic_input_error(definition, error)
-            if _looks_like_input_error(str(error))
+            arabic_input_error(definition, error)
+            if looks_like_input_error(str(error))
             else str(error)
         )
         typer.echo(message, err=True)
@@ -1086,7 +1043,7 @@ def tax_compute(
     except ValueError as error:
         # مبلغ مش رقم أو اختيار مش من القايمة: خطأ إدخال بيتقال بالعربي، مش
         # traceback. MoneyError وارث ValueError، فالفخ ده بيغطيه.
-        typer.echo(_arabic_input_error(definition, error), err=True)
+        typer.echo(arabic_input_error(definition, error), err=True)
         raise typer.Exit(code=2) from error
     except OmniError as error:
         # خطأ من الطبقة برسالة عربية جاهزة (زي امتداد مش مدعوم): بتتطبع زي ما
@@ -1128,14 +1085,14 @@ def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
     except TaxCaseError as error:
         # خطأ إدخال بيتقال عربي؛ الرفض اللي الطبقة كتبته بنفسها بيفضل زي ما هو.
         message = (
-            _arabic_input_error(definition, error)
-            if _looks_like_input_error(str(error))
+            arabic_input_error(definition, error)
+            if looks_like_input_error(str(error))
             else str(error)
         )
         typer.echo(message, err=True)
         raise typer.Exit(code=2) from error
     except ValueError as error:
-        typer.echo(_arabic_input_error(definition, error), err=True)
+        typer.echo(arabic_input_error(definition, error), err=True)
         raise typer.Exit(code=2) from error
     except OmniError as error:
         typer.echo(error.message, err=True)

@@ -26,6 +26,7 @@ cannot answer raises rather than guesses. No network is used here.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -53,9 +54,11 @@ __all__ = [
     "TaxCase",
     "TaxCaseError",
     "TaxOutcome",
+    "arabic_input_error",
     "case",
     "cases",
     "compute_case",
+    "looks_like_input_error",
     "outcome_from_result",
 ]
 
@@ -556,6 +559,49 @@ def case(case_id: str) -> TaxCase:
 
 
 # ----------------------------------------------------------------------- computing
+
+
+#: أسباب رفض المدخل، بالماركر اللي الطبقة بتكتبه وبالجملة اللي الشاشة بتقولها.
+_INPUT_ERRORS: tuple[tuple[str, str], ...] = (
+    ("is not an ISO date", "التاريخ لازم يكون بصيغة YYYY-MM-DD، زي 2026-12-13."),
+    ("is not a number", "المبلغ مش رقم صالح. اكتب رقم زي 10000 أو 10,000.00."),
+    ("is empty", "المبلغ فاضي — اكتب رقم."),
+    ("is a float", "المبلغ لازم يتكتب نص أو Decimal بالظبط، مش float."),
+    ("unknown tax case", "مفيش بند ضريبي بالاسم ده. اعرض البنود بـ`omni tax cases`."),
+    ("is not one of", "القيمة دي مش من الاختيارات المتاحة للبند."),
+)
+
+
+def looks_like_input_error(text: str) -> bool:
+    """خطأ إدخال ولا رفض من الطبقة؟ الإدخال ليه ماركر معروف أو خانة ناقصة."""
+    return bool(re.match(r"the case needs '", text)) or any(
+        marker in text for marker, _ in _INPUT_ERRORS
+    )
+
+
+def arabic_input_error(definition: Any, error: Exception) -> str:
+    """جملة عربية لخطأ إدخال جاي من الطبقة، من غير نص إنجليزي على الشاشة.
+
+    الأخطاء في الطبقة مكتوبة بالإنجليزي للّوج والتستات، واللي بيقرا الشاشة
+    مستخدم عربي. التحويل هنا عند الحدّ، والتفصيل التقني بيتطبع بس لو
+    `OMNI_DEBUG` مظبوط.
+    """
+    text = str(error)
+    if definition is None:
+        # البند نفسه مش موجود: مفيش خانات نسمّيها، والرسالة عن الاسم.
+        return "مفيش بند ضريبي بالاسم ده. اعرض البنود المتاحة بـ`omni tax cases`."
+    match = re.match(r"the case needs '(.+)'", text)
+    if match:
+        key = match.group(1)
+        label = next((spec.label_ar for spec in definition.inputs if spec.key == key), key)
+        return f"البند محتاج «{label}» — اكتبها بـ--{key}."
+    for marker, sentence in _INPUT_ERRORS:
+        if marker in text:
+            return sentence
+    message = "المدخل مش مقبول، والبرنامج مش عارف يشرحه بالعربي."
+    if os.environ.get("OMNI_DEBUG"):
+        message += f" ({text})"
+    return message
 
 
 def _need(inputs: Mapping[str, Any], key: str) -> Any:
