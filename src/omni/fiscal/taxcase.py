@@ -641,6 +641,21 @@ def outcome_from_result(
             written.append(str(text))
     if not verified and status == PROVISIONAL and str(result.get("status")) == COMPUTED:
         written.append("النسبة مش متحققة مقابل النص الرسمي المخزّن، فبتتعرض معلّمة.")
+    # صفر كدّاب: 0.01 × 2.5% = 0.00025 جنيه، وبيتطبع «0.00» بحالة «محسوب» كأن
+    # الضريبة صفر. الصفر هنا تقريب، ولازم يتقال.
+    if (
+        status == COMPUTED
+        and tax_raw is not None
+        and base_raw is not None
+        and rate_raw is not None
+        and Decimal(str(tax_raw)) == 0
+        and Decimal(str(base_raw)) * Decimal(str(rate_raw)) != 0
+    ):
+        exact = Decimal(str(base_raw)) * Decimal(str(rate_raw))
+        written.append(
+            f"الضريبة الحسابية {exact} جنيه، وأقل من نصف قرش فبتتطبع 0.00 بعد التقريب — "
+            "الخانة دي مش صفر حقيقي."
+        )
     return TaxOutcome(
         case_id=definition.case_id,
         title_ar=definition.title_ar,

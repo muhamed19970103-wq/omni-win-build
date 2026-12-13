@@ -561,3 +561,27 @@ def test_the_screen_and_the_paper_show_a_rate_the_same_way() -> None:
     assert shown == "14.0%"
     printed = report_number(Decimal("14.0"), "%", places=1)
     assert printed == "14.0"
+
+
+def test_a_tax_that_rounds_to_zero_says_it_is_rounded() -> None:
+    """0.01 × 2.5% = 0.00025 جنيه، وكان بيتطبع «0.00» بحالة «محسوب» كأنه صفر."""
+    outcome = _outcome("real_estate", amount="0.01", day=DAY.isoformat(), disposal="sale")
+    assert outcome.status == taxcase.COMPUTED
+    assert outcome.tax == Decimal("0.00")
+    assert any("نصف قرش" in note for note in outcome.notes_ar), outcome.notes_ar
+    big = _outcome("real_estate", amount="1000000", day=DAY.isoformat(), disposal="sale")
+    assert big.tax == Decimal("25000.00")
+    assert not any("نصف قرش" in note for note in big.notes_ar)
+
+
+def test_the_input_file_is_named_on_the_paper_not_by_its_internal_id(tmp_path: Path) -> None:
+    """ملحق المصادر كان بيكتب «tax-request» — معرّف داخلي مش اسم يفهمه القارئ."""
+    from omni.reporting.tax_report import REQUEST_ID, build_tax_report  # noqa: PLC0415
+
+    outcome = _outcome("vat_invoice", value="10000", day=DAY.isoformat())
+    built = build_tax_report(
+        outcome, {"value": "10000", "day": DAY.isoformat()}, out=tmp_path / "r.docx", root=ROOT
+    )
+    request = next(ref for ref in built.report.sources() if ref.source_id == REQUEST_ID)
+    assert request.title.strip()
+    assert "المدخلات" in request.title

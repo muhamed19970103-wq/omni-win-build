@@ -114,6 +114,9 @@ def build_tax_report(
         sha256=request_sha,
         quote=outcome.case_id,
         anchor=outcome.case_id,
+        # على الورق كان بيكتب المعرّف الداخلي «tax-request» مكان اسم مصدر
+        # يفهمه القارئ. الـid بيفضل في السطر جنب العنوان.
+        title="ملف المدخلات اللي كتبها المستخدم",
     )
     evidence_ref = ProvenanceRef(
         source_id=outcome.source.source_id,
@@ -242,6 +245,9 @@ def build_tax_report(
                 "sha256": request_sha,
                 "quote": outcome.case_id,
                 "anchor": outcome.case_id,
+                # على الورق كان بيكتب المعرّف الداخلي «tax-request» مكان اسم
+                # مصدر يفهمه القارئ. الـid بيفضل في السطر جنب العنوان.
+                "title": "ملف المدخلات اللي كتبها المستخدم",
             },
             outcome.source.source_id: {
                 "path": evidence.name,
