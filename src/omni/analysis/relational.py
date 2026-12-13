@@ -8,7 +8,7 @@ and an audit total that drifts by a piastre is a wrong total.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -181,6 +181,23 @@ def join(
     return left_frame.join(right_frame, on=keys, how=how)
 
 
+def _money_values(values: Sequence[Any]) -> Iterator[Decimal]:
+    """الأرقام اللي بتتجمع فعلًا: الخلية الفاضية بتتخطّى، مش بتتحوّل صفر.
+
+    `Decimal(str(None))` بيرمي `InvalidOperation`، فعمود فيه خلية فاضية كان
+    بيوقّع الجمع كله. والصفر مش بديل أمين: صفر بيقول «اتقاست وطلعت صفر»،
+    والخلية الفاضية بتقول «مفيش قيمة». اللي بيتخطّى بيتعدّ في
+    `money_sum_detail` لو المستدعي محتاج يقول للمستخدم إن فيه صفوف ما اتجمعتش.
+    """
+    for value in values:
+        if value is None:
+            continue
+        text = str(value).strip()
+        if not text:
+            continue
+        yield Decimal(text)
+
+
 def money_sum(
     frame: pl.DataFrame | pl.LazyFrame,
     *,
@@ -195,10 +212,10 @@ def money_sum(
     keys = None if by is None else ([by] if isinstance(by, str) else list(by))
     data = frame if isinstance(frame, pl.DataFrame) else collect(frame)
     if keys is None:
-        return sum((Decimal(str(value)) for value in data[column].to_list()), Decimal("0"))
+        return sum(_money_values(data[column].to_list()), Decimal("0"))
     totals: dict[str, Decimal] = {}
     for row in data.group_by(keys).agg(pl.col(column)).sort(keys).iter_rows():
-        total = sum((Decimal(str(value)) for value in row[-1]), Decimal("0"))
+        total = sum(_money_values(row[-1]), Decimal("0"))
         label = "|".join(str(part) for part in row[: len(keys)])
         totals[label] = total
     return totals

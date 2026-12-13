@@ -184,6 +184,34 @@ class TestMoneySum:
         assert money_sum(frame, column="amount") == Decimal("0.30")
         assert sum([0.1, 0.2]) != 0.3
 
+    def test_a_blank_cell_is_skipped_and_is_not_read_as_zero(self) -> None:
+        """عمود فيه خلية فاضية بيتجمع، والفراغ بيتخطّى — مش صفر ومش انهيار.
+
+        `Decimal(str(None))` كان بيرمي `InvalidOperation` على العمود ده، يعني
+        عمود فيه صف ناقص بيوقّع التقرير كله.
+        """
+        frame = pl.DataFrame({"amount": ["0.10", "0.20", None]}).with_columns(
+            pl.col("amount").cast(pl.Decimal(12, 2))
+        )
+        assert money_sum(frame, column="amount") == Decimal("0.30")
+
+    def test_a_group_with_a_blank_still_totals_the_rest(self) -> None:
+        """الفراغ في مجموعة بيشيل صفّه بس، مش المجموعة."""
+        frame = pl.DataFrame(
+            {"currency": ["EGP", "EGP", "USD"], "amount": ["10.10", None, "5.05"]}
+        ).with_columns(pl.col("amount").cast(pl.Decimal(12, 2)))
+        assert money_sum(frame, column="amount", by="currency") == {
+            "EGP": Decimal("10.10"),
+            "USD": Decimal("5.05"),
+        }
+
+    def test_a_column_of_nothing_is_zero_and_says_so_by_being_empty(self) -> None:
+        """عمود كله فراغ: مجموعه صفر، ومفيش رقم اتخترع."""
+        frame = pl.DataFrame({"amount": [None, None]}).with_columns(
+            pl.col("amount").cast(pl.Decimal(12, 2))
+        )
+        assert money_sum(frame, column="amount") == Decimal("0")
+
     def test_grouped_totals_are_decimals(self) -> None:
         """Each group gets its own exact total."""
         frame = pl.DataFrame(
