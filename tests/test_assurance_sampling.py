@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -155,9 +157,21 @@ class TestDrawing:
         assert result["صغيرة"].size == 1
 
     def test_the_fingerprint_is_stable(self) -> None:
-        """The same sample object always hashes the same."""
-        sample = Sample(method="random", size=2, seed=1, indexes=(1, 2))
-        assert sample.fingerprint() == sample.fingerprint()
+        """نفس المدخلات = نفس البصمة، وأي فرق في المدخلات = بصمة تانية (DF-87).
+
+        التست القديم كان بيقارن `sample.fingerprint()` بنفسه، فأي دالة بترجّع
+        ثابت كانت هتعدّي. هنا البصمة بتتحسب على SHA-256 للـJSON القانوني، وبنقيس
+        إنها بتتغير لما الحقول تتغير.
+        """
+        first = Sample(method="random", size=2, seed=1, indexes=(1, 2))
+        same = Sample(method="random", size=2, seed=1, indexes=(1, 2))
+        other_seed = Sample(method="random", size=2, seed=2, indexes=(1, 2))
+        other_indexes = Sample(method="random", size=2, seed=1, indexes=(1, 3))
+        assert first.fingerprint() == same.fingerprint()
+        assert first.fingerprint() != other_seed.fingerprint()
+        assert first.fingerprint() != other_indexes.fingerprint()
+        payload = json.dumps(first.to_dict(), sort_keys=True, separators=(",", ":"))
+        assert first.fingerprint() == sha256(payload.encode("utf-8")).hexdigest()
 
 
 class TestStratifiedReproducibility:

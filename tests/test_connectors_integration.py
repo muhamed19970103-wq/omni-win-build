@@ -115,8 +115,17 @@ def test_a_write_is_refused_before_it_is_sent(connector: DbapiConnector) -> None
 
 
 def test_the_connection_test_reports_ok(connector: DbapiConnector) -> None:
-    """A live connection answers the health query."""
-    assert connector.count(connector.dialect.health_query) >= 0
+    """A live connection answers the health query — and a bad query is an error (DF-83).
+
+    `assert ... >= 0` passes for a connector that returns nothing at all, so the
+    claim measured nothing. The health query has to answer with a number, and a
+    query against a table that does not exist has to come back as a
+    `ConnectorError`; together they say the connection really reached a server.
+    """
+    answer = connector.count(connector.dialect.health_query)
+    assert isinstance(answer, int), f"health query answered {answer!r}"
+    with pytest.raises(ConnectorError):
+        connector.count("SELECT COUNT(*) FROM omni_no_such_table_9f3a")
 
 
 def test_streaming_does_not_hold_the_result(connector: DbapiConnector) -> None:
@@ -127,7 +136,10 @@ def test_streaming_does_not_hold_the_result(connector: DbapiConnector) -> None:
         else DECIMAL_QUERY[connector.name],
         batch_size=1,
     )
-    assert totals["rows"] >= 0
+    # DF-83: `>= 0` كان بيعدّي لأي كونكتور بيرجّع صفر صفوف. الاستعلام بيرجّع صف
+    # واحد بالظبط، فالصف الواحد ده هو اللي بنقيسه، والدفعات بتتفق مع الصفوف.
+    assert totals["rows"] == 1, totals
+    assert totals["batches"] >= 1, totals
 
 
 @pytest.fixture(autouse=True)

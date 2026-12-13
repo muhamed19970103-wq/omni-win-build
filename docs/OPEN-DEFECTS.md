@@ -1765,7 +1765,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: tests/test_connectors_integration.py:117 و122
 - القياس: شغّلته: 28 skipped (مفيش DSN متصدّر)، والادعاءين `assert ... >= 0` — أي كونكتور بيرجّع صفر صفوف بيعدّي.
 - الأثر على محمد: قراءة من SQL Server/Oracle مفيش عليها فحص حقيقي، وأي عطل فيها مش هيبان في البوابة.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `test_the_connection_test_reports_ok` بقى يتأكد إن استعلام الصحة بيرجّع `int`، وإن استعلام على جدول مش موجود بيرمي `ConnectorError` — الاتنين مع بعض بيقولوا إن الاتصال وصل لسيرفر فعلًا. و`test_streaming_does_not_hold_the_result` بقى `rows == 1` (الاستعلام بيرجّع صف واحد) و`batches >= 1` بدل `>= 0`.
+- **حالة التحقق: لم يُختبر على سيرفر حقيقي** — الملف بيعدّي `28 skipped` محليًا لأن مفيش `OMNI_DB_*_DSN` متصدّر. الادعاءات بقت حقيقية، بس اللي بيثبتها هو رن بـDSN.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-84 [TL-5 · الاختبارات] — تست «كل رقم = قيمة المحرك» بيقارن المحرك بنفسه، وعيب دقة مستخبّي وراه
 - الموضع: tests/test_reporting_golden.py:81-97 و70-72؛ والعيب في src/omni/reporting/model.py:162-165
@@ -1789,7 +1791,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: tests/test_assurance_sampling.py:160 (`sample.fingerprint() == sample.fingerprint()`) وtests/test_errors_quantity_text_lineage.py:262 (`record.content_hash == record.content_hash`)
 - القياس: مقروء من الكود مش متشغّل كمّيًا؛ لو الدالة رجّعت ثابت التست بيعدّي. (في test_assurance_sampling.py:126 تست حقيقي لنفس الحاجة.)
 - الأثر على محمد: لا شيء مباشر — تستات بتعدّي من غير ما تقيس.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `test_the_fingerprint_is_stable` بقى يقارن عيّنة مطابقة (نفس البصمة) بعيّنة ببذرة مختلفة وعيّنة بفهارس مختلفة (بصمة مختلفة)، وبيتحقق إن البصمة = SHA-256 للـJSON القانوني — فدالة بترجّع ثابت مابقتش تعدّي. و`test_graph_accepts_records_and_renders_dot` بقى يقارن سجل مطابق (نفس `content_hash`) وسجل فيه عقدة ببصمة محتوى مختلفة (بصمة مختلفة) وطول 64.
+- تستان: نفس التستين، والملفين بيمروا محليًا (`test_assurance_sampling` 31 · `test_errors_quantity_text_lineage`).
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-88 [TL-7 · الاختبارات] — دالة ميتة بدون أي مستخدم وبدون تست
 - الموضع: src/omni/branding/money.py:71-80 (مصدّرة في __all__ سطر 14)

@@ -259,4 +259,17 @@ def test_graph_accepts_records_and_renders_dot() -> None:
     dot = graph.to_dot()
     assert dot.startswith("digraph")
     assert '"a"' in dot
-    assert record.content_hash == record.content_hash
+    # DF-87: البصمة بتتقاس على محتوى مختلف، مش على نفسها.
+    same = LineageRecord(
+        record_id="rec-1",
+        nodes=[_node("a", NodeKind.SOURCE, HASH_A), _node("b", NodeKind.DATASET, HASH_B)],
+        edges=[_edge("e1", "a", "b")],
+    )
+    changed = LineageRecord(
+        record_id="rec-1",
+        nodes=[_node("a", NodeKind.SOURCE, HASH_A), _node("b", NodeKind.DATASET, HASH_A)],
+        edges=[_edge("e1", "a", "b")],
+    )
+    assert record.content_hash == same.content_hash
+    assert record.content_hash != changed.content_hash
+    assert len(record.content_hash) == 64
