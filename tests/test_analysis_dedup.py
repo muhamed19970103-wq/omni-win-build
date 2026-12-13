@@ -78,12 +78,30 @@ class TestFuzzyMatches:
             fuzzy_matches(["a"], threshold=0)
 
     def test_the_python_backend_gives_the_same_matches(self) -> None:
-        """The fallback path finds the same pairs as the compiled one."""
+        """النسخة المترجمة والنسخة البايثون بيدّوا نفس الأزواج — لما المترجمة تكون موجودة.
+
+        التست القديم كان بينادي `fuzzy_matches` مرتين: مرة بالافتراضي ومرة
+        بـ`use_rust_pairs=False`. على تثبيت نضيف `backend()` بيرجّع "python"،
+        فالناداءين بيروحوا لنفس المسار وبقى بايثون بيقارن نفسه (DF-82). لو
+        الامتداد مش مثبّت، التست بيتخطى برسالة تقول كده، ومابيدّعيش مقارنة.
+        """
+        if backend() != "rust":
+            pytest.skip(
+                "the compiled pair backend is not installed on this machine, so both "
+                "calls would take the same Python path and the comparison would be empty"
+            )
         values = ["احمد علي", "احمد على", "محمد سعيد", "INV-1", "INV-1"]
         compiled = fuzzy_matches(values, threshold=0.85)
         fallback = fuzzy_matches(values, threshold=0.85, use_rust_pairs=False)
         assert [(m.left, m.right) for m in compiled] == [(m.left, m.right) for m in fallback]
         assert [round(m.score, 9) for m in compiled] == [round(m.score, 9) for m in fallback]
+
+    def test_the_fallback_finds_a_known_pair_on_its_own(self) -> None:
+        """المسار البايثون لوحده بيلاقي زوج معروف — مش بيقارن نفسه بحاجة (DF-82)."""
+        values = ["شركة النيل", "شركه النيل", "مصرف القاهرة"]
+        matches = fuzzy_matches(values, threshold=0.9, use_rust_pairs=False)
+        assert [(m.left, m.right) for m in matches] == [(0, 1)]
+        assert matches[0].score >= 0.9
 
 
 class TestClusters:

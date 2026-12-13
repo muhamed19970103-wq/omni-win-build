@@ -1759,7 +1759,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: tests/test_analysis_dedup.py:80-86 مع src/omni/analysis/dedup.py:303-304 وrust/omni_dedup/src/lib.rs:128
 - القياس: شغّلته (الملف ضمن دفعة 86 passed). `backend()` بيرجّع "python" في تثبيت نضيف، فالناداءين بيروحوا لنفس المسار. مقروء من الكود: مسار Rust بياخد (values, threshold) بس، فـblock_prefix وsame_length_only وmax_comparisons بيتجاهلوا، وسقف الرفض (dedup.py:230-241) مش بيتنفّذ؛ و.github/workflows/verification.yml:41 بيعمل cargo build من غير ما يثبّت الامتداد أو يشغّل تست بعده.
 - الأثر على محمد: لو الامتداد اتثبت يوم، البحث في عمود أسماء كبير مش هيرفض — هيتجمّد، ومفيش تست هيمسك الفرق.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح (التست): التست بقى بيتخطى برسالة صريحة لما `backend() != "rust"` — يعني على تثبيت نضيف مابيدّعيش إنه قارن حاجة. واتضاف `test_the_fallback_finds_a_known_pair_on_its_own` اللي بيقيس المسار البايثون لوحده على زوج معروف (`(0, 1)` ودرجة ≥ 0.9).
+- **اللي لسه مفتوح (منتج، مش تست):** مسار Rust بياخد `(values, threshold)` بس، فـ`block_prefix` و`same_length_only` و`max_comparisons` بيتجاهلوا، وسقف الرفض (`dedup.py:230-241`) مش بيتنفّذ؛ و`verification.yml` بيعمل `cargo build` من غير تثبيت الامتداد أو تست بعده. ده محتاج امتداد مثبّت عشان يتقاس، فمش هدّعي إنه اتصلح.
+- الحالة: اتصلح جزئيًا (التست) — 13 ديسمبر 2026
 
 ## DF-83 [TL-3 · الاختبارات] — تستات قواعد البيانات الحية بتأكد `>= 0`
 - الموضع: tests/test_connectors_integration.py:117 و122
