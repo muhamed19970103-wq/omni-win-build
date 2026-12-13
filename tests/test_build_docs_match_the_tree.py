@@ -16,11 +16,13 @@ REPO = Path(__file__).resolve().parents[1]
 def test_the_build_steps_name_the_pinned_pyinstaller() -> None:
     """DF-180: الدليل اليدوي كان بيقول 6.11.1 والبناء المثبّت 6.22.3."""
     pinned = re.search(
-        r"pyinstaller==([0-9.]+)", (REPO / "packaging" / "requirements-win-build.txt").read_text(encoding="utf-8")
+        r"pyinstaller==([0-9.]+)",
+        (REPO / "packaging" / "requirements-win-build.txt").read_text(encoding="utf-8"),
     )
     steps = (REPO / "packaging" / "WINDOWS-BUILD-STEPS.md").read_text(encoding="utf-8")
     named = re.search(r"pip install pyinstaller==([0-9.]+)", steps)
-    assert pinned is not None and named is not None
+    assert pinned is not None, "requirements-win-build.txt no longer pins pyinstaller"
+    assert named is not None, "WINDOWS-BUILD-STEPS no longer names a pyinstaller version"
     assert named.group(1) == pinned.group(1), (
         f"WINDOWS-BUILD-STEPS says {named.group(1)} and the pinned set is {pinned.group(1)}"
     )
