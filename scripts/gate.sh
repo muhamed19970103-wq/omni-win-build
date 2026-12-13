@@ -44,7 +44,12 @@ step() {
   return 0
 }
 
-step "refresh generated numbers" bash scripts/refresh_start_here.sh
+# البوابة بتفحص الأرقام المولّدة، مش بتجدّدها: التجديد هنا كان بيمسح أي تحريف
+# بإيد ويطلّع البوابة خضرا (عدسة أمانة السجل، جولة ٦). التجديد في
+# `scripts/refresh_all.sh` وبيتكومّت.
+step "generated numbers are current (start here)" "$PYTHON" scripts/start_here_numbers.py --check
+step "generated numbers are current (register)" "$PYTHON" scripts/register_inventory.py --check
+step "generated numbers are current (sign-off records)" "$PYTHON" scripts/signoff_numbers.py --check
 step "ruff check" "$PYTHON" -m ruff check src tests scripts
 step "ruff format --check" "$PYTHON" -m ruff format --check src tests scripts
 step "mypy baseline" "$PYTHON" scripts/check_mypy_baseline.py
@@ -52,6 +57,11 @@ step "schema export" "$PYTHON" -m omni.schema_export --check
 if [ "$run_tests" -eq 1 ]; then
   step "pytest" "$PYTHON" -m pytest -q -p no:randomly
 fi
+
+# آخر خطوة: مفيش ملف مولّد متسخ. التجديد لازم يبقى متعمول ومضاف قبل البوابة،
+# فمستحيل تكمّت بلوك قديم.
+step "no generated file is left uncommitted" \
+  git diff --quiet -- docs/START-HERE.md docs/register/OMNI-PROMPTS-REGISTER-370-items.md docs/signoff
 
 if [ "$failed" -ne 0 ]; then
   printf '== GATE RED\n' >&2

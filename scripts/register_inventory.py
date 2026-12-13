@@ -196,6 +196,11 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="جرد بنود السجل على الشجرة الحالية")
     parser.add_argument("--write", action="store_true", help="اكتب القسم في ملف السجل")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="ارجع بخطأ لو القسم في السجل مش مطابق للشجرة (البوابة بتفحص، مش بتصلّح)",
+    )
     args = parser.parse_args(argv)
     nodes = collected_nodes()
     rows = []
@@ -204,6 +209,20 @@ def main(argv: list[str] | None = None) -> int:
         rows.append((item, status, missing))
     counted = numbers(rows)
     body = section(rows, counted)
+    if args.check:
+        text = REGISTER.read_text(encoding="utf-8")
+        if BEGIN not in text or END not in text:
+            print("the register carries no generated section", file=sys.stderr)
+            return 1
+        head, _, rest = text.partition(BEGIN)
+        _, _, tail = rest.partition(END)
+        if head + body + tail != text:
+            print(
+                "the register's generated section is stale: run scripts/refresh_all.sh",
+                file=sys.stderr,
+            )
+            return 1
+        return 0
     if args.write:
         text = REGISTER.read_text(encoding="utf-8")
         if BEGIN in text and END in text:

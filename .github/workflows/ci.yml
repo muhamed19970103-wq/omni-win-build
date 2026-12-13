@@ -8,6 +8,8 @@ name: ci
 on:
   push:
     branches: [main]
+  # أي فرع بيتفحص قبل الدمج: البوابة كانت بتمسك الغلط بعد الدفع على main بس.
+  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -81,6 +83,15 @@ jobs:
           printf 'tessedit_create_tsv 1\n' > "$dir/configs/tsv"
           echo "OMNI_TESSDATA=$dir" >> "$GITHUB_ENV"
 
+      - name: Generated numbers are current
+        # الأرقام المولّدة بتتفحص هنا، مش بتتجدّد: أداة بتصلّح في نص البوابة
+        # بتحوّل الحارس لمسحّة. لو رقم قديم، الخطوة بتحمرّ وتقول شغّل
+        # `scripts/refresh_all.sh` — والتجديد بيتكومّت.
+        shell: bash
+        run: |
+          python scripts/start_here_numbers.py --check
+          python scripts/register_inventory.py --check
+          python scripts/signoff_numbers.py --check
       - name: Lint (ruff)
         run: python -m ruff check src tests scripts
       - name: Format check (ruff)
