@@ -55,6 +55,30 @@ SOURCE = Path("docs/sources/nist-sp811-2008.pdf")
 
 #: علامتا جزيرة اليسار-لليمين اللي التصدير بيلف بيهم كل رقم (RP-54). المقارنة
 #: بتشيلهم، لأن اللي بنقيسه هو الرقم نفسه مش علامات الاتجاه حواليه.
+#: الوحدة اللي بتتكتب جنب الرقم على الورق وفي الإكسل (366e1b9).
+UNIT_TAIL = re.compile(
+    r"\s*(?:جنيه|ريال|دينار|درهم|دولار|يورو|%)\s*(?=[\u200e\u200f\u2066-\u2069]*$)"
+)
+
+
+def _figure(text: str) -> str:
+    """الرقم بلا وحدة العملة اللي بقت بتتكتب جنبه.
+
+    التستات دي بتقيس شكل الرقم نفسه — الخانتين، الفاصلة، القوس، الجزيرة —
+    مش اسم العملة، والوحدة جزء من الخانة من 366e1b9.
+    """
+    return UNIT_TAIL.sub("", text)
+
+
+def _without_unit(fmt: str) -> str:
+    """الصيغة بلا وحدة العملة.
+
+    الوحدة بقت جزء من الصيغة («#,##0.00 "جنيه";(#,##0.00) "جنيه"»)، واللي
+    التستات دي بتقيسه هو الخانات والقوس، مش اسم العملة.
+    """
+    return re.sub(r'\s*"[^"]*"', "", fmt)
+
+
 MARKS = str.maketrans("", "", "\u2066\u2069")
 
 
@@ -171,8 +195,8 @@ def test_rp03_the_word_formula_names_the_column_the_figure_is_in(
     path = word.to_docx(_money_report(ref), tmp_path / "r.docx", lang="ar")
     document = Document(str(path))
     cells = [cell.text.translate(MARKS) for row in document.tables[0].rows for cell in row.cells]
-    # The reader gets the number the formula comes to...
-    assert "1,750.50" in cells
+    # The reader gets the number the formula comes to, with its unit beside it...
+    assert any(cell.startswith("1,750.50") for cell in cells), cells
     assert not any(cell.startswith("=") for cell in cells)
     # ...and the rule is a footnote under the table, pointing at column A, where
     # the figures it adds up really are.
@@ -240,7 +264,9 @@ def test_rp06_money_is_written_with_two_decimals_and_a_thousands_separator(
         if isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool)
     ]
     assert money
-    assert {cell.number_format for cell in money} == {xlsx.MONEY_FORMAT}
+    assert {_without_unit(cell.number_format) for cell in money} == {
+        _without_unit(xlsx.MONEY_FORMAT)
+    }
 
 
 # --- RP-07: the chart in the single HTML file pointed at a local path -------
@@ -1119,7 +1145,7 @@ def test_rp34_a_negative_money_figure_prints_in_parentheses(
     report = _negative_report(ref)
     docx = word.to_docx(report, tmp_path / "negative.docx", lang="ar")
     cells = _plain(Document(docx))
-    assert "(1,250.00)" in cells, cells
+    assert any(_figure(cell) == "(1,250.00)" for cell in cells), cells
     assert not any("-1,250.00" in text for text in cells), cells
     page = html.to_html(report, lang="ar")
     assert "(1,250.00)" in page
@@ -1131,7 +1157,10 @@ def test_rp34_a_negative_money_figure_prints_in_parentheses(
         for cell in row
         if isinstance(cell.value, (int, float))
     ]
-    assert (-1250, "#,##0.00;(#,##0.00)") in numbers, numbers
+    assert [value for value, _fmt in numbers if value == -1250], numbers
+    assert {
+        _without_unit(fmt) for value, fmt in numbers if value == -1250
+    } == {"#,##0.00;(#,##0.00)"}, numbers
 
 
 # --- RP-35: القوس بيتقلب في السطر العربي ------------------------------------
@@ -1152,7 +1181,7 @@ def test_rp35_the_parentheses_of_a_negative_are_not_mirrored_in_the_pdf(
         for span in line["spans"]
         if "1,250.00" in span["text"]
     ]
-    assert spans == ["(1,250.00)"], spans
+    assert [_figure(span) for span in spans] == ["(1,250.00)"], spans
 
 
 # --- RP-36: ميزان المراجعة --------------------------------------------------
@@ -1370,7 +1399,10 @@ def test_rp40_an_excel_cell_shows_the_same_number_as_the_page(
     texts = [cell.value for sheet in book.worksheets for row in sheet.iter_rows() for cell in row]
     for value in values:
         # الخلية رقم حقيقي، والصيغة اللي عليها هي اللي بتحدد اللي إكسل بيعرضه.
-        assert (float(value), "#,##0.00;(#,##0.00)") in stored, (value, stored)
+        assert any(
+            cell == float(value) and _without_unit(fmt) == "#,##0.00;(#,##0.00)"
+            for cell, fmt in stored
+        ), (value, stored)
         # والقاعدة اللي إكسل بيشتغل بيها على الصيغة دي لازم تطابق الورق حرف بحرف.
         shown = f"{float(value):,.2f}"
         on_paper = numbers.report_number(value, "جنيه")
@@ -1684,7 +1716,7 @@ def test_rp53_a_number_that_is_not_money_shows_two_decimals_unless_it_loses_more
     cells = _plain(document)
     assert "5.33" in cells
     assert not any("5.333333" in cell for cell in cells)
-    assert "7,500.00" in cells
+    assert any(_figure(cell) == "7,500.00" for cell in cells), cells
 
 
 # --- RP-54: a figure in an Arabic table printed as «100 . 00» ----------------
@@ -1729,7 +1761,7 @@ def test_rp54_a_word_figure_is_one_island_the_dot_cannot_split(
     path = word.to_docx(_one_figure_report(ref, value, unit), tmp_path / "r.docx", lang="ar")
     document = Document(str(path))
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
-    assert f"{LRI}{printed}{PDI}" in cells
+    assert any(_figure(cell) == f"{LRI}{printed}{PDI}" for cell in cells), cells
 
 
 def test_rp54_no_bare_number_is_left_in_the_word_document(
@@ -1783,7 +1815,11 @@ def test_rp54_the_pdf_keeps_the_word_order_and_the_islands(
 
     report = _hard_case_report(ref)
     document = Document(str(word.to_docx(report, tmp_path / "h.docx", lang="ar")))
-    in_word = [text for text in _plain(document) if re.fullmatch(r"[\d.,()%\-]+", text)]
+    in_word = [
+        _figure(text)
+        for text in _plain(document)
+        if re.fullmatch(r"[\d.,()%\-]+", _figure(text))
+    ]
     assert in_word == [shown for _value, _unit, shown in HARD_CASES]
 
     converted = pdf.to_pdf(report, tmp_path / "h.pdf", lang="ar")

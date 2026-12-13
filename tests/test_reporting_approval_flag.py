@@ -87,13 +87,15 @@ class TestTheWorkbook:
         """The first sheet says it before the first table, like the page does."""
         path = xlsx.to_xlsx(report_with(FLAG), tmp_path / "report.xlsx")
         cover = load_workbook(str(path)).active
-        assert cover.cell(row=2, column=1).value == FLAG
+        # الغلاف بقى بيحمل اسم العميل والتاريخ فوق، فالسطر اللي بيشيل العلم اتحرك.
+        # اللي بيتأكد منه هنا هو المكان: الغلاف، فوق أول جدول.
+        assert FLAG in [cover.cell(row=row, column=1).value for row in range(1, 8)]
 
     def test_an_approved_workbook_says_nothing(self, tmp_path: Path) -> None:
         """No label, and the row it would have taken stays empty."""
         path = xlsx.to_xlsx(report_with(), tmp_path / "report.xlsx")
         cover = load_workbook(str(path)).active
-        assert cover.cell(row=2, column=1).value is None
+        assert FLAG not in [cover.cell(row=row, column=1).value for row in range(1, 8)]
 
 
 class TestTheStoredForm:
