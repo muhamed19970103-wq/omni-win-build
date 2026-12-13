@@ -1235,7 +1235,7 @@ base; this entry is written as 27 so the two patches do not collide.
 ## DF-244 — The fuzz harness sits outside CI, so a rename can break it silently
 
 **الرقم:** كان مسمّى `DF-22` قبل الفصل — الرقم ده اتغيّر لأن `DF-22` كان بيشاور على عيبين مختلفين في نفس الملف.
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — 13 ديسمبر 2026 (الهارنس بيتجمع في الـCI: 46 حالة من 7,621)
 
 The bounded CI test step runs with `--ignore=tests/fuzz`, so `tests/fuzz/readers.py`
 and `tests/fuzz/hostile.py` are never imported there. Renaming
@@ -1252,11 +1252,17 @@ with `python -c "import tests.fuzz.readers, tests.fuzz.hostile"`.
 again. The gate that would catch it is one line in the test step (an import of both
 modules, or a collected smoke test), and it is not there yet.
 
-**Status: open (the missing gate).** Debt, not started. No test pins it yet.
+**الحالة: اتصلح — 13 ديسمبر 2026 (`cdca051`).** الفرض اللي في الإدخال (إن خطوة
+التست بتشتغل بـ`--ignore=tests/fuzz`) مبقاش صح: `ci.yml` بيشغّل `pytest -q` على
+الشجرة كلها، و`pyproject.toml` فيه `testpaths = ["tests"]` من غير أي `--ignore`،
+وسويت ويندوز بيستثني ٨ ملفات واجهة بس. القياس على الـhead:
+`pytest --collect-only -q` = **7,621 تست** منها **46** من
+`tests/fuzz/test_seed_reaches_success.py` — يعني الهارنس بيتجمع وبيتنفّذ في الـCI،
+وإعادة تسمية القارئ بتفشل عند الـimport هناك.
 ## DF-245 — Three fuzz targets measured the refusal path only
 
 **الرقم:** كان مسمّى `DF-30` قبل الفصل — الرقم ده اتغيّر لأن `DF-30` كان بيشاور على عيبين مختلفين في نفس الملف.
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — 13 ديسمبر 2026 (فحص مسار النجاح موجود ومتنفّذ: 46 حالة)
 
 `tests/fuzz/hostile.py`'s `OFX_TEXT` seed was a document the reader refuses
 (`OMNI-RDR-055`: the OFX document has no statement transactions), so the
@@ -1274,7 +1280,12 @@ known shape (two rows, nine columns) so the row path has its own case.
 the reader refuses looks exactly like a passing target, so the next bad seed can
 hide the same way.
 
-**Status: open (the missing check).** Debt, not started. No test pins it yet.
+**الحالة: اتصلح — 13 ديسمبر 2026 (`cdca051`).** الفحص المطلوب موجود ومتنفّذ في الـCI:
+`tests/fuzz/test_seed_reaches_success.py` — **46 حالة** (هدف × بذرة) بتتأكد إن البذرة
+السليمة بتوصل لمسار النجاح فعلًا، وبتشيل الاستثناءات المكتوبة لما البيئة تتغيّر
+(مثال: استثناء OCR بيتشال لو `ara` مسطّبة)، وفيها تست إن مفيش استثناء قديم سايب.
+القياس: `pytest tests/fuzz/test_seed_reaches_success.py` → **46 passed in 1.64s**،
+والتجميع الكامل بيضمهم (7,621 تست).
 ## DF-31 — `startswith("-")` on a string that carries a direction mark
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
@@ -1628,7 +1639,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 `الحالة:` أو `Status:` بعده هو حالته — فيه `اتصلح`/`مقفول`/`fixed`/`closed` يبقى
 مقفول، وفيه `مفتوح`/`open` يبقى مفتوح، واللي مالوش سطر حالة خالص يبقى مش عيب.
 
-العدّ على 13 ديسمبر 2026 (`7105be8`): **238 إدخال** — **88 مقفول**، **141 مفتوح**،
+العدّ على 13 ديسمبر 2026 (`cdca051`): **238 إدخال** — **90 مقفول**، **139 مفتوح**،
 **9** مالهمش سطر حالة (قواعد وسياسات وملاحظات، زي DEC-01 وجدول Gate numbers).
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
@@ -2157,6 +2168,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   وإلا آلاف؛ نقطة لوحدها عشرية. اتقاس على العمودين اللي في البند: «48,5678» بقت 485678 في المعاينة
   زي الجدول، و«1.234» بقت 1.234 في المعاينة زي الجدول (٣ تستات في
   `tests/test_release_blockers_2026_12_12.py`).
+  **إعادة قراءة (13 ديسمبر 2026، `cdca051`):** البند لسه مفتوح. القاعدة لسه لكل قيمة
+  (`_unformatted` بيبني CASE لكل صف)، والتغيير المطلوب بيمسّ `_money_columns` ·
+  `_types_clause` · `retype_parquet` · `_probe_expressions` · `_decimals` ·
+  `_cleaned_source` — أي مسار استيراد CSV كله. محتاج جولة لوحده.
   **اللي لسه مفتوح:** عمود فيه الشكلين مع بعض (فاصلة آلاف ونقطة عشرية في قيمة، وفاصلة لوحدها في
   قيمة تانية) — القرار فيه لسه لكل قيمة في الجدول، فممكن يختلف عن المعاينة. الحل الكامل: الجدول
   ياخد القاعدة على مستوى العمود (`_unformatted` بمُعامل قاعدة) + رفض العمود لو الشكلين بيتناقضوا.
@@ -2765,6 +2780,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس (200 ألف صف × 13 عمود): 11.58ث → **14.50ث** (×1.25)، وتمريرة القياس لوحدها **2.83ث**. على 10 مليون صف ≈ +140ث.
 - التحليل: التكلفة في لفّة Python على كل خلية (2.6 مليون خلية)، مش في تنفيذ الاستعلام نفسه؛ واستعلام تجميع واحد (`max(length(...))`) بيدّي خانات مختلفة عن `_shown_places` (6 لـ`5.333333` بدل 2)، يعني بيغيّر شكل الأرقام في كل تصدير.
 - الحل المقترح: مادة وسيطة (temp table) تُقرأ مرة، وخانات العمود تتحدد منها بنفس `_shown_places`، والكتابة من نفس المادة.
+- إعادة قراءة (13 ديسمبر 2026، `cdca051`): لسه مفتوح، ومحتاج جولة لوحده مع قياس قبل/بعد
+  على نفس الـ200 ألف صف (المرجع المسجّل: 11.58ث → 14.50ث، والتمريرة لوحدها 2.83ث).
 - الحالة: مفتوح — مسجّل 2026-12-12
 
 ## جولة عدسات ٢٠٢٦-١٢-١٢ على 84b3705 — البنود اللي اتصلحت واللي اتسجّلت
