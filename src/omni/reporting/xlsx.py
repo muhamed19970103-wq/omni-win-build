@@ -305,6 +305,8 @@ def _write_sources_sheet(workbook: Workbook, report: Report, lang: str) -> None:
     title = "المصادر" if lang == "ar" else "Sources"
     sheet = workbook.create_sheet(title[:31])
     sheet.sheet_view.rightToLeft = lang == "ar"
+    # صف العناوين مثبّت زي باقي الجداول.
+    sheet.freeze_panes = "A3"
     headers = (
         ("العنوان", "المعرّف", "الملف", "sha256")
         if lang == "ar"
@@ -321,4 +323,9 @@ def _write_sources_sheet(workbook: Workbook, report: Report, lang: str) -> None:
             _plain(sheet, row, column, value)
             widths[column] = max(widths.get(column, 0), len(value))
         row += 1
+    # كل ورقة في الملف ليها فلتر على صف العناوين — ورقة المصادر كانت الوحيدة
+    # اللي من غير فلتر، فالقارئ مش قادر يرتّبها زي باقي الجداول.
+    first_data_row = 2
+    if row > first_data_row:
+        sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{row - 1}"
     _fit_columns(sheet, widths)

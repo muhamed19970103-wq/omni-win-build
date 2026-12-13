@@ -241,7 +241,9 @@ jobs:
           # under packaging/: ocr_bundle.VENDOR_FOLDER is "vendor/tesseract" and
           # the spec calls problems(ROOT) with ROOT = Path(SPECPATH).parent, the
           # repository root. This fills it, then asks the tree's own predicate.
-          choco install tesseract --no-progress -y
+          # No `choco install`: on a self-hosted machine that writes into
+          # Program Files and the registry. The OCR engine is taken from what the
+          # machine already has, and its absence is a named stop, not an install.
           $install = @("C:\Program Files\Tesseract-OCR", "C:\Program Files (x86)\Tesseract-OCR") |
             Where-Object { Test-Path (Join-Path $_ "tesseract.exe") } |
             Select-Object -First 1
@@ -249,7 +251,9 @@ jobs:
             $found = Get-Command tesseract.exe -ErrorAction SilentlyContinue
             if ($found) { $install = Split-Path $found.Source }
           }
-          if (-not $install) { throw "tesseract was not found after the install" }
+          if (-not $install) {
+            throw "tesseract is not on this machine. The job does not install it: that writes into Program Files and the registry, which is not allowed on a self-hosted laptop. Install tesseract + ara/eng/osd on the build machine once, or run this job on a GitHub-hosted runner."
+          }
           Write-Host "tesseract install: $install"
 
           $tessdata = Join-Path $install "tessdata"
@@ -488,11 +492,15 @@ jobs:
           $ErrorActionPreference = "Stop"
           $exe = $env:EXE_PATH
           if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
-          $default = Join-Path $env:LOCALAPPDATA "OmniAnalyzer"
+          # Was %LOCALAPPDATA%\OmniAnalyzer: a self-hosted runner wrote a probe
+          # file into the person's own app-data folder. The probe is inside the
+          # workspace now; the real-profile check is deferred to an isolated
+          # Windows environment (OPEN-DEFECTS DF-253).
+          $default = Join-Path (Get-Location) "_work\appdata-probe"
           New-Item -ItemType Directory -Force -Path $default | Out-Null
           Set-Content -Path (Join-Path $default "writable-probe.txt") -Value "written by the runner" -Encoding utf8
           if (-not (Test-Path (Join-Path $default "writable-probe.txt"))) { throw "the runner cannot write to $default" }
-          Write-Host ("the app data folder is writable: {0}" -f $default)
+          Write-Host ("the probe folder is writable: {0}" -f $default)
           $logs = Join-Path $env:GITHUB_WORKSPACE "gate-logs"
           New-Item -ItemType Directory -Force -Path $logs | Out-Null
           $work = Join-Path $env:RUNNER_TEMP "smoke"
@@ -573,7 +581,11 @@ jobs:
           # only appears on the real path. Two separate processes, so "create" and
           # "open it again" are two runs of the program and not one object kept
           # alive in memory.
-          $root = Join-Path $env:LOCALAPPDATA ("OmniAnalyzer\projects\smoke-" + $env:GITHUB_RUN_ID)
+          # Was %LOCALAPPDATA%\OmniAnalyzer: on a self-hosted machine that is the
+          # user's own profile, so the job wrote into it. The folder now sits in
+          # the workspace; the real-profile path is recorded as deferred to an
+          # isolated Windows environment (OPEN-DEFECTS DF-253).
+          $root = Join-Path (Get-Location) ("_work\smoke-projects\smoke-" + $env:GITHUB_RUN_ID)
           $env:SMOKE_ROOT = $root
           $env:SMOKE_NAME = "مشروع دخان"
           $env:SMOKE_ROWS = "30"
@@ -696,7 +708,7 @@ jobs:
           retention-days: 7
 
       - name: Package a one-file installer (Inno Setup)
-        if: ${{ inputs.package_installer && inputs.tests == '' }}
+        if: ${{ !contains(runner.labels, 'self-hosted') && inputs.package_installer && inputs.tests == '' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -773,7 +785,7 @@ jobs:
           if (-not $setup) { throw "Inno Setup wrote no installer into $out" }
 
       - name: Archive dist as a 7z LZMA file
-        if: ${{ inputs.package_installer && inputs.tests == '' }}
+        if: ${{ !contains(runner.labels, 'self-hosted') && inputs.package_installer && inputs.tests == '' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -813,83 +825,6 @@ jobs:
           Write-Host ("dist MB: " + [math]::Round($distBytes / 1MB, 1))
           Write-Host ("archive ratio: " + [math]::Round(100 * $archiveBytes / $distBytes, 1) + "% of dist")
           Write-Host ("installer ratio: " + [math]::Round(100 * $setup.Length / $distBytes, 1) + "% of dist")
-
-      - name: Install the built setup and open the installed copy
-        if: ${{ inputs.package_installer && inputs.tests == '' }}
-        shell: pwsh
-        run: |
-          # The complaint this answers is "I press it and nothing opens", which is
-          # about the installed copy, not about dist\OmniAnalyzer.exe. So the
-          # Setup is installed here, the installed copy is asked for its version,
-          # and the uninstaller is made to remove it again.
-          $ErrorActionPreference = "Stop"
-          $setup = Get-ChildItem -Path (Join-Path (Get-Location) "installer") -Filter "*.exe" |
-            Sort-Object Length -Descending | Select-Object -First 1
-          if (-not $setup) { throw "there is no installer to install" }
-          Write-Host ("installing {0} ({1} bytes)" -f $setup.Name, $setup.Length)
-
-          $installLog = Join-Path $env:RUNNER_TEMP "install.log"
-          $proc = Start-Process -FilePath $setup.FullName -PassThru -Wait -ArgumentList @(
-            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", ("/LOG=" + $installLog))
-          Write-Host ("installer exit={0}" -f $proc.ExitCode)
-          if ($proc.ExitCode -ne 0) { throw ("the installer exited {0}" -f $proc.ExitCode) }
-
-          # PrivilegesRequired=lowest makes {autopf} the per-user Programs folder,
-          # not the machine one. Both are probed so the answer is a measurement.
-          $roots = @(
-            (Join-Path $env:LOCALAPPDATA "Programs\OmniAnalyzer"),
-            (Join-Path $env:ProgramFiles "OmniAnalyzer")
-          )
-          $app = $roots | Where-Object { Test-Path (Join-Path $_ "OmniAnalyzer.exe") } | Select-Object -First 1
-          if (-not $app) { throw ("the installer left no OmniAnalyzer.exe in: " + ($roots -join ", ")) }
-          Write-Host ("installed to: {0}" -f $app)
-          $files = Get-ChildItem -Path $app -Recurse -File
-          Write-Host ("installed files: {0} | installed bytes: {1}" -f $files.Count, (($files | Measure-Object -Property Length -Sum).Sum))
-
-          $exe = Join-Path $app "OmniAnalyzer.exe"
-          $out = Join-Path $env:RUNNER_TEMP "installed-version.out"
-          $err = Join-Path $env:RUNNER_TEMP "installed-version.err"
-          Remove-Item $out, $err -ErrorAction SilentlyContinue
-          $proc = Start-Process -FilePath $exe -ArgumentList "--version" -NoNewWindow -PassThru -Wait -RedirectStandardOutput $out -RedirectStandardError $err
-          $text = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + (Get-Content $err -Raw -ErrorAction SilentlyContinue))
-          if (-not $text) { $text = "" }
-          Write-Host ("installed --version exit={0}" -f $proc.ExitCode)
-          Write-Host ("installed --version said: " + $text.Trim())
-          # The version comes from what the packaging step recorded, not typed
-          # here: a literal would fail the first run after any version bump.
-          $packedFile = "gate-logs/packaging.txt"
-          if (-not (Test-Path $packedFile)) { throw "gate-logs/packaging.txt is missing, so the installed copy cannot be compared with the version it was built for" }
-          $packedLine = Select-String -Path $packedFile -Pattern '^installer_name=OmniAnalyzer-Setup-(.+)\.exe$'
-          if (-not $packedLine) { throw "gate-logs/packaging.txt carries no installer_name line, so the version the installer was built for is unknown" }
-          $packed = $packedLine.Matches[0].Groups[1].Value
-          if ($text -notmatch [regex]::Escape("OmniAnalyzer $packed")) { throw ("the installed copy said '{0}' but the installer was built for {1}" -f $text.Trim(), $packed) }
-
-          # The installed copy runs the same selftest the built one did: what a
-          # person installs is what has to open with a table in it.
-          $selfOut = Join-Path $env:RUNNER_TEMP "installed-selftest.out.txt"
-          $selfErr = Join-Path $env:RUNNER_TEMP "installed-selftest.err.txt"
-          Remove-Item $selfOut, $selfErr -ErrorAction SilentlyContinue
-          $proc = Start-Process -FilePath $exe -ArgumentList @("--selftest") -NoNewWindow -PassThru -RedirectStandardOutput $selfOut -RedirectStandardError $selfErr
-          if (-not $proc.WaitForExit(180 * 1000)) {
-            try { $proc.Kill() } catch { }
-            throw "the installed copy's selftest did not return within 180 seconds"
-          }
-          $selfText = ((Get-Content $selfOut -Raw -ErrorAction SilentlyContinue) + (Get-Content $selfErr -Raw -ErrorAction SilentlyContinue))
-          if (-not $selfText) { $selfText = "" }
-          ($selfText -split "`n") | ForEach-Object { if ($_) { Write-Host ("  " + $_) } }
-          Write-Host ("installed selftest exit={0}" -f $proc.ExitCode)
-          Add-Content -Path "gate-logs/selftest.txt" -Value ("--- installed copy`n" + $selfText) -Encoding utf8
-          if ($proc.ExitCode -ne 0) { throw ("the installed copy's selftest exited {0}" -f $proc.ExitCode) }
-          if ($selfText -notmatch "selftest: ok") { throw "the installed copy's selftest printed no 'selftest: ok' line" }
-
-          $uninstall = Get-ChildItem -Path $app -Filter "unins*.exe" | Select-Object -First 1
-          if (-not $uninstall) { throw "the installer left no uninstaller, so it cannot be removed" }
-          $proc = Start-Process -FilePath $uninstall.FullName -PassThru -Wait -ArgumentList @(
-            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
-          Write-Host ("uninstaller exit={0}" -f $proc.ExitCode)
-          Start-Sleep -Seconds 8
-          if (Test-Path $exe) { throw ("the uninstaller left {0} behind" -f $exe) }
-          Write-Host "the installed copy answered and the uninstaller removed it"
 
       - name: Upload the one-file installer and the archive
         if: ${{ success() && inputs.package_installer && inputs.tests == '' }}

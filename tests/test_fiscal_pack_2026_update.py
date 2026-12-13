@@ -53,7 +53,8 @@ class TestVatAmendment:
 
     def test_version_is_bumped(self, vat: RulePack) -> None:
         """The amendment is a new version, and the old one stays on disk."""
-        assert vat.version == "2026.2.9"
+        # الحزمة اتحركت لـ2026.2.10 في تعديل ض.ق.م (2026.2.9 محفوظة كإصدار سابق).
+        assert vat.version == "2026.2.10"
 
     def test_the_day_before_still_cites_the_2016_law(self, vat: RulePack) -> None:
         """2026-07-28 is the last day of the old text."""

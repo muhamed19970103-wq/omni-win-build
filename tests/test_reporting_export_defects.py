@@ -668,7 +668,8 @@ def test_rp19_two_tables_get_a_sheet_each(ref: ProvenanceRef, tmp_path: Path) ->
     )
     path = xlsx.to_xlsx(report, tmp_path / "two.xlsx", lang="ar")
     workbook = load_workbook(path)
-    assert len(workbook.worksheets) == 3, [sheet.title for sheet in workbook.worksheets]
+    # ورقة «المصادر» اتضافت بعد كده (ملحق المصادر)، فالعدد 4 مش 3.
+    assert len(workbook.worksheets) == 4, [sheet.title for sheet in workbook.worksheets]
     for sheet in workbook.worksheets[1:]:
         assert sheet.auto_filter.ref is not None
         assert sheet.freeze_panes == "A3"

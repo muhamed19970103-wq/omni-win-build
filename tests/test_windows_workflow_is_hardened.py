@@ -106,3 +106,59 @@ def test_the_last_step_cleans_the_work_folder_whatever_happened() -> None:
     assert "clean" in last["name"].lower()
     assert last.get("if") == "always()"
     assert "_work" in last["run"] or "GITHUB_WORKSPACE" in last["run"]
+
+
+def _step_texts() -> list[str]:
+    """الجوب مقسوم على خطواته: كل خطوة من `- name:` لحد اللي بعدها."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    parts = text.split("\n      - name: ")
+    return ["      - name: " + part for part in parts[1:]]
+
+
+def _can_run_on_our_machine(step: str) -> bool:
+    """الخطوة بتشتغل على جهاز مستضاف عندنا لو شرطها مش بيستثني self-hosted."""
+    return "!contains(runner.labels, 'self-hosted')" not in step
+
+
+def test_no_step_installs_a_system_package_on_our_own_machine() -> None:
+    """`choco install` بيكتب في Program Files والريجستري — ممنوع على لابتوب محمد."""
+    offenders = [
+        step.splitlines()[0]
+        for step in _step_texts()
+        if any(
+            "choco install" in line and not line.strip().startswith("#")
+            for line in step.splitlines()
+        )
+        and _can_run_on_our_machine(step)
+    ]
+    assert offenders == [], offenders
+
+
+def test_no_step_runs_a_silent_installer_or_uninstaller() -> None:
+    """`/VERYSILENT` على جهاز فيه نسخة مثبتة بيلامسها — اتشال من الجوب."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "/VERYSILENT" not in text
+    assert "unins*.exe" not in text
+
+
+def test_no_step_writes_outside_the_workspace() -> None:
+    """مفيش كتابة في %LOCALAPPDATA% ولا Program Files: الشغل كله جوّه فولدر الشغل."""
+    forbidden = ("$env:LOCALAPPDATA", "$env:APPDATA", "C:\\Program Files")
+    writers = (
+        "New-Item",
+        "Set-Content",
+        "Out-File",
+        "Add-Content",
+        "Copy-Item -Destination",
+        "Remove-Item",
+    )
+    offenders: list[str] = []
+    for step in _step_texts():
+        if not _can_run_on_our_machine(step):
+            continue
+        for line in step.splitlines():
+            if not any(writer in line for writer in writers):
+                continue
+            if any(path in line for path in forbidden):
+                offenders.append(line.strip())
+    assert offenders == [], offenders
