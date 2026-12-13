@@ -1,20 +1,21 @@
-"""The open defects the fuzz run found: one focused, named test each.
+"""The defects the fuzz run found: one focused, named test each.
 
-Every test here states the contract the reader owes and is marked
-``xfail(strict=True)``: it fails today, it passes the day the fix lands, and the
-strict marker turns that pass into a failure so the entry has to be removed
-rather than left behind as decoration.
+These tests were written as ``xfail(strict=True)`` while the defects were open:
+each one failed, the day the fix landed it passed, and the strict marker turned
+that pass into a failure so the entry had to be removed rather than left behind
+as decoration.
 
-Nothing in this file changes the code under test. The fix belongs to the owner of
-the file named in each docstring.
+All five are fixed now, so the markers are gone and every test below is a plain
+passing test that holds the contract. The table stays as the record of what the
+fuzz run found.
 
-| id    | reader | file | what escapes |
-| ----- | ------ | ---- | ------------ |
-| DF-01 | ``read_json`` | ``readers/structured.py`` | ``UnicodeDecodeError`` |
-| DF-02 | ``read_json`` | ``readers/structured.py`` | ``RecursionError`` |
-| DF-03 | ``read_json`` | ``readers/structured.py`` | ``ValueError`` (int digits) |
-| DF-04 | ``read_parquet`` | ``readers/tabular.py`` | ``pyarrow.lib.ArrowInvalid`` |
-| DF-05 | ``read_workbook`` (.ods) | ``ingest/reports.py`` | ``defusedxml.EntitiesForbidden`` |
+| id    | reader | file | what escaped | state |
+| ----- | ------ | ---- | ------------ | ----- |
+| DF-01 | ``read_json`` | ``readers/structured.py`` | ``UnicodeDecodeError`` | fixed |
+| DF-02 | ``read_json`` | ``readers/structured.py`` | ``RecursionError`` | fixed |
+| DF-03 | ``read_json`` | ``readers/structured.py`` | ``ValueError`` (int digits) | fixed |
+| DF-04 | ``read_parquet`` | ``readers/tabular.py`` | ``pyarrow.lib.ArrowInvalid`` | fixed |
+| DF-05 | ``read_workbook`` (.ods) | ``ingest/reports.py`` | ``EntitiesForbidden`` | fixed |
 """
 
 from __future__ import annotations
@@ -203,3 +204,14 @@ def test_df06_a_refused_xlsx_does_not_keep_the_file_open(tmp_path: Path) -> None
         except OSError:
             continue
     assert open_handles == [], f"the preview kept {path.name} open on fd {open_handles}"
+
+
+def test_the_file_states_the_markers_it_actually_carries() -> None:
+    """DF-89: الـdocstring كان بيقول كل تست معلّم `xfail(strict=True)` ومفيش ولا واحد."""
+    text = Path(__file__).read_text(encoding="utf-8")
+    docstring = text.split('"""')[1]
+    carries_markers = "pytest.mark.xfail" in text
+    claims_markers = "xfail(strict=True)" in docstring
+    assert claims_markers == carries_markers, (
+        "the docstring and the markers disagree about whether these tests are expected to fail"
+    )

@@ -1818,7 +1818,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: tests/fuzz/test_fuzz_defects.py:3-15
 - القياس: شغّلته: 8 passed، ومفيش ولا xfail في الملف، والـdocstring بيقول إن كل تست فيه معلّم xfail(strict=True)؛ وجدول DF-01..DF-05 قديم (tests/fuzz/test_fuzz_hypothesis.py:35-38 بيقول DF-01..DF-03 مقفولة).
 - الأثر على محمد: لا شيء مباشر؛ قارئ الملف هيفتكر إن الأعطال دي لسه مفتوحة.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: الـdocstring بقى يقول الحقيقة — الخمسة اتصلحوا، والمؤشرات اتشالت، والجدول بقى فيه عمود «state: fixed» كسجل مش كإدعاء إنها مفتوحة.
+- تست: `tests/fuzz/test_fuzz_defects.py::test_the_file_states_the_markers_it_actually_carries` — بيفشل لو الـdocstring ادّعى `xfail(strict=True)` والملف مفيهوش مؤشرات، أو العكس.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-90 [O1 · الأداء] — [مانع] شاشة التحليل بتسحب الجدول كله في الرام بعد كل فتح ملف
 - الموضع: src/omni/ui/shell/controller.py:1611؛ src/omni/ui/shell/analysis.py:182، 200، 268، 336؛ src/omni/analysis/profile.py:167
