@@ -154,9 +154,29 @@ def test_the_installer_version_matches_the_program() -> None:
     )
 
 
+def _shown(path: Path) -> str:
+    """اسم المسار في التقرير: نسبي للريبو لو جواه، ومطلق لو بره.
+
+    مش كل مسار في `datas` جوه الريبو: ترجمات Qt بتتقرا من `PySide6` في
+    site-packages، و`relative_to` بيرمي `ValueError` على ويندوز (المسار على
+    قرص تاني)، فالتست كان بيسقط هناك على مسار سليم.
+    """
+    try:
+        return path.relative_to(REPO).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def test_every_data_path_in_the_spec_exists() -> None:
-    missing = [str(path.relative_to(REPO)) for path in datas_paths() if not path.exists()]
+    missing = [_shown(path) for path in datas_paths() if not path.exists()]
     assert not missing, "the spec ships paths that are not in the tree:\n" + "\n".join(missing)
+
+
+def test_a_data_path_outside_the_repo_is_named_absolutely(tmp_path: Path) -> None:
+    """مسارات site-packages (ترجمات Qt) بتتسمّى بمسارها المطلق، مش بترمي استثناء."""
+    outside = tmp_path / "qtbase_ar.qm"
+    assert _shown(outside) == str(outside)
+    assert _shown(REPO / "pyproject.toml") == "pyproject.toml"
 
 
 def test_the_spec_declares_some_data() -> None:

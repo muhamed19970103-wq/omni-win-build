@@ -962,16 +962,20 @@ jobs:
           Write-Host "===== ui summary ====="
           $rows | ForEach-Object { Write-Host $_ }
           Write-Host "ui files failing: $failed of $($files.Count)"
+          # نفس السبب في الـsuite: رن التسجيل بيسجّل الأول وينفشل بعده، عشان
+          # ملف فاشل ما يمنعش كتابة البيزلاين.
+          if ("${{ inputs.baseline_record }}" -eq "true") {
+            $logs = @(Get-ChildItem -File -Filter 'ui-*.log' | ForEach-Object { $_.FullName })
+            if ($logs.Count -ne $files.Count) { throw "missing UI test logs" }
+            python scripts/check_baseline.py --job ui-windows --test-log @logs --record baseline-ui-windows.json
+            if ($LASTEXITCODE -ne 0) { throw "the UI baseline was not recorded" }
+            if ($failed -ne 0) { exit 1 }
+            exit 0
+          }
           if ($failed -ne 0) { exit 1 }
           $logs = @(Get-ChildItem -File -Filter 'ui-*.log' | ForEach-Object { $_.FullName })
           if ($logs.Count -ne $files.Count) { throw "missing UI test logs" }
-          # أول رن بعد موجة تستات جديدة ما يقدرش يقارن ببيزلاين عمره ما شافها،
-          # والكتابة `PASSED` على اسم حد ما شغّلهوش ادعاء مش قياس. الرن ده
-          # بيسجّل نتايج ويندوز زي ما هي (SKIPPED كمان)، والمنع بيرجع في اللي بعده.
-          if ("${{ inputs.baseline_record }}" -eq "true") {
-            python scripts/check_baseline.py --job ui-windows --test-log @logs --record baseline-ui-windows.json
-            exit $LASTEXITCODE
-          }
+          # المقارنة بالبيزلاين في الرن العادي؛ التسجيل اتعمل فوق قبل أي خروج.
           python scripts/check_baseline.py --job ui-windows --test-log @logs
           exit $LASTEXITCODE
 
@@ -1138,14 +1142,20 @@ jobs:
             foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
             Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
             & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore 2>&1 | Tee-Object -FilePath suite-pytest.log
-            if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
+            # الرن اللي بيسجّل ما يقارنش، فما يفشلش على نتيجة: لو رمينا هنا قبل
+            # التسجيل، أي تست فاشل بيمنع كتابة البيزلاين — والرن اللي اتعمل
+            # عشان يسجّل الواقع ما بيسجّلش حاجة. بنسجّل الأول، وبعدها بنفشل.
+            $suiteCode = $LASTEXITCODE
             if ("${{ inputs.baseline_record }}" -eq "true") {
               & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log --record baseline-suite-windows.json
+              if ($LASTEXITCODE -ne 0) { throw "the suite baseline was not recorded" }
+              if ($suiteCode -ne 0) { throw "pytest failed with exit code $suiteCode (recorded, not compared)" }
             } else {
+              if ($suiteCode -ne 0) { throw "pytest failed with exit code $suiteCode" }
               & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log
+              if ($LASTEXITCODE -ne 0) { throw "the suite does not match the recorded baseline" }
             }
           }
-          if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
 
       - name: Name the failing tests
         # The count in the summary says how many failed; the gate needs their
