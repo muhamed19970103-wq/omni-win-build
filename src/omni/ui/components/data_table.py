@@ -1158,9 +1158,11 @@ class DataTable(ThemedWidget):
         font.setPixelSize(int(design.font_size("base")))
         font.setFeature(QFont.Tag("tnum"), 1)
         metrics = QFontMetrics(font)
-        return int(metrics.horizontalAdvance("9999")) + 2 * design.metric(
-            "table_cell_padding_x"
-        ) + design.space("1_5")
+        return (
+            int(metrics.horizontalAdvance("9999"))
+            + 2 * design.metric("table_cell_padding_x")
+            + design.space("1_5")
+        )
 
     def _fit_columns(self) -> None:
         """Share the width out: every column its floor first, then the spare.
@@ -1210,7 +1212,7 @@ class DataTable(ThemedWidget):
         growers = [*prose, *stretch]
         if not growers:
             return
-        floors = {index: MIN_TEXT_COLUMN_W for index in prose}
+        floors = dict.fromkeys(prose, MIN_TEXT_COLUMN_W)
         floors.update({index: self._number_floor(self.columns[index]) for index in stretch})
         spare = (available - sum(floors.values())) // len(growers)
         # الأرضيات مش داخلة في المتاح: كل عمود ياخد أرضيته، والجدول بيتحرك
