@@ -548,3 +548,16 @@ def test_a_choice_outside_the_declared_list_is_an_input_error() -> None:
     assert result.exit_code == 2, result.output
     assert "مش من الاختيارات" in result.output, result.output
     assert "Traceback" not in result.output
+
+
+def test_the_screen_and_the_paper_show_a_rate_the_same_way() -> None:
+    """الشاشة كانت «2.5%» والملف «2.50 %» لنفس النسبة."""
+    from omni.format.numbers import number_text  # noqa: PLC0415 - inside the test on purpose
+    from omni.reporting.numbers import report_number  # noqa: PLC0415
+
+    outcome = _outcome("vat_invoice", value="10000", day=DAY.isoformat())
+    shown = outcome.row()["rate"]
+    assert shown == number_text(Decimal("14"), "percent")
+    assert shown == "14.0%"
+    printed = report_number(Decimal("14.0"), "%", places=1)
+    assert printed == "14.0"

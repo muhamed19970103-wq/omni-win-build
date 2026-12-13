@@ -163,7 +163,8 @@ def build_tax_report(
                     lambda value=outcome.rate: value * Decimal(100),
                     unit="%",
                     ref=evidence_ref,
-                    places=4,
+                    # خانة واحدة زي الشاشة: «2.5 %» مش «2.5000 %».
+                    places=1,
                 ),
             )
         )

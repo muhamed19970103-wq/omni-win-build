@@ -234,10 +234,12 @@ class TaxOutcome:
 
 
 def _percent(rate: Decimal) -> str:
-    """A rate as the reader says it: 0.025 is «2.5%», and 0.14 is «14%»."""
-    shown = (rate * 100).normalize()
-    text = f"{shown:f}"
-    return f"{text}%"
+    """A rate as the reader says it: 0.025 is «2.5%».
+
+    نفس الدالة اللي الورق بيستخدمها (`number_text(kind="percent")`)، عشان
+    الشاشة والملف ما يقولوش 2.5% و2.50 % لنفس النسبة.
+    """
+    return number_text(rate * 100, "percent")
 
 
 # ------------------------------------------------------------------------- sources
