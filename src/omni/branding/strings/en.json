@@ -936,5 +936,6 @@
   "ui.shortcut.find.hint": "Puts the cursor in the project catalogue's search box, not the web search.",
   "ui.tab.data": "Data tab",
   "ui.tab.pipeline": "Pipeline tab",
-  "ui.tab.design": "Design tab"
+  "ui.tab.design": "Design tab",
+  "report.tax.status": "Status"
 }

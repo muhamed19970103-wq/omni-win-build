@@ -461,3 +461,26 @@ def test_a_bad_amount_is_an_arabic_message_and_not_a_traceback(tmp_path: Path) -
         assert "Traceback" not in result.output, command
         assert "المبلغ مش رقم" in result.output, (command, result.output)
         assert "is not a number" not in result.output, (command, result.output)
+
+
+def test_an_excluded_case_says_it_inside_the_table_not_only_above_it(tmp_path: Path) -> None:
+    """جدول «الحساب» كان بيطبع الأساس وبس: اللي بيقرا الجدول يفهمها صفر."""
+    from omni.reporting.model import Table  # noqa: PLC0415 - inside the test on purpose
+    from omni.reporting.tax_report import build_tax_report  # noqa: PLC0415
+
+    outcome = _outcome("real_estate", amount="1000000", day=DAY.isoformat(), disposal="forced_sale")
+    assert outcome.status == NOT_COMPUTED
+    built = build_tax_report(
+        outcome,
+        {"amount": "1000000", "day": DAY.isoformat(), "disposal": "forced_sale"},
+        out=tmp_path / "r.docx",
+        root=ROOT,
+    )
+    tables = [
+        block
+        for section in built.report.sections
+        for block in section.blocks
+        if isinstance(block, Table)
+    ]
+    rows = [(str(label), str(value)) for table_block in tables for label, value in table_block.rows]
+    assert any(label == "الحالة" and "مش محسوب" in value for label, value in rows), rows

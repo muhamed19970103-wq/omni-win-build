@@ -164,6 +164,10 @@ def build_tax_report(
                 ),
             )
         )
+    if outcome.tax is None:
+        # الحالة المستبعدة كانت بتطبع الأساس في جدول «الحساب» من غير صف ضريبة
+        # ومن غير كلمة «مش محسوب» جوّه الجدول: اللي بيقرا الجدول بس يفهمها صفر.
+        rows.append((t("report.tax.status"), outcome.status_ar))
     if outcome.tax is not None:
         rows.append(
             (

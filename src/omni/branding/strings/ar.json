@@ -936,5 +936,6 @@
   "ui.shortcut.find.hint": "يحط المؤشر في مربع بحث كتالوج المشروع، مش في بحث الويب.",
   "ui.tab.data": "تبويب البيانات",
   "ui.tab.pipeline": "تبويب المسار",
-  "ui.tab.design": "تبويب التصميم"
+  "ui.tab.design": "تبويب التصميم",
+  "report.tax.status": "الحالة"
 }
