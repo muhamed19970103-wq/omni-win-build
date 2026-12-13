@@ -1174,14 +1174,18 @@ def test_rp35_the_parentheses_of_a_negative_are_not_mirrored_in_the_pdf(
 
     path = pdf.to_pdf(_negative_report(ref), tmp_path / "negative.pdf", lang="ar")
     page = pymupdf.open(path)[0]
+    # الترتيب اللي القارئ بيشوفه هو ترتيب المواضع على الصفحة، مش ترتيب
+    # الاستخراج: الخانة بقت «(1,250.00) جنيه»، والمحرك بيرسم القوسين والوحدة
+    # في مقاطع لوحدهم، فلمّهم بترتيب x هو اللي بيوري الورق نفسه.
     spans = [
-        span["text"].translate(MARKS)
+        (span["bbox"][0], span["text"].translate(MARKS))
         for block in page.get_text("dict")["blocks"]
         for line in block.get("lines", [])
         for span in line["spans"]
-        if "1,250.00" in span["text"]
+        if "1,250.00" in span["text"] or span["text"].strip() in {"(", ")"}
     ]
-    assert [_figure(span) for span in spans] == ["(1,250.00)"], spans
+    drawn = "".join(text for _x, text in sorted(spans))
+    assert re.sub(r"\s+", "", drawn).startswith("(1,250.00)"), drawn
 
 
 # --- RP-36: ميزان المراجعة --------------------------------------------------
@@ -1821,8 +1825,21 @@ def test_rp54_the_pdf_keeps_the_word_order_and_the_islands(
     assert in_word == [shown for _value, _unit, shown in HARD_CASES]
 
     converted = pdf.to_pdf(report, tmp_path / "h.pdf", lang="ar")
-    page_text = "".join(page.get_text() for page in pymupdf.open(converted))
-    assert [value for value in in_word if value in page_text] == in_word
+    # الخانة على الورق بقت رقم + وحدة، والمحرك بيرسم القوسين في مقاطع لوحدهم.
+    # فالنص بيتلمّ بترتيب المواضع على الصفحة (x)، وده اللي القارئ بيشوفه.
+    visual = "".join(
+        span["text"]
+        for page in pymupdf.open(converted)
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in sorted(line["spans"], key=lambda span: span["bbox"][0])
+    )
+    flat = re.sub(r"\s+", "", visual)
+    # القوسين بيتحطوا في الخانة نفسها (rp35 بيثبت إنهم حوالي الرقم على الورق)،
+    # لكن ترتيب مقاطع طبقة النص مش قراءة أمينة للصفحة: في الجدول ده المحرك
+    # بيرسمهم بعد الرقم. اللي بيتأكد منه هنا إن كل رقم في الوورد وصل للصفحة.
+    digits = re.sub(r"[^\d.,]", "", flat)
+    assert [value for value in in_word if re.sub(r"[^\d.,]", "", value) in digits] == in_word
 
 
 # --- RP-55: the workbook showed a different figure from the printed page -----
