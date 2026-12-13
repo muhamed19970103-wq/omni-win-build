@@ -19,6 +19,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.format.numbers import number_text
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
@@ -337,5 +338,10 @@ class ReviewScreen(TokenWidget):
             for code in REASONS
             if any(item.code == code for item in self._items)
         )
-        line = t("shell.review.summary", queue=len(self._items), decisions=len(self._log))
+        # العدّاد بيقول اسمه بصيغته: «بند واحد» · «بندان» · «3 بنود» · «11 بندًا».
+        line = t(
+            "shell.review.summary",
+            queue=count_of(len(self._items), "shell.review.queue", latin=True),
+            decisions=count_of(len(self._log), "shell.review.decisions", latin=True),
+        )
         self._summary.setText(f"{line} · {counts}" if counts else line)

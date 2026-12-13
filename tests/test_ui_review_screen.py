@@ -67,7 +67,20 @@ def test_the_queue_comes_from_the_open_table(window) -> None:
     queue = shell.review_screen.queue()
     assert queue, "الطابور فاضي وفي الجدول خلايا ناقصة"
     assert {item[1] for item in queue} <= {"finding", "amount"}
-    assert "بندًا في الطابور" in shell.review_screen.summary()
+    # «3 بندًا في الطابور» كانت بتنوين النصب على ٣؛ الصيغة الصح «3 بنود في الطابور».
+    assert "3 بنود في الطابور" in shell.review_screen.summary()
+
+
+def test_the_summary_counts_in_their_own_form() -> None:
+    """سطر الحصيلة: بند/بندان/بنود/بندًا، وقرار/قراران/قرارات/قرارًا (DF-195)."""
+    from omni.branding.counts import count_of  # noqa: PLC0415 - the helper under test
+
+    assert count_of(1, "shell.review.queue", latin=True) == "بند واحد في الطابور"
+    assert count_of(2, "shell.review.queue", latin=True) == "بندان في الطابور"
+    assert count_of(3, "shell.review.queue", latin=True) == "3 بنود في الطابور"
+    assert count_of(11, "shell.review.queue", latin=True) == "11 بندًا في الطابور"
+    assert count_of(0, "shell.review.decisions", latin=True) == "صفر قرارات مسجّلة"
+    assert count_of(2, "shell.review.decisions", latin=True) == "قراران مسجّلان"
 
 
 def test_a_decision_without_a_reason_is_refused(window) -> None:

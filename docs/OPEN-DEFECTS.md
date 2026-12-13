@@ -2477,7 +2477,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:496 و src/omni/ui/shell/review_screen.py:340
 - القياس: شغّلت الكتالوج: `t("shell.review.summary", queue=3, decisions=2)` طلع «3 بندًا في الطابور · 2 قرارًا مسجّلًا».
 - الأثر على محمد: سطر الحصيلة في شاشة المراجعة.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: القالب بقى `{queue} · {decisions}` والاتنين بيتكتبوا بـ`count_of` من عائلتين جديدتين (`shell.review.queue` و`shell.review.decisions`، خمس صيغ لكل واحدة في الكتالوجين): «بند واحد في الطابور» · «بندان في الطابور» · «3 بنود في الطابور» · «11 بندًا في الطابور»، و«صفر قرارات مسجّلة» · «قراران مسجّلان» · «3 قرارات مسجّلة». تستان في `tests/test_ui_review_screen.py`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-196 [AR-05 · العربي] — عدّاد التنبيهات «3 غير مقروء»
 - الموضع: src/omni/branding/strings/ar.json:448 و src/omni/ui/shell/notifications.py:124
