@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
-    QSizePolicy,
     QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
@@ -133,11 +132,11 @@ class MainWindow(QMainWindow):
             self.designer_scroll.setWidget(self.designer)
             self.tabs.addTab(self.designer_scroll, "التصميم")
         # التخطيط جوّه التبويبات بيفرض حدًا أدنى ~1396×820 على النافذة، وQt
-        # بيطبّقه عند `show()`، فالنافذة كانت بتطلع أكبر من شاشة 1366×768 حتى
-        # بعد ما `resize` طلب 1366×768 (N6). سياسة `Ignored` بتخلّي الـlayout
-        # مايحسبش مقاس التبويبات في الحد الأدنى، فالحد الأدنى ينزل لـ1158×535
-        # والتبويبات نفسها بتاخد المساحة المتاحة.
-        self.tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        # بيطبّقه عند `show()`. سياسة `Ignored` نزّلت الحد لكنها خلّت التخطيط
+        # يضغط اللوحة اللي تحت لحد ما آخر صف بيتقص (اختبار الوصول لكل صف)، فالحد
+        # الأدنى هنا صريح: النافذة تقبل 1280×720 وتحت، والمحتوى بيتمرّر جوّه
+        # التبويبات نفسها.
+        self.tabs.setMinimumSize(0, 0)
         self.setCentralWidget(self.tabs)
         self._build_catalog(dataset_label)
         self._build_source_viewer()
