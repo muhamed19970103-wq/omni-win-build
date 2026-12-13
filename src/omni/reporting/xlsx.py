@@ -92,6 +92,18 @@ def _number_format(cell: NumberCell) -> str:
     return f'{body} "{cell.unit}"' if cell.unit else body
 
 
+def _count_headers(
+    widths: dict[int, int], lang: str, exact_column: int, source_column: int
+) -> None:
+    """عرض العمود بيتحسب من أوسع حاجة فيه — والعنوان نفسه منها.
+
+    العنوانين دول («القيمة النصية الدقيقة» و«المصدر») كانوا مش داخلين الحساب،
+    فعمود عنوانه 21 حرف كان عرضه 11 والقراءة بتبقى متداخلة.
+    """
+    widths[exact_column] = max(widths.get(exact_column, 0), len(EXACT_HEADER[lang]))
+    widths[source_column] = max(widths.get(source_column, 0), len(SOURCE_HEADER[lang]))
+
+
 def _fit_columns(worksheet: Worksheet, widths: dict[int, int]) -> None:
     """Column widths from the widest text the reader will see.
 
@@ -118,11 +130,7 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
     source_column = exact_column + 1
     worksheet.cell(row=row, column=exact_column, value=EXACT_HEADER[lang]).font = Font(bold=True)
     worksheet.cell(row=row, column=source_column, value=SOURCE_HEADER[lang]).font = Font(bold=True)
-    # عرض العمود بيتحسب من أوسع حاجة فيه — والعنوان نفسه منها. العنوانين دول
-    # كانوا مش داخلين الحساب، فعمود «القيمة النصية الدقيقة» كان بيطلع أضيق من
-    # عنوانه والقراءة بتبقى متداخلة.
-    widths[exact_column] = max(widths.get(exact_column, 0), len(EXACT_HEADER[lang]))
-    widths[source_column] = max(widths.get(source_column, 0), len(SOURCE_HEADER[lang]))
+    _count_headers(widths, lang, exact_column, source_column)
     header_row = row
     row += 1
     addresses: dict[str, str] = {}
