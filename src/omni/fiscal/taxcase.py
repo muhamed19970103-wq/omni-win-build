@@ -503,6 +503,13 @@ def _depreciation_case(root: Path | None = None) -> tuple[TaxCase, ...]:
         for entry in pack.raw.get("rates") or ()
         if str(entry.get("method")) in ("straight_line_cost", "declining_base")
     ]
+    # القايمة لازم تكون كاملة: الحزمة نفسها بتقول إن الأراضي والأعمال الفنية
+    # والآثار «مش أصل قابل للإهلاك»، والمحرك بيرد عليهم بـ«مش محسوب» بسبب.
+    # من غيرهم كان اختيارهم بيبان قيمة غلط، وهو جواب مقصود.
+    for entry in pack.raw.get("non_depreciable") or ():
+        kind = str(entry.get("kind") or "")
+        if kind and kind not in kinds:
+            kinds.append(kind)
     return (
         TaxCase(
             case_id="tax_depreciation",
@@ -969,6 +976,12 @@ def compute_case(
     screen cannot quietly ask half a question.
     """
     definition = case(case_id)
+    # الاختيارات المعلنة هي العقد: قيمة برّاها خطأ إدخال، مش قرار قانون.
+    for spec in definition.inputs:
+        if spec.kind == CHOICE and spec.key in inputs and inputs[spec.key] not in (None, ""):
+            known = [choice.key for choice in spec.choices]
+            if str(inputs[spec.key]) not in known:
+                raise TaxCaseError(f"{spec.key} is not one of the known values: {', '.join(known)}")
     answer = _answer_for(definition)
     try:
         return answer(definition, inputs, Path(root) if root is not None else None)

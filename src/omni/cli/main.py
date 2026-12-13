@@ -972,6 +972,13 @@ _INPUT_ERRORS: tuple[tuple[str, str], ...] = (
 )
 
 
+def _looks_like_input_error(text: str) -> bool:
+    """خطأ إدخال ولا رفض من الطبقة؟ الإدخال ليه ماركر معروف أو خانة ناقصة."""
+    return bool(re.match(r"the case needs '", text)) or any(
+        marker in text for marker, _ in _INPUT_ERRORS
+    )
+
+
 def _arabic_input_error(definition: Any, error: Exception) -> str:
     """جملة عربية لخطأ إدخال جاي من الطبقة، من غير نص إنجليزي على الشاشة.
 
@@ -1064,7 +1071,13 @@ def tax_compute(
         definition = case(case_id)
         outcome = compute_case(case_id, _tax_inputs(definition, amount, day, extra))
     except TaxCaseError as error:
-        typer.echo(str(error), err=True)
+        # خطأ إدخال بيتقال عربي؛ الرفض اللي الطبقة كتبته بنفسها بيفضل زي ما هو.
+        message = (
+            _arabic_input_error(definition, error)
+            if _looks_like_input_error(str(error))
+            else str(error)
+        )
+        typer.echo(message, err=True)
         raise typer.Exit(code=2) from error
     except ValueError as error:
         # مبلغ مش رقم أو اختيار مش من القايمة: خطأ إدخال بيتقال بالعربي، مش
@@ -1108,7 +1121,13 @@ def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
         values = _tax_inputs(definition, amount, day, extra)
         outcome = compute_case(case_id, values, root=base)
     except TaxCaseError as error:
-        typer.echo(str(error), err=True)
+        # خطأ إدخال بيتقال عربي؛ الرفض اللي الطبقة كتبته بنفسها بيفضل زي ما هو.
+        message = (
+            _arabic_input_error(definition, error)
+            if _looks_like_input_error(str(error))
+            else str(error)
+        )
+        typer.echo(message, err=True)
         raise typer.Exit(code=2) from error
     except ValueError as error:
         typer.echo(_arabic_input_error(definition, error), err=True)

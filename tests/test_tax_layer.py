@@ -511,3 +511,40 @@ def test_an_unsupported_extension_lists_every_format_that_works(tmp_path: Path) 
     assert result.exit_code == 2, result.output
     assert ".xlsx" in result.output
     assert ".docx" in result.output
+
+
+def test_a_land_choice_is_a_declared_kind_and_answers_with_its_reason() -> None:
+    """«الأرض» قيمة معلنة في الحزمة (`non_depreciable`)، والرد سبب مش صفر."""
+    definition = taxcase.case("tax_depreciation")
+    kind = next(spec for spec in definition.inputs if spec.key == "kind")
+    assert "land" in [choice.key for choice in kind.choices]
+    outcome = compute_case("tax_depreciation", {"kind": "land", "base": "120000"})
+    assert outcome.status == NOT_COMPUTED
+    assert outcome.tax is None
+    assert any("المادة 25" in note for note in outcome.notes_ar)
+
+
+def test_a_choice_outside_the_declared_list_is_an_input_error() -> None:
+    """قيمة برّه القايمة المعلنة خطأ إدخال عربي وخروج 2، مش «مش محسوب»."""
+    from typer.testing import CliRunner  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.cli.main import app  # noqa: PLC0415
+
+    with pytest.raises(taxcase.TaxCaseError):
+        compute_case("tax_depreciation", {"kind": "nope", "base": "120000"})
+    result = CliRunner().invoke(
+        app,
+        [
+            "tax",
+            "compute",
+            "--case",
+            "tax_depreciation",
+            "--amount",
+            "120000",
+            "--set",
+            "kind=nope",
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "مش من الاختيارات" in result.output, result.output
+    assert "Traceback" not in result.output
