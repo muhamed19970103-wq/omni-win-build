@@ -23,6 +23,10 @@ on:
         description: "Recording run only: write this run's per-test outcomes to a file instead of comparing them against the baseline. The next run compares again (DF-243)."
         type: boolean
         default: false
+      mypy_record:
+        description: "Recording run only: write this platform's mypy baseline instead of comparing against it. The next run compares again."
+        type: boolean
+        default: false
 
 concurrency:
   # Queue a second run of the same kind instead of cancelling the one in flight:
@@ -135,12 +139,29 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ruff check failed" }
           python -m ruff format --check src tests scripts
           if ($LASTEXITCODE -ne 0) { throw "ruff format --check failed" }
-          # mypy strict carries 66 errors in 19 files that predate this gate. The
-          # baseline holds them per file and the check fails on growth only: a file
-          # that carries more, or an error in a file the baseline does not name.
-          python scripts/check_mypy_baseline.py
-          if ($LASTEXITCODE -ne 0) { throw "mypy debt grew past ci/mypy-baseline.txt" }
+          # mypy strict carries errors that predate this gate, recorded per file in
+          # ci/mypy-baseline.txt (POSIX) and ci/mypy-baseline-windows.txt (win32).
+          # The two differ because mypy resolves the other platform's stubs: on win32
+          # it reports the `resource`/`os` calls that only exist on POSIX, and those
+          # modules are guarded at runtime. The check fails on growth only, on either
+          # platform: a file that carries more, or an error in a file its baseline
+          # does not name.
+          if ("${{ inputs.mypy_record }}" -eq "true") {
+            python scripts/check_mypy_baseline.py --write
+            if ($LASTEXITCODE -ne 0) { throw "the mypy baseline was not written" }
+          } else {
+            python scripts/check_mypy_baseline.py
+            if ($LASTEXITCODE -ne 0) { throw "mypy debt grew past the baseline for this platform" }
+          }
           "lint: ruff clean, mypy inside its baseline" | Add-Content -Path (Join-Path $env:GITHUB_WORKSPACE "gate-logs/lint.txt") -Encoding utf8
+
+      - name: Upload the recorded mypy baseline
+        if: ${{ inputs.mypy_record }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mypy-baseline-windows
+          path: ci/mypy-baseline-windows.txt
+          if-no-files-found: error
 
       - name: Stamp the tree with the commit it was built from
         shell: pwsh

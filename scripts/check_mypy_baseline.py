@@ -29,7 +29,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "ci" / "mypy-baseline.txt"
+#: mypy sees the other platform's stubs: on win32 it reports the `resource` and
+#: `os` calls that only exist on POSIX, and those modules are guarded at runtime.
+#: The debt is therefore recorded per platform, and each platform is held to its
+#: own file: a file that grows on Windows still fails the Windows run.
+WINDOWS_BASELINE = ROOT / "ci" / "mypy-baseline-windows.txt"
 LINE = re.compile(r"^(?P<path>[^:\n]+\.py):\d+: error: (?P<message>.*)$")
+
+
+def baseline_for_this_platform() -> Path:
+    """The baseline this interpreter's platform is held to."""
+    return WINDOWS_BASELINE if sys.platform == "win32" else BASELINE
 
 
 def run_mypy() -> str:
@@ -100,12 +110,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="record the current counts")
     args = parser.parse_args()
+    baseline = baseline_for_this_platform()
     found = counts(run_mypy())
     if args.write:
-        write_baseline(BASELINE, found)
-        print(f"baseline written: {sum(found.values())} error(s) in {len(found)} file(s)")
+        write_baseline(baseline, found)
+        print(
+            f"baseline written to {baseline.relative_to(ROOT).as_posix()}: "
+            f"{sum(found.values())} error(s) in {len(found)} file(s)"
+        )
         return 0
-    recorded = read_baseline(BASELINE)
+    if not baseline.is_file():
+        # No file for this platform is not "no debt": it is a platform that was
+        # never recorded, and passing it would hide every error it carries.
+        print(
+            f"no mypy baseline for this platform ({sys.platform}): "
+            f"{baseline.relative_to(ROOT).as_posix()} does not exist. "
+            "Record it with `--write` on this platform first."
+        )
+        return 1
+    recorded = read_baseline(baseline)
     issues = problems(found, recorded)
     for issue in issues:
         print(issue)
