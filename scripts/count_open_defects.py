@@ -79,7 +79,13 @@ def counts(text: str | None = None) -> dict[str, int]:
         kind = classify(status)
         result[kind] += 1
         # الجزئي جزء من المفتوح: البند لسه محتاج شغل، بس رقمه مفيد لوحده.
-        if kind == "open" and status and "جزئي" in status:
+        # «جزئي» و«partly» الاتنين جزئي: DF-230 مكتوب «partly · open for محمد»
+        # والعدّاد كان بيعدّ العربي بس، فالفقرة قالت ٣ والملف فيه ٤.
+        if (
+            kind == "open"
+            and status
+            and any(word in status or word in status.lower() for word in _PARTIAL)
+        ):
             result["partial"] += 1
     return result
 

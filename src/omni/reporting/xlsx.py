@@ -167,8 +167,11 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
                 written[cell.label_ar] = cell.value
                 printed = report_number(cell.value, cell.unit, cell.note_ar)
                 widths[column] = max(widths.get(column, 0), len(printed))
-                widths[exact_column] = max(widths.get(exact_column, 0), len(str(cell.value)))
-                worksheet.cell(row=row, column=exact_column, value=str(cell.value))
+                # القيمة الدقيقة هي اللي في الخانة: النسبة بتتخزن 0.025، فالعمود
+                # الدقيق لازم يقول 0.025 مش 2.5 (كان بيقول الرقم المعروض).
+                exact = float(cell.value) / 100 if cell.unit == "%" else cell.value
+                widths[exact_column] = max(widths.get(exact_column, 0), len(str(exact)))
+                worksheet.cell(row=row, column=exact_column, value=str(exact))
                 source = worksheet.cell(row=row, column=source_column, value=cell.ref.source_id)
                 source.hyperlink = cell.ref.href()
             elif isinstance(cell, FormulaCell):

@@ -42,6 +42,7 @@ from omni.fiscal.money import as_decimal
 from omni.fiscal.packs import PackError, RulePack, load_pack
 from omni.fiscal.settings import MoneySettings
 from omni.format.numbers import number_text
+from omni.format.reasons import has_english_sentence
 
 __all__ = [
     "COMPUTED",
@@ -587,6 +588,9 @@ def arabic_input_error(definition: Any, error: Exception) -> str:
     `OMNI_DEBUG` مظبوط.
     """
     text = str(error)
+    # رسالة مكتوبة عربي أصلًا هي الأدق، وبترجع زي ما هي.
+    if text and not has_english_sentence(text) and any("\u0600" <= c <= "\u06ff" for c in text):
+        return text
     if definition is None:
         # البند نفسه مش موجود: مفيش خانات نسمّيها، والرسالة عن الاسم.
         return "مفيش بند ضريبي بالاسم ده. اعرض البنود المتاحة بـ`omni tax cases`."

@@ -64,3 +64,11 @@ def test_the_test_file_counts_in_the_block_are_the_ones_on_disk() -> None:
     block = _block()
     assert f"| ملفات `tests/` | {files} |" in block
     assert f"| منها فيها اختبارات | {with_tests} |" in block
+
+
+def test_the_head_row_names_a_commit_that_is_really_behind_this_one() -> None:
+    """الرأس في البلوك كان `370eae8` و`--check` ما كانش بيفحصه أصلًا."""
+    script = _script()
+    head = script.block_head()
+    assert head, "the block has no head row"
+    assert script._head_problem(head) == "", script._head_problem(head)

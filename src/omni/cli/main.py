@@ -978,7 +978,9 @@ def _tax_inputs(
     for pair in extra:
         key, _, value = pair.partition("=")
         if not key or not value:
-            raise typer.BadParameter(f"«{pair}» مش بالشكل مفتاح=قيمة")
+            # `typer.BadParameter` بيطبع «Invalid value:» وسطور استخدام إنجليزي
+            # حوالين الجملة العربية؛ الخطأ هنا مدخل، فبيطلع من نفس مسار المدخلات.
+            raise ValueError(f"«{pair}» مش بالشكل مفتاح=قيمة")
         values[key] = value
     return values
 

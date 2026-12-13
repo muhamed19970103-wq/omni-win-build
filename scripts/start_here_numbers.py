@@ -149,6 +149,33 @@ def block(values: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def block_head(text: str | None = None) -> str:
+    """الرأس اللي البلوك بيقول إن الأرقام اتقاست عليه."""
+    body = DOC.read_text(encoding="utf-8") if text is None else text
+    match = re.search(r"\| الرأس \| `([0-9a-f]{7,40})` \|", body)
+    return match.group(1) if match else ""
+
+
+def _head_problem(head: str) -> str:
+    """الرأس اللي في البلوك لازم يكون كوميت في الهيستوري وسلف للرأس الحالي."""
+    if not head:
+        return "the block has no head row"
+    exists = subprocess.run(
+        ["git", "cat-file", "-e", f"{head}^{{commit}}"], cwd=ROOT, capture_output=True, check=False
+    )
+    if exists.returncode != 0:
+        return f"the head row cites {head}, which is not a commit in the history"
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", head, "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+    )
+    if ancestor.returncode != 0:
+        return f"the head row cites {head}, which is not an ancestor of HEAD"
+    return ""
+
+
 def write(values: dict[str, Any]) -> None:
     """بدّل البلوك في الملف، أو حطه بعد أول عنوان لو مش موجود."""
     text = DOC.read_text(encoding="utf-8")
@@ -176,6 +203,7 @@ def main() -> int:
         text = DOC.read_text(encoding="utf-8")
         problems = [
             f"the doc does not carry the generated block ({BEGIN})" if BEGIN not in text else "",
+            _head_problem(block_head(text)),
             *(
                 [
                     f"commit {sha} is cited but not in the history"

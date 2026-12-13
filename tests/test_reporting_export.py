@@ -384,3 +384,19 @@ def test_the_workbook_carries_a_sources_sheet(report, tmp_path: Path) -> None:
     assert cited == listed
     for row in rows:
         assert len(str(row[3])) == 64, row
+
+
+def test_the_exact_column_of_a_rate_holds_the_stored_value(report, tmp_path: Path) -> None:
+    """الخانة 0.025 والنص الدقيق كان 2.5 — رقمين لنفس النسبة في نفس الصف."""
+    from omni.reporting import engine, model  # noqa: PLC0415 - building the table here
+
+    ref = next(iter(report.sources()))
+    rate = engine.number("النسبة", "Rate", lambda: Decimal("2.5"), unit="%", ref=ref, places=1)
+    table_block = engine.table("الحساب", "Computation", ["النسبة"], ["Rate"], [(rate,)])
+    built = replace(report, sections=(model.Section("الحساب", "Computation", (table_block,)),))
+    sheet = load_workbook(xlsx.to_xlsx(built, tmp_path / "e.xlsx")).active
+    row = next(row for row in sheet.iter_rows() if row and row[0].value == 0.025)
+    value = float(row[0].value)
+    exact = str(row[2].value)
+    assert abs(value - 0.025) < 1e-9, value
+    assert exact == "0.025", exact

@@ -5,11 +5,11 @@
 
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
-| الرأس | `370eae8` | `git rev-parse --short HEAD` |
+| الرأس | `1042aa2` | `git rev-parse --short HEAD` |
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
-| ملفات منسّقة | 998 | `ruff format --check src tests scripts` |
+| ملفات منسّقة | 996 | `ruff format --check src tests scripts` |
 | ملفات `tests/` | 525 | `find tests -name '*.py'` |
 | منها فيها اختبارات | 497 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.8 (engine 0.1.0)` | `omni --version` |

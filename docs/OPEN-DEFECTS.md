@@ -657,6 +657,7 @@ A scatter over a categorical or text x is not reduced. Peak memory is dominated 
 ---
 ## DF-15 — A reader's raw exception text is printed after the Arabic sentence
 - الحالة: اتصلح — 13 ديسمبر 2026
+- إضافة (13 ديسمبر 2026، `038adb9`): الحارس نفسه كان بيسيب رسالة إنجليزي كاملة تعدّي لما فيها رقم بيكسر تتابع الكلمات (`Bad CRC-32 for file 'xl/worksheets/sheet1.xml'`): كان بيدوّر على ٣ كلمات لاتينية ورا بعض. بقى كمان بيعدّ النص إنجليزي لو مافيهوش حرف عربي خالي و٢ كلمة لاتينية أو أكتر، مع تجاهل خانات القوالب `{rows}`؛ و`NAME_SAMPLES` فيها `shell.reviewers.new_name_en_hint` لأن قيمتها اسم شخص كمثال مش رسالة. التست: `tests/test_arabic_only_screen.py::test_a_short_english_message_with_a_number_in_it_is_not_arabic`. الفازنج قبل: 5 فشل / بعد: 1081 نجاح.
 
 **Where:** `src/omni/imports/service.py:830`, `explain_failure`; the same shape at
 `src/omni/imports/service.py:914` for an image the OCR stack refuses. And the screen
@@ -1647,7 +1648,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
 العدّ على 13 ديسمبر 2026: **232 إدخال** — **88 مقفول**، **143 مفتوح**،
-**1** بلا حالة. ومن الـ143 مفتوح، **3** جزئي (اتصلح جزء ولسه ناقص): DF-82 · DF-139 · DF-117.
+**1** بلا حالة. ومن الـ143 مفتوح، **4** جزئي (اتصلح جزء ولسه ناقص): DF-77 · DF-112 · DF-134 · DF-230.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -1761,7 +1762,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - إعادة قياس (13 ديسمبر 2026، `a12773e`): `omni tax cases` بيطلّع 16 بند؛ والـ16 اتجربوا: **7 محسوب** (dividend · real_estate · presumptive · natural_person · corporate · vat_invoice · tax_depreciation) و**9 provisional** (كل الخصم والإضافة).
 - **سبب الـprovisional (مسجّل عشان قرار):** التسعة مش كلهم من نفس المستند، والفرق ده اتصلح هنا:
   - **٨ نسب خصم وإضافة** من قرار وزير المالية 405/2018، ومصدرهم صورتين مسح: **٢ من `docs/sources/eg-mof-405-2018/405-p1.jpg`** (`contracting_and_supplies` 1% · `purchases` 1%)، و**٦ من `405-p2.jpg`** (services 3% · cooperative_transport_members 1% · agency_and_brokerage 5% · tobacco_fertilizer_cement_grants 5% · petroleum_telecom_etc_discounts 2% · export_support_fund 2%) — في `config/packs/eg-wht-2026.json` تحت `withholding_rules`.
-  - **ونسبة واحدة** (`non_commercial_professions` 5%) مصدرها **PDF إنجليزي نصّي** مش مسح: `docs/sources/eg-income-tax-law-91-2005-en.pdf`، Article (70)، بصمته `72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8` — يعني النسبة دي مقروءة للآلة، والـprovisional بتاعها سببه إن النص إنجليزي ومحتاج مطابقة بالنص العربي الرسمي، مش إنه صورة. بصمة الملف المخزّن `8ef5aa49070720903789a8adf5de2f12de1044c51f388e45ead89e4a1012f598` طابقناها وطلعت **مطابقة** للبصمة المسجلة في الحزمة (`config/packs/eg-wht-2026.json`، `document_sha256`)، وتاريخ التنزيل `2026-12-08`. يعني النسبة **ليها مصدر وبصمة وتاريخ** — الـprovisional معناه «المصدر مسح مش نص مقروء»، مش «النسبة بلا مصدر». ونسبة ٢٫٥٪ العقارية بالمقابل `computed` و`verified: true` لأن مصدرها PDF نصي (`docs/sources/eg-income-tax-law-151-2026-ar.pdf`، بصمة `08b56d57…`، والنص نفسه بيقول «بسعر ٢,٥٪»). الشاشة (رندر offscreen بمقاس 1440×900 وبعد `processEvents`) بتعرض الأساس 1,000,000.00 والنسبة 2.5% والضريبة 25,000.00، والحالة المستبعدة بتعرض «مش محسوب» مع السبب. `omni tax export --case real_estate --amount 1000000 --day 2026-08-01 --set disposal=sale --out report.docx` → exit 0 وطلع 3 ملفات: `report.docx` (40,162 بايت، جواه 25,000.00 EGP والمادة 43 وبصمة المصدر)، `report-request.json`، و`report-evidence.pdf` ببصمة `08b56d57…` = نفس بصمة `docs/sources/eg-income-tax-law-151-2026-ar.pdf`.
+  - **ونسبة واحدة** (`non_commercial_professions` 5%) مصدرها **PDF إنجليزي نصّي** مش مسح: `docs/sources/eg-income-tax-law-91-2005-en.pdf`، Article (70)، بصمته `72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8` — يعني النسبة دي مقروءة للآلة، والـprovisional بتاعها سببه إن النص إنجليزي ومحتاج مطابقة بالنص العربي الرسمي، مش إنه صورة. بصمة الملف المخزّن، مقاسة بـ`sha256sum` على `docs/sources/eg-income-tax-law-91-2005-en.pdf`، هي `72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8` — نفس البصمة المسجلة في الحزمة (`config/packs/eg-wht-2026.json:22`، `document_sha256`). يعني النسبة **ليها مصدر وبصمة**، والـprovisional سببها إن النص إنجليزي ومحتاج مطابقة بالنص العربي الرسمي، **مش** إن المصدر مسح. (تصحيح 13 ديسمبر 2026: السطر ده كان بيقول بصمة `8ef5aa49…` و«المصدر مسح» — الاتنين غلط؛ `8ef5aa49…` بصمة مصدر تاني جوه نفس الحزمة، والملف نصّي مقروء للآلة.) ونسبة ٢٫٥٪ العقارية بالمقابل `computed` و`verified: true` لأن مصدرها PDF نصي (`docs/sources/eg-income-tax-law-151-2026-ar.pdf`، بصمة `08b56d57…`، والنص نفسه بيقول «بسعر ٢,٥٪»). الشاشة (رندر offscreen بمقاس 1440×900 وبعد `processEvents`) بتعرض الأساس 1,000,000.00 والنسبة 2.5% والضريبة 25,000.00، والحالة المستبعدة بتعرض «مش محسوب» مع السبب. `omni tax export --case real_estate --amount 1000000 --day 2026-08-01 --set disposal=sale --out report.docx` → exit 0 وطلع 3 ملفات: `report.docx` (40,162 بايت، جواه 25,000.00 EGP والمادة 43 وبصمة المصدر)، `report-request.json`، و`report-evidence.pdf` ببصمة `08b56d57…` = نفس بصمة `docs/sources/eg-income-tax-law-151-2026-ar.pdf`.
 ## DF-75 [TA-6 · الضرائب والالتزام] — أساس الإهلاك مش مكتوب على الشاشة: دفتري ولا ضريبي
 - الموضع: src/omni/ui/shell/month_end_screen.py:152-166، src/omni/branding/strings/ar.json:635، src/omni/assurance/depreciation.py:249-260
 - القياس: 0 ذكر لكلمة «دفتري» أو «ضريبي» في مفاتيح shell.depreciation.*، والعنوان «الإهلاك»؛ والحساب من عمر الأصل ومعدله في السجل، ونسب المادة 25 (5/10/50/25) مش مستخدمة في المسار ده، والمسار الضريبي في fiscal/depreciation.py ملوش شاشة. مقروء من الكود.
@@ -2439,7 +2440,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   `--check` → `OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 14 تبويبًا • المظهر light`.
   و`packaging/test-kit/اقرا-قبل-الاختبار.md:13` كان لسه بيقول `OmniAnalyzer 0.1.0` واتصلّح لـ`0.1.8`،
   وسطر «6 تبويبات» فيه بقى 14 بالاسم بعد ما اتعّدت التبويبات على الشجرة
-  (`window.tabs.count()` = 13). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+  (`window.tabs.count()` = 14، زي ما `--check` بيطبع «14 تبويبًا» — الرقم 13 كان من قبل تاب الضريبة). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
   `docs/START-HERE.md` و`docs/dev/guide.md` كان غلط — الرن ده أنتج `Setup-0.1.0`.
 - الحالة: **مقفول** — 2026-12-12 (التحقق: الأوامر اللي فوق على `691c94d`).
 ## DF-173 [DOC-4 · التوثيق وإعادة البناء] [مانع] — بوابة الأنواع `make types` حمرا
@@ -2958,7 +2959,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-248 [TAX-9 · الضريبة] — عمود «المصدر» بيقصّ عنوان المصدر، ومجموع الأعمدة بيطلع برّه الجدول [متوسط]
 - الموضع: `src/omni/ui/shell/tax_screen.py` (عمود `source`)، `src/omni/ui/components/data_table.py` (`_fit_columns`).
 - القياس (رندر offscreen بعرض ١١٨٠): العمود عرضه ٢٠٠ بكسل، وعنوان المصدر ١٠٣ حروف (٣٤١ بكسل بالخط)، فالخانة طلعت «... 405 لسنة» — دليل مقصوص مقروء كأنه الدليل كله. ونفس الرندر بيّن مجموع الأعمدة ١٢٤٠ مقابل فيوبورت ١١٢٦، فالعمود الأخير («الحالة») كان برّه الحافة ومقطوع في نص الكلمة من غير «…»، وعمود الترقيم كان واخد ١٨٧ بكسل لرقم واحد.
-- الإصلاح: العمود اتشال (العنوان كامل، بلف تلقائي، في السطر فوق الجدول مع اسم الحزمة وحالة المراجعة)، و`_fit_columns` بقى بيوزّع على مرحلتين: الأرضيات الأول والباقي عليها، والمجموع بيساوي عرض الجدول، وعمود الترقيم بياخد عرض محتواه. تستان: المصدر كامل في `pack_line` ومفيش عمود `source`، ومجموع عرض الأعمدة ≤ الفيوبورت.
+- الإصلاح: العمود اتشال (العنوان كامل، بلف تلقائي، في السطر فوق الجدول مع اسم الحزمة وحالة المراجعة)، و`_fit_columns` بقى بيوزّع على مرحلتين: الأرضيات الأول والباقي عليها، والمجموع بيساوي عرض الجدول، وعمود الترقيم بياخد عرض محتواه. تست واحد: المصدر كامل في `pack_line` ومفيش عمود `source` (`tests/test_tax_screen.py::test_the_pack_line_carries_the_whole_source_title`). ومجموع عرض الأعمدة ≤ الفيوبورت **مقاس بالرندر** (١٢٤٠ مقابل ١١٢٦ قبل الإصلاح) ومفيش له تست حارس لسه — كان مكتوب هنا إنه تست تاني وهو مش موجود (تصحيح 13 ديسمبر 2026).
 - الحالة: اتصلح b52dea0 — 13 ديسمبر 2026
 
 ## DF-249 [UX-8 · واجهة] — «13-12-2026» في شاشة الضريبة: مقاس ومش متكرر

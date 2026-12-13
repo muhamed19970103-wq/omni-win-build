@@ -637,3 +637,30 @@ def test_an_unknown_case_is_an_arabic_message_and_not_a_crash(tmp_path: Path) ->
         assert "Traceback" not in result.output, command
         assert "UnboundLocalError" not in result.output, command
         assert "مفيش بند ضريبي بالاسم ده" in result.output, (command, result.output)
+
+
+def test_a_malformed_set_pair_is_arabic_with_no_typer_prefix() -> None:
+    """`--set bad` كان بيطلع «Invalid value:» وسطور استخدام إنجليزي حوالين العربي."""
+    from typer.testing import CliRunner  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.cli.main import app  # noqa: PLC0415
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "tax",
+            "compute",
+            "--case",
+            "vat_invoice",
+            "--amount",
+            "10000",
+            "--day",
+            "2026-12-12",
+            "--set",
+            "bad",
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "Invalid value" not in result.output, result.output
+    assert "Usage:" not in result.output, result.output
+    assert "مفتاح=قيمة" in result.output, result.output
