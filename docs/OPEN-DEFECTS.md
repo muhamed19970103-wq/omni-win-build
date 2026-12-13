@@ -1661,7 +1661,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ui/shell/assurance_screen.py:819-826` (head d1f656f): `period` في الفرعين (819-822) و`SUM("{source.vat_column}")` و`FROM "{source.view}"` (825-826) بين حرفي تنصيص من غير مضاعفة. نفس الصنف في `table_report.py` و`vat_sources.py:160` اتصلح في d1f656f بـ`quote_name`؛ السطور دي فاتت.
 - القياس: DuckDB 1.5.6، جملة مبنية بنفس شكل 819-826 على جدول فيه عمود `ضريبة` رقمي وعمود `فترة` نصي، و`vat_column` = `ضريبة") , (SELECT string_agg(content,'') FROM read_text('/tmp/sqlt/secret.txt')) AS leak, sum("ضريبة` → النتيجة رجّعت `ok\n` (محتوى الملف) كعمود في الصفوف.
 - الأثر على محمد: ملف من عميل فيه عمود ضريبة اسمه فيه `"` يخلي البرنامج ينفّذ SQL من الاسم: يقرا أي ملف على جهازه ويطلّعه في التقرير، أو يكتب/يستبدل ملفات — من غير أي رسالة خطأ.
-- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
+- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py::test_a_column_name_from_a_file_cannot_carry_sql`
 
 ## DF-61 [S3 · الأمان] [مانع] — بناء من الرأس ده ما يقبلش أي ترخيص: مفيش مفتاح ثقة في الشجرة
 - الموضع: `src/omni/commercial/activation.py:206` (`BUILTIN_KEYS` = `src/omni/commercial/trusted_keys`) و`:218-224` (الرجوع لمجلد العميل أو متغير البيئة)؛ `packaging/omnianalyzer.spec:61-67` بيضم المجلد لو موجود.
@@ -1697,31 +1697,31 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ingest/infer.py:185` (الفرع `ColumnKind.DATETIME` يبدأ في `:181`)
 - القياس: شغّلت `ingest()` على نفس ملف xlsx فيه عمود تاريخ (2026-01-15، 2026-01-16 10:30، 2026-01-17): على 85041fb طلع `[2026-01-15 00:00, 2026-01-16 10:30, 2026-01-17 00:00]`، وعلى d1f656f طلع `[None, 2026-01-16 10:30, None]` والنوع لسه `timestamp[us]` ومفيش تحذير. مقاس، مش مقروء من الكود.
 - الأثر على محمد: أي شيت فيه عمود تاريخ مختلط بيفقد تواريخه في صمت، فتجميع ض.ق.م. بالشهر والأعمار وفلاتر التاريخ بتتحسب على صفوف ناقصة.
-- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
+- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py::test_a_date_cell_in_a_datetime_column_keeps_its_midnight`
 
 ## DF-67 [MONEY-4 · الحسابات] — عملات بثلاث خانات عشرية والين بتتعرض بخانتين
 - الموضع: `src/omni/format/numbers.py:254` و`src/omni/branding/money.py:18-34`
 - القياس: `money_text(Decimal("1234.567"), unit="KWD")` → «1,234.57»، و`report_number(Decimal("1234.567"), "KWD", "")` → «1,234.57»، والين 1234.567 → «1,234.57»؛ بينما `Money(Decimal("1234.567"), KWD).format()` → «1,234.567 KWD». مقاس بالتشغيل.
 - الأثر على محمد: في مصر صفر؛ لو باع نسخة لمكتب خليجي، الخانة الثالثة بتتشال من الشاشة والتقرير والعمود مايجمعش على الإجمالي اللي جنبه.
-- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
+- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py::test_a_three_decimal_currency_is_not_shown_with_two`
 
 ## DF-68 [MONEY-5 · الحسابات] — مبلغ 13 رقم صحيح أو أكتر بيفشل استيراد الشيت بخطأ إنجليزي
 - الموضع: `src/omni/ingest/infer.py:32-34` (decimal128(18, 6)) و`:159-163`
 - القياس: شغّلت `ingest()` على xlsx فيه 1,234,567,890,123.45 → `ArrowInvalid: Decimal type with precision 19 does not fit into precision inferred from first array element: 18`. مقاس.
 - الأثر على محمد: الملف كله بيرفض، والرسالة إنجليزي مش عربية. نادر بالجنيه، بيحصل في عملات بأسعار كبيرة.
-- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
+- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py::test_an_amount_of_thirteen_digits_does_not_fail_the_import`
 
 ## DF-69 [MONEY-6 · الحسابات] — تقسيم مبلغ سالب بيضيّع قرش
 - الموضع: `src/omni/values/money.py:299-306`
 - القياس: `Money(Decimal("-100.00"), EGP).allocate([1,1,1])` → -33.33 × 3 = **-99.99**، والوعد في نفس الدالة (`:272-276`) إنها ماتضيّعش قرش. مقاس. مفيش كود في `src` بينادي `allocate` حاليًا (التستات بس).
 - الأثر على محمد: صفر لحد ما حد يستخدمها لتقسيم إشعار دائن أو خصم، ساعتها القرش بيروح.
-- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
+- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py::test_splitting_a_negative_amount_keeps_every_piastre`
 
 ## DF-70 [MONEY-7 · الحسابات] — إجمالي مطابقة ض.ق.م. الكلي ≠ مجموع الفترات المعروضة
 - الموضع: `src/omni/fiscal/vat.py:199-202`
 - القياس: `reconcile_three_way` بثلاث فترات كل واحدة 140.004 → الفترات 140.00 × 3 = 420.00 والإجمالي 420.01. مقاس. مش معروض على الشاشة حاليًا (`ui/shell/assurance_screen.py` بيعرض الفترات بس).
 - الأثر على محمد: صفر دلوقتي؛ بيبان أول ما حد يعرض الإجمالي، وساعتها الرقم مش هيساوي مجموع اللي فوقه.
-- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py`
+- **الحالة: اتصلح في `d1f1491`** (12 ديسمبر 2026) — تست في `tests/test_release_blockers_2026_12_12.py::test_the_vat_total_is_the_sum_of_its_periods`
 
 ## DF-71 [TA-9 · الضرائب والالتزام] — نسبة إهلاك قيمتها «1» بتتحسب 100% في الشهر [مانع]
 - الموضع: src/omni/assurance/depreciation.py:54 و:306
