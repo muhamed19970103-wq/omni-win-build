@@ -51,6 +51,22 @@ def parquet_file(tmp_path: Path) -> Path:
     return target
 
 
+def test_a_cell_with_two_lines_is_one_row_in_the_preview(tmp_path) -> None:
+    """خلية فيها سطرين = صف واحد، مش صفّين (DF-152).
+
+    العدّاد كان بيعدّ سطور الملف: ملف ٣ سطور وصفّين كان المعاينة تقول ٤ صفوف
+    والجدول يعرض ٢، فالرقم اللي محمد بيشوفه قبل التحميل غلط.
+    """
+    path = tmp_path / "multi.csv"
+    path.write_text('name,note\nأ,"سطر أول\nسطر تاني"\nب,عادي\n', encoding="utf-8")
+
+    result = preview(ImportRequest(path, "ledger"))
+
+    assert result.row_count == 2, result.row_count
+    assert len(result.rows) == 2
+    assert len(result.columns) == 2
+
+
 def test_every_supported_suffix_maps_to_a_kind() -> None:
     assert SUPPORTED_KINDS[".csv"] == "csv"
     assert SUPPORTED_KINDS[".xlsx"] == "xlsx"

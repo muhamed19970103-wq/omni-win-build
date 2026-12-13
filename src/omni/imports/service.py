@@ -436,11 +436,17 @@ def _coerce(value: Any, decimal_hint: str | None = None) -> Any:
     return reading.value
 
 
-def _line_count(path: Path, encoding: str | None = None) -> int:
-    """How many data lines a text file holds, without loading it."""
-    chosen = encoding or _detect_path_encoding(path)
-    with path.open(encoding=chosen, errors="replace") as handle:
-        return sum(1 for _ in handle)
+def _record_count(path: Path, *, encoding: str, delimiter: str, header_row: int) -> int:
+    """كم صف بيانات في الملف، مش كم سطر.
+
+    خلية واحدة فيها سطرين بتخلي الملف ٣ سطور وصفّين: العدّاد كان بيقول ٤ صفوف
+    والجدول بيعرض ٢. العدّ بيمشي على نفس القارئ اللي التحميل بيمشي عليه، فالرقم
+    اللي المستخدم بيشوفه قبل التحميل هو اللي هيدخل بعده.
+    """
+    with path.open("rb") as binary:
+        stream = io.TextIOWrapper(binary, encoding=encoding, errors="replace", newline="")
+        records = sum(1 for _ in iter_text_rows(stream, delimiter=delimiter))
+    return max(records - 1 - header_row, 0)
 
 
 def _text_rows(request: ImportRequest, limit: int | None) -> Iterator[list[Any]]:
@@ -493,7 +499,12 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
                 f"فيها فاصلة آلاف مش مقتبسة (زي 1,234.50) اتقسمت لعمودين. "
                 f"صحّح الملف أو اقتبس القيمة."
             )
-    row_count = max(_line_count(request.path, guess.encoding) - 1 - request.header_row, 0)
+    row_count = _record_count(
+        request.path,
+        encoding=guess.encoding,
+        delimiter=delimiter,
+        header_row=request.header_row,
+    )
     if not data:
         notes.append("الملف بلا صفوف")
     return ImportPreview(
