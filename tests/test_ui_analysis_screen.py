@@ -81,6 +81,16 @@ def test_the_screen_reads_the_open_table_through_its_own_connection(window) -> N
     assert "القاهرة" in shell.analysis.ranking()
 
 
+def test_the_kind_column_names_the_kind_in_arabic(window) -> None:
+    """عمود «النوع» كان بيطبع `numeric`/`money` الإنجليزي في جدول عربي (DF-203)."""
+    shell = window.shell
+    shell._after_load({"dataset": "مجموعة تجريبية", "rows": 5})
+
+    kinds = [row[1] for row in shell.analysis.rows()]
+    assert "أرقام" in kinds, kinds
+    assert not any(kind in {"numeric", "money", "text", "date", "boolean"} for kind in kinds), kinds
+
+
 def test_the_outlier_in_the_table_is_named_on_the_screen(window) -> None:
     shell = window.shell
     shell._after_load({"dataset": "مجموعة تجريبية", "rows": 5})

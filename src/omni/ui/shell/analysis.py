@@ -37,6 +37,9 @@ MIN_FENCE_VALUES = 4
 #: أقل عدد أعمدة رقمية يسمح بحساب ارتباط.
 MIN_CORRELATION_COLUMNS = 2
 
+#: أنواع الأعمدة اللي الكتالوج بيسميها. النوع اللي مش هنا بيتقال عليه «غير معروف».
+_KIND_KEYS = frozenset({"numeric", "money", "text", "date", "boolean", "other"})
+
 #: مفاتيح كتالوج أعمدة جدول الأعمدة، بالترتيب الذي تُعرض به.
 COLUMN_HEADER_KEYS = (
     "shell.analysis.columns.column",
@@ -219,7 +222,14 @@ class AnalysisScreen(TokenWidget):
         self._rows = [
             (
                 column.name,
-                column.kind,
+                # الخانة كانت بتطبع `column.kind` الإنجليزي (numeric/money) في
+                # جدول عربي؛ النوع ليه اسم عربي في الكتالوج، والمجهول بيقول
+                # إنه مجهول بدل ما يطبع كلمة إنجليزي.
+                (
+                    t(f"shell.analysis.kind.{column.kind}")
+                    if column.kind in _KIND_KEYS
+                    else t("shell.analysis.kind.other")
+                ),
                 f"{column.null_share:.0%}",
                 str(column.distinct),
                 column.top_values[0][0] if column.top_values else "—",

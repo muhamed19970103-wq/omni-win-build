@@ -2533,7 +2533,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/ui/shell/analysis.py:211
 - القياس: مقروء من الكود مش متشغّل: الخانة بتاخد `column.kind` زي ما هي، وقيمها في src/omni/analysis/profile.py معرّفة إنجليزي: numeric/money/text/date/boolean، والترويسة عربية من ar.json:69 «النوع».
 - الأثر على محمد: جدول عربي فيه خانة إنجليزي في نصه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: النوع بيتقرا من الكتالوج (`shell.analysis.kind.numeric|money|text|date|boolean|other` في الكتالوجين): «أرقام» · «مبالغ» · «نص» · «تاريخ» · «نعم/لا»، وأي نوع مش معروف بيقول «غير معروف» بدل ما يطبع الكلمة الإنجليزية. تست في `tests/test_ui_analysis_screen.py` على نافذة كاملة.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-204 [AR-17 · العربي] — التقرير الإنجليزي بيطبع خلايا عربية
 - الموضع: src/omni/reporting/html.py:211 و word.py:549 و xlsx.py:146 مع statements.py:152,225,245,38
