@@ -1,14 +1,17 @@
 name: Nightly fuzz
 
 # The whole fuzz corpus, every night. It is not part of the PR checks on
-# purpose: pr-checks.yml runs `--ignore=tests/fuzz`, because 40 parser targets
+# purpose: pr-checks.yml runs `--ignore=tests/fuzz`, because 45 parser targets
 # and the bounded budget would slow every pull request. Before this file the
 # only fuzz that ran anywhere was tests/test_fuzz_budget.py plus one file from
 # tests/fuzz/, so the targets added for P1-56 never ran in CI at all.
 #
 # Measured on a 1-core Linux box, `tests/fuzz/ tests/test_fuzz_budget.py` is
 # 65.38s and 1019 passed before the Arabic OCR data is installed; with the data
-# it is 1021 passed. Well under the 30-minute ceiling, so it stays one job.
+# it is 1021 passed. Those two numbers are a measurement from the day it was
+# written, not a live count: the suite holds more tests now. The current count
+# comes from `python scripts/start_here_numbers.py`. Well under the 30-minute
+# ceiling, so it stays one job.
 on:
   schedule:
     - cron: "17 2 * * *"

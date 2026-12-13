@@ -602,3 +602,20 @@ def test_an_excluded_case_still_lists_the_source_its_text_quotes(tmp_path: Path)
     ids = {ref.source_id for ref in built.report.sources()}
     assert outcome.source.source_id in ids, ids
     assert "tax-request" in ids, ids
+
+
+def test_the_provisional_reason_names_the_right_document_for_each_rate() -> None:
+    """سبب الـprovisional كان بيقول إن التسعة كلهم من مسح p2 — مش صحيح."""
+    import json as _json  # noqa: PLC0415 - inside the test on purpose
+
+    raw = _json.loads((ROOT / "config/packs/eg-wht-2026.json").read_text(encoding="utf-8"))
+    rules = raw["withholding_rules"]
+    from_p1 = [rule for rule in rules if rule["source_id"] == "eg-mof-405-2018-p1"]
+    from_p2 = [rule for rule in rules if rule["source_id"] == "eg-mof-405-2018-p2"]
+    assert (len(from_p1), len(from_p2)) == (2, 6), (len(from_p1), len(from_p2))
+    professions = next(
+        rate for rate in raw["rates"] if rate["kind"] == "non_commercial_professions"
+    )
+    assert professions["source_id"] == "eg-income-tax-law-91-2005"
+    source = next(item for item in raw["sources"] if item["id"] == "eg-income-tax-law-91-2005")
+    assert source["local_file"].endswith("-en.pdf")

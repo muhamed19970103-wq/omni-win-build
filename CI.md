@@ -11,7 +11,10 @@ hex characters): the first step of the build job prints `GITHUB_SHA` and stops t
 job before anything is built unless it is that commit.
 
 الشجرة فيها وركفلوهات تانية كتير، وبعضها بيشتغل لوحده. الجدول تحت هو الحقيقة،
-و`tests/test_ci_doc_matches_the_tree.py` بيقارنه بالملفات نفسها فمستحيل يقدم.
+و`tests/test_ci_doc_matches_the_tree.py` بيقارنه بالملفات نفسها: أسماء الملفات
+والزناد والجوبات لازم تطابق الشجرة، فالسطور دي مش ممكن تقدم لوحدها. أرقام
+الاختبارات اللي مكتوبة تحت مش جزء من المقارنة دي — العدد الحالي في
+`python scripts/start_here_numbers.py`.
 
 The tree carries other workflows, and some of them start on their own. The table
 below is the fact, and `tests/test_ci_doc_matches_the_tree.py` compares it against
@@ -39,7 +42,7 @@ the files themselves so it cannot go stale.
 | `push` على `main` | `ci.yml` | الفحص الرخيص اللي بيمسك الغلط بدري (لينت وتايبس وتستات محدودة). بوابة بتحتاج حد يفتكر يشغّلها مش بوابة |
 | `pull_request` | `pr-checks.yml` | جوب واحد على أوبنتو بمدة محدودة |
 | `pull_request` | `security.yml` | فاحصات (CodeQL + dependency review)، مش رن تست، ومراجعة التبعيات مالهاش طريق غير الـPR نفسه |
-| `schedule` | `nightly.yml` | الفازنج: 1,021 تست في 64 ثانية، مش عملي على كل PR |
+| `schedule` | `nightly.yml` | الفازنج كله (العدد الحالي من `scripts/start_here_numbers.py`) في حدود دقيقة على جهاز واحد، مش عملي على كل PR |
 <!-- automatic:end -->
 
 الأسباب دي مكتوبة كمان في `tests/test_workflows_are_manual_only.py`، والتست بيمنع
