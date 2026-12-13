@@ -288,7 +288,34 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
                 # نص صريح زي خلايا الجداول.
                 written.data_type = "s"
                 row += 1
+    # ملحق المصادر: الورد بيحطه في آخر التقرير، والإكسل كان بيطلع بلا أي إشارة
+    # للملف اللي جواه الرقم ولا بصمته — ملف بيتسلّم لمراجع ومفيهوش مصدره.
+    _write_sources_sheet(workbook, report, lang)
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     workbook.save(target)
     return target
+
+
+def _write_sources_sheet(workbook: Workbook, report: Report, lang: str) -> None:
+    """A sheet listing every source the report cites, with its hash."""
+    title = "المصادر" if lang == "ar" else "Sources"
+    sheet = workbook.create_sheet(title[:31])
+    sheet.sheet_view.rightToLeft = lang == "ar"
+    headers = (
+        ("العنوان", "المعرّف", "الملف", "sha256")
+        if lang == "ar"
+        else ("Title", "Id", "File", "sha256")
+    )
+    widths: dict[int, int] = {}
+    for column, name in enumerate(headers, start=1):
+        sheet.cell(row=1, column=column, value=name).font = Font(bold=True)
+        widths[column] = len(name)
+    row = 2
+    for ref in report.sources():
+        values = (ref.title or ref.source_id, ref.source_id, ref.path, ref.sha256)
+        for column, value in enumerate(values, start=1):
+            _plain(sheet, row, column, value)
+            widths[column] = max(widths.get(column, 0), len(value))
+        row += 1
+    _fit_columns(sheet, widths)

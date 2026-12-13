@@ -369,3 +369,17 @@ def test_a_percentage_cell_is_a_real_percentage_so_a_formula_recomputes(
     assert rate_cell is not None
     assert abs(float(rate_cell.value) - 0.025) < 1e-9, rate_cell.value
     assert "%" in rate_cell.number_format
+
+
+def test_the_workbook_carries_a_sources_sheet(report, tmp_path: Path) -> None:
+    """الإكسل كان بيطلع بلا أي ملحق مصادر، والورد بيحطه في آخر التقرير."""
+    workbook = load_workbook(xlsx.to_xlsx(report, tmp_path / "s.xlsx"))
+    assert "المصادر" in workbook.sheetnames
+    sheet = workbook["المصادر"]
+    rows = [tuple(cell.value for cell in row) for row in sheet.iter_rows(min_row=2)]
+    assert rows, "the sources sheet is empty"
+    cited = {ref.source_id for ref in report.sources()}
+    listed = {str(row[1]) for row in rows}
+    assert cited == listed
+    for row in rows:
+        assert len(str(row[3])) == 64, row
