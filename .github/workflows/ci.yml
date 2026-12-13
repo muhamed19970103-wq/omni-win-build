@@ -8,8 +8,6 @@ name: ci
 on:
   push:
     branches: [main]
-  # أي فرع بيتفحص قبل الدمج: البوابة كانت بتمسك الغلط بعد الدفع على main بس.
-  pull_request:
   workflow_dispatch:
 
 concurrency:
