@@ -594,7 +594,12 @@ def _prepare(table: Table, lang: str) -> _Prepared:
                 # HTML بيطبع الوحدة من الأول؛ الورق كان بيشيلها.
                 figure = _number_text(cell[1], cell[2], cell[3], places=places[column])
                 unit = str(cell[2] or "")
-                line.append(f"{figure} {unit}" if unit else figure)
+                # النسبة بتيجي من المُنسّق ومعاها علامة % جوّاها، فمفيش وحدة
+                # تتلزق تاني: «14.0%» زي الشاشة، مش «14 %» ولا «14.0 % %».
+                if unit and unit in figure:
+                    line.append(figure)
+                else:
+                    line.append(f"{figure} {unit}" if unit else figure)
                 kinds.append(True)
             else:
                 line.append(cell)

@@ -249,7 +249,8 @@ def test_a_tax_figure_carries_its_unit_into_word_and_excel(tmp_path: Path) -> No
         for cell in row.cells
     ]
     assert "300.00 EGP" in cells
-    assert any(cell.endswith(" %") for cell in cells)
+    # النسبة بتتطبع بمُنسّق النسبة نفسه: «14.0%» مش «14 %».
+    assert any(cell.endswith("%") for cell in cells), cells
     sheet = load_workbook(xlsx.to_xlsx(built.report, tmp_path / "tax.xlsx")).active
     formats = [
         cell.number_format for row in sheet.iter_rows() for cell in row if cell.value is not None

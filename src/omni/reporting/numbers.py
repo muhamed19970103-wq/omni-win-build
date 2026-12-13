@@ -23,6 +23,7 @@ from typing import Any
 
 from omni.branding.money import is_money, number_text
 from omni.format.numbers import LRM, column_places, money_places
+from omni.format.numbers import number_text as format_number_text
 
 __all__ = ["column_places", "money_column_places", "report_number"]
 
@@ -54,6 +55,13 @@ def report_number(
     ``places`` بيقفل خانات العمود كله على رقم واحد (`column_places`)، وده اللي
     بيمنع رقمين بصيغتين في نفس العمود.
     """
+    # النسبة ليها مُنسّق واحد في البرنامج كله (`kind="percent"`)، عشان الشاشة
+    # والورق ما يقولوش «2.5%» و«2.50 %» لنفس النسبة.
+    if unit == "%":
+        # `number_text` هنا من `branding.money` وبتحسب الوحدة، فمش بتعرف
+        # «percent» كنوع. النسبة بتتطبع بمُنسّق `format.numbers` نفسه اللي
+        # الشاشة بتستخدمه.
+        return format_number_text(value, "percent")
     # خانتين محبوسين على الورق (RP-53)، والفلوس عندها خانتينها أصلًا.
     text = number_text(value, unit, column, min_places=2, places=places)
     if not is_money(unit, column):

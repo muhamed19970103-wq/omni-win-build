@@ -560,7 +560,7 @@ def test_the_screen_and_the_paper_show_a_rate_the_same_way() -> None:
     assert shown == number_text(Decimal("14"), "percent")
     assert shown == "14.0%"
     printed = report_number(Decimal("14.0"), "%", places=1)
-    assert printed == "14.0"
+    assert printed == shown
 
 
 def test_a_tax_that_rounds_to_zero_says_it_is_rounded() -> None:
