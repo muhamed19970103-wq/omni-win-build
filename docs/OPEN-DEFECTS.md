@@ -2447,7 +2447,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/ui/shell/controller.py:1670
 - القياس: مقروء من الكود مش متشغّل: `QMessageBox.critical(...)` بزرار افتراضي، ومفيش أي QTranslator ولا ملف .qm في الشجرة ولا في packaging/omnianalyzer.spec.
 - الأثر على محمد: أي رسالة خطأ بتبان بزر "OK" إنجليزي وسط شاشة عربية، ونفس الكلام على قوائم النقر بالزر الأيمن.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **الحالة: اتصلح في `ef05470`** (13 ديسمبر 2026) — `create_app` بقى بيحمّل ترجمة Qt العربية (`qtbase_ar.qm` اللي بتيجي مع PySide6) وبيركّبها على التطبيق، و`packaging/omnianalyzer.spec` بقى بيشيل الملف في البناء. القياس: `QMessageBox` بزرارين بقى «حسنًا» و«ألغِ» بدل «OK» و«Cancel». التست: `tests/test_ui_dialog_buttons_are_arabic.py` (تستين: الأزرار، والملف في الـspec).
 
 ## DF-194 [AR-14 · العربي] — المثبّت اللي بيتبني فعلاً إنجليزي [مانع]
 - الموضع: packaging/build-win.ps1:84-95 و packaging/installer.nsi

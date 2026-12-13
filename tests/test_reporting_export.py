@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import unicodedata
 from decimal import Decimal
+from dataclasses import replace
 from pathlib import Path
 
 import pymupdf
@@ -255,3 +256,38 @@ def test_a_tax_figure_carries_its_unit_into_word_and_excel(tmp_path: Path) -> No
     ]
     assert any('"EGP"' in number_format for number_format in formats)
     assert any('"%"' in number_format for number_format in formats)
+
+
+def test_the_workbook_carries_who_it_is_for_and_the_day_it_speaks_about(
+    report, tmp_path: Path
+) -> None:
+    """الإكسل كان بيطلع بلا اسم عميل وبلا تاريخ، والورد فيهم الاتنين.
+
+    الملف بيتسلّم لعميل؛ ملف بلا هوية ولا تاريخ مش تقرير، ده جدول. والتاريخ هو
+    يوم التقرير نفسه مش يوم التصدير، فالنسخة اللي تتعاد تفضل تقول نفس الكلام.
+    """
+    named = replace(report, client_ar="شركة النور", stamp="2026-12-13")
+    sheet = load_workbook(xlsx.to_xlsx(named, tmp_path / "w.xlsx")).active
+    identity = str(sheet.cell(row=2, column=1).value)
+    assert "شركة النور" in identity
+    assert "2026-12-13" in identity
+
+
+def test_the_exact_and_source_columns_are_as_wide_as_their_headers(report, tmp_path: Path) -> None:
+    """عمود عنوانه أطول من عرضه بيتقرا متداخل، والقيمة اللي جنبه بتتقص.
+
+    «القيمة النصية الدقيقة» كان عرضه 11 والقيمة 21 حرف، و«المصدر» مالوش عرض
+    خالص — لأن عرض العمود كان بيتحسب من الخلايا بس، مش من العنوان.
+    """
+    from openpyxl.utils import get_column_letter  # noqa: PLC0415 - للقراءة بس
+
+    sheet = load_workbook(xlsx.to_xlsx(report, tmp_path / "w.xlsx")).active
+    headers = {
+        str(cell.value): get_column_letter(cell.column)
+        for row in sheet.iter_rows()
+        for cell in row
+        if isinstance(cell.value, str) and cell.value in {"القيمة النصية الدقيقة", "المصدر"}
+    }
+    assert headers, "the workbook carries neither the exact-value nor the source header"
+    for title, letter in headers.items():
+        assert sheet.column_dimensions[letter].width >= len(title), (title, letter)

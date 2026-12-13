@@ -118,6 +118,11 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
     source_column = exact_column + 1
     worksheet.cell(row=row, column=exact_column, value=EXACT_HEADER[lang]).font = Font(bold=True)
     worksheet.cell(row=row, column=source_column, value=SOURCE_HEADER[lang]).font = Font(bold=True)
+    # عرض العمود بيتحسب من أوسع حاجة فيه — والعنوان نفسه منها. العنوانين دول
+    # كانوا مش داخلين الحساب، فعمود «القيمة النصية الدقيقة» كان بيطلع أضيق من
+    # عنوانه والقراءة بتبقى متداخلة.
+    widths[exact_column] = max(widths.get(exact_column, 0), len(EXACT_HEADER[lang]))
+    widths[source_column] = max(widths.get(source_column, 0), len(SOURCE_HEADER[lang]))
     header_row = row
     row += 1
     addresses: dict[str, str] = {}
@@ -183,16 +188,28 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     cover.sheet_view.rightToLeft = lang == "ar"
     cover.cell(row=1, column=1, value=report.title_ar if lang == "ar" else report.title_en)
     cover.cell(row=1, column=1).font = Font(bold=True, size=14)
+    # من التقرير ده لمين وبيتكلم عن أنهي يوم: الورد بيطبعهم في الهيدر والفوتر،
+    # والإكسل كان بيطلع بلا هوية — ملف بيتسلّم لعميل ومفيهوش اسمه ولا تاريخه.
+    identity = " · ".join(
+        part
+        for part in (
+            (report.client_ar if lang == "ar" else report.client_en),
+            report.stamp,
+        )
+        if part
+    )
+    if identity:
+        cover.cell(row=2, column=1, value=identity).font = Font(size=10)
     if report.approval_flag:
         # العلامة على الغلاف: اللي بيفتح الشيت لازم يشوفها قبل ما يلمس رقم.
-        cover.cell(row=2, column=1, value=report.approval_flag).font = Font(bold=True, size=10)
+        cover.cell(row=3, column=1, value=report.approval_flag).font = Font(bold=True, size=10)
     tables = [
         block for section in report.sections for block in section.blocks if isinstance(block, Table)
     ]
     # One table reads best under its own heading; several tables need a sheet
     # each, because a filter and a frozen header only make sense over one range.
     several = len(tables) > 1
-    row = 3
+    row = 4
     for section in report.sections:
         heading = section.heading_ar if lang == "ar" else section.heading_en
         cover.cell(row=row, column=1, value=heading).font = Font(bold=True, size=12)
