@@ -48,12 +48,17 @@ def test_the_detector_leaves_a_clean_arabic_message_alone() -> None:
     assert not has_english_sentence("اتكتب: report.docx")
 
 
+#: نصوص قيمتها **اسم** إنجليزي كمثال على خانة، مش جملة إنجليزي: الخانة اسمها
+#: «الاسم بالإنجليزي» والمثال اسم شخص. الاسم مش رسالة.
+NAME_SAMPLES = {"shell.reviewers.new_name_en_hint"}
+
+
 def test_every_catalogue_string_is_arabic_only() -> None:
     catalogue = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     dirty = {
         key: value
         for key, value in catalogue.items()
-        if isinstance(value, str) and has_english_sentence(value)
+        if isinstance(value, str) and key not in NAME_SAMPLES and has_english_sentence(value)
     }
     assert not dirty, f"جمل إنجليزي جوّه نصوص عربية: {sorted(dirty)}"
 
@@ -106,3 +111,24 @@ def test_the_screens_never_paste_a_raw_exception_into_an_arabic_sentence() -> No
             if re.search(r"reason=str\((error|value|message|exc|exception)\b", line):
                 offenders.append(f"{path.relative_to(REPO)}:{number}")
     assert not offenders, f"رسالة عربية بتاخد نص الاستثناء الخام: {offenders}"
+
+
+def test_a_short_english_message_with_a_number_in_it_is_not_arabic() -> None:
+    """`Bad CRC-32 for file 'xl/…'` عدّت لأن `-32` كسر تتابع تلات كلمات.
+
+    الرسالة دي وصلت الشاشة من قراءة xlsx تالف، وثلاث حالات فازنج كانت بتفشل
+    بيها. النص اللي مافيهوش حرف عربي واحد نص إنجليزي، مهما كانت كلماته قليلة.
+    """
+    from omni.format.reasons import GENERIC_AR, arabic_reason, has_english_sentence  # noqa: PLC0415
+
+    raw = "Bad CRC-32 for file 'xl/worksheets/sheet1.xml'"
+    assert has_english_sentence(raw) is True
+    assert has_english_sentence("Entity 'lol0' not defined") is True
+    # أسماء مفردة جوّه جملة عربية مسموحة
+    assert has_english_sentence("صدّره UTF-8 وجرّب تاني") is False
+    assert has_english_sentence("اقفل إكسل (Excel) وجرّب تاني") is False
+    assert arabic_reason(ValueError(raw)) != raw
+    sentence = arabic_reason(ValueError(raw))
+    assert sentence == GENERIC_AR or any(
+        "\u0600" <= character <= "\u06ff" for character in sentence
+    )

@@ -27,6 +27,18 @@ __all__ = [
 #: مش جملة، والاسم العربي اللي جواه كلمة إنجليزي مسموح.
 _LATIN_SENTENCE = re.compile(r"[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*){2,}")
 
+#: حرف عربي واحد = النص عربي، ولو جواه اسم إنجليزي.
+_ARABIC_LETTER = re.compile(r"[\u0600-\u06FF]")
+
+#: كلمة لاتينية واحدة، لحساب النص اللي كله إنجليزي.
+_LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'’\-]*")
+
+#: أقل عدد كلمات لاتينية يخلي النص إنجليزي لما مفيش حرف عربي واحد.
+_TWO_WORDS = 2
+
+#: خانة في قالب كتالوج (`{rows}`) مش كلمة إنجليزي.
+_PLACEHOLDER = re.compile(r"\{[^}]*\}")
+
 #: الجملة العامة لما مفيش حاجة أدق. بتقول اللي يعمله، مش اسم كلاس بايثون.
 GENERIC_AR = "حصل خطأ واحنا بنقرا الملف. جرّب تاني، ولو اتكرر ابعت الملف نفسه عشان نفحصه."
 
@@ -60,8 +72,16 @@ ARABIC_BY_EXCEPTION: dict[str, str] = {
 
 
 def has_english_sentence(text: str) -> bool:
-    """النص فيه جملة إنجليزي لما تلات كلمات لاتينية تيجي ورا بعض."""
-    return bool(_LATIN_SENTENCE.search(text or ""))
+    """النص فيه إنجليزي: تلات كلمات لاتينية ورا بعض، أو نص بلا حرف عربي خالص.
+
+    الشرط التاني اتضاف بعد ما رسالة `Bad CRC-32 for file 'xl/…'` عدّت: «Bad CRC»
+    كلمتين وبعدهم `-32` بيكسر التتابع، والنص كله إنجليزي برضه. النص اللي فيه
+    حرف عربي واحد بيفضل عربي، لأن أسماء زي Excel وPDF مسموحة جوّاه.
+    """
+    body = _PLACEHOLDER.sub(" ", text or "")
+    if _LATIN_SENTENCE.search(body):
+        return True
+    return not _ARABIC_LETTER.search(body) and len(_LATIN_WORD.findall(body)) >= _TWO_WORDS
 
 
 def _clean(candidate: str) -> str:
