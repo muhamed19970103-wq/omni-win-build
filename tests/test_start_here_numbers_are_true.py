@@ -81,7 +81,7 @@ def test_a_commit_outside_the_history_is_refused_unless_it_carries_the_mark() ->
     plain = f"شهادة على `{gone}` من غير علامة"
     marked = f"شهادة على `{gone}` — {script.OLD_HISTORY_MARK}"
     # الملفين الاتنين بيتقرأوا: لازم التجاوز يغطيهم، وإلا سطر في التاني بيخرّب التست.
-    both_plain = {path: plain for path in script.CITED_FILES}
-    both_marked = {path: marked for path in script.CITED_FILES}
+    both_plain = dict.fromkeys(script.CITED_FILES, plain)
+    both_marked = dict.fromkeys(script.CITED_FILES, marked)
     assert script._missing_commits(both_plain), "an unmarked missing commit slipped through"
     assert script._missing_commits(both_marked) == [], "the mark did not cover the line"
