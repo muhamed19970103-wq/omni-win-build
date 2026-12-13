@@ -13,7 +13,8 @@ from docx import Document
 from openpyxl import load_workbook
 
 from omni.extract import ExtractOptions, extract_document
-from omni.reporting import engine, pdf, word, xlsx
+from omni.fiscal.taxcase import compute_case
+from omni.reporting import engine, pdf, tax_report, word, xlsx
 from omni.reporting.model import ReportError
 from omni.reporting.provenance import ProvenanceRef, file_sha256
 
@@ -153,8 +154,9 @@ def test_docx_carries_the_numbers_and_their_sources(report, tmp_path: Path) -> N
         for row in table.rows
         for cell in row.cells
     ]
-    # الرقم في العرض بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد).
-    assert "0.003785" in cells
+    # الرقم في العرض بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد)،
+    # ووحدته معاه: «0.003785» لوحدها رقم بلا معنى، و«m3» هو اللي بيقول معناه.
+    assert any(cell.startswith("0.003785") and "m3" in cell for cell in cells)
     # المعادلة مش بتتطبع كصيغة في ورقة العميل: القيمة مكانها، والقاعدة حاشية
     # تحت الجدول بنفس الأعمدة والصفوف.
     assert not [cell for cell in cells if cell.startswith("=")]
@@ -223,3 +225,33 @@ def test_the_exported_pdf_reads_back_with_its_arabic(report, tmp_path: Path) -> 
     assert "الجالون" in plain or "نولاجلا" in plain, (
         f"the exported PDF lost the Arabic line items: {cells[:20]!r}"
     )
+
+
+def test_a_tax_figure_carries_its_unit_into_word_and_excel(tmp_path: Path) -> None:
+    """«3» بلا ٪ و«300.00» بلا EGP مش أرقام: اللي بياخد الورق مش عارف ٣ دي إيه.
+
+    الشاشة وHTML بيطبعوا الوحدة من الأول؛ الورق والإكسل كانوا بيشيلوها، فتقارير
+    بتتسلّم لعميل كان فيها رقم فلوس بلا عملة ونسبة بلا علامة.
+    """
+    outcome = compute_case("wht_services", {"amount": "10000", "day": "2026-06-01"})
+    built = tax_report.build_tax_report(
+        outcome,
+        {"amount": "10000", "day": "2026-06-01"},
+        out=tmp_path / "tax.docx",
+        root=Path(__file__).resolve().parents[1],
+    )
+    document = Document(word.to_docx(built.report, tmp_path / "tax.docx"))
+    cells = [
+        cell.text.replace("\u2066", "").replace("\u2069", "")
+        for table in document.tables
+        for row in table.rows
+        for cell in row.cells
+    ]
+    assert "300.00 EGP" in cells
+    assert any(cell.endswith(" %") for cell in cells)
+    sheet = load_workbook(xlsx.to_xlsx(built.report, tmp_path / "tax.xlsx")).active
+    formats = [
+        cell.number_format for row in sheet.iter_rows() for cell in row if cell.value is not None
+    ]
+    assert any('"EGP"' in number_format for number_format in formats)
+    assert any('"%"' in number_format for number_format in formats)

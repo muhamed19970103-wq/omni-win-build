@@ -168,7 +168,9 @@ def build_tax_report(
     calc = (
         [
             table(
-                t("report.tax.calc_caption"),
+                # The section heading above this table already says «الحساب», and
+                # the printed page showed the word twice, one under the other.
+                "",
                 "Tax computation",
                 [t("report.tax.item"), t("report.tax.value")],
                 ["Item", "Value"],

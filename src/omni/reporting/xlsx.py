@@ -82,10 +82,14 @@ def _number_format(cell: NumberCell) -> str:
         # تقرير الإكسل ويوري الين «1,234.00».
         places = money_places(cell.unit)
         body = "#,##0" + ("." + "0" * places if places else "")
-        return f"{body};({body})"
+        # الوحدة في صيغة الخانة، فالرقم يفضل رقم والإكسل يعرضه بعملته: خانة
+        # بلا EGP في تقرير بيتسلّم لعميل رقم ناقص، وخانة النسبة بلا % نفس الشي.
+        shown = f'"{cell.unit}"'
+        return f"{body} {shown};({body}) {shown}"
     printed = report_number(cell.value, cell.unit, cell.note_ar).strip("()")
     decimals = len(printed.partition(".")[2])
-    return f"#,##0.{'0' * decimals}" if decimals else COUNT_FORMAT
+    body = f"#,##0.{'0' * decimals}" if decimals else COUNT_FORMAT
+    return f'{body} "{cell.unit}"' if cell.unit else body
 
 
 def _fit_columns(worksheet: Worksheet, widths: dict[int, int]) -> None:

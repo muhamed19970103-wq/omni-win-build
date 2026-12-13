@@ -589,7 +589,12 @@ def _prepare(table: Table, lang: str) -> _Prepared:
         kinds: list[bool] = []
         for column, cell in enumerate(row):
             if isinstance(cell, tuple):
-                line.append(_number_text(cell[1], cell[2], cell[3], places=places[column]))
+                # الرقم بلا وحدته مش رقم: «3» في خانة النسبة مش معروف ٣٪ ولا ٣
+                # جنيه، و«3,000.00» بلا EGP في تقرير بيتسلّم لعميل رقم ناقص.
+                # HTML بيطبع الوحدة من الأول؛ الورق كان بيشيلها.
+                figure = _number_text(cell[1], cell[2], cell[3], places=places[column])
+                unit = str(cell[2] or "")
+                line.append(f"{figure} {unit}" if unit else figure)
                 kinds.append(True)
             else:
                 line.append(cell)
