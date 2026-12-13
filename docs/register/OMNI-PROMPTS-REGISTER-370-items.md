@@ -17,13 +17,15 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 306 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 22 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 304 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 24 |
 | ناقص | مفيش أثر للبند في الشجرة | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 9 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026، مثبّت 11 ديسمبر 2026 | 2 |
 
+
+> **تحديث 13 ديسمبر 2026 (`9e96993`):** الرقمين اتحركوا 306→**304** و22→**24** لأن بندين حالتهم بقت من دليل التشغيل مش من وجود الملف: **P1-37** (9 نسب خصم وإضافة لسه provisional) و**P15-07** (اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة). الجدول اللي بيقول كل ده: «جدول أدلة التشغيل» تحت.
 > **الأرقام دي بتتحسب من الصفوف:** `scripts/register_inventory.py --write` بيقرا الـ370 صف ويكتب قسم «جرد آلي على الشجرة الحالية» في آخر الملف. الأرقام اللي فوق اتحدّثت على `7b508ad` بعد أربع قرارات (13 ديسمبر 2026): P21-16 وP21-17 بقوا **خلص** (الوركفلو شغّال والمتغير `true`)، وP21-63 بقى **جزئي** (المرجع نص القانون، والناقص تعليم الصيغ اللي بلا مستند «بلا مرجع»)، وP1-19 فضل **جزئي** بقرار إن Rust في النطاق.
 >
 > **التعريف القديم (بيتحسب بسكريبت على الصفوف، مش مكتوب بإيد):** عدّ الصفوف الـ370 (كل صف ٧ خانات: البند · العنوان · المطلوب · الحالة · الدليل · ملاحظة) بيطلّع **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والهيدر بيتبع الصفوف مش العكس. الصفوف التلاتة اللي كان فيها خانة زيادة (P1-51، P3-13، P8-14: عمود حالة مزحزح من `|` زيادة قبل ملاحظة قرار) اتصلّحت، وخانة P1-61 اللي عنوانها فيه `\|` بقت عنوان عادي بلا شرطة.
@@ -130,7 +132,7 @@
 | P1-34 | Core: profiling, data-quality rules, schema inference | Core analysis: profiling, dedup/fuzzy-dedup, entity resolution, record linkage, relational ops at scale, window functions, time series and forecasting, statistics, hypothesis tests, regression, clustering, explainable anomaly detection, AR/EN text analytics, file diff | خلص | `src/omni/analysis/anomaly.py`, `src/omni/analysis/cluster.py`, `src/omni/analysis/dedup.py`, `src/omni/analysis/diff.py`, `src/omni/analysis/linkage.py`, `src/omni/analysis/profile.py`, `src/omni/analysis/regression.py`, `src/omni/analysis/relational.py`, `src/omni/analysis/stats.py`, `src/omni/analysis/text.py`, `src/omni/analysis/timeseries.py`, `tests/test_analysis_profile.py` |
 | P1-35 | Audit pack: Benford (first/second/first-two digits) | Audit pack: Benford, sequence gaps/duplicates, round-number and threshold analysis, journal-entry testing, sampling, three-way match, aging, duplicate-vendor/related-party, SoD, working papers with tick marks | خلص | `src/omni/assurance/aging.py`, `src/omni/assurance/benford.py`, `src/omni/assurance/journal.py`, `src/omni/assurance/roundness.py`, `src/omni/assurance/sampling.py`, `src/omni/assurance/sequence.py`, `src/omni/assurance/sod.py`, `src/omni/assurance/threeway.py`, `src/omni/assurance/vendors.py`, `src/omni/assurance/workingpaper.py`, `tests/test_assurance_engine.py` |
 | P1-36 | Accounting pack: trial balance and GL analysis | Accounting pack: TB/GL analysis, bank reconciliation, account mapping, multi-currency with FX, accruals and depreciation checks, ratios, variance, consolidation, IFRS/GAAP-aware classification | خلص | `src/omni/fiscal/depreciation.py` + `src/omni/fiscal/framework.py:16` (IFRS/US_GAAP/EAS) · قرأت الملفين؛ الإهلاك والاستحقاقات وتصنيف الإطار موجودين |
-| P1-37 | Tax pack: VAT/GST reconciliation | Tax pack: VAT/GST reconciliation, withholding checks, recomputation, rule-driven expense classification, e-invoice validation, transfer-pricing prep, risk scoring, audit-file readiness, per-jurisdiction versioned sourced packs | خلص | `src/omni/fiscal/auditfile.py`, `src/omni/fiscal/classify.py`, `src/omni/fiscal/einvoice.py`, `src/omni/fiscal/packs.py`, `src/omni/fiscal/recompute.py`, `src/omni/fiscal/risk.py`, `src/omni/fiscal/transferpricing.py`, `src/omni/fiscal/vat.py`, `src/omni/fiscal/withholding.py`, `tests/test_fiscal_vat.py` |
+| P1-37 | Tax pack: VAT/GST reconciliation | Tax pack: VAT/GST reconciliation, withholding checks, recomputation, rule-driven expense classification, e-invoice validation, transfer-pricing prep, risk scoring, audit-file readiness, per-jurisdiction versioned sourced packs | جزئي | `src/omni/fiscal/auditfile.py`, `src/omni/fiscal/classify.py`, `src/omni/fiscal/einvoice.py`, `src/omni/fiscal/packs.py`, `src/omni/fiscal/recompute.py`, `src/omni/fiscal/risk.py`, `src/omni/fiscal/transferpricing.py`, `src/omni/fiscal/vat.py`, `src/omni/fiscal/withholding.py`, `tests/test_fiscal_vat.py`  — 9 نسب خصم وإضافة لسه provisional (دليل 13 ديسمبر 2026، `9e96993`) |
 | P1-38 | Engineering pack: unit-aware calculations and conversions | Engineering pack: units/conversions, sensor time-series cleaning, tolerance checks, BOM and cost roll-ups, SPC charts, reliability analysis | خلص | `src/omni/engineering/bom.py`, `src/omni/engineering/reliability.py`, `src/omni/engineering/series.py`, `src/omni/engineering/spc.py`, `src/omni/engineering/tolerance.py`, `src/omni/engineering/units.py`, `tests/test_engineering_units.py` |
 | P1-39 | Business/management pack: KPI library | Business pack: KPI library, cohorts/segmentation, profitability and budget-vs-actual, cash-flow and forecasting, scenario analysis, executive summaries with drill-down | خلص | `src/omni/business/budget.py`, `src/omni/business/cashflow.py`, `src/omni/business/cohorts.py`, `src/omni/business/kpi.py`, `src/omni/business/scenarios.py`, `tests/test_business_kpi.py` |
 | P1-40 | Data-science pack: feature profiling, leakage checks | Data-science pack: feature profiling, leakage checks, AutoML-style baselines with proper validation, explainability, experiment tracking, notebook integration | خلص | `src/omni/datasci/automl.py`, `src/omni/datasci/baseline.py`, `src/omni/datasci/explain.py`, `src/omni/datasci/leakage.py`, `src/omni/datasci/tracking.py`, `src/omni/notebook/views.py`, `tests/test_datasci_automl.py` |
@@ -438,7 +440,7 @@
 | P15-04 | dependency and supply-chain scanning | Dependency and supply-chain scanning | خلص | `.github/workflows`, `tests/test_audit_deps.py` |
 | P15-05 | profiling pass | Profiling pass | خلص | `benchmarks/`, `tests/test_perf_10m.py` |
 | P15-06 | fuzzing in CI | Fuzzing in CI | خلص | `.github/workflows`, `tests/fuzz/hostile.py` |
-| P15-07 | Nuitka/PyInstaller build | Nuitka/PyInstaller build | خلص | `packaging/omnianalyzer.spec`, `src/omni/launcher.py`, `tests/test_pyinstaller_pin_agrees.py` · مقيس 2026-12-11: الإقلاع لحد التطبيق جاهز (بلا نافذة، ٦ عمليات جديدة) ٨٨٤–٩٢٧ مللي، الوسيط ~٩٠٧ مللي — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال. «Nuitka/PyInstaller» بديل برضه، والـPyInstaller هو المختار. |
+| P15-07 | Nuitka/PyInstaller build | Nuitka/PyInstaller build | جزئي | `packaging/omnianalyzer.spec`, `src/omni/launcher.py`, `tests/test_pyinstaller_pin_agrees.py` · مقيس 2026-12-11: الإقلاع لحد التطبيق جاهز (بلا نافذة، ٦ عمليات جديدة) ٨٨٤–٩٢٧ مللي، الوسيط ~٩٠٧ مللي — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال. «Nuitka/PyInstaller» بديل برضه، والـPyInstaller هو المختار.  — اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة (دليل 13 ديسمبر 2026، `9e96993`) |
 | P15-08 | MSI/MSIX installer | MSI/MSIX installer | خلص | `packaging/build-msi.ps1`, `packaging/wix`, `tests/test_packaging_wix.py` |
 | P15-09 | code signing | Code signing | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | `packaging/build-win.ps1:16`: «The build is unsigned on purpose: code signing was dropped from the plan» · مفيش signtool/osslsigncode/cosign/sigstore في `packaging/` ولا `.github/workflows/` (بحث نصي على c95e703) — متأجل بقرار مكتوب، مش منسي · **قرار المستخدم ٢٠٢٦-١٢-١١: «مش هيدفع فلوس، وسايب ناشر غير معروف» — مرفوض، ومحدش يرجع يفتحه** |
 | P15-10 | user and developer docs | User and developer documentation | خلص | `CLAUDE.md`, `README.md`, `docs/` |
@@ -741,8 +743,8 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 306 |
-| جزئي | 22 |
+| خلص | 304 |
+| جزئي | 24 |
 | ناقص | 1 |
 | لم يُختبر | 9 |
 | قاعدة | 30 |
@@ -754,3 +756,29 @@
 مفيش: كل مسار مذكور في الأدلة موجود، وكل ملف تست مذكور بيتجمع.
 
 <!-- inventory:end -->
+
+## جدول أدلة التشغيل — البند ← آخر دليل تشغيل ← تاريخه ← الكوميت
+
+**القاعدة:** الحالة دي متاخدة من **دليل تشغيل** (تست أو مقاس على الشجرة)، مش من وجود ملف. ولو بند اتقاس أكتر من مرة، **آخر قياس** هو اللي يتحسب. أي بند ليه عيب مفتوح بيخصه يفضل **جزئي** لحد ما العيب يتقفل بدليل.
+
+| البند | آخر دليل تشغيل | التاريخ | الكوميت | الحالة من الدليل |
+| --- | --- | --- | --- | --- |
+| P1-49 (تقارير إثبات: إكسل بصيغ حيّة + ملحق مصادر + ثنائي اللغة) | `pytest tests/test_reporting_export.py tests/test_reporting_export_defects.py` → 68 passed · عمود «القيمة النصية الدقيقة» بيكتب `0.025` زي الخانة · ورقة «المصادر» بقى ليها فلتر وصف عناوين مثبّت · حقن الإكسل 0 وسم `f` | 13 ديسمبر 2026 | `9e96993` | خلص |
+| P1-28 (واجهة RTL عربي/إنجليزي) | `pytest tests/test_tax_screen.py` → 26 passed · شاشة الضريبة: الأساس `1,000,000.00` والنسبة `14.0%` والضريبة `1,400.00` · رسائل الخطأ عربي بس (`المبلغ مش رقم صالح…`، `«bad» مش بالشكل مفتاح=قيمة`) | 13 ديسمبر 2026 | `1042aa2` · `881b62a` | خلص |
+| P1-37 (حزمة ضريبة: ض.ق.م + خصم وإضافة + إعادة حساب) | `pytest tests/test_tax_layer.py` · المادة 42 في 11 موضع و0 لـ43 · حزمة ض.ق.م `2026.2.10` · نسبة 2.5% على مليون = `25,000.00` · **لكن 9 نسب خصم وإضافة لسه provisional ومصدرها صور مسح، ومحتاجة قرار محمد** | 13 ديسمبر 2026 | `a29362e` | جزئي |
+| P1-11 (كل قيمة ليها بصمة الملف المصدر) | بصمة المصدر الإنجليزي مقاسة بـ`sha256sum` = `72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8` = `document_sha256` في `config/packs/eg-wht-2026.json:22` · ملحق المصادر في الورد والإكسل | 13 ديسمبر 2026 | `c835b12` | خلص |
+| P1-13 (Decimal للفلوس والضريبة) | الأساس على الشاشة بخانتين `1,000,000.00` · خلية النسبة `0.025` والنص الدقيق `0.025` · الضريبة `1,400.00` | 13 ديسمبر 2026 | `881b62a` | خلص |
+| P1-31 (استخراج PDF) | DF-230 مفتوح: الـPDF العربي مش قابل للبحث ولا النسخ | 13 ديسمبر 2026 | `9e96993` | جزئي |
+| P15-07 (بناء PyInstaller) | جوب ويندوز اتنضّف (DF-251/252/253): مفيش تثبيت صامت ولا `choco` على مكنة محمد ولا كتابة برّه `_work` · `pytest tests/test_windows_workflow_is_hardened.py` → 12 passed · **اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة** | 13 ديسمبر 2026 | `9e96993` | جزئي |
+| P21-15 (جوبات CI: ruff، أنواع، التست الكامل) | خطوة الأنواع بقت `python scripts/check_mypy_baseline.py` (0 على الباسلاين 66/19، فشل على أي زيادة) · `tests/test_ci_calls_the_mypy_baseline.py` → 2 passed · ruff `All checks passed` · format 999 files | 13 ديسمبر 2026 | `d3a9a3f` | خلص |
+| P21-61 (سجلات توقيع لكل حزمة) | سجلات التوقيع على `2026.1.9` و`2026.1.5` والمادة 42 في كل سطر · `pytest` على ملفات التوقيع خضرا | 13 ديسمبر 2026 | `a29362e` | خلص |
+
+| P21-61 (سجلات توقيع لكل حزمة) — إضافة | `docs/signoff/tax-eg-income-91.md` بقى فيه قسم «ما تغيّر في 2026.1.5» بيقول إن اللي اتغيّر هو إسناد الـ22 شريحة (مصدر + بصمة + اقتباس لكل شريحة) مش رقم الإصدار بس · `pytest -k signoff` خضرا | 13 ديسمبر 2026 | `9e96993` | خلص |
+| P21-37 (عنوان العيب بيقول رقم المادة الصح) | عنوانا DF-73 وDF-76 بقوا «المادة 42» بدل 43 (النص جواهم كان مصحّح والعنوان لأ) | 13 ديسمبر 2026 | `9e96993` | خلص |
+
+**دليل العدسة القانونية/الضريبية — جولة ٣ على `9e96993`:** مجموع التشغيل **313 passed / 0 failed على 15 ملف**، والست FAILs اللي كانت على `2ba4fc4` كلهم PASS بالقياس واحد واحد. البنود اللي العدسة ربطت نتايجها بيها: P10-09 · P1-13 · P21-62 · P10-10 · P1-18 · P21-63 · P21-36 · P21-37 · P10-16 · P10-18 · P21-38 · P21-61 · P21-65. **الدليل بالتفصيل لكل بند لسه ما وصلش المنسّق** — مكتوب هنا رقم المجموع بس، ومفيش دليل مكتوب من عندنا لبند مالوش قياس.
+
+**مفتوح على قرار محمد (مش محسوب خلص):** سؤال المادة 70 — 5% على الزيادة فوق الـ100 ولا على المبلغ كله. الكود بيضرب في المبلغ كله (`src/omni/fiscal/withholding.py:249`) والنص الإنجليزي سطر 1733 يقدر يتقرا على الزيادة؛ على 1,000: 50.00 مقابل 45.00. سايبه على حاله لحد ما يرد.
+
+> **حدود الدليل:** «خلص» هنا معناها إن آخر تشغيل للتستات اللي فوق عدّى على الكوميت المذكور. مجموعات البوابة التلاتة على `9e96993`: فازنج **1071 passed** · واجهة **816 passed, 3 skipped** · core **5700 passed, 34 skipped, 2 xfailed** بعد إصلاح 3 assertions قديمة. مفيش تشغيل ويندوز حقيقي — كل ما يخص ويندوز «لم يُختبر» لحد ما يتشغّل على مكنة محمد.
+
