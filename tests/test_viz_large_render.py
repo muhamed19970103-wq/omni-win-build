@@ -97,6 +97,21 @@ def test_the_cli_chart_command_reduces_a_large_csv(tmp_path: Path, monkeypatch) 
     assert f"{ROWS:,}" in seen[0].integrity_text
 
 
+def test_a_million_rows_takes_the_same_binning_path_and_says_so(tmp_path: Path) -> None:
+    """نفس مسار الـbinning بحجم بيعدّي على أي مكنة: مليون صف = 10× الحد.
+
+    `render.py:474` بيفرّق على `len(frame) <= LARGE_ROW_LIMIT` و`LARGE_ROW_LIMIT`
+    = 100,000، فمليون صف بيدخل **نفس المسار** اللي عشرة مليون بيدخله. الحالة دي
+    مش `slow` وبتشتغل على أي مكنة، فالسلوك محروس مش معلّق على ذاكرة (DF-256).
+    """
+    rows = 1_000_000
+    assert rows > LARGE_ROW_LIMIT * 9
+    result = render(_spec(MarkType.POINT, rows), _frame(rows), tmp_path / "million.png")
+    assert f"{rows:,}" in result.integrity_text
+    assert "\u2190" in result.integrity_text
+    assert 0 < result.marks_drawn <= 160 * 120
+
+
 @pytest.mark.slow
 def test_ten_million_rows_scatter_through_render_with_a_notice(tmp_path: Path) -> None:
     rows = 10_000_000
