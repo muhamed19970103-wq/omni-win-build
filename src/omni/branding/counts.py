@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from omni.branding.catalog import t
+from omni.branding.catalog import available_keys, current_locale, t
 from omni.format.numbers import number_text, to_numerals
 
 __all__ = ["count_of"]
@@ -24,6 +24,19 @@ _HUNDRED_REMAINDERS = frozenset({0, 1, 2})
 _ZERO = "صفر"
 
 
+def _zero(key: str) -> str:
+    """الصفر: «بلا أخطاء» لو العائلة عندها `none`، وإلا «صفر X».
+
+    «0 صفًا» بتنوين النصب غلط، والكلمة «صفر» أوضح من الرقم في العدّاد اللي بيقول
+    «مفيش حاجة». وفي جملة زي «3 نتائج · 0 خطأ · 0 تحذير» الصفر بيتقري زي عطل
+    عدّاد، فالعائلة اللي عندها `none` («بلا أخطاء») بتستخدمه، واللي ماعندهاش
+    بتفضل على «صفر X» بدل ما ترمي مفتاح مش موجود (DF-220).
+    """
+    if f"{key}.none" in available_keys(current_locale()):
+        return t(f"{key}.none")
+    return t(f"{key}.few", count=_ZERO)
+
+
 def count_of(number: int, key: str, *, latin: bool = False, group: bool = False) -> str:
     """الاسم مع عدده، بصيغته الصح، من مفاتيح `key.one/.two/.few/.many`.
 
@@ -37,9 +50,7 @@ def count_of(number: int, key: str, *, latin: bool = False, group: bool = False)
     total = abs(int(number))
     remainder = total % 100
     if total == 0:
-        # «0 صفًا» بتنوين النصب غلط: الصفر بياخد الجمع، والكلمة «صفر» أوضح من
-        # الرقم في العدّاد اللي بيقول «مفيش حاجة».
-        return t(f"{key}.few", count=_ZERO)
+        return _zero(key)
     if total == 1:
         return t(f"{key}.one")
     if total == _DUAL:

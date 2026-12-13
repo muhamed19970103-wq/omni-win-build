@@ -145,3 +145,29 @@ def test_a_rule_that_hit_its_cap_is_not_reported_as_the_total(window) -> None:
     assert "200 نتيجة" in summary, summary
     assert "200 تحذير" in summary, summary
     assert "1 قاعدة" not in summary, summary
+
+
+def test_two_capped_rules_take_the_dual_verb(window) -> None:
+    """«قاعدتان وقفت» مكسورة: المثنى بيغيّر الفعل كمان — «قاعدتان وقفتا» (DF-220)."""
+    screen = window.shell.assurance
+    screen.set_source(
+        _model(pd.DataFrame({"القيد": ["J1"], "المدين": [1.0], "الدائن": [1.0]})).connection, "src"
+    )
+    screen.run_scan()
+
+    screen._findings = [
+        Finding(
+            rule_id=rule,
+            severity=Severity.WARNING,
+            title_ar="تكرار",
+            detail_ar="صف",
+        )
+        for rule in ("duplicate_entries", "unbalanced_entry")
+        for _ in range(MAX_FINDINGS_PER_RULE)
+    ]
+    screen._ran = True
+    screen._fill()
+
+    summary = screen.summary()
+    assert "قاعدتان وقفتا عند أول" in summary, summary
+    assert "قاعدتان وقفت " not in summary, summary

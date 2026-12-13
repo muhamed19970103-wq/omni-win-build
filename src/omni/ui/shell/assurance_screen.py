@@ -44,6 +44,9 @@ from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import SelectField
 from omni.ui.rules_panel import RulesPanel
 
+#: المثنى في العربي بيغيّر الفعل كمان، مش الاسم بس («قاعدتان وقفتا»).
+_DUAL = 2
+
 __all__ = ["AssuranceScreen", "VatSource", "view_for"]
 
 #: أسماء الأدوار بالعربي، من الكتالوج — نفس أسماء أعمدة الجدول.
@@ -654,8 +657,11 @@ class AssuranceScreen(TokenWidget):
                 self._summary = t(
                     "shell.assurance.summary_capped",
                     total=parts["total"],
+                    # المثنى بيغيّر الفعل كمان: «قاعدتان وقفتا»، مش «قاعدتان وقفت» (DF-220).
                     rules=t(
-                        "shell.assurance.summary_capped.rules",
+                        "shell.assurance.summary_capped.rules.two"
+                        if len(capped) == _DUAL
+                        else "shell.assurance.summary_capped.rules",
                         rules=count_of(len(capped), "shell.assurance.noun.rule", latin=True),
                         cap=MAX_FINDINGS_PER_RULE,
                     ),

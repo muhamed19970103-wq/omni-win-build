@@ -162,3 +162,16 @@ def test_a_missing_form_raises_instead_of_printing_a_placeholder() -> None:
     """مفتاح ناقص بيوقف، مش بيطبع `{count}` على الشاشة."""
     with pytest.raises(CatalogError):
         count_of(5, "shell.assurance.vat.no_such_noun")
+
+
+def test_zero_uses_the_plain_word_when_the_family_carries_one() -> None:
+    """«3 نتائج · 0 خطأ» بيتقري زي عطل عدّاد: العائلة اللي عندها `none` بتستخدمه (DF-220)."""
+    assert count_of(0, "shell.assurance.noun.error", latin=True) == "بلا أخطاء"
+    assert count_of(0, "shell.assurance.noun.warning", latin=True) == "بلا تحذيرات"
+    assert count_of(0, "shell.assurance.noun.note", latin=True) == "بلا ملاحظات"
+
+
+def test_zero_without_a_none_form_keeps_the_word_it_had() -> None:
+    """العائلات اللي ماعندهاش `none` مابتتغيرش: «صفر أدوار» مش مفتاح ناقص."""
+    assert count_of(0, "shell.assurance.noun.roles", latin=True) == "صفر أدوار"
+    assert count_of(0, KEY, latin=True) == "صفر فترات"
