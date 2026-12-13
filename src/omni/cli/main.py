@@ -987,6 +987,9 @@ def _arabic_input_error(definition: Any, error: Exception) -> str:
     `OMNI_DEBUG` مظبوط.
     """
     text = str(error)
+    if definition is None:
+        # البند نفسه مش موجود: مفيش خانات نسمّيها، والرسالة عن الاسم.
+        return "مفيش بند ضريبي بالاسم ده. اعرض البنود المتاحة بـ`omni tax cases`."
     match = re.match(r"the case needs '(.+)'", text)
     if match:
         key = match.group(1)
@@ -1067,6 +1070,7 @@ def tax_compute(
         compute_case,
     )
 
+    definition: Any = None
     try:
         definition = case(case_id)
         outcome = compute_case(case_id, _tax_inputs(definition, amount, day, extra))
@@ -1116,6 +1120,7 @@ def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
     from omni.reporting.tax_report import write_tax_report  # noqa: PLC0415
 
     base = root if root is not None else resource_root()
+    definition: Any = None
     try:
         definition = case(case_id)
         values = _tax_inputs(definition, amount, day, extra)

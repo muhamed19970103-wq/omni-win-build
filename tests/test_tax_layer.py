@@ -619,3 +619,21 @@ def test_the_provisional_reason_names_the_right_document_for_each_rate() -> None
     assert professions["source_id"] == "eg-income-tax-law-91-2005"
     source = next(item for item in raw["sources"] if item["id"] == "eg-income-tax-law-91-2005")
     assert source["local_file"].endswith("-en.pdf")
+
+
+def test_an_unknown_case_is_an_arabic_message_and_not_a_crash(tmp_path: Path) -> None:
+    """`--case <اسم غلط>` كان بيرمي `UnboundLocalError` لأن `definition` جوه try."""
+    from typer.testing import CliRunner  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.cli.main import app  # noqa: PLC0415
+
+    runner = CliRunner()
+    for command in ("compute", "export"):
+        arguments = ["tax", command, "--case", "nope", "--amount", "100"]
+        if command == "export":
+            arguments += ["--out", str(tmp_path / "r.docx")]
+        result = runner.invoke(app, arguments)
+        assert result.exit_code == 2, (command, result.exit_code, result.output)
+        assert "Traceback" not in result.output, command
+        assert "UnboundLocalError" not in result.output, command
+        assert "مفيش بند ضريبي بالاسم ده" in result.output, (command, result.output)

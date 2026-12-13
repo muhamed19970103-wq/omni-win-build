@@ -2,8 +2,8 @@
 
 - **معرّف الحزمة:** tax-eg-income-91
 - **النوع:** tax
-- **الملف:** `src/omni/fiscal/incometax.py` — حزمة القواعد `src/omni/fiscal/data/eg-income-91-2005.json` (الإصدار 2026.1.4)
-- **بصمة الحزمة:** `5bd48c9a7d7c9609110d7e1b529f211e255b2eff00ef5774160a787333731ed0`
+- **الملف:** `src/omni/fiscal/incometax.py` — حزمة القواعد `src/omni/fiscal/data/eg-income-91-2005.json` (الإصدار 2026.1.5)
+- **بصمة الحزمة:** `cfae5ddde9273546e4e3b589fa2234bdb95b91b93ac72ec404a5e3ea1315bf68`
 - **الحالة:** unreviewed
 - **راجعها:** —
 - **معرّف المراجع:** —

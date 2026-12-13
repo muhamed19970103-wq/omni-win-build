@@ -34,14 +34,29 @@ def test_every_shipped_pack_loads_and_its_stored_sources_match() -> None:
 
 
 def test_a_cited_source_with_no_stored_bytes_is_not_counted_as_verified(tmp_path: Path) -> None:
-    """A pack alone, with no stored copy and no manifest, reports its sources as unstored."""
+    """A pack alone, with no stored copy and no manifest, does not count as verified.
+
+    الحزمتين بقى فيهم `local_file` (149/2026 والاستدراك)، فالحزمة المنقولة لوحدها
+    بتبلّغ عنهم **`broken`** مش `unstored`: المصدر بيشاور على ملف مش موجود في
+    النسخة دي. المهم في الحالتين إنهم مش متحققين: `stored` أقل من `sources`
+    والحزمة مش `clean`.
+    """
     pack = ROOT / "config/packs/eg-vat-2026.json"
     copy = tmp_path / "config/packs/eg-vat-2026.json"
     copy.parent.mkdir(parents=True)
     shutil.copyfile(pack, copy)
     check = {c.pack_id: c for c in integrity.check(tmp_path)}["eg-vat"]
-    assert set(check.unstored) == {"eg-vat-law-149-2026", "eg-vat-149-2026-corrigendum"}
+    # كل مصادر الحزمة ليها `local_file`، والنسخة دي مفيهاش `docs/sources`،
+    # فالأربعة بيتقروا `broken` (المصدر بيشاور على ملف مش موجود) مش `unstored`.
+    assert set(check.broken) == {
+        "eg-vat-law-67-2016",
+        "eg-vat-exec-regs",
+        "eg-vat-law-149-2026",
+        "eg-vat-149-2026-corrigendum",
+    }
+    assert check.unstored == ()
     assert check.stored < check.sources
+    assert check.clean is False
 
 
 def test_no_pack_is_declared_provisional() -> None:
