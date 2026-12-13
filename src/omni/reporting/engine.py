@@ -150,6 +150,7 @@ def build(
     client_en: str = "",
     stamp: str = "",
     unreviewed_packs: Sequence[str] = (),
+    cited: Sequence[str] = (),
 ) -> Report:
     """Assemble the report and check every cited source against the disk.
 
@@ -174,6 +175,7 @@ def build(
         client_en=client_en,
         stamp=stamp,
         approval_flag=flag,
+        cited=tuple(cited),
     )
     for cell in report.sourced():
         if cell.ref.source_id not in sources:

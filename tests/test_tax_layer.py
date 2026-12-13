@@ -585,3 +585,20 @@ def test_the_input_file_is_named_on_the_paper_not_by_its_internal_id(tmp_path: P
     request = next(ref for ref in built.report.sources() if ref.source_id == REQUEST_ID)
     assert request.title.strip()
     assert "المدخلات" in request.title
+
+
+def test_an_excluded_case_still_lists_the_source_its_text_quotes(tmp_path: Path) -> None:
+    """ملحق المصادر كان بيتبنى من خلايا الأرقام، فالحالة المستبعدة (بلا أرقام) تطلع ناقصة."""
+    from omni.reporting.tax_report import build_tax_report  # noqa: PLC0415
+
+    outcome = _outcome("real_estate", amount="1000000", day=DAY.isoformat(), disposal="forced_sale")
+    assert outcome.status == NOT_COMPUTED
+    built = build_tax_report(
+        outcome,
+        {"amount": "1000000", "day": DAY.isoformat(), "disposal": "forced_sale"},
+        out=tmp_path / "r.docx",
+        root=ROOT,
+    )
+    ids = {ref.source_id for ref in built.report.sources()}
+    assert outcome.source.source_id in ids, ids
+    assert "tax-request" in ids, ids

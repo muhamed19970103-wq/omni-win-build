@@ -350,6 +350,10 @@ class Report:
     #: approved. Empty when every rule was reviewed: an approved report says nothing,
     #: because a line saying "approved" on every page is noise a reader stops seeing.
     approval_flag: str = ""
+    #: المصادر اللي **نص** التقرير بيقتبسها من غير ما تكون ورا رقم: الأساس
+    #: القانوني، وملف المدخلات. الفهرس كان بيتبنى من خلايا الأرقام بس، فحالة
+    #: مستبعدة (مفيش أرقام) كانت بتطلع بملحق ناقص المصدر اللي التقرير بيقتبسه.
+    cited: tuple[str, ...] = ()
 
     def numbers(self) -> Iterator[NumberCell]:
         """Every stored figure in the report."""
@@ -367,10 +371,17 @@ class Report:
             yield from section.sourced()
 
     def sources(self) -> tuple[ProvenanceRef, ...]:
-        """Every distinct source the report cites, derived figures included."""
+        """Every distinct source the report cites, quoted text and figures alike."""
         seen: dict[str, ProvenanceRef] = {}
         for cell in self.sourced():
             seen[cell.ref.source_id] = cell.ref
+        for source_id in self.cited:
+            if source_id in seen:
+                continue
+            try:
+                seen[source_id] = self.index.get(source_id)
+            except KeyError:  # a cited id with no entry is not an appendix row
+                continue
         return tuple(seen[key] for key in sorted(seen))
 
     def check(self) -> None:

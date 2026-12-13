@@ -264,6 +264,10 @@ def build_tax_report(
         # الحزمة مش موقّعة اللافتة بتسمّيها. قبل كده كانت بتتحط على طول،
         # فالتقرير كان بيكذّب على حزمة موقّعة.
         unreviewed_packs=() if outcome.pack_approved else (outcome.pack,),
+        # التقرير بيقتبس المصدرين دول في نصه (الأساس القانوني وملف المدخلات)،
+        # فلازم يظهروا في ملحق المصادر حتى لو مفيش رقم واحد بيشاور عليهم —
+        # ودي بالظبط حالة «مش محسوب».
+        cited=(REQUEST_ID, outcome.source.source_id),
     )
     return TaxReportFile(
         report=report,
