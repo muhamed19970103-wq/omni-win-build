@@ -113,7 +113,9 @@ def test_a_locked_file_is_not_reported_as_a_broken_encoding() -> None:
     assert "مفتوح في برنامج تاني" in locked.message
     assert locked.message != broken.message
     assert broken.code == "OMNI-IO-010"
-    assert "الترميز" in broken.message
+    # الرسالة اتغيّرت في `cdca051` (DF-15) لـ«ترميز الملف مش معروف…» والتست
+    # كان لسه بيدوّر على «الترميز» بالتعريف، فبقى أحمر على main.
+    assert "ترميز" in broken.message
 
 
 def test_a_windows_style_busy_error_takes_the_same_branch() -> None:

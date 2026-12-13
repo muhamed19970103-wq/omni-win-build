@@ -59,10 +59,10 @@ this table exists to prevent.
 | 4. Install | success, 42 s | `pip install -e .[dev]` plus the pinned tool set | pip | 2026-12-11, 48671687573 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
 | 5. System libraries Qt loads when it imports | success, 14 s | `apt-get install` the Qt runtime libraries | apt | 2026-12-11, 48671687573 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
 | 6. Lint (ruff) | All checks passed | `python -m ruff check src tests scripts` | ruff 0.17.6 (pinned in `pyproject.toml`) | 2026-12-11, 48671687573 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
-| 7. Format check (ruff, changed files only) | **failed** on `dcea7fb` and `a272cbb`; fixed in `bcd16fc`, run 48672439011 | `python -m ruff format --check <changed files>` | ruff 0.17.6 | 2026-12-11 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
+| 7. Format check (ruff, changed files only) | **failed** on `dcea7fb` and `a272cbb`; fixed in `bcd16fc`, run 48672439011 | `python -m ruff format --check <changed files>` | ruff 0.17.6 | 2026-12-11 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية |
 | 8. Types (mypy strict, changed source files only) | `Success: no issues found in 63 source files` | `python -m mypy --follow-imports=silent <changed src files>` | mypy 2.4.1 (pinned) | 2026-12-11, 48668131657 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
 | 9. Architecture and design tokens | 415 tests passed (that run's tree) | `python -m pytest -q tests/test_architecture.py tests/test_theme_contract.py` | pytest, PySide6 6.12.1 | 2026-12-11, 48671054795 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
-| 10. Tests (bounded) | `1 failed, 5245 passed, 50 skipped, 9 deselected, 1 xfailed in 1338.19s (0:22:18)`, one worker, before xdist | `python -m pytest -q -n auto tests` | pytest with pytest-xdist on ubuntu-latest | 2026-12-10, 48663022501 (`0809c63`) (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
+| 10. Tests (bounded) | `1 failed, 5245 passed, 50 skipped, 9 deselected, 1 xfailed in 1338.19s (0:22:18)`, one worker, before xdist | `python -m pytest -q -n auto tests` | pytest with pytest-xdist on ubuntu-latest | 2026-12-10, 48663022501 (`0809c63`) (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية |
 | 10. Tests, with `-n auto` | not measured yet: the runs that reached this step were cancelled at 153 s or stopped at step 7 before it ran | `python -m pytest -q -n auto tests` | pytest + pytest-xdist | 2026-12-11 |
 | 19. Post actions/setup-python@v5 | skipped | post step | action v5 | 2026-12-11, 48671687573 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
 | 20. Post actions/checkout@v4 | success | post step | action v4 | 2026-12-11, 48671687573 (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) |
@@ -577,7 +577,7 @@ own locator.
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `.github/workflows/windows.yml` no longer installs LibreOffice (commit
-`737307e` removed the step), and `omni.reporting.pdf` converts the Word file
+`737307e` removed the step), and `omni.reporting.pdf` converts the Word file — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 through `soffice`.
 
 **What it does:** on the Windows runner `soffice` is absent, so every test that
@@ -637,7 +637,7 @@ empty.
 `render()`, which drew every row it was given and wrote the integrity notice only when a spec
 declared a reduction by hand. A ten-million-row scatter went to matplotlib whole.
 
-Measured 2026-12-10 on `c3b1954`, `render()` over a polars frame cut from `/tmp/viz-10m.parquet`
+Measured 2026-12-10 on `c3b1954`, `render()` over a polars frame cut from `/tmp/viz-10m.parquet` — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 (one core, `/tmp/render10m.py`): point, 10,000,000 rows, 5.34 s, peak 1,675.7 MiB, no notice;
 line, 4.60 s, peak 1,677.2 MiB, no notice. The peak includes loading the frame.
 
@@ -646,7 +646,7 @@ and drawn with the count as colour, and a line is reduced to 2,000 points by LTT
 integrity block carries the source and plotted counts, so the notice on the image and the caption read
 «اختزال BIN: 10,000,000 → 10,177 نقطة». After: point 3.30 s, peak 1,285.1 MiB; line 5.09 s, peak
 1,523.0 MiB (the line is slower: a sort and a Python loop). Tests: `tests/test_viz_large_render.py`
-(three of them fail on `c3b1954`).
+(three of them fail on `c3b1954`). — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 
 **Not covered:** Windows (لم يُختبر). Datashader, Plotly and GPU rendering are not used. The designer
 card and the dashboard view reach `render()` too, but no test drives a large table through them.
@@ -708,7 +708,7 @@ pins the user-facing message to Arabic only.
 **Where:** `tests/test_ui_nav_entries.py` (dashboards, data, import) and
 `tests/test_ui_window.py::test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling`.
 
-**What happens:** on a clean `c3b1954`, one core, Linux, PySide6 6.12.1, `QT_QPA_PLATFORM=offscreen`,
+**What happens:** on a clean `c3b1954`, one core, Linux, PySide6 6.12.1, `QT_QPA_PLATFORM=offscreen`, — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 each file run alone with `python -m pytest <file> -q -p no:cacheprovider`: 3 failed 3 passed and
 1 failed 9 passed. Errors seen: `RuntimeError: ... QMenu already deleted` (nav entries) and
 `IndexError: list index out of range` in `grid.py` `column_label` called from `refresh` (window).
@@ -849,7 +849,7 @@ measurement. The plan is a baseline file (`ci/mypy-baseline.txt`) that fails a r
 count in a file grows or an error appears in a file the baseline does not carry: a mass rewrite of
 `ui/shell/controller.py` at night is a risk to working code, and it is a session of its own.
 
-**Count:** **44 errors in 15 files** (414 source files checked), measured 2026-12-11 on `a272cbb`
+**Count:** **44 errors in 15 files** (414 source files checked), measured 2026-12-11 on `a272cbb` — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 with the tool the project pins and the project's own config: `python -m mypy` with `mypy==2.4.1`
 and `strict = true` from `pyproject.toml`, the six modules excluded there left excluded. Per file:
 `ui/components/data_table.py` 13, `reporting/pdf.py` 7, `extract/tables.py` 6,
@@ -960,7 +960,7 @@ and XLSX. Until then no claim is made that a printed report names its packs.
 **Where:** `scripts/check_ui_gate_lists.py`, run by the step "Every UI test file is
 in one of the two gate lists" in `.github/workflows/windows.yml` (job `ui-windows`).
 
-**What happens:** on `a685664` the script exits 1 and reports **17 problems**, each
+**What happens:** on `a685664` the script exits 1 and reports **17 problems**, each — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 of the shape `tests/test_ui_*.py: on disk but in neither the UI job's list nor
 ui_gate_suite_only.txt, so no gate was chosen for it`. That step runs **before**
 "UI and theme files, one process each", so the job fails at the check and **no UI
@@ -1185,7 +1185,7 @@ they are the only reason `tests/test_format_numbers.py` still carries a pinned
 list of files instead of an empty one.
 
 **Found:** 2026-12-11, by that test, on the rebase of the design line onto
-`8f858f5`. The file arrived with batch 1 and is not this patch's to change.
+`8f858f5`. The file arrived with batch 1 and is not this patch's to change. — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 
 **What "fixed" means:** the ten lines call the shared formatter (the same call the
 grid's money column and the report use), and `_PINNED_GROUPED_FORMAT` in
@@ -1325,7 +1325,7 @@ as rules:
 
 The code rounds with `ROUND_HALF_UP` in one place (`format/numbers.py`,
 `_rounded`), so the second test fails and has been failing on `main` since
-before `d900f65`; it only stayed hidden because the assertion above it failed
+before `d900f65`; it only stayed hidden because the assertion above it failed — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 first. The rounding is not "the `Decimal` default": it is explicit.
 
 Measured with `ROUND_HALF_EVEN` instead, six values, four kinds:
@@ -1387,9 +1387,9 @@ On this machine, the CI's own suite command
 (`pytest -q -n auto -m "not slow and not benchmark" --ignore=tests/fuzz`) ends
 with two failures, and each run a **different** pair:
 
-- run on `cb31834`: 8 failed, 5852 passed. Failures included
+- run on `cb31834`: 8 failed, 5852 passed. Failures included — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
   `test_ui_b_theme.py::test_the_window_still_holds_its_parts_after_two_switches`.
-- run on `b243f0b`: 2 failed, 5858 passed. Failures were
+- run on `b243f0b`: 2 failed, 5858 passed. Failures were — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
   `test_template_cards.py::test_a_card_that_drew_another_shape_says_so_on_hover`
   and `test_ui_b_theme.py::test_the_dark_window_has_no_light_panel`.
 
@@ -1399,7 +1399,7 @@ there are exactly two of those lines per run. The same tests pass when run alone
 Two different commits, two different failing tests, same crash signature: the
 failure follows the worker, not the code.
 
-**The same command on GitHub Actions (`run 48724969631`, commit `2430d3f`): (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+**The same command on GitHub Actions (`run 48724969631`, commit `2430d3f`): (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر) — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 `5843 passed, 54 skipped, 1 xfailed` in 7:46, every step green, and not one
 `node down` line in the log.** So the crash follows this machine, not the code:
 GitHub's runner ran the same suite with the same `-n auto` and no worker died.
@@ -2435,14 +2435,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:64,73,76,89`، `README-BUILD.md:58`، `docs/START-HERE.md:92,146,152`، `docs/dev/guide.md:81,180` مقابل `src/omni/__init__.py:22`
 - القياس: `omni version` → `omni 0.1.7 (engine 0.1.0)`؛ `omni-desktop --version` → `OmniAnalyzer 0.1.7`. والوثيقة بتقول «لو طلع أي حاجة غير 0.1.0 بلاش تكمل للمثبت»
 - الأثر على محمد: الباني بيشوف 0.1.7، يقارن بـ0.1.0، يفتكر البناء غلط ويوقف الشغل وهو سليم.
-- **اتصلّح** (2026-12-12 على `691c94d`): كل المواضع بقت 0.1.8، والقياس من الشجرة (والتبويبات بقت **14** بعد ما اتضاف تاب الضريبة، وده المقاس الفعلي على الرأس الحالي):
+- **اتصلّح** (2026-12-12 على `691c94d`): كل المواضع بقت 0.1.8، والقياس من الشجرة (والتبويبات بقت **14** بعد ما اتضاف تاب الضريبة، وده المقاس الفعلي على الرأس الحالي): — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
   `omni version` → `omni 0.1.8 (engine 0.1.0)` · `omni-desktop --version` → `OmniAnalyzer 0.1.8` ·
   `--check` → `OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 14 تبويبًا • المظهر light`.
   و`packaging/test-kit/اقرا-قبل-الاختبار.md:13` كان لسه بيقول `OmniAnalyzer 0.1.0` واتصلّح لـ`0.1.8`،
   وسطر «6 تبويبات» فيه بقى 14 بالاسم بعد ما اتعّدت التبويبات على الشجرة
   (`window.tabs.count()` = 14، زي ما `--check` بيطبع «14 تبويبًا» — الرقم 13 كان من قبل تاب الضريبة). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
   `docs/START-HERE.md` و`docs/dev/guide.md` كان غلط — الرن ده أنتج `Setup-0.1.0`.
-- الحالة: **مقفول** — 2026-12-12 (التحقق: الأوامر اللي فوق على `691c94d`).
+- الحالة: **مقفول** — 2026-12-12 (التحقق: الأوامر اللي فوق على `691c94d`). — من الهيستوري القديم قبل إعادة تكوين الريبو ١١ ديسمبر — مش قابل للتحقق من الشجرة الحالية
 ## DF-173 [DOC-4 · التوثيق وإعادة البناء] [مانع] — بوابة الأنواع `make types` حمرا
 - الموضع: `README.md:44-50`، `docs/START-HERE.md:115-140` مقابل `src/omni/extract/tables.py:242,244,252,254,275,276`، `src/omni/reporting/pdf.py:85,106,107,128,177`، `src/omni/assurance/threeway.py:202,208`، `src/omni/storage/columnar.py:142`، `src/omni/ui/shell/analysis.py:154`، `src/omni/core/licence.py:63`، `src/omni/viz/axis.py:71`، `src/omni/bank/model.py:47`، `src/omni/bank/read.py:42`، `src/omni/validation/confidence.py:91`، `src/omni/reporting/table_report.py:285`
 - القياس: `python -m mypy` على 84b3705 (mypy المثبّت في `[dev]`، 432 ملف) → **48 خطأ في 12 ملف** (أكبر مصدر `reporting/pdf_arabic.py` بـ22 و`extract/signatures.py` بـ3). الرقم القديم («31 لـ23») كان مقاس على **الملفات المتغيّرة** زي `pr-checks`، والبوابة المكتوبة `make types` = `python -m mypy` على الشجرة كلها. القرار: البوابة تفضل على الشجرة كلها، والرقم في الوثيقة هو 48.

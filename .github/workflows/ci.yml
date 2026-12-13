@@ -85,8 +85,11 @@ jobs:
         run: python -m ruff check src tests scripts
       - name: Format check (ruff)
         run: python -m ruff format --check src tests scripts
-      - name: Types (mypy strict)
-        run: python -m mypy
+      - name: Types (mypy strict, against the recorded baseline)
+        # `python -m mypy` بيرجع 1 على الـ66 خطأ المسجّلة، فالخطوة كانت حمرا
+        # دايمًا وكل عيب جديد كان بيغرق فيها. السكربت بيرجع 0 على الباسلاين
+        # وبيفشل على أي زيادة.
+        run: python scripts/check_mypy_baseline.py
       - name: JSON Schema drift
         run: python -m omni.schema_export --check
       - name: Tests with coverage

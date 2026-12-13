@@ -72,3 +72,14 @@ def test_the_head_row_names_a_commit_that_is_really_behind_this_one() -> None:
     head = script.block_head()
     assert head, "the block has no head row"
     assert script._head_problem(head) == "", script._head_problem(head)
+
+
+def test_a_commit_outside_the_history_is_refused_unless_it_carries_the_mark() -> None:
+    """OPEN-DEFECTS فيه 15 سطر على هيستوري اتلاشى؛ العلامة بتقبلهم، وغيرها بيترفض."""
+    script = _script()
+    gone = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+    plain = f"شهادة على `{gone}` من غير علامة"
+    marked = f"شهادة على `{gone}` — {script.OLD_HISTORY_MARK}"
+    target = script.DOC
+    assert script._missing_commits({target: plain}), "an unmarked missing commit slipped through"
+    assert script._missing_commits({target: marked}) == [], "the mark did not cover the line"

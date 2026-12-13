@@ -86,25 +86,41 @@ def _version() -> str:
     return ""
 
 
-def _cited_commits() -> list[str]:
-    """كل كوميت مذكور في الملف، عشان يتأكد إنه في الهيستوري."""
-    text = DOC.read_text(encoding="utf-8")
+#: العلامة اللي بتخلّي كوميت مش موجود مقبول: شهادة على هيستوري اتلاشى، مش ادعاء
+#: على الشجرة الحالية. السطر اللي فيه العلامة بيتخطّى، وأي ذكر تاني بيترفض.
+OLD_HISTORY_MARK = "مش قابل للتحقق من الشجرة الحالية"
+
+#: الملفين اللي فيهم استشهادات كوميتات.
+CITED_FILES = (DOC, ROOT / "docs" / "OPEN-DEFECTS.md")
+
+
+def _cited_commits(text: str) -> list[str]:
+    """كل كوميت مذكور في نص، عشان يتأكد إنه في الهيستوري."""
     found = set(re.findall(r"`([0-9a-f]{7,40})`", text))
     # معرّفات تشغيل GitHub أرقام خالصة، مش كوميتات.
     return sorted(sha for sha in found if not sha.isdigit())
 
 
-def _missing_commits() -> list[str]:
+def _missing_commits(overrides: dict[Path, str] | None = None) -> list[str]:
+    """كوميتات مذكورة ومش في الهيستوري، من غير علامة الهيستوري القديم.
+
+    `overrides` بيخلي التست يبني نص بنفسه بدل ما يقرا الملفات.
+    """
     missing: list[str] = []
-    for sha in _cited_commits():
-        result = subprocess.run(
-            ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
-            cwd=ROOT,
-            capture_output=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            missing.append(sha)
+    for path in CITED_FILES:
+        text = (overrides or {}).get(path) or path.read_text(encoding="utf-8")
+        for number, line in enumerate(text.splitlines(), start=1):
+            if OLD_HISTORY_MARK in line:
+                continue
+            for sha in _cited_commits(line):
+                result = subprocess.run(
+                    ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+                    cwd=ROOT,
+                    capture_output=True,
+                    check=False,
+                )
+                if result.returncode != 0:
+                    missing.append(f"{path.name}:{number}:{sha}")
     return missing
 
 
@@ -142,7 +158,7 @@ def block(values: dict[str, Any]) -> str:
         f"| ملفات `tests/` | {values['test_files']} | `find tests -name '*.py'` |",
         f"| منها فيها اختبارات | {values['test_files_with_tests']} | نفس الملفات + `def test_` |",
         f"| الإصدار | `{values['version']}` | `omni --version` |",
-        f"| كوميتات مذكورة مش موجودة | {len(values['missing_commits'])} | `git cat-file -e <sha>` |",
+        f"| كوميتات مذكورة مش موجودة من غير علامة | {len(values['missing_commits'])} | `git cat-file -e <sha>` |",
         "",
         END,
     ]
