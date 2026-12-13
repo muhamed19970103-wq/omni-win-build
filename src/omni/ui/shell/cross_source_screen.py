@@ -1715,7 +1715,9 @@ class CrossSourceScreen(QWidget):
                     t(
                         "shell.cross_source.warn.total",
                         source=source,
-                        count=count_of(int(count or 0), "shell.cross_source.rows"),
+                        # الواجهة كلها أرقام لاتينية؛ العدّاد ده كان بلا `latin`
+                        # فبيطلع «٣ صفوف» وسط سطر كله 3 و11 (DF-210).
+                        count=count_of(int(count or 0), "shell.cross_source.rows", latin=True),
                     )
                 )
             elif kind == "total_place":

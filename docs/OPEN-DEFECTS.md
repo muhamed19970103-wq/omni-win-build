@@ -2578,7 +2578,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/ui/shell/cross_source_screen.py:1717
 - القياس: مقروء من الكود مش متشغّل: `count_of(int(count or 0), "shell.cross_source.rows")` من غير `latin=True`، وباقي النداءات في نفس الملف كلها `latin=True`.
 - الأثر على محمد: سطر تحذير واحد بيطلع «٣ صفوف» وسط واجهة كلها أرقام لاتينية.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: النداء بقى `latin=True` زي باقي الملف، و`tests/test_ui_counts_use_latin_digits.py` بيقرا شجرة `src/omni/ui` بـAST ويتأكد إن **كل** نداء `count_of` في الواجهة طالب أرقام لاتينية، فأي عدّاد جديد بلا `latin` بيفشل قبل ما يظهر على الشاشة.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-211 [AR-24 · العربي] — «جنيه» محبوس في تقارير الميزان وكشف الحساب
 - الموضع: src/omni/reporting/statements.py:38
