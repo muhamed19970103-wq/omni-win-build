@@ -17,6 +17,12 @@ _DUAL = 2
 _FEW_MIN = 3
 _FEW_MAX = 10
 
+#: البواقي اللي بعدها الاسم مفرد بلا تنوين: 100 و101 و102.
+_HUNDRED_REMAINDERS = frozenset({0, 1, 2})
+
+#: الصفر بيتكتب كلمة، لأن «0 صفوف» بيتقري زي عطل عدّاد.
+_ZERO = "صفر"
+
 
 def count_of(number: int, key: str, *, latin: bool = False, group: bool = False) -> str:
     """الاسم مع عدده، بصيغته الصح، من مفاتيح `key.one/.two/.few/.many`.
@@ -30,6 +36,10 @@ def count_of(number: int, key: str, *, latin: bool = False, group: bool = False)
     """
     total = abs(int(number))
     remainder = total % 100
+    if total == 0:
+        # «0 صفًا» بتنوين النصب غلط: الصفر بياخد الجمع، والكلمة «صفر» أوضح من
+        # الرقم في العدّاد اللي بيقول «مفيش حاجة».
+        return t(f"{key}.few", count=_ZERO)
     if total == 1:
         return t(f"{key}.one")
     if total == _DUAL:
@@ -43,4 +53,8 @@ def count_of(number: int, key: str, *, latin: bool = False, group: bool = False)
         written = str(total) if latin else to_numerals(total)
     if _FEW_MIN <= remainder <= _FEW_MAX:
         return t(f"{key}.few", count=written)
+    if remainder in _HUNDRED_REMAINDERS:
+        # 100 و101 و102: الاسم مفرد بلا تنوين («100 صف»، «101 صف»)، مش «صفًا»
+        # اللي هي صيغة 11-99.
+        return t(f"{key}.hundred", count=written)
     return t(f"{key}.many", count=written)

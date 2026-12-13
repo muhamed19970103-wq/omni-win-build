@@ -33,6 +33,26 @@ def test_every_count_takes_its_own_form(number: int, expected: str) -> None:
     assert count_of(number, KEY) == expected
 
 
+#: الحالات اللي الصفر والمئات بيتحسبوا فيها على الاسم، مش على تنوين النصب.
+HUNDREDS = {
+    ("shell.project.rows", 0): "صفر صفوف",
+    ("shell.project.rows", 100): "100 صف",
+    ("shell.project.rows", 101): "101 صف",
+    ("shell.project.rows", 102): "102 صف",
+    ("shell.project.rows", 103): "103 صفوف",
+    ("shell.project.rows", 200): "200 صف",
+    ("shell.assurance.noun.rule", 0): "صفر قواعد",
+    ("shell.assurance.noun.rule", 100): "100 قاعدة",
+    ("shell.assurance.noun.error", 200): "200 خطأ",
+}
+
+
+@pytest.mark.parametrize(("key", "number"), sorted(HUNDREDS))
+def test_zero_and_the_hundreds_take_the_noun(key: str, number: int) -> None:
+    """«0 صفًا» و«100 صفًا» غلط: الصفر بياخد الجمع، والمئات بتاخد المفرد بلا تنوين."""
+    assert count_of(number, key, latin=True) == HUNDREDS[(key, number)]
+
+
 def test_digits_follow_the_one_numeral_switch() -> None:
     """الرقم في الشاشة بيتبع `NUMERALS`: لاتيني دلوقتي، والعربي بيتفعّل بمفتاحه."""
     assert to_numerals(0) == "0"
