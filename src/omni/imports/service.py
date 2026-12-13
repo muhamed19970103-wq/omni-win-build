@@ -445,7 +445,15 @@ def _record_count(path: Path, *, encoding: str, delimiter: str, header_row: int)
     """
     with path.open("rb") as binary:
         stream = io.TextIOWrapper(binary, encoding=encoding, errors="replace", newline="")
-        records = sum(1 for _ in iter_text_rows(stream, delimiter=delimiter))
+        records = 0
+        seen_first = False
+        for row in iter_text_rows(stream, delimiter=delimiter):
+            # السطور الفاضية قبل الهيدر مش صفوف: الملف اللي بيبدأ بثلاث سطور
+            # فاضية بيقول صفر أعمدة وصفر صفوف وهو سليم.
+            if not seen_first and not any(str(cell).strip() for cell in row):
+                continue
+            seen_first = True
+            records += 1
     return max(records - 1 - header_row, 0)
 
 
@@ -467,6 +475,10 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
     rows: list[list[Any]] = []
     for index, row in enumerate(_text_rows(request, limit)):
         if index < request.header_row:
+            continue
+        if not rows and not any(str(cell).strip() for cell in row):
+            # سطور فاضية قبل الهيدر: التحميل بيتخطاها، فالمعاينة لازم تتخطاها
+            # كمان بدل ما تاخد سطر فاضي كهيدر وتقول «صفر أعمدة».
             continue
         rows.append(row)
         if len(rows) > limit:

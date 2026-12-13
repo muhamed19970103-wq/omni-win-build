@@ -51,6 +51,23 @@ def parquet_file(tmp_path: Path) -> Path:
     return target
 
 
+def test_blank_lines_before_the_header_do_not_make_the_file_look_broken(tmp_path) -> None:
+    """ملف بيبدأ بتلات سطور فاضية: المعاينة تقول عمودين وصفّين، مفيش ملاحظة غلط (DF-153).
+
+    التحميل نفسه كان بينجح، والمعاينة كانت بتقول ٠ أعمدة و٣ ملاحظات بتقول
+    «فاصلة آلاف مش مقتبسة» — يعني بتقول للمستخدم إن ملفه بايظ وهو سليم.
+    """
+    path = tmp_path / "blank.csv"
+    path.write_text("\n\n\nname,amount\nأ,10\nب,20\n", encoding="utf-8")
+
+    result = preview(ImportRequest(path, "ledger"))
+
+    assert result.columns == ("name", "amount"), result.columns
+    assert result.row_count == 2, result.row_count
+    assert len(result.rows) == 2
+    assert not [note for note in result.notes if "فاصلة آلاف" in note], result.notes
+
+
 def test_a_cell_with_two_lines_is_one_row_in_the_preview(tmp_path) -> None:
     """خلية فيها سطرين = صف واحد، مش صفّين (DF-152).
 
