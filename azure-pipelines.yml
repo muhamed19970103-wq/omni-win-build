@@ -95,6 +95,17 @@ jobs:
       vmImage: windows-2022
     timeoutInMinutes: 60
     steps:
+      # Say which commit and which ref this job is running
+      - pwsh: |
+          # One ephemeral job on a personal machine: the log says what code it
+          # was before anything else runs, so a report can be tied to a commit
+          # without trusting the runner's own metadata afterwards.
+          Write-Host ("commit={0}" -f $env:GITHUB_SHA)
+          Write-Host ("ref={0} ref_name={1}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME)
+          Write-Host ("event={0} actor={1} run={2}" -f $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $(Build.BuildId))
+          Write-Host ("workspace={0}" -f $(Build.SourcesDirectory))
+          if (-not $env:GITHUB_SHA) { throw "GITHUB_SHA is empty: the log cannot say what code ran" }
+        displayName: Say which commit and which ref this job is running
       # Report the git line-ending config the runner ships with
       - pwsh: |
           # The tree records hashes and verbatim text as the bytes of LF files.
@@ -936,6 +947,34 @@ jobs:
           [void]$lines.Add("- QT_QPA_PLATFORM=offscreen builds the window and counts tabs. It is NOT a visual check: window title, fonts and RTL still need a real Windows desktop.")
           $lines | Write-Host
         displayName: Summary
+        condition: succeededOrFailed()
+      # Clean the runner's work folder
+      - pwsh: |
+          # The runner is one ephemeral job: it shuts down when this job ends, and
+          # what it unpacked stays on the machine until then. This removes it, and
+          # says out loud what it could not remove instead of failing on it — the
+          # folder this script runs from is locked while it runs, so a leftover
+          # there is expected, not a fault.
+          $ErrorActionPreference = "Continue"
+          $repo = Split-Path -Path $(Build.SourcesDirectory) -Parent
+          $work = Split-Path -Path $repo -Parent
+          if (-not $work -or -not (Test-Path -LiteralPath $work)) {
+            Write-Host "there is no _work folder to clean"
+            exit 0
+          }
+          Write-Host ("cleaning {0}" -f $work)
+          Get-ChildItem -LiteralPath $work -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+              Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+            } catch {
+              Write-Host ("left behind: {0} ({1})" -f $_.Name, $_.Exception.Message)
+            }
+          }
+          $left = @(Get-ChildItem -LiteralPath $work -Force -ErrorAction SilentlyContinue)
+          Write-Host ("_work holds {0} item(s) after cleanup" -f $left.Count)
+          foreach ($item in $left) { Write-Host ("  " + $item.Name) }
+          exit 0
+        displayName: Clean the runner's work folder
         condition: succeededOrFailed()
 
   - job: ui-linux

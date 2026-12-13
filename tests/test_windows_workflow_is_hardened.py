@@ -1,0 +1,85 @@
+"""الوركفلو بتاع ويندوز بيفضل أصغر سطح ممكن قبل ما يشتغل على جهاز محمد.
+
+المشغّل هيكون جوب واحد (ephemeral) على الجهاز اليومي، فالحاجات اللي بتتغير من
+غير ما حد يبص — زناد تلقائي، صلاحية زيادة، أكشن على tag بيتحرك، سر جوّه الجوب —
+كلها ممنوعة هنا، والاختبار ده هو اللي بيمسكها.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "windows.yml"
+
+#: owner/repo@<40 hex>. A tag, a branch or a short SHA is not a pin.
+PINNED = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
+
+
+def _document() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _triggers() -> set[str]:
+    document = _document()
+    # YAML 1.1 reads the bare key ``on`` as the boolean True.
+    block = document.get("on", document.get(True))
+    if isinstance(block, str):
+        return {block}
+    if isinstance(block, list):
+        return set(block)
+    return set(block or {})
+
+
+def _steps() -> list[dict]:
+    jobs = _document()["jobs"]
+    windows = [job for job in jobs.values() if "ubuntu" not in str(job.get("runs-on", ""))]
+    assert len(windows) == 1, f"the workflow must carry one Windows job, found {len(windows)}"
+    return list(windows[0]["steps"])
+
+
+def test_the_workflow_never_starts_itself() -> None:
+    """زناد تلقائي واحد على جهاز شخصي معناه كود بيشتغل من غير ما حد يقرر."""
+    assert _triggers() == {"workflow_dispatch"}
+
+
+def test_the_token_can_only_read_the_repository() -> None:
+    assert _document()["permissions"] == {"contents": "read"}
+
+
+def test_no_job_asks_for_more_permissions() -> None:
+    for name, job in _document()["jobs"].items():
+        assert "permissions" not in job, f"{name} widens the workflow's permissions"
+
+
+def test_every_action_is_pinned_to_a_full_commit() -> None:
+    """الـtag اللي بيتحرك = كود جديد بيشتغل على الجهاز من غير ما نغيّر حاجة."""
+    used = [step["uses"] for step in _steps() if "uses" in step]
+    assert used, "the job runs no actions at all, so this guard proves nothing"
+    unpinned = [uses for uses in used if not PINNED.match(uses.split(" #")[0].strip())]
+    assert not unpinned, f"not pinned to a full commit: {unpinned}"
+
+
+def test_the_job_carries_no_secrets() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "secrets." not in text
+    assert "secrets:" not in text
+
+
+def test_the_log_says_which_commit_ran_before_anything_else() -> None:
+    first = _steps()[0]
+    assert "commit" in first["name"].lower()
+    body = first["run"]
+    assert "GITHUB_SHA" in body
+    assert "GITHUB_REF" in body
+
+
+def test_the_last_step_cleans_the_work_folder_whatever_happened() -> None:
+    last = _steps()[-1]
+    assert "clean" in last["name"].lower()
+    assert last.get("if") == "always()"
+    assert "_work" in last["run"] or "GITHUB_WORKSPACE" in last["run"]

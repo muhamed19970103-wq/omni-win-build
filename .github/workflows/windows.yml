@@ -36,6 +36,10 @@ concurrency:
   group: windows-${{ github.ref }}-${{ inputs.package_installer || 'build' }}
   cancel-in-progress: false
 
+# The build job runs on a self-hosted machine (Mohamed's laptop) when the runner
+# is live, so the surface is kept to what this file needs: a dispatch, read-only
+# contents, and every action pinned to a full commit SHA instead of a tag that
+# can be moved under it. tests/test_windows_workflow_is_hardened.py holds it.
 permissions:
   contents: read
 
@@ -58,6 +62,18 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
+      - name: Say which commit and which ref this job is running
+        shell: pwsh
+        run: |
+          # One ephemeral job on a personal machine: the log says what code it
+          # was before anything else runs, so a report can be tied to a commit
+          # without trusting the runner's own metadata afterwards.
+          Write-Host ("commit={0}" -f $env:GITHUB_SHA)
+          Write-Host ("ref={0} ref_name={1}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME)
+          Write-Host ("event={0} actor={1} run={2}" -f $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $env:GITHUB_RUN_ID)
+          Write-Host ("workspace={0}" -f $env:GITHUB_WORKSPACE)
+          if (-not $env:GITHUB_SHA) { throw "GITHUB_SHA is empty: the log cannot say what code ran" }
+
       - name: Report the git line-ending config the runner ships with
         shell: pwsh
         run: |
@@ -82,7 +98,7 @@ jobs:
           exit 0
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: The pinned PyMuPDF is the same in both files
         # Two pins for one library drift apart the moment one file is edited,
@@ -99,7 +115,7 @@ jobs:
           fi
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -157,7 +173,7 @@ jobs:
 
       - name: Upload the recorded mypy baseline
         if: ${{ inputs.mypy_record }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mypy-baseline-windows
           path: ci/mypy-baseline-windows.txt
@@ -186,7 +202,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "could not build the source archive" }
 
       - name: Upload the source archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: omnianalyzer-source
           path: source-*.zip
@@ -644,7 +660,7 @@ jobs:
 
       - name: Upload the exe and the gate logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: omnianalyzer-windows-evidence
           # The launcher plus the full dist listing and every gate log. The whole
@@ -855,7 +871,7 @@ jobs:
 
       - name: Upload the one-file installer and the archive
         if: ${{ success() && inputs.package_installer && inputs.tests == '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: omnianalyzer-windows-installer
           path: |
@@ -904,7 +920,7 @@ jobs:
 
       - name: Upload the screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ui-screenshots
           path: artifacts/screens
@@ -925,6 +941,35 @@ jobs:
           }
           [void]$lines.Add("- QT_QPA_PLATFORM=offscreen builds the window and counts tabs. It is NOT a visual check: window title, fonts and RTL still need a real Windows desktop.")
           $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Clean the runner's work folder
+        if: always()
+        shell: pwsh
+        run: |
+          # The runner is one ephemeral job: it shuts down when this job ends, and
+          # what it unpacked stays on the machine until then. This removes it, and
+          # says out loud what it could not remove instead of failing on it — the
+          # folder this script runs from is locked while it runs, so a leftover
+          # there is expected, not a fault.
+          $ErrorActionPreference = "Continue"
+          $repo = Split-Path -Path $env:GITHUB_WORKSPACE -Parent
+          $work = Split-Path -Path $repo -Parent
+          if (-not $work -or -not (Test-Path -LiteralPath $work)) {
+            Write-Host "there is no _work folder to clean"
+            exit 0
+          }
+          Write-Host ("cleaning {0}" -f $work)
+          Get-ChildItem -LiteralPath $work -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+              Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+            } catch {
+              Write-Host ("left behind: {0} ({1})" -f $_.Name, $_.Exception.Message)
+            }
+          }
+          $left = @(Get-ChildItem -LiteralPath $work -Force -ErrorAction SilentlyContinue)
+          Write-Host ("_work holds {0} item(s) after cleanup" -f $left.Count)
+          foreach ($item in $left) { Write-Host ("  " + $item.Name) }
+          exit 0
 
   # The suite on its own. It reports its own result and never gates the build:
   # a Windows-only collection error must be visible without hiding the exe.
@@ -959,10 +1004,10 @@ jobs:
           exit 0
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -1062,7 +1107,7 @@ jobs:
 
       - name: Upload the UI logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ui-theme-logs
           path: |
@@ -1114,7 +1159,7 @@ jobs:
           exit 0
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Measure the line endings in the checkout
         shell: pwsh
@@ -1138,7 +1183,7 @@ jobs:
           }
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -1274,7 +1319,7 @@ jobs:
 
       - name: Upload the suite results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: suite-results
           path: |
@@ -1295,7 +1340,7 @@ jobs:
         # User' - a green suite reported as a red job. GitHub's Windows runners run
         # as `runneradmin`.
         if: always() && inputs.tests != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unruled-fixture-pdf
           path: |
