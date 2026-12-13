@@ -23,6 +23,7 @@ from omni import ENGINE_VERSION, __version__
 from omni import schema_export as exporter
 from omni.audit.trail import AuditTrail
 from omni.branding.counts import count_of
+from omni.core.exceptions import OmniError
 from omni.dataset.frame import Dataset, load_csv
 from omni.lineage.graph import LineageGraph
 from omni.lineage.models import LineageNode, NodeKind
@@ -1070,6 +1071,11 @@ def tax_compute(
         # traceback. MoneyError وارث ValueError، فالفخ ده بيغطيه.
         typer.echo(_arabic_input_error(definition, error), err=True)
         raise typer.Exit(code=2) from error
+    except OmniError as error:
+        # خطأ من الطبقة برسالة عربية جاهزة (زي امتداد مش مدعوم): بتتطبع زي ما
+        # هي، بدل ما typer يطلع خروج ١ من غير أي كلام على الشاشة.
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=2) from error
     if as_json:
         typer.echo(json.dumps(outcome.to_dict(), ensure_ascii=False))
         return
@@ -1107,7 +1113,16 @@ def tax_export(  # noqa: PLR0917 - the arguments are the parts of one report
     except ValueError as error:
         typer.echo(_arabic_input_error(definition, error), err=True)
         raise typer.Exit(code=2) from error
-    written = write_tax_report(outcome, values, out=out, root=base, client=client)
+    except OmniError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=2) from error
+    try:
+        written = write_tax_report(outcome, values, out=out, root=base, client=client)
+    except OmniError as error:
+        # الكتابة نفسها ممكن ترفض (امتداد مش مدعوم): الرسالة عربية جاهزة،
+        # والخروج ٢، مش traceback ولا خروج ١ من غير كلام.
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=2) from error
     typer.echo(
         json.dumps(
             {

@@ -28,6 +28,9 @@ __all__ = ["TaxReportFile", "build_tax_report", "write_tax_report"]
 #: معرّف مصدر المدخلات في التقرير: الملف اللي المستخدم كتب فيه البند والمبلغ.
 REQUEST_ID = "tax-request"
 
+#: الصيغ اللي تقرير الضريبة بيتكتب بيها.
+TAX_SUFFIXES: tuple[str, ...] = (".docx", ".xlsx", ".pdf", ".html")
+
 
 @dataclass(frozen=True)
 class TaxReportFile:
@@ -276,6 +279,15 @@ def write_tax_report(
     """ابنِ التقرير واكتبه بالصيغة اللي امتداد الملف بيقولها."""
     built = build_tax_report(outcome, inputs, out=out, root=root, client=client, moment=moment)
     suffix = built.path.suffix.lower()
+    # `.xlsx` بيتكتب هنا قبل ما التقرير يروح للمصدّر العام، فالرسالة لازم تذكر
+    # الأربعة كلهم وإلا القارئ يفكر إن الإكسل مش متاح أصلًا.
+    if suffix not in TAX_SUFFIXES:
+        from omni.core.exceptions import OmniValueError  # noqa: PLC0415 - عند الخطأ بس
+
+        raise OmniValueError(
+            f"مفيش مصدّر للامتداد {suffix or '(بدون امتداد)'}؛ المتاح: {', '.join(TAX_SUFFIXES)}",
+            code="OMNI-RPT-001",
+        )
     if suffix == ".xlsx":
         from omni.reporting.xlsx import to_xlsx  # noqa: PLC0415 - بيتحمّل عند الكتابة
 

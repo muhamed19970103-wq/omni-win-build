@@ -484,3 +484,30 @@ def test_an_excluded_case_says_it_inside_the_table_not_only_above_it(tmp_path: P
     ]
     rows = [(str(label), str(value)) for table_block in tables for label, value in table_block.rows]
     assert any(label == "الحالة" and "مش محسوب" in value for label, value in rows), rows
+
+
+def test_an_unsupported_extension_lists_every_format_that_works(tmp_path: Path) -> None:
+    """رسالة الامتداد كانت بتذكر .docx/.pdf/.html وتنسى .xlsx اللي شغال فعلًا."""
+    from typer.testing import CliRunner  # noqa: PLC0415 - inside the test on purpose
+
+    from omni.cli.main import app  # noqa: PLC0415
+
+    runner = CliRunner()
+    result = runner.invoke(
+        app,
+        [
+            "tax",
+            "export",
+            "--case",
+            "vat_invoice",
+            "--amount",
+            "10000",
+            "--day",
+            "2026-12-12",
+            "--out",
+            str(tmp_path / "r.txt"),
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert ".xlsx" in result.output
+    assert ".docx" in result.output
