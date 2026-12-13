@@ -1202,6 +1202,30 @@ def _two_accounts() -> list[statements.AccountLine]:
     ]
 
 
+def test_rp36_the_statement_reports_take_the_currency_they_are_given(ref: ProvenanceRef) -> None:
+    """«جنيه» كانت ثابت في `statements.py`، فأي تقرير برّه مصر كان بيقول جنيه (DF-211)."""
+    accounts = _two_accounts()
+    report = statements.trial_balance(
+        accounts=accounts,
+        debit_total=Decimal("500.00"),
+        credit_total=Decimal("400.00"),
+        balance_total=Decimal("100.00"),
+        ref=ref,
+        root=".",
+        unbalanced_ar="فرق مفتوح من الشهر اللي فات",
+        currency="SAR",
+    )
+    units = {
+        getattr(cell, "unit", "")
+        for section in report.sections
+        for block in section.blocks
+        for row in getattr(block, "rows", ())
+        for cell in row
+    }
+    assert "SAR" in units, units
+    assert "جنيه" not in units, units
+
+
 def test_rp36_a_trial_balance_that_does_not_balance_is_refused(ref: ProvenanceRef) -> None:
     accounts = _two_accounts()
     # مدين ٥٠٠ ودائن ٤٠٠: ميزان مش متوازن ومفيش تفسير.

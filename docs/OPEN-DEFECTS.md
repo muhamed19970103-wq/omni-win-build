@@ -2584,7 +2584,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/reporting/statements.py:38
 - القياس: مقروء من الكود مش متشغّل: `CURRENCY = "جنيه"` ثابت، والوحدة بتتمرر لكل خانة فلوس في التقريرين، ومفيش أي وسيلة تغييرها.
 - الأثر على محمد: لمحمد صح النهارده؛ لو المنصة اتباعت لمحاسب بره مصر، تقريره هيقول جنيه على أرقام مش جنيه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الإصلاح: `trial_balance` و`customer_statement` بقى ليهم باراميتر `currency` (افتراضيه `CURRENCY` = اللي كان)، و`_money` بتمرّره لكل خانة فلوس في التقريرين (١١ نداء). تست في `tests/test_reporting_export_defects.py`: ميزان بـ`currency="SAR"` كل خاناته وحدة `SAR` ومفيش «جنيه».
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-212 [AR-27 · العربي] — «الورقات» بدل «الأوراق»
 - الموضع: src/omni/imports/service.py:1522

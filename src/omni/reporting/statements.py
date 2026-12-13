@@ -84,9 +84,19 @@ def _sources(ref: ProvenanceRef) -> dict[str, dict[str, Any]]:
     }
 
 
-def _money(label_ar: str, label_en: str, value: Decimal, ref: ProvenanceRef) -> Any:
-    """خانة فلوس: القيمة زي ما جت، ومصدرها معاها."""
-    return engine.number(label_ar, label_en, lambda: value, unit=CURRENCY, ref=ref, places=2)
+def _money(
+    label_ar: str,
+    label_en: str,
+    value: Decimal,
+    ref: ProvenanceRef,
+    currency: str = CURRENCY,
+) -> Any:
+    """خانة فلوس: القيمة زي ما جت، وعملتها زي ما التقرير اتطلب، ومصدرها معاها.
+
+    «جنيه» كانت ثابت في الملف، فأي تقرير لمحاسب برّه مصر كان بيقول جنيه على
+    أرقام مش جنيه. الوحدة بقت باراميتر، والافتراضي هو اللي كان.
+    """
+    return engine.number(label_ar, label_en, lambda: value, unit=currency, ref=ref, places=2)
 
 
 def _check_trial_balance(
@@ -129,6 +139,7 @@ def trial_balance(
     stamp: str = "",
     as_of_ar: str = "",
     as_of_en: str = "",
+    currency: str = CURRENCY,
     note_ar: str = "",
     note_en: str = "",
     unbalanced_ar: str = "",
@@ -140,9 +151,9 @@ def trial_balance(
         [
             line.code,
             line.name_ar,
-            _money(f"{line.code} مدين", f"{line.code} debit", line.debit, ref),
-            _money(f"{line.code} دائن", f"{line.code} credit", line.credit, ref),
-            _money(f"{line.code} رصيد", f"{line.code} balance", line.balance, ref),
+            _money(f"{line.code} مدين", f"{line.code} debit", line.debit, ref, currency),
+            _money(f"{line.code} دائن", f"{line.code} credit", line.credit, ref, currency),
+            _money(f"{line.code} رصيد", f"{line.code} balance", line.balance, ref, currency),
         ]
         for line in accounts
     ]
@@ -150,9 +161,9 @@ def trial_balance(
         [
             "",
             "الإجمالي",
-            _money("إجمالي المدين", "total debit", debit_total, ref),
-            _money("إجمالي الدائن", "total credit", credit_total, ref),
-            _money("إجمالي الأرصدة", "total balances", balance_total, ref),
+            _money("إجمالي المدين", "total debit", debit_total, ref, currency),
+            _money("إجمالي الدائن", "total credit", credit_total, ref, currency),
+            _money("إجمالي الأرصدة", "total balances", balance_total, ref, currency),
         ]
     )
     blocks: list[Paragraph | Table] = []
@@ -212,6 +223,7 @@ def customer_statement(
     client_ar: str = "",
     client_en: str = "",
     stamp: str = "",
+    currency: str = CURRENCY,
 ) -> Report:
     """كشف حساب لكل عميل، وكل عميل بيبدأ صفحة جديدة."""
     if not customers:
@@ -225,7 +237,9 @@ def customer_statement(
                 "رصيد افتتاحي",
                 "",
                 "",
-                _money(f"{customer.customer_ar} افتتاحي", "opening", customer.opening, ref),
+                _money(
+                    f"{customer.customer_ar} افتتاحي", "opening", customer.opening, ref, currency
+                ),
             ]
         ]
         for line in customer.lines:
@@ -234,9 +248,9 @@ def customer_statement(
                 [
                     line.date,
                     line.document,
-                    _money(f"{label} مدين", "debit", line.debit, ref),
-                    _money(f"{label} دائن", "credit", line.credit, ref),
-                    _money(f"{label} رصيد", "balance", line.balance, ref),
+                    _money(f"{label} مدين", "debit", line.debit, ref, currency),
+                    _money(f"{label} دائن", "credit", line.credit, ref, currency),
+                    _money(f"{label} رصيد", "balance", line.balance, ref, currency),
                 ]
             )
         rows.append(
@@ -245,7 +259,7 @@ def customer_statement(
                 "الرصيد الختامي",
                 "",
                 "",
-                _money(f"{customer.customer_ar} ختامي", "closing", customer.closing, ref),
+                _money(f"{customer.customer_ar} ختامي", "closing", customer.closing, ref, currency),
             ]
         )
         sections.append(
