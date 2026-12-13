@@ -1158,9 +1158,9 @@ def test_rp34_a_negative_money_figure_prints_in_parentheses(
         if isinstance(cell.value, (int, float))
     ]
     assert [value for value, _fmt in numbers if value == -1250], numbers
-    assert {
-        _without_unit(fmt) for value, fmt in numbers if value == -1250
-    } == {"#,##0.00;(#,##0.00)"}, numbers
+    assert {_without_unit(fmt) for value, fmt in numbers if value == -1250} == {
+        "#,##0.00;(#,##0.00)"
+    }, numbers
 
 
 # --- RP-35: القوس بيتقلب في السطر العربي ------------------------------------
@@ -1816,9 +1816,7 @@ def test_rp54_the_pdf_keeps_the_word_order_and_the_islands(
     report = _hard_case_report(ref)
     document = Document(str(word.to_docx(report, tmp_path / "h.docx", lang="ar")))
     in_word = [
-        _figure(text)
-        for text in _plain(document)
-        if re.fullmatch(r"[\d.,()%\-]+", _figure(text))
+        _figure(text) for text in _plain(document) if re.fullmatch(r"[\d.,()%\-]+", _figure(text))
     ]
     assert in_word == [shown for _value, _unit, shown in HARD_CASES]
 
