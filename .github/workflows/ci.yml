@@ -1,9 +1,13 @@
 name: ci
 
-# Runs only when a person starts it: GitHub Actions minutes on a private
-# repository are paid, and a push-triggered build spent them without being
-# asked. Start it from the Actions tab.
+# Every push to main runs this, and a person can start it by hand. It used to be
+# manual only, to keep paid minutes from being spent without being asked; the
+# suite that matters for a release is the Windows one, and this one is the cheap
+# early warning (lint, types, the bounded test run). A gate that only runs when
+# someone remembers is not a gate.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

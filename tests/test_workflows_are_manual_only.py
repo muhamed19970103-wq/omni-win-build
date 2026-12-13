@@ -1,8 +1,12 @@
-"""الوركفلوهات الثقيلة يدوية؛ استثناءان: فحص PR محدود على أوبنتو، وfuzz ليلي على جدول.
+"""الوركفلوهات الثقيلة يدوية؛ والزناد التلقائي محصور في تلات حالات مسمّاة.
 
-الريبو عام، فماكينات GitHub القياسية عليه مجانية ومش بتاكل الرصيد المضمّن.
-برضه الزناد التلقائي محصور: `push` ممنوع في كل الملفات، و`pull_request` مسموح
-في ملف فحص الـPR بس، بجوب واحد على أوبنتو وبمدة محدودة.
+- `ci.yml` بيشتغل على **push للـmain**: ده الفحص الرخيص (لينت وتايبس وتستات
+  محدودة) اللي بيمسك الغلط بدري، وبوابته بلا قيمة لو محتاجة حد يفتكر يشغّلها.
+- `pr-checks.yml` على `pull_request`، بجوب واحد على أوبنتو وبمدة محدودة.
+- `nightly.yml` على جدول.
+
+`push` على أي ملف تاني ممنوع، و`windows.yml` (البناء والرن الكامل) يدوي دايماً:
+رن ويندوز واحد بيتكالّف أكتر من كده، والقرار فيه لمحمد مش للزناد.
 """
 
 from __future__ import annotations
@@ -51,6 +55,17 @@ AUTOMATIC = {
     )
 }
 
+#: The one workflow that runs on a push to main. It is the cheap early warning
+#: (lint, types against their baseline, a bounded test run), and a gate that only
+#: runs when a person remembers is not a gate (user decision 2026-12-13). The
+#: Windows build and the full suite stay manual: one of those costs real minutes.
+PUSH_TO_MAIN = {
+    "ci.yml": (
+        "lint, types and a bounded test run on every push to main: the cheap early "
+        "warning, and a gate nobody has to remember to start (user decision 2026-12-13)"
+    )
+}
+
 
 def test_every_workflow_is_started_by_a_person() -> None:
     """No push trigger; a bounded Ubuntu PR check, and one nightly fuzz on a clock."""
@@ -74,6 +89,11 @@ def test_every_workflow_is_started_by_a_person() -> None:
             # A clock, and nothing else: no push, and no pull_request.
             assert len(AUTOMATIC[path.name]) > 20, f"{path.name} is exempted without a reason"
             allowed.add("schedule")
+        if path.name in PUSH_TO_MAIN:
+            assert len(PUSH_TO_MAIN[path.name]) > 20, (
+                f"{path.name} listens to a push without a reason"
+            )
+            allowed.add("push")
         unwanted = triggers - allowed
         if unwanted:
             automatic[path.name] = unwanted

@@ -7,7 +7,23 @@ CHECKER = run_path(str(Path(__file__).resolve().parents[1] / "scripts/check_base
 
 
 def test_a_new_test_does_not_replace_a_missing_test() -> None:
-    assert CHECKER["test_errors"]({"old": "PASSED"}, {"new": "PASSED"}) == ["Missing test: old"]
+    """A renamed test is a missing test AND a new one: both are said."""
+    assert CHECKER["test_errors"]({"old": "PASSED"}, {"new": "PASSED"}) == [
+        "Missing test: old",
+        "New test not in the baseline: new",
+    ]
+
+
+def test_a_test_the_baseline_never_learned_about_is_refused() -> None:
+    """The other direction: a test that runs and passes is invisible otherwise.
+
+    The gate used to check only that every baseline test still runs, so a test
+    added without its baseline line ran green for ever and the baseline quietly
+    stopped describing the suite.
+    """
+    assert CHECKER["test_errors"]({"kept": "PASSED"}, {"kept": "PASSED", "extra": "PASSED"}) == [
+        "New test not in the baseline: extra"
+    ]
 
 
 def test_a_passing_test_may_not_become_a_skip() -> None:

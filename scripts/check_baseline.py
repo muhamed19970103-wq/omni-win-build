@@ -31,6 +31,14 @@ def nodes(text: str) -> dict[str, str]:
 def test_errors(expected: dict[str, str], observed: dict[str, str]) -> list[str]:
     """A new test cannot replace an old one; a passing test cannot become skipped."""
     errors = [f"Missing test: {name}" for name in sorted(expected.keys() - observed.keys())]
+    # The other direction matters just as much: a test the baseline never learned
+    # about runs, passes, and is invisible — so a renamed or deleted test leaves a
+    # green run behind and nobody notices. A new test needs its baseline line in
+    # the same change that adds it.
+    errors += [
+        f"New test not in the baseline: {name}"
+        for name in sorted(observed.keys() - expected.keys())
+    ]
     for name, status in sorted(observed.items()):
         if status in {"FAILED", "XPASS"}:
             errors.append(f"{status}: {name}")

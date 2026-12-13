@@ -1,0 +1,21 @@
+# mypy debt as it stands: file<TAB>errors. The gate fails on growth only.
+# total	66
+src/omni/assurance/threeway.py	2
+src/omni/bank/model.py	2
+src/omni/bank/read.py	1
+src/omni/core/licence.py	1
+src/omni/extract/documents.py	5
+src/omni/extract/numerals.py	1
+src/omni/extract/signatures.py	3
+src/omni/extract/tables.py	6
+src/omni/fiscal/incometax.py	2
+src/omni/fiscal/taxcase.py	1
+src/omni/reporting/pdf.py	7
+src/omni/reporting/pdf_arabic.py	22
+src/omni/reporting/table_report.py	1
+src/omni/reporting/tax_report.py	3
+src/omni/ui/shell/analysis.py	1
+src/omni/ui/shell/controller.py	1
+src/omni/ui/shell/tax_screen.py	5
+src/omni/validation/confidence.py	1
+src/omni/viz/axis.py	1

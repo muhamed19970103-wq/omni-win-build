@@ -117,6 +117,27 @@ jobs:
           python -c "import PyInstaller, PySide6, numpy, pandas; print('pyinstaller', PyInstaller.__version__); print('PySide6', PySide6.__version__); print('numpy', numpy.__version__); print('pandas', pandas.__version__)"
           if ($LASTEXITCODE -ne 0) { throw "the pinned build set does not import" }
 
+      - name: Lint and types (ruff, mypy against its baseline)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The build set does not carry the linters: this job builds an exe, it does
+          # not install the dev extra. They are pinned here to the same versions
+          # pyproject.toml pins, so a red here means the same thing as a red locally.
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:GITHUB_WORKSPACE "gate-logs") | Out-Null
+          python -m pip install "ruff==0.17.6" "mypy==2.4.1"
+          if ($LASTEXITCODE -ne 0) { throw "the linters did not install" }
+          python -m ruff check src tests scripts
+          if ($LASTEXITCODE -ne 0) { throw "ruff check failed" }
+          python -m ruff format --check src tests scripts
+          if ($LASTEXITCODE -ne 0) { throw "ruff format --check failed" }
+          # mypy strict carries 66 errors in 19 files that predate this gate. The
+          # baseline holds them per file and the check fails on growth only: a file
+          # that carries more, or an error in a file the baseline does not name.
+          python scripts/check_mypy_baseline.py
+          if ($LASTEXITCODE -ne 0) { throw "mypy debt grew past ci/mypy-baseline.txt" }
+          "lint: ruff clean, mypy inside its baseline" | Add-Content -Path (Join-Path $env:GITHUB_WORKSPACE "gate-logs/lint.txt") -Encoding utf8
+
       - name: Stamp the tree with the commit it was built from
         shell: pwsh
         run: |
@@ -345,6 +366,54 @@ jobs:
             throw ("{0} of 5 gates failed: {1}" -f $script:failures.Count, ($script:failures -join " | "))
           }
           Write-Host "all five file gates passed"
+
+      - name: Gate the tax path in the built exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $logs = Join-Path $env:GITHUB_WORKSPACE "gate-logs"
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP "taxgate"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+          # The tax packs are data files, not imports: PyInstaller follows the imports
+          # from desktop.py and nothing else, so a pack that fell out of the build
+          # leaves the window opening fine and the tax screen empty, on a green run.
+          $dist = Join-Path $logs "dist.txt"
+          if (-not (Test-Path $dist)) { throw "gate-logs/dist.txt is missing: the build wrote no file list" }
+          $fiscal = @(Get-Content $dist -Encoding UTF8 | Where-Object { $_ -match 'omni[\\/]fiscal[\\/]data[\\/].+\.json$' })
+          if ($fiscal.Count -lt 14) { throw "the built app carries $($fiscal.Count) fiscal pack files; the tree ships 14" }
+          if (-not ($fiscal | Where-Object { $_ -match 'eg-income-2026\.json$' })) {
+            throw "the built app is missing eg-income-2026.json, the active income pack"
+          }
+          "tax_pack_files=$($fiscal.Count)" | Add-Content -Path (Join-Path $logs "tax.txt") -Encoding utf8
+
+          $out = Join-Path $work "tax.out.txt"
+          $err = Join-Path $work "tax.err.txt"
+          $startlog = Join-Path $work "tax.startup.log"
+          $env:OMNI_STARTUP_LOG = $startlog
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--tax-check") -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(240 * 1000)) {
+            try { $proc.Kill() } catch { }
+            throw "--tax-check did not return within 240 seconds"
+          }
+          $text = ""
+          foreach ($path in @($out, $err, $startlog)) {
+            if (Test-Path $path) { $text += [string](Get-Content $path -Raw -Encoding UTF8) }
+          }
+          $flat = ($text -replace '\s+', ' ').Trim()
+          Write-Host "--- tax-check (exit $($proc.ExitCode))"
+          Write-Host $flat
+          "=== tax-check exit=$($proc.ExitCode)" | Add-Content -Path (Join-Path $logs "tax.txt") -Encoding utf8
+          $flat | Add-Content -Path (Join-Path $logs "tax.txt") -Encoding utf8
+          if ($proc.ExitCode -ne 0) { throw "--tax-check exited with code $($proc.ExitCode): $flat" }
+          if ($flat -notmatch 'tax=225000\.00') {
+            throw "the built exe did not compute the known corporate case (a million at 22.5% is 225,000.00): $flat"
+          }
+          Write-Host "the tax path answers from the built exe"
 
       - name: Open the real window from the built exe
         shell: pwsh
