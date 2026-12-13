@@ -76,6 +76,18 @@ def _fuzz_shape() -> tuple[int, int]:
     return len(hostile.TARGETS), len(hostile.SEEDS)
 
 
+def _fuzz_result() -> tuple[int, int]:
+    """(passed، skipped) من تشغيل الفازنج فعلًا.
+
+    الرقم القديم كان عدد تستات مجمّعة، و«passed» مكانش بيتقاس. على مكنة من غير
+    بيانات عربي تستين بيتخطّوا دلوقتي (مش بيفشلوا)، فالبلوك بيقول الاتنين.
+    """
+    output = _run([sys.executable, "-m", "pytest", "-q", "tests/fuzz", "-p", "no:randomly"])
+    passed = re.search(r"(\d+) passed", output)
+    skipped = re.search(r"(\d+) skipped", output)
+    return (int(passed.group(1)) if passed else 0, int(skipped.group(1)) if skipped else 0)
+
+
 def _version() -> str:
     """سطر الإصدار اللي `omni --version` بيطبعه."""
     output = _run([sys.executable, "-m", "omni.cli.main", "version"])
@@ -127,11 +139,14 @@ def _missing_commits(overrides: dict[Path, str] | None = None) -> list[str]:
 def numbers() -> dict[str, Any]:
     """الأرقام الحقيقية دلوقتي، على الـhead اللي الشجرة واقفة عليه."""
     files, with_tests = _test_files()
+    fuzz = _fuzz_result()
     targets, seeds = _fuzz_shape()
     head = _run(["git", "rev-parse", "--short", "HEAD"]).strip()
     return {
         "head": head,
         "fuzz_tests": _collected("tests/fuzz"),
+        "fuzz_passed": fuzz[0],
+        "fuzz_skipped": fuzz[1],
         "fuzz_targets": targets,
         "fuzz_seeds": seeds,
         "formatted_files": _formatted_files(),
@@ -152,6 +167,7 @@ def block(values: dict[str, Any]) -> str:
         "| --- | --- | --- |",
         f"| الرأس | `{values['head']}` | `git rev-parse --short HEAD` |",
         f"| مسموح بتأخر الرأس | {ALLOWED_LAG} كوميت | `git rev-list --count <الرأس>..HEAD` |",
+        f"| الفازنج | {values['fuzz_passed']} passed · {values['fuzz_skipped']} skipped (ara) | `pytest tests/fuzz -q` |",
         f"| اختبارات الفازنج | {values['fuzz_tests']} | `pytest tests/fuzz -q --collect-only` |",
         f"| أهداف الفازنج | {values['fuzz_targets']} | `tests/fuzz/hostile.py` (`TARGETS`) |",
         f"| بذور الفازنج | {values['fuzz_seeds']} | `tests/fuzz/hostile.py` (`SEEDS`) |",

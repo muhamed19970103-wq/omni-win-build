@@ -19,6 +19,21 @@ from omni.imports import SUPPORTED_KINDS, ImportRequest, detect_kind, execute, p
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp")
 
+def _has_arabic_ocr() -> bool:
+    """هل مكنة التشغيل فيها بيانات عربي للـOCR؟ (`ara.traineddata`)
+
+    على مكنة من غير بيانات عربي، التستين اللي بيقروا صورة عربية كانوا **بيفشلوا**
+    (OMNI-EXT-034) — يعني الشجرة بتبان حمرا على جهاز نضيف بسبب بيئة ناقصة، مش
+    بسبب الكود. بقوا `skip` بسبب مكتوب بدل ما يفشلوا.
+    """
+    return "ara" in ocr_module.available_languages()
+
+
+ARABIC_OCR = pytest.mark.skipif(
+    not _has_arabic_ocr(), reason="OCR Arabic data (ara.traineddata) is not on this machine"
+)
+
+
 
 @pytest.fixture
 def page_png(tmp_path: Path) -> Path:
@@ -38,6 +53,7 @@ def test_every_image_suffix_is_in_the_open_list() -> None:
         assert detect_kind(f"photo{suffix}") == "image"
 
 
+@ARABIC_OCR
 def test_a_png_opens_and_returns_lines(page_png: Path) -> None:
     if not ocr_module.available_languages():
         pytest.skip("Tesseract is not installed on this machine")
@@ -48,6 +64,7 @@ def test_a_png_opens_and_returns_lines(page_png: Path) -> None:
     assert "من OCR — يحتاج تحقق" in result.columns
 
 
+@ARABIC_OCR
 def test_a_png_imports_as_a_table(page_png: Path) -> None:
     if not ocr_module.available_languages():
         pytest.skip("Tesseract is not installed on this machine")
