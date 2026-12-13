@@ -498,7 +498,10 @@ def _coerce(value: Any, decimal_hint: str | None = None) -> Any:
         # and it is most of what a wide file holds: 400,000 such cells cost 3.3 s
         # through the reader and 0.2 s here, on a preview the user waits for.
         return Decimal(text)
-    reading = read_number(text, decimal_hint=decimal_hint or _value_hint(text))
+    # القاعدة بتتاخد من القيمة نفسها، مش من العمود: الجدول بيقرا كل خلية بقاعدة
+    # `_unformatted`، فأي قاعدة على مستوى العمود بتخالفها في عمود مختلط (DF-140).
+    del decimal_hint
+    reading = read_number(text, decimal_hint=_value_hint(text))
     if reading.value is None or reading.percent:
         return value
     return reading.value

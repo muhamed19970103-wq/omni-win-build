@@ -28,9 +28,6 @@ COLUMNS = {
     "parentheses": ("(1,234)", "(900,00)"),
 }
 
-#: عمود الفاصلتين فيه معنيين: لسه مفتوح في DF-140 (القاعدة على مستوى العمود).
-STILL_OPEN = {"parentheses"}
-
 
 def _read_both(
     tmp_path: Path, column: str, values: tuple[str, ...]
@@ -51,7 +48,7 @@ def _read_both(
     return shown, stored
 
 
-@pytest.mark.parametrize("column", sorted(set(COLUMNS) - STILL_OPEN))
+@pytest.mark.parametrize("column", sorted(COLUMNS))
 def test_the_preview_and_the_table_read_the_same_value(tmp_path: Path, column: str) -> None:
     shown, stored = _read_both(tmp_path, column, COLUMNS[column])
     assert len(shown) == len(stored) == len(COLUMNS[column])
