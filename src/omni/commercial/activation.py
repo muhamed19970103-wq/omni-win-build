@@ -41,6 +41,7 @@ from omni.licensing.models import Edition, Feature, LicenceCheck, LicenceClaims,
 from omni.licensing.verify import FORMAT, FORMAT_VERSION, read_licence_file, verify_document
 
 __all__ = [
+    "DEV_ENV",
     "KEY_PREFIX",
     "ActivationResult",
     "ExpiryDecision",
@@ -50,6 +51,7 @@ __all__ = [
     "deactivate",
     "decide",
     "decode_key",
+    "dev_mode",
     "encode_key",
     "load_trusted_keys",
     "require",
@@ -67,6 +69,11 @@ KEYS_FOLDER: Final = "keys"
 
 #: Set this to read the trusted keys from somewhere else (a shared drive, a test).
 KEYS_ENV: Final = "OMNI_LICENSING_KEYS"
+
+#: مفتاح التطوير: `OMNI_DEV_LICENSING=1` بيفتح باب المفاتيح اللي برّه البناء.
+#: الباب ده مقفول في أي بناء عادي، لأن اللي بيقدر يحط مفتاحه العام في مجلد حالته
+#: بيوقّع ترخيصه بنفسه (DF-254).
+DEV_ENV: Final = "OMNI_DEV_LICENSING"
 
 #: How many dot-separated fields a pasted key has: prefix, key id, payload, signature.
 KEY_FIELDS: Final = 4
@@ -206,6 +213,11 @@ class ExpiryDecision:
 BUILTIN_KEYS = Path(__file__).resolve().parent / "trusted_keys"
 
 
+def dev_mode() -> bool:
+    """بناء تطوير يسمح بمفاتيح من برّه البناء (`OMNI_DEV_LICENSING=1`)."""
+    return os.environ.get(DEV_ENV, "").strip() == "1"
+
+
 def trusted_key_count() -> int:
     """How many public keys this build carries, zero when it carries none."""
     if not BUILTIN_KEYS.is_dir():
@@ -225,6 +237,11 @@ def load_trusted_keys(root: Path | None = None) -> TrustedKeys:
     """
     if BUILTIN_KEYS.is_dir() and any(BUILTIN_KEYS.iterdir()):
         return TrustedKeys.from_directory(BUILTIN_KEYS)
+    if not dev_mode():
+        # باب مقفول: بناء مبيشيلش مفتاح مبياخدش مفتاح من جهاز المستخدم. قبل كده
+        # كان بيرجع لمجلد `<state>/keys`، فأي حد يكتب مفتاحه العام هناك ويوقّع
+        # ترخيصه بنفسه (DF-254).
+        return TrustedKeys.empty()
     chosen = os.environ.get(KEYS_ENV)
     folder = Path(chosen) if chosen else (root or state_root()) / KEYS_FOLDER
     if not folder.is_dir():

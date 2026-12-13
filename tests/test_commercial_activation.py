@@ -289,12 +289,18 @@ def test_the_badge_words_and_tones_match_the_state(tmp_path: Path) -> None:
     assert expired.tone == "danger"
 
 
-def test_the_trusted_keys_are_read_from_the_folder_the_install_carries(tmp_path: Path) -> None:
+def test_the_trusted_keys_are_read_from_the_folder_the_install_carries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """المفتاح المشحون جوه البناء هو اللي بيتقرا — مش مجلد حالة المستخدم (DF-254)."""
+    from omni.commercial import activation  # noqa: PLC0415 - patching the shipped folder
+
     root = _root(tmp_path)
     material = signing_material()
-    keys = root / "keys"
-    keys.mkdir()
-    (keys / f"{KEY_ID}.pub").write_text(material.public_pem.decode("utf-8"), encoding="utf-8")
+    builtin = tmp_path / "builtin"
+    builtin.mkdir()
+    (builtin / f"{KEY_ID}.pub").write_text(material.public_pem.decode("utf-8"), encoding="utf-8")
+    monkeypatch.setattr(activation, "BUILTIN_KEYS", builtin)
 
     assert load_trusted_keys(root).key_ids() == (KEY_ID,)
 

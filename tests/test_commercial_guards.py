@@ -60,10 +60,17 @@ def commercial_mode(monkeypatch: pytest.MonkeyPatch) -> None:
 def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     """An installation whose state folder is empty, treated as a shipped build."""
     root = tmp_path / "state"
-    keys = root / "keys"
-    keys.mkdir(parents=True)
+    root.mkdir(parents=True, exist_ok=True)
+    # المفتاح بيتشحن **جوه البناء** (BUILTIN_KEYS)، مش في مجلد حالة المستخدم:
+    # الباب التاني اتقفل في DF-254.
+    builtin = tmp_path / "builtin"
+    builtin.mkdir()
     material = signing_material("OMNI-2026")
-    (keys / "OMNI-2026.pub").write_bytes(material.public_pem)
+    (builtin / "OMNI-2026.pub").write_bytes(material.public_pem)
+    from omni.commercial import activation  # noqa: PLC0415 - patching the shipped folder
+
+    monkeypatch.setattr(activation, "BUILTIN_KEYS", builtin)
+    monkeypatch.delenv(activation.DEV_ENV, raising=False)
     monkeypatch.setenv("OMNI_STATE_DIR", str(root))
     monkeypatch.delenv("OMNI_LICENSING_KEYS", raising=False)
     monkeypatch.delenv("OMNI_ALLOW_UNLICENSED", raising=False)

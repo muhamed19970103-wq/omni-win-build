@@ -243,6 +243,8 @@ class TestTheEnvironment:
         _private_pem, public_pem, _trusted = signing
         (keys / f"{KEY_ID}.pub").write_bytes(public_pem)
         monkeypatch.setenv(LICENCE_FILE_ENV, str(path))
+        # مجلد المفاتيح من البيئة باب تطوير: مقفول في بناء عادي (DF-254).
+        monkeypatch.setenv("OMNI_DEV_LICENSING", "1")
         monkeypatch.setenv(LICENCE_KEYS_ENV, str(keys))
         guard = guard_from_environment()
         assert guard is not None

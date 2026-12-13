@@ -22,6 +22,7 @@ from omni import ENGINE_VERSION, __version__
 from omni import schema_export as exporter
 from omni.audit.trail import AuditTrail
 from omni.branding.counts import count_of
+from omni.commercial.activation import dev_mode
 from omni.core.exceptions import OmniError
 from omni.dataset.frame import Dataset, load_csv
 from omni.fiscal.taxcase import arabic_input_error, looks_like_input_error
@@ -541,6 +542,10 @@ def _trusted_keys(keys_dir: Path | None) -> TrustedKeys:
 
     if keys_dir is not None:
         return TrustedKeys.from_directory(keys_dir)
+    if not dev_mode():
+        # نفس الباب المقفول في `commercial/activation.py`: بناء عادي مبياخدش
+        # مفتاح من مجلد المستخدم ولا من متغير بيئة (DF-254).
+        return TrustedKeys.empty()
     configured = os.environ.get(LICENCE_KEYS_ENV)
     if configured:
         return TrustedKeys.from_directory(configured)

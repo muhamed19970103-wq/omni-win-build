@@ -152,7 +152,16 @@ _INSTALLED: Final[_Installed] = _Installed()
 
 
 def _keys_folder() -> Path:
-    """The key folder the environment names, else the desktop app's own."""
+    """The key folder the environment names, else the desktop app's own.
+
+    في بناء عادي بيرجع مجلد غير موجود، فالمجموعة الموثوقة تبقى فاضية — نفس الباب
+    المقفول في `commercial/activation.py` (DF-254): اللي بيحط مفتاحه العام على
+    جهازه بيوقّع ترخيصه بنفسه.
+    """
+    from omni.commercial.activation import dev_mode  # noqa: PLC0415 - تفادي دورة استيراد
+
+    if not dev_mode():
+        return Path.home().joinpath(*DEFAULT_KEYS_FOLDER, "__closed__")
     configured = os.environ.get(LICENCE_KEYS_ENV, "").strip()
     if configured:
         return Path(configured)
