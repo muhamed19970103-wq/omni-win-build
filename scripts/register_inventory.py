@@ -139,6 +139,14 @@ def numbers(rows: list[tuple[Item, str, list[str]]]) -> dict[str, int]:
     return out
 
 
+def tree_files() -> int:
+    """عدد الملفات المتعقّبة في الـhead الحالي."""
+    result = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    return len([line for line in result.stdout.splitlines() if line.strip()])
+
+
 def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) -> str:
     lines = [
         BEGIN,
@@ -158,6 +166,9 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
     lines.append(
         f"| **بنود دليلها مش لاقي أثره على الشجرة** | **{counted['دليله مش لاقي أثره']}** |"
     )
+    # عدّ الملفات كان مكتوب بإيد في هيدر السجل (1081) والواقع 1440. بيتولّد هنا
+    # من `git ls-files` على الـhead اللي الجرد بيتقاس عليه.
+    lines += ["", f"عدد الملفات في الشجرة الحالية (`git ls-files`): **{tree_files()}**."]
     lines += ["", "### البنود اللي دليلها اتغيّر أو ناقص", ""]
     stale = [(item, status, missing) for item, status, missing in rows if missing]
     if not stale:

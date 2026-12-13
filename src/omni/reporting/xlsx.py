@@ -137,11 +137,18 @@ def _fit_columns(worksheet: Worksheet, widths: dict[int, int]) -> None:
         worksheet.column_dimensions[get_column_letter(column)].width = min(max(length + 2, 10), 60)
 
 
-def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int:
-    """Write one table and return the next free row."""
-    caption = table.caption_ar if lang == "ar" else table.caption_en
-    worksheet.cell(row=row, column=1, value=caption).font = Font(bold=True)
-    row += 1
+def _write_table(  # noqa: PLR0915 - بيكتب جدول كامل: عناوين، أرقام، صيغ، عمودين إضافيين
+    worksheet: Worksheet, table: Table, row: int, lang: str, *, caption_row: bool = True
+) -> int:
+    """Write one table and return the next free row.
+
+    `caption_row=False` بيكتب عناوين الأعمدة في `row` نفسه: الورقة اللي عنوانها
+    مكتوب في ورقة الملخص مش محتاجة سطر عنوان فوق الجدول.
+    """
+    if caption_row:
+        caption = table.caption_ar if lang == "ar" else table.caption_en
+        worksheet.cell(row=row, column=1, value=caption).font = Font(bold=True)
+        row += 1
     headers = table.headers_ar if lang == "ar" else table.headers_en
     widths: dict[int, int] = {}
     for column, name in enumerate(headers, start=1):
@@ -226,7 +233,9 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
     workbook = Workbook()
     cover = workbook.active
-    cover.title = (report.title_ar if lang == "ar" else report.title_en)[:31]
+    # الورقة الأولى «الملخص»: العنوان والعميل واللافتة وروابط الجداول. اسم
+    # الورقة كان عنوان التقرير، والجداول كانت بتتحط تحته على نفس الورقة.
+    cover.title = ("الملخص" if lang == "ar" else "Summary")[:31]
     # An Arabic report opens on the right, like the Word and HTML exports: without
     # this the sheet reads left to right and the first column lands on the left.
     cover.sheet_view.rightToLeft = lang == "ar"
@@ -247,12 +256,9 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     if report.approval_flag:
         # العلامة على الغلاف: اللي بيفتح الشيت لازم يشوفها قبل ما يلمس رقم.
         _plain(cover, 3, 1, report.approval_flag).font = Font(bold=True, size=10)
-    tables = [
-        block for section in report.sections for block in section.blocks if isinstance(block, Table)
-    ]
-    # One table reads best under its own heading; several tables need a sheet
-    # each, because a filter and a frozen header only make sense over one range.
-    several = len(tables) > 1
+    # كل جدول في ورقة لوحده وعناوين أعمدته في **الصف 1**، فالتثبيت `A2` — صف
+    # واحد. قبل كده كان الجدول بيتحط تحت 8 صفوف مقدمة على نفس الورقة، فالتثبيت
+    # كان بيثبّت الـ8 كلهم وياخد مساحة القراءة على أي تقرير طويل (N5).
     row = 4
     for section in report.sections:
         heading = section.heading_ar if lang == "ar" else section.heading_en
@@ -260,17 +266,13 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         row += 1
         for block in section.blocks:
             if isinstance(block, Table):
-                if not several:
-                    row = _write_table(cover, block, row, lang)
-                    continue
                 caption = block.caption_ar if lang == "ar" else block.caption_en
                 name = _sheet_name(workbook, caption, lang)
                 sheet = workbook.create_sheet(name)
                 sheet.sheet_view.rightToLeft = lang == "ar"
-                # The sheet is named after the table, and its first row is the
-                # caption, so the header row is row two and the data starts at row
-                # three: the frozen row is the one a reader has to keep in sight.
-                _write_table(sheet, block, 1, lang)
+                # العنوان سطر في ورقة الملخص، والجدول بيبدأ بعناوين أعمدته في
+                # الصف 1: القارئ بيفتح الورقة فيلاقي الأعمدة مثبتة على طول.
+                _write_table(sheet, block, 1, lang, caption_row=False)
                 _plain(cover, row, 1, f"{caption} → {name}")
                 row += 1
             elif isinstance(block, Figure):

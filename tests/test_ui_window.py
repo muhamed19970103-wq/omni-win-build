@@ -168,3 +168,29 @@ def test_the_window_really_shrinks_to_1280x720() -> None:
     QApplication.processEvents()
     assert (window.width(), window.height()) == (1280, 720)
     window.close()
+
+
+def test_n6_the_window_stays_inside_the_screen_after_show(app) -> None:
+    """N6: القياس على مسار الفتح الحقيقي — `resize` ثم `show` — وبعد `show`.
+
+    الـlayout جوّه التبويبات بيفرض حدًا أدنى ~1396×820، وQt بيطبّقه عند
+    `show()`. القياس قبل `show()` كان بيقول 1366×768 والنافذة اللي المستخدم
+    بيشوفها كانت 1396×820 على لابتوب 1366×768. المقاس بيتحدد صريح هنا، مش من
+    شاشة المكنة (offscreen بيرجع 800×800).
+    """
+    from omni.desktop import initial_window_size  # noqa: PLC0415 - the open path helper
+
+    for screen in ((1366, 768), (1280, 720)):
+        window = main_window(model(), dataset_label="مجموعة تجريبية")
+        width, height = initial_window_size(screen)
+        window.resize(width, height)
+        window.show()
+        app.processEvents()
+        assert (window.width(), window.height()) <= screen, (
+            screen,
+            (window.width(), window.height()),
+        )
+        hint = window.minimumSizeHint()
+        assert hint.width() <= screen[0], (screen, hint.width())
+        assert hint.height() <= screen[1], (screen, hint.height())
+        window.close()

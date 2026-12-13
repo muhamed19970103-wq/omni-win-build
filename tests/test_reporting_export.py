@@ -12,6 +12,7 @@ import pymupdf
 import pytest
 from docx import Document
 from openpyxl import load_workbook
+from tests.xlsx_read import every_table_sheet, table_sheet_of
 
 from omni.extract import ExtractOptions, extract_document
 from omni.fiscal.taxcase import compute_case
@@ -71,7 +72,7 @@ def report(ref: ProvenanceRef):
 
 def test_xlsx_writes_numbers_as_numbers(report, tmp_path: Path) -> None:
     path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     values = [cell.value for row in sheet.iter_rows() for cell in row]
     assert 0.003785412 in values
     assert isinstance(values[values.index(0.003785412)], float)
@@ -79,7 +80,7 @@ def test_xlsx_writes_numbers_as_numbers(report, tmp_path: Path) -> None:
 
 def test_xlsx_keeps_the_formula_live(report, tmp_path: Path) -> None:
     path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     formulas = [
         c.value
         for row in sheet.iter_rows()
@@ -95,14 +96,14 @@ def test_xlsx_keeps_the_formula_live(report, tmp_path: Path) -> None:
 
 def test_xlsx_keeps_the_exact_decimal_text(report, tmp_path: Path) -> None:
     path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     exact = [c.value for row in sheet.iter_rows(min_col=4, max_col=4) for c in row if c.value]
     assert "0.003785412" in exact
 
 
 def test_xlsx_source_cell_links_to_the_page(report, tmp_path: Path) -> None:
     path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     links = [
         c.hyperlink.target
         for row in sheet.iter_rows(min_col=5, max_col=5)
@@ -251,9 +252,14 @@ def test_a_tax_figure_carries_its_unit_into_word_and_excel(tmp_path: Path) -> No
     assert "300.00 EGP" in cells
     # النسبة بتتطبع بمُنسّق النسبة نفسه: «14.0%» مش «14 %».
     assert any(cell.endswith("%") for cell in cells), cells
-    sheet = load_workbook(xlsx.to_xlsx(built.report, tmp_path / "tax.xlsx")).active
+    sheets = every_table_sheet(load_workbook(xlsx.to_xlsx(built.report, tmp_path / "tax.xlsx")))
+    assert sheets, "the workbook has no table sheet"
     formats = [
-        cell.number_format for row in sheet.iter_rows() for cell in row if cell.value is not None
+        cell.number_format
+        for sheet in sheets
+        for row in sheet.iter_rows()
+        for cell in row
+        if cell.value is not None
     ]
     assert any('"EGP"' in number_format for number_format in formats)
     # النسبة بقت نسبة إكسل حقيقية (`0.00%`)، فعلامة % في الصيغة نفسها مش بين
@@ -284,7 +290,7 @@ def test_the_exact_and_source_columns_are_as_wide_as_their_headers(report, tmp_p
     """
     from openpyxl.utils import get_column_letter  # noqa: PLC0415 - للقراءة بس
 
-    sheet = load_workbook(xlsx.to_xlsx(report, tmp_path / "w.xlsx")).active
+    sheet = table_sheet_of(xlsx.to_xlsx(report, tmp_path / "w.xlsx"))
     headers = {
         str(cell.value): get_column_letter(cell.column)
         for row in sheet.iter_rows()
@@ -361,7 +367,7 @@ def test_a_percentage_cell_is_a_real_percentage_so_a_formula_recomputes(
         [("الأساس", base), ("النسبة", rate)],
     )
     hostile = replace(report, sections=(model.Section("الحساب", "Computation", (table_block,)),))
-    sheet = load_workbook(xlsx.to_xlsx(hostile, tmp_path / "p.xlsx")).active
+    sheet = table_sheet_of(xlsx.to_xlsx(hostile, tmp_path / "p.xlsx"))
     # القيمة اللي اتكتبت في خانة «النسبة» في عمود القيمة
     rate_cell = None
     for row in sheet.iter_rows():
@@ -394,7 +400,7 @@ def test_the_exact_column_of_a_rate_holds_the_stored_value(report, tmp_path: Pat
     rate = engine.number("النسبة", "Rate", lambda: Decimal("2.5"), unit="%", ref=ref, places=1)
     table_block = engine.table("الحساب", "Computation", ["النسبة"], ["Rate"], [(rate,)])
     built = replace(report, sections=(model.Section("الحساب", "Computation", (table_block,)),))
-    sheet = load_workbook(xlsx.to_xlsx(built, tmp_path / "e.xlsx")).active
+    sheet = table_sheet_of(xlsx.to_xlsx(built, tmp_path / "e.xlsx"))
     row = next(row for row in sheet.iter_rows() if row and row[0].value == 0.025)
     value = float(row[0].value)
     exact = str(row[2].value)

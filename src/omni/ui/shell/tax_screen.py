@@ -67,6 +67,16 @@ def pack_file_name(error: BaseException) -> str:
     return match.group(1) if match else ""
 
 
+def ltr(text: str) -> str:
+    """مسار في وسط جملة عربية: علامتا LRE/PDF بتخلياه يتقري من الشمال لليمين.
+
+    الكارت العربي بيرسم النص من اليمين، فمسار زي
+    `/home/x/.omnianalyzer/logs/tax-packs.log` كان بيتعرض بالشرطة الأولى في
+    الآخر — واللي بياخد المسار عشان يبعته بياخده غلط (X4).
+    """
+    return f"\u202a{text}\u202c"
+
+
 def detail_log_path() -> Path:
     """مكان سطر التفاصيل الخام اللي بيتقال للشخص إنه يبعته."""
     return state_root() / "logs" / "tax-packs.log"
@@ -222,7 +232,7 @@ class TaxScreen(TokenWidget):
             reason = arabic_reason(error, fallback_ar="")
             lines = [reason] if reason and reason != t("shell.tax.pack_failed") else []
             lines.append(t("shell.tax.pack_failed_next"))
-            lines.append(t("shell.tax.pack_details", path=where))
+            lines.append(t("shell.tax.pack_details", path=ltr(str(where))))
             self.notes.setText("\n".join(lines))
             return 0
         self.case_picker.combo.blockSignals(True)
@@ -475,7 +485,7 @@ class TaxScreen(TokenWidget):
         except (OSError, ValueError) as error:
             self.notes.setText(t("shell.tax.export_failed", reason=error))
             return None
-        self.notes.setText(t("shell.tax.export_done", path=str(written.path)))
+        self.notes.setText(t("shell.tax.export_done", path=ltr(str(written.path))))
         return written.path
 
     def _report_root(self) -> Path:

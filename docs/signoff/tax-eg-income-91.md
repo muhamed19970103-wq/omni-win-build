@@ -10,6 +10,25 @@
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>)»
 
+<!-- signoff-numbers:start -->
+**الأرقام الحرجة** — مولّدة من `scripts/signoff_numbers.py` من الحزمة، وتست `tests/test_fiscal_signoff_records.py` بيعيد حسابها ويفشل لو اختلفت:
+
+| البند | الرقم |
+| --- | --- |
+| النسبة: bracket_0 (2024-03-01 ← —) | 0% |
+| النسبة: bracket_10 (2024-03-01 ← —) | 10% |
+| النسبة: bracket_15 (2024-03-01 ← —) | 15% |
+| النسبة: bracket_20 (2024-03-01 ← —) | 20% |
+| النسبة: bracket_225 (2024-03-01 ← —) | 22.5% |
+| النسبة: bracket_25 (2024-03-01 ← —) | 25% |
+| النسبة: bracket_275 (2024-03-01 ← —) | 27.5% |
+| النسبة: corporate (2024-03-01 ← —) | 22.5% |
+| الحد المالي: personal_exemption_egp | 20,000 |
+
+عدد الأرقام المحروسة هنا: **9**.
+الباقي في السجل (جداول الشرائح، شرائح المبيعات، المدد بالأيام) نص وصفي مقروء من الحزمة، ومش محروس برقم في التست.
+<!-- signoff-numbers:end -->
+
 ## ما تغيّر في 2026.1.5
 
 الإصدار ده مش موقّع، ومفيش نسبة ولا شريحة اتغيّرت. اللي اتغيّر حاجة واحدة:

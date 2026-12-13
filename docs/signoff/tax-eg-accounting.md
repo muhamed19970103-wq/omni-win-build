@@ -13,6 +13,22 @@
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>)»
 
+<!-- signoff-numbers:start -->
+**الأرقام الحرجة** — مولّدة من `scripts/signoff_numbers.py` من الحزمة، وتست `tests/test_fiscal_signoff_records.py` بيعيد حسابها ويفشل لو اختلفت:
+
+| البند | الرقم |
+| --- | --- |
+| النسبة: depreciation_buildings_ships_aircraft (2005-01-01 ← —) | 5% |
+| النسبة: depreciation_intangibles_including_goodwill (2005-01-01 ← —) | 10% |
+| النسبة: depreciation_computers_it_software_storage (2005-01-01 ← —) | 50% |
+| النسبة: depreciation_other_assets (2005-01-01 ← —) | 25% |
+| النسبة: production_machinery_deduction (2005-01-01 ← —) | 30% |
+| الحد المالي: depreciation_small_base_writeoff_egp | 10,000 |
+
+عدد الأرقام المحروسة هنا: **6**.
+الباقي في السجل (جداول الشرائح، شرائح المبيعات، المدد بالأيام) نص وصفي مقروء من الحزمة، ومش محروس برقم في التست.
+<!-- signoff-numbers:end -->
+
 ## الصيغة أو الإجراء
 
 `depreciate` بيحسب الإهلاك بنسب المادة 25 كما هي في الحزمة: 5% على المباني

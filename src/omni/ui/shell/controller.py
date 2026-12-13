@@ -73,7 +73,7 @@ from omni.ui.shell.review_screen import ReviewScreen
 from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.search import GlobalSearch, Hit
-from omni.ui.shell.tax_screen import TaxScreen
+from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
 from omni.ui.shell.trust import ProvenancePopover
@@ -881,7 +881,7 @@ class Shell(QObject):
         if written is None:
             self.notify(screen.notes.text(), "danger")
             return None
-        self.window.statusBar().showMessage(t("shell.tax.export_done", path=str(written)))
+        self.window.statusBar().showMessage(t("shell.tax.export_done", path=ltr(str(written))))
         self.notify(t("shell.tax.export_done", path=written.name), "success")
         return written
 

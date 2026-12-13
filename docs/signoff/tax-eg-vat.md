@@ -16,6 +16,23 @@
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>).»
 
+<!-- signoff-numbers:start -->
+**الأرقام الحرجة** — مولّدة من `scripts/signoff_numbers.py` من الحزمة، وتست `tests/test_fiscal_signoff_records.py` بيعيد حسابها ويفشل لو اختلفت:
+
+| البند | الرقم |
+| --- | --- |
+| النسبة: standard (2017-07-01 ← 2026-07-28) | 14% |
+| النسبة: standard (2016-09-07 ← 2017-06-30) | 13% |
+| النسبة: machinery (2016-09-07 ← 2026-07-28) | 5% |
+| النسبة: zero_export (2016-09-07 ← —) | 0% |
+| النسبة: standard (2026-07-29 ← —) | 14% |
+| النسبة: machinery (2026-07-29 ← —) | 5% |
+| الحد المالي: registration_egp | 500,000 |
+
+عدد الأرقام المحروسة هنا: **7**.
+الباقي في السجل (جداول الشرائح، شرائح المبيعات، المدد بالأيام) نص وصفي مقروء من الحزمة، ومش محروس برقم في التست.
+<!-- signoff-numbers:end -->
+
 ## الصيغة أو الإجراء
 
 `reconcile_three_way` بيطابق مستندات الفترة (مبيعات، مشتريات، إقرار) على

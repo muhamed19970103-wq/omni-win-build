@@ -102,8 +102,13 @@ def _version() -> str:
 #: على الشجرة الحالية. السطر اللي فيه العلامة بيتخطّى، وأي ذكر تاني بيترفض.
 OLD_HISTORY_MARK = "مش قابل للتحقق من الشجرة الحالية"
 
-#: الملفين اللي فيهم استشهادات كوميتات.
-CITED_FILES = (DOC, ROOT / "docs" / "OPEN-DEFECTS.md")
+#: الملفات اللي فيهم استشهادات كوميتات — السجل نفسه منهم: هيدر المرجع كان
+#: بيستشهد بكوميت مش في الهيستوري والحارس مش بيقراه (عدسة أمانة السجل، جولة ٥).
+CITED_FILES = (
+    DOC,
+    ROOT / "docs" / "OPEN-DEFECTS.md",
+    ROOT / "docs" / "register" / "OMNI-PROMPTS-REGISTER-370-items.md",
+)
 
 
 def _cited_commits(text: str) -> list[str]:
@@ -117,23 +122,35 @@ def _missing_commits(overrides: dict[Path, str] | None = None) -> list[str]:
     """كوميتات مذكورة ومش في الهيستوري، من غير علامة الهيستوري القديم.
 
     `overrides` بيخلي التست يبني نص بنفسه بدل ما يقرا الملفات.
+
+    الفحص بيتبعت لـ`git cat-file --batch-check` مرة واحدة: النداء لكل كوميت لوحده
+    كان بيعمل مئات العمليات على السجل والملفين التانيين، والحارس بقى بياخد دقيقة.
     """
-    missing: list[str] = []
+    cited: list[tuple[str, int, str]] = []
     for path in CITED_FILES:
         text = (overrides or {}).get(path) or path.read_text(encoding="utf-8")
         for number, line in enumerate(text.splitlines(), start=1):
             if OLD_HISTORY_MARK in line:
                 continue
-            for sha in _cited_commits(line):
-                result = subprocess.run(
-                    ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
-                    cwd=ROOT,
-                    capture_output=True,
-                    check=False,
-                )
-                if result.returncode != 0:
-                    missing.append(f"{path.name}:{number}:{sha}")
-    return missing
+            cited.extend((path.name, number, sha) for sha in _cited_commits(line))
+    if not cited:
+        return []
+    unique = sorted({sha for _name, _number, sha in cited})
+    checked = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+        cwd=ROOT,
+        input="\n".join(unique) + "\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # `--batch-check` بيرجع سطر لكل مُدخل بنفس الترتيب، وبيكتب اسم الكوميت كامل
+    # (40 حرف) مش المختصر اللي بعتناه — فالمقارنة بالترتيب مش بالنص.
+    present: set[str] = set()
+    for sha, line in zip(unique, checked.stdout.splitlines(), strict=False):
+        if line.endswith(" commit"):
+            present.add(sha)
+    return [f"{name}:{number}:{sha}" for name, number, sha in cited if sha not in present]
 
 
 def numbers() -> dict[str, Any]:
@@ -157,6 +174,15 @@ def numbers() -> dict[str, Any]:
     }
 
 
+def _ara_suffix(skipped: int) -> str:
+    """لاحقة سطر الفازنج: «بيانات ara» حقيقية ولا ناقصة.
+
+    كانت ثابتة في الكود، فعلى مكنة من غير بيانات ara السطر كان بيقول
+    «1071 تست · 1069 passed · 2 skipped (بيانات ara)» — جملة بتناقض نفسها.
+    """
+    return "بيانات ara" if skipped == 0 else "من غير بيانات ara"
+
+
 def block(values: dict[str, Any]) -> str:
     """البلوك اللي بيتكتب في الملف، والأرقام جواه من الحساب مش من الإيد."""
     lines = [
@@ -167,7 +193,7 @@ def block(values: dict[str, Any]) -> str:
         "| --- | --- | --- |",
         f"| الرأس | `{values['head']}` | `git rev-parse --short HEAD` |",
         f"| مسموح بتأخر الرأس | {ALLOWED_LAG} كوميت | `git rev-list --count <الرأس>..HEAD` |",
-        f"| الفازنج | {values['fuzz_tests']} تست · {values['fuzz_passed']} passed · {values['fuzz_skipped']} skipped على المكنة دي (بيانات ara) | `pytest tests/fuzz -q` |",
+        f"| الفازنج | {values['fuzz_tests']} تست · {values['fuzz_passed']} passed · {values['fuzz_skipped']} skipped على المكنة دي ({_ara_suffix(values['fuzz_skipped'])}) | `pytest tests/fuzz -q` |",
         f"| اختبارات الفازنج | {values['fuzz_tests']} | `pytest tests/fuzz -q --collect-only` |",
         f"| أهداف الفازنج | {values['fuzz_targets']} | `tests/fuzz/hostile.py` (`TARGETS`) |",
         f"| بذور الفازنج | {values['fuzz_seeds']} | `tests/fuzz/hostile.py` (`SEEDS`) |",
@@ -180,6 +206,40 @@ def block(values: dict[str, Any]) -> str:
         END,
     ]
     return "\n".join(lines)
+
+
+def _declared_tests(text: str) -> int:
+    """عدد اختبارات الفازنج من صف «اختبارات الفازنج» في الملف نفسه."""
+    match = re.search(r"\| اختبارات الفازنج \| (\d+) \|", text)
+    return int(match.group(1)) if match else 0
+
+
+def cheap_numbers() -> dict[str, Any]:
+    """الأرقام اللي بتتحسب من غير تشغيل الفازنج الكامل.
+
+    `numbers()` بيشغّل `pytest tests/fuzz` كله (دقيقة). الحارس محتاج يعيد حساب
+    الصفوف اللي بتتغيّر مع الشجرة (الرأس، عدّادات الملفات، أهداف وبذور الفازنج،
+    الإصدار) من غير الدقيقة دي. ومش بيشغّل pytest.
+    """
+    files, with_tests = _test_files()
+    targets, seeds = _fuzz_shape()
+    return {
+        "head": _run(["git", "rev-parse", "--short", "HEAD"]).strip(),
+        "fuzz_tests": _collected("tests/fuzz"),
+        "fuzz_targets": targets,
+        "fuzz_seeds": seeds,
+        "formatted_files": _formatted_files(),
+        "test_files": files,
+        "test_files_with_tests": with_tests,
+        "version": _version(),
+        "missing_commits": _missing_commits(),
+    }
+
+
+def _declared_fuzz(text: str) -> tuple[int, int]:
+    """(passed، skipped) اللي في سطر الفازنج في الملف."""
+    match = re.search(r"\| الفازنج \| (\d+) تست · (\d+) passed · (\d+) skipped", text)
+    return (int(match.group(2)), int(match.group(3))) if match else (0, 0)
 
 
 def block_head(text: str | None = None) -> str:
@@ -242,32 +302,63 @@ def write(values: dict[str, Any]) -> None:
     DOC.write_text(text, encoding="utf-8")
 
 
+def verify(deep: bool = False) -> list[str]:
+    """حارس الأرقام: البلوك لازم يطابق الشجرة، مش بس يكون موجود.
+
+    قبل كده `--check` كان بيتأكد إن البلوك موجود والرأس سليم، ومش بيقارن ولا
+    رقم. القياس: تغيير صف الفازنج لـ`9999` كان بيرجع 0 (عدسة الواجهة، X3).
+    """
+    text = DOC.read_text(encoding="utf-8")
+    if BEGIN not in text or END not in text:
+        return [f"the doc does not carry the generated block ({BEGIN})"]
+    problems: list[str] = []
+    values = cheap_numbers()
+    values["fuzz_passed"], values["fuzz_skipped"] = _declared_fuzz(text)
+    if not deep:
+        # عدّ pytest للفازنج بياخد دقيقة؛ الحارس السريع بياخد رقم الصف التاني
+        # (`اختبارات الفازنج`) وبيقارن الاتنين. أي تعديل بإيد في واحد منهم
+        # بيخليهم يتناقضوا، و`--write` (جوه البوابة) بيعيد الحساب الحقيقي.
+        values["fuzz_tests"] = _declared_tests(text)
+    if values["fuzz_passed"] + values["fuzz_skipped"] != values["fuzz_tests"]:
+        problems.append(
+            f"the fuzz row says {values['fuzz_passed']} passed and "
+            f"{values['fuzz_skipped']} skipped but {values['fuzz_tests']} tests exist"
+        )
+    # صف الرأس بيتأخر كوميت واحد بالتصميم (الكوميت اللي بيكتب البلوك بيحرّك
+    # الرأس)، فمقارنة الصفوف بتستخدم الرأس المعلن، و`_head_problem` هي اللي
+    # بتحكم على تأخره.
+    values["head"] = block_head(text)
+    current = re.search(re.escape(BEGIN) + r".*?" + re.escape(END), text, re.S)
+    expected = block(values)
+    if current is None or current.group(0) != expected:
+        problems.append("the generated block does not match the tree: run --write")
+    problems.append(_head_problem(block_head(text)))
+    problems.extend(
+        f"commit {sha} is cited but not in the history" for sha in values["missing_commits"]
+    )
+    return [problem for problem in problems if problem]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="أرقام START-HERE من الشجرة نفسها")
     parser.add_argument("--write", action="store_true", help="حدّث البلوك في الملف")
     parser.add_argument("--check", action="store_true", help="ارجع بخطأ لو الأرقام مش مطابقة")
+    parser.add_argument(
+        "--check-deep",
+        action="store_true",
+        help="نفس الفحص، وكمان عدّ pytest الحقيقي لاختبارات الفازنج (دقيقة)",
+    )
     arguments = parser.parse_args()
-    values = numbers()
-    if arguments.write:
-        write(values)
-    if arguments.check:
-        text = DOC.read_text(encoding="utf-8")
-        problems = [
-            f"the doc does not carry the generated block ({BEGIN})" if BEGIN not in text else "",
-            _head_problem(block_head(text)),
-            *(
-                [
-                    f"commit {sha} is cited but not in the history"
-                    for sha in values["missing_commits"]
-                ]
-                if values["missing_commits"]
-                else []
-            ),
-        ]
-        problems = [problem for problem in problems if problem]
+    # `numbers()` بيشغّل الفازنج كله (دقيقة)، والفحص مش محتاجه — كان بيتحسب
+    # قبل الفحص فالحارس بياخد دقيقة وهو مش بيستخدمه.
+    if arguments.check or arguments.check_deep:
+        problems = verify(deep=arguments.check_deep)
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1 if problems else 0
+    values = numbers()
+    if arguments.write:
+        write(values)
     print(json.dumps(values, ensure_ascii=False, indent=2))
     return 0
 

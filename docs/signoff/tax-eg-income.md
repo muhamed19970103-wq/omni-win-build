@@ -11,6 +11,23 @@
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>)»
 
+<!-- signoff-numbers:start -->
+**الأرقام الحرجة** — مولّدة من `scripts/signoff_numbers.py` من الحزمة، وتست `tests/test_fiscal_signoff_records.py` بيعيد حسابها ويفشل لو اختلفت:
+
+| البند | الرقم |
+| --- | --- |
+| النسبة: dividend_standard (2026-07-29 ← —) | 10% |
+| النسبة: dividend_listed (2026-07-29 ← —) | 5% |
+| النسبة: real_estate_disposal (2026-07-29 ← —) | 2.5% |
+| النسبة: ipo_incentive_credit (2026-07-29 ← —) | 15% |
+| الحد المالي: bad_debt_single_egp | 10,000 |
+| الحد المالي: ipo_min_market_value_egp | 50,000,000,000 |
+| الحد المالي: ipo_min_offered_value_egp | 10,000,000,000 |
+
+عدد الأرقام المحروسة هنا: **7**.
+الباقي في السجل (جداول الشرائح، شرائح المبيعات، المدد بالأيام) نص وصفي مقروء من الحزمة، ومش محروس برقم في التست.
+<!-- signoff-numbers:end -->
+
 ## الصيغة أو الإجراء
 
 الحزمة دي بتحمل **أحكام القانون 151 لسنة 2026 بس**: ضريبة توزيعات الأرباح 10%،

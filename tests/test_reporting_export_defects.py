@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 from openpyxl import load_workbook
 from tests.factories import chart_spec
+from tests.xlsx_read import sources_sheet, summary_sheet, table_sheet_of, table_sheets
 
 from omni.reporting import (
     background,
@@ -213,7 +215,7 @@ def test_rp04_a_five_column_table_keeps_its_exact_value_and_source_columns(
 ) -> None:
     report = _money_report(ref, columns=5)
     path = xlsx.to_xlsx(report, tmp_path / "wide.xlsx", lang="ar")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     grid = {(cell.row, cell.column): cell.value for row in sheet.iter_rows() for cell in row}
     header_row = next(row for (row, column), value in grid.items() if value == "هـ" and column == 5)
     # The table's own five columns are intact...
@@ -256,7 +258,7 @@ def test_rp06_money_is_written_with_two_decimals_and_a_thousands_separator(
     ref: ProvenanceRef, tmp_path: Path
 ) -> None:
     path = xlsx.to_xlsx(_money_report(ref), tmp_path / "money.xlsx", lang="ar")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     money = [
         cell
         for row in sheet.iter_rows()
@@ -649,10 +651,12 @@ def test_rp18_the_pdf_shows_the_header_and_the_date(ref: ProvenanceRef, tmp_path
 
 def test_rp19_one_table_is_frozen_and_filtered(ref: ProvenanceRef, tmp_path: Path) -> None:
     path = xlsx.to_xlsx(_money_report(ref), tmp_path / "one.xlsx", lang="ar")
-    sheet = load_workbook(path).active
-    assert sheet.freeze_panes is not None
+    sheet = table_sheet_of(path)
+    # ورقة الجدول بتبدأ بعناوين الأعمدة في الصف 1، فالتثبيت صف واحد: `A2`.
+    assert sheet.freeze_panes == "A2"
     assert sheet.auto_filter.ref is not None
     assert ":" in sheet.auto_filter.ref
+    assert sheet.auto_filter.ref.startswith("A1:"), sheet.auto_filter.ref
 
 
 def test_rp19_two_tables_get_a_sheet_each(ref: ProvenanceRef, tmp_path: Path) -> None:
@@ -668,14 +672,19 @@ def test_rp19_two_tables_get_a_sheet_each(ref: ProvenanceRef, tmp_path: Path) ->
     )
     path = xlsx.to_xlsx(report, tmp_path / "two.xlsx", lang="ar")
     workbook = load_workbook(path)
-    # ورقة «المصادر» اتضافت بعد كده (ملحق المصادر)، فالعدد 4 مش 3.
+    # ورقة «الملخص» + ورقتين للجدولين + ورقة «المصادر».
     assert len(workbook.worksheets) == 4, [sheet.title for sheet in workbook.worksheets]
-    for sheet in workbook.worksheets[1:]:
-        assert sheet.auto_filter.ref is not None
-        # ورقة «المصادر» مالهاش صف عنوان فوق الجدول، فعنوانها الصف 1 والتثبيت A2؛
-        # الباقي عنده صف عنوان + صف عناوين، فالتثبيت A3.
-        expected = "A2" if sheet.title in ("المصادر", "Sources") else "A3"
-        assert sheet.freeze_panes == expected
+    # الجدولين في ورقتين، وكل واحدة بعناوينها في الصف 1 والتثبيت `A2`.
+    sheets = table_sheets(workbook)
+    assert len(sheets) == 2, [caption for caption, _ in sheets]
+    for caption, sheet in sheets:
+        assert sheet.auto_filter.ref is not None, caption
+        assert sheet.freeze_panes == "A2", (caption, sheet.freeze_panes)
+        assert sheet.auto_filter.ref.startswith("A1:"), (caption, sheet.auto_filter.ref)
+    # وورقة المصادر كمان: عناوينها الصف 1 والتثبيت `A2`.
+    sources = sources_sheet(workbook)
+    assert sources.freeze_panes == "A2"
+    assert sources.auto_filter.ref is not None
 
 
 # --- RP-20: a table's columns were all the same width, so numbers broke -------
@@ -1882,7 +1891,7 @@ def test_rp55_the_workbook_shows_the_decimals_the_printed_page_shows(
     `General` كان بيسيب 333,374.17 على الورق و333374.2 في الملف، و22.50 مقابل 22.5.
     """
     path = xlsx.to_xlsx(_one_figure_report(ref, value, unit), tmp_path / "r.xlsx", lang="ar")
-    sheet = load_workbook(path).active
+    sheet = table_sheet_of(path)
     numbers_written = [
         cell
         for row in sheet.iter_rows()
@@ -1895,3 +1904,54 @@ def test_rp55_the_workbook_shows_the_decimals_the_printed_page_shows(
     # والعمود واسع كفاية: إكسل بيطبع `###` بدل الرقم لو ضاق، والقارئ مش شايف حاجة.
     column = numbers_written[0].column_letter
     assert sheet.column_dimensions[column].width >= len(printed) + 2
+
+
+def test_n5_the_table_sheet_opens_on_its_headers_and_freezes_one_row(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """N5: الجدول كان تحت 8 صفوف مقدمة على ورقة العنوان، والتثبيت بيثبّت الـ8.
+
+    دلوقتي كل جدول في ورقة لوحده، عناوين أعمدته في الصف 1، والتثبيت `A2` — صف
+    واحد. الـ8 صفوف دول كانوا بياكلوا شاشة القارئ على أي تقرير طويل.
+    """
+    path = xlsx.to_xlsx(_money_report(ref), tmp_path / "n5.xlsx", lang="ar")
+    sheet = table_sheet_of(path)
+    assert sheet.freeze_panes == "A2", sheet.freeze_panes
+    headers = [cell.value for cell in next(sheet.iter_rows(min_row=1, max_row=1))]
+    assert headers[:2] == ["المبلغ", "الوصف"], headers
+    # الصف الأول عناوين مش بيانات: الأرقام بتبدأ من الصف التاني.
+    second = [cell.value for cell in next(sheet.iter_rows(min_row=2, max_row=2))]
+    assert any(isinstance(value, (int, float)) for value in second), second
+
+
+def test_n5_the_summary_sheet_carries_the_flag_and_points_at_every_table(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """ورقة «الملخص»: العنوان والعميل واللافتة وعناوين الأقسام وسطر لكل جدول."""
+    first = _money_report(ref).sections[0].blocks[0]
+    second = _money_report(ref, columns=3).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [first, second])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    flagged = replace(report, approval_flag="حساب ضريبي غير معتمد", client_ar="عميل تجريبي")
+    workbook = load_workbook(xlsx.to_xlsx(flagged, tmp_path / "summary.xlsx", lang="ar"))
+    summary = summary_sheet(workbook)
+    assert summary.title == "الملخص"
+    text = [
+        cell.value for row in summary.iter_rows() for cell in row if isinstance(cell.value, str)
+    ]
+    # اللافتة قبل أي رقم، واسم العميل، وعنوان التقرير، وعنوان القسم.
+    assert any("حساب ضريبي غير معتمد" in value for value in text), text
+    assert any("عميل تجريبي" in value for value in text), text
+    assert any(value == "تقرير" for value in text), text
+    assert any(value == "قسم" for value in text), text
+    # سطر لكل جدول، وكل سطر بيوصّل لورقة موجودة فعلاً.
+    links = [value for value in text if " → " in value]
+    assert len(links) == 2, links
+    for link in links:
+        assert workbook[link.partition(" → ")[2]] is not None

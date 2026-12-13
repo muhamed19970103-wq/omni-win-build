@@ -14,6 +14,21 @@
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>).»
 
+<!-- signoff-numbers:start -->
+**الأرقام الحرجة** — مولّدة من `scripts/signoff_numbers.py` من الحزمة، وتست `tests/test_fiscal_signoff_records.py` بيعيد حسابها ويفشل لو اختلفت:
+
+| البند | الرقم |
+| --- | --- |
+| النسبة: non_commercial_professions (2005-07-01 ← —) | 5% |
+| حد النسبة: non_commercial_professions | 100 |
+| سقف النسبة: commercial_ceiling | 5% |
+
+حد الـ300 موجود في **نص القاعدة** (`eg-wht-commercial-ceiling`) مش حقل مهيكل، ومحروس سلوكيًا مش بمقارنة رقم: `test_the_services_threshold_is_an_exclusion_and_not_a_computation` (300 → صفر · 300.01 → 9.00) و`test_the_professions_threshold_is_the_same_rule_at_one_hundred` (100 → صفر · 100.01 → 5.00). أي تغيير في الرقم لازم يكسر واحد منهم.
+
+عدد الأرقام المحروسة هنا: **3**.
+الباقي في السجل (جداول الشرائح، شرائح المبيعات، المدد بالأيام) نص وصفي مقروء من الحزمة، ومش محروس برقم في التست.
+<!-- signoff-numbers:end -->
+
 ## الصيغة أو الإجراء
 
 `load_rules` / `load_rates` بيقروا النسب من الحزمة بنافذة سريان (`_window` بتاريخ

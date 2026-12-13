@@ -402,7 +402,7 @@ def test_a_bad_amount_says_it_in_arabic_only(screen: TaxScreen) -> None:
     assert "amount" not in text, text
 
 
-def test_a_broken_pack_says_it_in_arabic_without_a_path(
+def test_a_broken_pack_says_it_in_arabic_without_the_raw_error(
     screen: TaxScreen, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """حزمة تالفة: العنوان عربي والملاحظة كانت إنجليزي خام بمسار مطلق."""
@@ -442,3 +442,30 @@ def test_a_broken_pack_card_names_the_pack_and_the_next_step(
     assert "الخطوة" in notes, notes
     # والتفاصيل الخام في لوج بمسار مكتوب.
     assert "التفاصيل الخام في:" in notes, notes
+
+
+def test_x4_a_path_on_screen_reads_left_to_right(
+    screen: TaxScreen, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """X4: المسار في كارت عربي كان بيتعرض مقلوبًا، فاللي بيبعته بيبعته غلط.
+
+    الكارت بيترسم من اليمين، فـ`/home/x/logs/tax-packs.log` كان بيظهر والشرطة
+    الأولى في الآخر. الحل: المسار بيتلف بعلامتي LRE/PDF (U+202A/U+202C) فيتقري
+    من الشمال لليمين زي ما هو مكتوب.
+    """
+    import omni.ui.shell.tax_screen as module  # noqa: PLC0415 - patching the module the screen uses
+
+    def explode(*_args: object, **_kwargs: object) -> list[Any]:
+        raise ValueError("Expecting ',' delimiter: line 12 column 3 (char 289)")
+
+    monkeypatch.setattr(module, "cases", explode)
+    monkeypatch.setattr(module, "state_root", lambda: tmp_path)
+    assert screen.reload_cases() == 0
+    notes = screen.notes.text()
+    assert "\u202a" in notes, notes
+    assert "\u202c" in notes, notes
+    start = notes.index("\u202a") + 1
+    end = notes.index("\u202c")
+    shown = notes[start:end]
+    assert shown.startswith("/"), shown
+    assert shown.endswith("tax-packs.log"), shown
