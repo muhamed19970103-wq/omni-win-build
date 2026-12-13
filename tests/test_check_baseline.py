@@ -26,6 +26,16 @@ def test_a_test_the_baseline_never_learned_about_is_refused() -> None:
     ]
 
 
+def test_a_recording_run_refuses_only_a_real_failure() -> None:
+    """الرن اللي بيسجّل ما بيمنعش، بس ما بيسجّلش أحمر على إنه أخضر.
+
+    البيزلاين ما ينفعش يتكتب بـ`PASSED` على اسم حد ما شغّلهوش، فالأول بيتسجّل
+    زي ما طلع (SKIPPED وXFAIL كمان)، والمنع يرجع في الرن اللي بعده.
+    """
+    assert CHECKER["recording_errors"]({"a": "PASSED", "b": "SKIPPED", "c": "XFAIL"}) == []
+    assert CHECKER["recording_errors"]({"a": "FAILED", "b": "XPASS"}) == ["FAILED: a", "XPASS: b"]
+
+
 def test_a_passing_test_may_not_become_a_skip() -> None:
     assert CHECKER["test_errors"]({"test": "PASSED"}, {"test": "SKIPPED"})
     assert not CHECKER["test_errors"]({"test": "XFAIL"}, {"test": "PASSED"})

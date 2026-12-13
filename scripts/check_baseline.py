@@ -50,6 +50,23 @@ def test_errors(expected: dict[str, str], observed: dict[str, str]) -> list[str]
     return errors
 
 
+def recording_errors(observed: dict[str, str]) -> list[str]:
+    """What a recording run refuses: a real failure, and nothing else.
+
+    The first Windows run after a wave of new tests cannot be compared against a
+    baseline that has never seen them, and writing `PASSED` beside a name nobody
+    ran would be a measurement that never happened. So that run records instead:
+    every outcome goes out as Windows produced it, skips included, and the
+    comparison stays off for that run alone. A `FAILED` or `XPASS` test is still
+    an error, because a baseline written over a red test bakes the red in.
+    """
+    return [
+        f"{status}: {name}"
+        for name, status in sorted(observed.items())
+        if status in {"FAILED", "XPASS"}
+    ]
+
+
 def provenance_errors(base: dict, *, shallow: bool | None = None) -> list[str]:
     """كل رقم في البيزلاين له معنى: الكوميت اللي الرن جرّبه، والرأس، والرن اللي اتقرا منه.
 
@@ -137,6 +154,11 @@ def main() -> int:
     parser.add_argument("--job", choices=("suite-windows", "ui-windows"))
     parser.add_argument("--test-log", type=Path, nargs="+")
     parser.add_argument("--benchmark-result", type=Path)
+    parser.add_argument(
+        "--record",
+        type=Path,
+        help="write this run's outcomes here instead of comparing them (the recording run)",
+    )
     args = parser.parse_args()
     if bool(args.job) != bool(args.test_log):
         parser.error("--job and --test-log must be supplied together")
@@ -156,7 +178,22 @@ def main() -> int:
             if not re.search(r"^.*=+ \d+ (?:passed|failed|skipped).* =+\s*$", text, re.MULTILINE):
                 errors.append(f"No complete pytest summary: {log}")
             observed.update(nodes(text))
-        errors.extend(test_errors(expected, observed))
+        if args.record:
+            # الرن اللي بيسجّل مش اللي بيمنع: بيكتب نتيجة كل تست زي ما ويندوز
+            # طلّعها، والمنع بيرجع في الرن اللي بعده على بيزلاين اتولّد من
+            # قياس حقيقي.
+            args.record.write_text(
+                json.dumps({args.job: dict(sorted(observed.items()))}, ensure_ascii=False, indent=2)
+                + "\n",
+                encoding="utf-8",
+            )
+            print(
+                f"recording run: wrote {len(observed)} {args.job} outcomes to {args.record}; "
+                "the baseline comparison is off for this run"
+            )
+            errors.extend(recording_errors(observed))
+        else:
+            errors.extend(test_errors(expected, observed))
     gates = base["benchmarks"]["gates"]
     if gates or args.benchmark_result:
         result = (

@@ -19,6 +19,10 @@ on:
         required: false
         type: string
         default: ""
+      baseline_record:
+        description: "Recording run only: write this run's per-test outcomes to a file instead of comparing them against the baseline. The next run compares again (DF-243)."
+        type: boolean
+        default: false
 
 concurrency:
   # Queue a second run of the same kind instead of cancelling the one in flight:
@@ -940,6 +944,13 @@ jobs:
           if ($failed -ne 0) { exit 1 }
           $logs = @(Get-ChildItem -File -Filter 'ui-*.log' | ForEach-Object { $_.FullName })
           if ($logs.Count -ne $files.Count) { throw "missing UI test logs" }
+          # أول رن بعد موجة تستات جديدة ما يقدرش يقارن ببيزلاين عمره ما شافها،
+          # والكتابة `PASSED` على اسم حد ما شغّلهوش ادعاء مش قياس. الرن ده
+          # بيسجّل نتايج ويندوز زي ما هي (SKIPPED كمان)، والمنع بيرجع في اللي بعده.
+          if ("${{ inputs.baseline_record }}" -eq "true") {
+            python scripts/check_baseline.py --job ui-windows --test-log @logs --record baseline-ui-windows.json
+            exit $LASTEXITCODE
+          }
           python scripts/check_baseline.py --job ui-windows --test-log @logs
           exit $LASTEXITCODE
 
@@ -948,7 +959,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ui-theme-logs
-          path: ui-*.log
+          path: |
+            ui-*.log
+            baseline-ui-windows.json
           if-no-files-found: warn
           retention-days: 1
 
@@ -1105,7 +1118,11 @@ jobs:
             Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
             & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore 2>&1 | Tee-Object -FilePath suite-pytest.log
             if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
-            & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log
+            if ("${{ inputs.baseline_record }}" -eq "true") {
+              & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log --record baseline-suite-windows.json
+            } else {
+              & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log
+            }
           }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
 
@@ -1138,7 +1155,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: suite-results
-          path: suite-results.xml
+          path: |
+            suite-results.xml
+            baseline-suite-windows.json
           if-no-files-found: warn
           retention-days: 1
 
