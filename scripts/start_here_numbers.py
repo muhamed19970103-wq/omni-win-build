@@ -167,7 +167,7 @@ def block(values: dict[str, Any]) -> str:
         "| --- | --- | --- |",
         f"| الرأس | `{values['head']}` | `git rev-parse --short HEAD` |",
         f"| مسموح بتأخر الرأس | {ALLOWED_LAG} كوميت | `git rev-list --count <الرأس>..HEAD` |",
-        f"| الفازنج | {values['fuzz_passed']} passed · {values['fuzz_skipped']} skipped (ara) | `pytest tests/fuzz -q` |",
+        f"| الفازنج | {values['fuzz_tests']} تست · {values['fuzz_passed']} passed · {values['fuzz_skipped']} skipped على المكنة دي (بيانات ara) | `pytest tests/fuzz -q` |",
         f"| اختبارات الفازنج | {values['fuzz_tests']} | `pytest tests/fuzz -q --collect-only` |",
         f"| أهداف الفازنج | {values['fuzz_targets']} | `tests/fuzz/hostile.py` (`TARGETS`) |",
         f"| بذور الفازنج | {values['fuzz_seeds']} | `tests/fuzz/hostile.py` (`SEEDS`) |",

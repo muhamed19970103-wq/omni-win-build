@@ -884,6 +884,8 @@
   "shell.tax.no_cases": "The packs did not load, so no case is listed.",
   "shell.tax.pack_failed": "The tax packs did not load, so no case is listed.",
   "shell.tax.pack_failed_next": "Next: check the packs folder inside the installation, and if it still fails send the log file.",
+  "shell.tax.pack_details": "The raw detail is in: {path}",
+  "shell.tax.pack_failed_named": "The pack «{name}» did not load, so no case is listed.",
   "shell.tax.error_input": "The amount must be a number and the date must be a date.",
   "shell.tax.error_amount": "The amount is not a valid number: {value}",
   "shell.ribbon.tax_group": "Tax",

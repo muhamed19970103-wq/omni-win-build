@@ -2,7 +2,14 @@
 
 - **معرّف الحزمة:** tax-eg-vat
 - **النوع:** tax
-- **الملف:** `src/omni/fiscal/vat.py` — حزمة القواعد `config/packs/eg-vat-2026.json` (الإصدار 2026.2.9)
+- **الملف:** `src/omni/fiscal/vat.py` — حزمة القواعد `config/packs/eg-vat-2026.json` (الإصدار 2026.2.10)
+- **بصمة الحزمة:** `6d089210e2dec6580e6d5baacb19a9a37dfbe6bce48870a9a17c6f434bc36185` (الإصدار 2026.2.10)
+- **حالة البصمة:** CURRENT
+- **ما تغيّر:** 2026.2.10: إصلاح `local_file` بتاع 149/2026. (النسخة القديمة 2026.2.9 محفوظة كإصدار سابق.)
+- **مصدر:** `eg-vat-law-67-2016` — `docs/sources/eg-vat-law-67-2016-en.pdf` · بصمته `cdc8f45b93da795bce3ee0b617c6f1df41703ef5b06ec20cdb310122f81597e9`
+- **مصدر:** `eg-vat-exec-regs` — `docs/sources/eg-vat-exec-regs-en.pdf` · بصمته `a92a359957d52ca228bb7b1f65277bd27e146342244aeae7eff3e0d69c1589f3`
+- **مصدر:** `eg-vat-law-149-2026` — `docs/sources/eg-vat-law-149-2026-ar.pdf` · بصمته `30730fb8d96ac63d5460e59343f0e1118b78401f1cec4533bf212fea09611f8f`
+- **مصدر:** `eg-vat-149-2026-corrigendum` — `docs/sources/eg-vat-laws-149-150-151-2026-corrigendum-ar.pdf` · بصمته `adc98f6a621ed3ec07664f93d541cb5b0713d4ec17c7f581c0125b57ab3f5f89`
 - **الحالة:** unreviewed
 - **راجعها:** —
 - **معرّف المراجع:** —

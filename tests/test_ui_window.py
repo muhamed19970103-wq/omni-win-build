@@ -16,6 +16,7 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
 
 from omni.ui.app import apply_theme, create_app, main_window
 from omni.ui.grid import DuckTableModel
@@ -145,4 +146,25 @@ def test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling(
     assert limit is not None
     assert limit[0]
     assert window._model.page_stats()["key_paging"] in (0, 1)
+    window.close()
+
+
+def test_the_window_opens_inside_a_1366x768_laptop_screen() -> None:
+    """كان بيفتح على 1440×900 ثابت، يعني أكبر من شاشة لابتوب 1366×768 (DF-160)."""
+    from omni.desktop import initial_window_size  # noqa: PLC0415 - the helper under test
+
+    assert initial_window_size((1366, 768)) == (1366, 768)
+    assert initial_window_size((1280, 720)) == (1280, 720)
+    assert initial_window_size((1920, 1080)) == (1440, 900)
+    # شاشة أصغر من الأرضية: بنفضل على الأرضية بدل ما نصغّر لدرجة تكسر التخطيط.
+    assert initial_window_size((1024, 600)) == (1280, 720)
+
+
+@pytest.mark.usefixtures("app")
+def test_the_window_really_shrinks_to_1280x720() -> None:
+    """المقاس مش محبوس: `minimumSize` = 0×0، والنافذة بتقبل 1280×720 فعلًا."""
+    window = main_window(model(), dataset_label="مجموعة تجريبية")
+    window.resize(1280, 720)
+    QApplication.processEvents()
+    assert (window.width(), window.height()) == (1280, 720)
     window.close()

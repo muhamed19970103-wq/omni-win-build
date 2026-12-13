@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,8 @@ PACKS: tuple[tuple[str, str], ...] = (
     ("tax-eg-accounting", "config/packs/accounting-eg-2026.json"),
     ("tax-eg-income", "src/omni/fiscal/data/eg-income-2026.json"),
     ("tax-eg-income-91", "src/omni/fiscal/data/eg-income-91-2005.json"),
+    ("tax-eg-vat", "config/packs/eg-vat-2026.json"),
+    ("tax-eg-wht", "config/packs/eg-wht-2026.json"),
 )
 
 
@@ -78,3 +81,32 @@ def test_a_record_that_forgets_a_cited_source_is_refused(tmp_path: Path) -> None
     path.write_text(body.replace(dropped, "مصدر-محذوف"), encoding="utf-8")
     with pytest.raises(AssertionError, match="does not name source"):
         check_pins_pack(path, ROOT / pack_file)
+
+
+def test_every_tax_record_names_the_pack_that_is_on_disk() -> None:
+    """كل سجل لازم فيه بصمة حزمة = بصمة الحزمة على القرص.
+
+    قبل كده القايمة كانت 3 سجلات بس، و`eg-vat` اترقّى لـ2026.2.10 والسجل فضل
+    2026.2.9 من غير ما تست يحمرّ (عدسة القانون، جولة ٤).
+    """
+    for record_id, pack in PACKS:
+        record = SIGNOFF / f"{record_id}.md"
+        assert record.is_file(), record
+        text = record.read_text(encoding="utf-8")
+        assert "**بصمة الحزمة:**" in text, f"{record_id} has no pack hash line"
+        assert pack_hash(ROOT / pack) in text, f"{record_id} is not pinned to {pack}"
+
+
+def test_every_tax_pack_in_the_tree_has_a_record() -> None:
+    """ومفيش حزمة ضريبية بلا سجل: القايمة نفسها بتتقارن بالملفات."""
+    # لقطات الإصدارات القديمة (`accounting-eg-2026.1.0.json`) مش حزم حالية.
+    packs = {
+        path.name
+        for path in (ROOT / "config" / "packs").glob("*.json")
+        if not re.search(r"\.\d+\.\d+\.json$", path.name)
+    }
+    recorded = {Path(pack).name for _record, pack in PACKS}
+    missing = {
+        name for name in packs if name.startswith(("eg-vat", "eg-wht", "accounting-eg"))
+    } - recorded
+    assert missing == set(), missing

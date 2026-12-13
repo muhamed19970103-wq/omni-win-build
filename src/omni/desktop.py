@@ -18,9 +18,10 @@ import sys
 import tempfile
 import traceback
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import duckdb
+from PySide6.QtGui import QGuiApplication, QScreen
 
 from omni import __version__
 from omni.commercial.demo import DemoSession
@@ -142,6 +143,35 @@ def _append(path: Path, line: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
         handle.write(f"{line}\n")
+
+
+#: المقاس اللي البرنامج بيحاول يفتح بيه، والأرضية اللي ما ينزلش تحتها.
+PREFERRED_WINDOW: Final = (1440, 900)
+FLOOR_WINDOW: Final = (1280, 720)
+
+
+def initial_window_size(
+    available: tuple[int, int],
+    preferred: tuple[int, int] = PREFERRED_WINDOW,
+    floor: tuple[int, int] = FLOOR_WINDOW,
+) -> tuple[int, int]:
+    """مقاس أولي بيدخل في الشاشة المتاحة.
+
+    البرنامج كان بيفتح على 1440×900 ثابت. على لابتوب 1366×768 النافذة بتطلع
+    أكبر من الشاشة من أول ثانية، فآخر عمود وزر التصغير بيبقوا برّه (DF-160).
+    """
+    width = max(floor[0], min(preferred[0], available[0]))
+    height = max(floor[1], min(preferred[1], available[1]))
+    return width, height
+
+
+def available_screen() -> tuple[int, int]:
+    """المقاس المتاح على الشاشة اللي البرنامج بيفتح عليها."""
+    screen: QScreen | None = QGuiApplication.primaryScreen()
+    if screen is None:  # pragma: no cover - شاشة مش موجودة في بناء بلا عرض
+        return PREFERRED_WINDOW
+    geometry = screen.availableGeometry()
+    return geometry.width(), geometry.height()
 
 
 def log_startup(line: str) -> None:
@@ -654,7 +684,8 @@ def _run(argv: list[str] | None = None) -> int:
         sys.stdout.write("commercial={commercial} licence={licence}\n".format(**facts))
         window.close()
         return EXIT_OK
-    window.resize(1440, 900)
+    width, height = initial_window_size(available_screen())
+    window.resize(width, height)
     window.show()
     return int(app.exec())
 

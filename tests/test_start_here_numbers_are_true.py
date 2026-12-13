@@ -85,3 +85,14 @@ def test_a_commit_outside_the_history_is_refused_unless_it_carries_the_mark() ->
     both_marked = dict.fromkeys(script.CITED_FILES, marked)
     assert script._missing_commits(both_plain), "an unmarked missing commit slipped through"
     assert script._missing_commits(both_marked) == [], "the mark did not cover the line"
+
+
+def test_the_fuzz_row_reports_a_tree_number_and_the_machine_split() -> None:
+    """الرقم في البلوك لازم يكون رقم شجرة، والانقسام (passed/skipped) بتاع المكنة."""
+    block = _block()
+    row = next(line for line in block.splitlines() if line.startswith("| الفازنج |"))
+    total = _script()._collected("tests/fuzz")
+    assert f"| الفازنج | {total} تست" in row, row
+    assert "passed" in row, row
+    assert "skipped" in row, row
+    assert "على المكنة دي" in row, row

@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.commercial.state import state_root
 from omni.fiscal.taxcase import (
     CHOICE,
     DAY,
@@ -52,6 +55,36 @@ from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import Field, SelectField
 
 __all__ = ["TaxScreen"]
+
+
+#: اسم ملف حزمة جوه نص خطأ: `eg-vat-2026.json`.
+_PACK_FILE = re.compile(r"([A-Za-z0-9_.\-]+\.json)")
+
+
+def pack_file_name(error: BaseException) -> str:
+    """اسم ملف الحزمة اللي وقعت، من نص الخطأ — فاضي لو النص مسمّاهوش."""
+    match = _PACK_FILE.search(str(error))
+    return match.group(1) if match else ""
+
+
+def detail_log_path() -> Path:
+    """مكان سطر التفاصيل الخام اللي بيتقال للشخص إنه يبعته."""
+    return state_root() / "logs" / "tax-packs.log"
+
+
+def log_pack_failure(error: BaseException) -> Path:
+    """اكتب التفاصيل الخام في لوج، وارجع مساره.
+
+    قبل كده النص الخام كان بيتشال بالكامل ومحدش بيكتبه في أي مكان (التعليق كان
+    بيقول «مكانه اللوج» ومفيش نداء لوج أصلًا)، فالشخص اللي شاف الكارت ما كانش
+    عنده حاجة يبعتها (عدسة الواجهة، جولة ٤).
+    """
+    target = detail_log_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(tz=UTC).isoformat(timespec="seconds")
+    with target.open("a", encoding="utf-8") as handle:
+        handle.write(f"{stamp} {type(error).__name__}: {error}\n")
+    return target
 
 
 class TaxScreen(TokenWidget):
@@ -181,10 +214,15 @@ class TaxScreen(TokenWidget):
             # بتقول السبب والخطوة اللي بعدها. قبل كده الاتنين كانوا نفس الجملة،
             # فالمستخدم ما كانش عارف لا أي حزمة ولا يعمل إيه (DF-15).
             # النص الخام (إنجليزي وفيه مسار مطلق) مكانه اللوج مش الشاشة.
-            self.summary.setText(t("shell.tax.pack_failed"))
+            pack = pack_file_name(error)
+            where = log_pack_failure(error)
+            self.summary.setText(
+                t("shell.tax.pack_failed_named", name=pack) if pack else t("shell.tax.pack_failed")
+            )
             reason = arabic_reason(error, fallback_ar="")
             lines = [reason] if reason and reason != t("shell.tax.pack_failed") else []
             lines.append(t("shell.tax.pack_failed_next"))
+            lines.append(t("shell.tax.pack_details", path=where))
             self.notes.setText("\n".join(lines))
             return 0
         self.case_picker.combo.blockSignals(True)

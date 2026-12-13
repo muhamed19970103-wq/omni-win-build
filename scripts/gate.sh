@@ -44,6 +44,7 @@ step() {
   return 0
 }
 
+step "refresh generated numbers" bash scripts/refresh_start_here.sh
 step "ruff check" "$PYTHON" -m ruff check src tests scripts
 step "ruff format --check" "$PYTHON" -m ruff format --check src tests scripts
 step "mypy baseline" "$PYTHON" scripts/check_mypy_baseline.py

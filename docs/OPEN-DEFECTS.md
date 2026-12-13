@@ -71,7 +71,7 @@ Numbers that are not a workflow step, kept here because the same rule applies:
 
 | What | Number | Command | Tool | Date |
 | --- | --- | --- | --- | --- |
-| Type errors, whole tree (DF-20) | 66 errors in 19 files, 436 source files checked | `python -m mypy` (project config: `strict = true`) | mypy 2.4.1 | 2026-12-13, this box |
+| Type errors, whole tree (DF-20) | **66** errors in 19 files حسب ملخص mypy (437 ملف مفحوص) · سكربت الباسلاين بيعدّ **62** في 19 · السقف المسجّل **66/19** | `python -m mypy` · `python scripts/check_mypy_baseline.py` | mypy 2.4.1 | 2026-12-13, this box |
 | Arabic OCR read-back (DF-08) | 2 of 12 numbers (0.167) at 300 dpi | `tesseract ara+eng` on page 4 of `docs/sources/eg-income-tax-law-151-2026-ar.pdf` | tesseract with ara+eng data | 2026-12-10 |
 | Dashboards screen memory (DF-18) | +0.0 MB with the deferred-delete flush, 0 of 200 screens alive | the probe recorded in the DF-18 entry | PySide6 6.12.1, `QT_QPA_PLATFORM=offscreen` | 2026-12-11, this 2 GB box |
 | Windows suite, `windows.yml` | 7254 passed · 71 skipped · 6 xfailed in 1388.88s · 7331 cases · ui 0 of 8 failing · build success | the Suite / Build / UI jobs of the run named beside it | Python 3.12 on Windows Server 2022 | 2026-12-12, run 48972178579 (BUILD-RECORD:60) — **الكوميت اللي اتقاس عليه مش في الريبو بعد إعادة تكوين الهيستوري ١١ ديسمبر** |
@@ -1649,8 +1649,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 13 ديسمبر 2026: **236 إدخال** — **91 مقفول**، **144 مفتوح**،
-**1** بلا حالة. ومن الـ144 مفتوح، **4** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي].
+العدّ على 13 ديسمبر 2026: **237 إدخال** — **91 مقفول**، **145 مفتوح**،
+**1** بلا حالة. ومن الـ145 مفتوح، **4** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2973,6 +2973,12 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - مرتبط بـ: **DF-61 [مانع]** (نفس السبب: المفتاح المشحون مش موجود) و**P21-46** في السجل (اتنزل من «خلص» لـ«ناقص» 13 ديسمبر 2026).
 - **الإصلاح (13 ديسمبر 2026، نفس اليوم):** باب التفعيل الذاتي اتقفل. `load_trusted_keys` مبقتش ترجع لمجلد `<state>/keys` ولا لمتغير `OMNI_LICENSING_KEYS` في بناء عادي — الباب ده بيتفتح بس بمتغير تطوير صريح `OMNI_DEV_LICENSING=1`، وعليه تست. نفس الباب اتقفل في `src/omni/cli/main.py` و`src/omni/connectors/licensing.py`. وخط الأنابيب بقى مقيس في `tests/test_licensing_key_pipeline.py` (6 تستات بمفاتيح اختبارية مولّدة جوّه التست: الشحن من مجلد البناء · التدوير بمفتاحين · الإلغاء بقائمة موقّعة · الباب المقفل · باب التطوير · بناء بلا مفتاح).
 - **المتبقي:** مفتاح الإنتاج نفسه. خطواته لمحمد في `docs/LICENSING-KEY-SETUP.md` (المفتاح الخاص في الخزنة، والعام في `src/omni/commercial/trusted_keys/`)، والمجلد لسه فاضي. لحد ما يتحط، **مفيش عميل يقدر يفعّل ترخيص مدفوع** — وده DF-61.
+- الحالة: مفتوح — مسجّل 13 ديسمبر 2026
+
+## DF-255 [DOC-14 · التوثيق وإعادة البناء] — عدّاد بوابة الأنواع بيعدّ 62 وملخص mypy بيقول 66
+- الموضع: `scripts/check_mypy_baseline.py:57` (`counts`) مقابل ملخص `python -m mypy`.
+- القياس (13 ديسمبر 2026، `c45fd0a`): `python -m mypy` → «**Found 66 errors in 19 files** (checked 437 source files)»؛ و`python scripts/check_mypy_baseline.py` → «mypy debt: **62** error(s) in 19 file(s); baseline 66 in 19». نفس الشجرة، فرق **4**.
+- الأثر: السقف 66 فمفيش خطأ جديد بيعدّي، لكن الرقم اللي في الوثائق (66) مش هو اللي البوابة بتعدّه (62)، فأي حد يقارن الاتنين هيفتكر فيه تراجع أو زيادة.
 - الحالة: مفتوح — مسجّل 13 ديسمبر 2026
 
 ## DF-251 [PKG-9 · البناء والتغليف] — جوب ويندوز على جهاز محمد كان بيثبّت الحزمة ويلغي تثبيتها

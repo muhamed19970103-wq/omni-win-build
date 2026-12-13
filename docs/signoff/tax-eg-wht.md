@@ -3,6 +3,11 @@
 - **معرّف الحزمة:** tax-eg-wht
 - **النوع:** tax
 - **الملف:** `src/omni/fiscal/withholding.py` — حزمة القواعد `config/packs/eg-wht-2026.json` (الإصدار 2026.2.5)
+- **بصمة الحزمة:** `9a13f3b6c2fc677da531b6faef8f8d0a21c8ab760958f12aa02b67b05ef3f98d` (الإصدار 2026.2.5)
+- **حالة البصمة:** CURRENT
+- **مصدر:** `eg-income-tax-law-91-2005` — `docs/sources/eg-income-tax-law-91-2005-en.pdf` · بصمته `72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8`
+- **مصدر:** `eg-mof-405-2018-p1` — `—` · بصمته `e6bd0c862f05a1a28347e9386bfa5ede40b0fc0f679adb379892397e89f37f3c`
+- **مصدر:** `eg-mof-405-2018-p2` — `—` · بصمته `8ef5aa49070720903789a8adf5de2f12de1044c51f388e45ead89e4a1012f598`
 - **الحالة:** unreviewed
 - **راجعها:** —
 - **معرّف المراجع:** —

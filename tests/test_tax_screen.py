@@ -428,12 +428,17 @@ def test_a_broken_pack_card_names_the_pack_and_the_next_step(
     import omni.ui.shell.tax_screen as module  # noqa: PLC0415 - patching the module the screen uses
 
     def explode(*_args: object, **_kwargs: object) -> list[Any]:
-        raise ValueError("Expecting ',' delimiter: line 12 column 3 (char 289)")
+        raise ValueError(
+            "Expecting ',' delimiter in config/packs/eg-vat-2026.json: line 1 column 14"
+        )
 
     monkeypatch.setattr(module, "cases", explode)
     assert screen.reload_cases() == 0
     title = screen.summary.text()
     notes = screen.notes.text()
-    assert "الحزم الضريبية" in title, title
+    # اسم الحزمة نفسه لازم يبان في العنوان (مش كلمة عامة).
+    assert "«eg-vat-2026.json»" in title, title
     assert notes != title, (title, notes)
     assert "الخطوة" in notes, notes
+    # والتفاصيل الخام في لوج بمسار مكتوب.
+    assert "التفاصيل الخام في:" in notes, notes
