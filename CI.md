@@ -24,7 +24,7 @@ the files themselves so it cannot go stale.
 | الملف / File | الزناد / Trigger | الجوبات / Jobs |
 | --- | --- | --- |
 | `build-windows.yml` | `workflow_dispatch` | `build` · `smoke` · `diagnose` · `installer` |
-| `ci.yml` | `push` (main) · `workflow_dispatch` | `quality` · `fuzz` · `windows-paths` · `build` |
+| `ci.yml` | `push` (main) · `pull_request` · `workflow_dispatch` | `quality` · `fuzz` · `windows-paths` · `build` |
 | `connectors-db-extra.yml` | `workflow_dispatch` | `real-servers-mssql-oracle` |
 | `connectors-db.yml` | `workflow_dispatch` | `real-servers` |
 | `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` |
@@ -39,7 +39,7 @@ the files themselves so it cannot go stale.
 <!-- automatic:begin -->
 | الزناد | الوركفلو | السبب المسجّل |
 | --- | --- | --- |
-| `push` على `main` | `ci.yml` | الفحص الرخيص اللي بيمسك الغلط بدري (لينت وتايبس وتستات محدودة). بوابة بتحتاج حد يفتكر يشغّلها مش بوابة |
+| `push` على `main` و`pull_request` | `ci.yml` | الفحص الرخيص اللي بيمسك الغلط بدري (لينت وتايبس وتستات محدودة). بوابة بتحتاج حد يفتكر يشغّلها مش بوابة |
 | `pull_request` | `pr-checks.yml` | جوب واحد على أوبنتو بمدة محدودة |
 | `pull_request` | `security.yml` | فاحصات (CodeQL + dependency review)، مش رن تست، ومراجعة التبعيات مالهاش طريق غير الـPR نفسه |
 | `schedule` | `nightly.yml` | الفازنج كله (العدد الحالي من `scripts/start_here_numbers.py`) في حدود دقيقة على جهاز واحد، مش عملي على كل PR |
