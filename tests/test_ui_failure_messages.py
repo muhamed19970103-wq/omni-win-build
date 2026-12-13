@@ -14,7 +14,7 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.branding.catalog import t
-from omni.ui.shell.failures import explain
+from omni.ui.shell.failures import explain, user_reason
 
 
 def test_a_damaged_zip_is_explained_in_arabic() -> None:
@@ -69,3 +69,18 @@ def test_each_refusal_code_gets_its_own_sentence() -> None:
     assert len(set(by_code.values())) == 5
     # والمجهول بيفضل على الجملة العامة بدل ما يدّعي سبب
     assert explain("OMNI-IO-777: x") == t("shell.failure.unreadable")
+
+
+def test_the_services_own_arabic_sentence_reaches_the_user() -> None:
+    """نص الخدمة العربي بيوصل زي ما هو، مش بيتبدّل بجملة عامة (DF-151).
+
+    الخدمة بتقول «صيغة غير مدعومة: .heic — صور الآيفون…»، والواجهة كانت
+    بتبعت النص ده لـ`explain` فترجّعه «تالف أو محمي بكلمة سر».
+    """
+    service_text = (
+        "OmniValueError: صيغة غير مدعومة: .heic — صور الآيفون بصيغة HEIC مش مدعومة "
+        "في النسخة دي؛ حوّلها إلى JPG من الهاتف"
+    )
+    assert user_reason(service_text) == service_text
+    # والاستثناء اللي لسه إنجليزي بيتترجم زي الأول
+    assert user_reason("BadZipFile: File is not a zip file") == t("shell.failure.zip")

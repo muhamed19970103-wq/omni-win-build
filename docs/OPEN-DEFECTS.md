@@ -2199,7 +2199,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ui/shell/controller.py:1548` مقابل `src/omni/imports/service.py:914`
 - القياس: مقروء من الكود مش متشغّل. الواجهة بتبعت `explain(message)` بدل نص الخطأ، فالرسالة اللي الخدمة بتبنيها مش بتتعرض.
 - الأثر على محمد: نص فيه السبب والخطوة موجود في الكود وبيضيع قبل الشاشة.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: `user_reason(message)` في `failures.py`: لو النص فيه حروف عربية فهو جملة الخدمة المكتوبة للمستخدم وبتوصل زي ما هي، وغير كده بيمشي على `explain` زي الأول. و`controller._on_load_failed` بقى بينادي `user_reason` بدل `explain`. تست في `tests/test_ui_failure_messages.py`: نص الخدمة العربي بيرجع زي ما هو، والاستثناء الإنجليزي لسه بيتترجم.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-152 [E1 · الاستيراد والمدخلات] — عدّاد الصفوف في المعاينة بيعدّ سطور مش صفوف
 - الموضع: `src/omni/imports/service.py:386-390` و`:432`

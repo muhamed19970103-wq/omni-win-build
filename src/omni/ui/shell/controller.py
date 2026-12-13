@@ -56,7 +56,7 @@ from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
 from omni.ui.shell.dashboard_export import export_html
-from omni.ui.shell.failures import explain
+from omni.ui.shell.failures import user_reason
 from omni.ui.shell.home import PREVIEW_ROWS as HOME_PREVIEW_ROWS
 from omni.ui.shell.home import HomeScreen
 from omni.ui.shell.import_screen import ImportScreen
@@ -1601,7 +1601,9 @@ class Shell(QObject):
         self.load_state["error"] = message
         # الجملة اللي المستخدم بيقراها عربية وتقول إيه يعمل؛ نص الاستثناء تحت
         # للدعم، مش رسالة.
-        self.report_problem(t("shell.controller.load_failed", source=name), explain(message))
+        # النص العربي اللي الخدمة بنته بيوصل زي ما هو؛ `explain` للاستثناءات
+        # اللي لسه إنجليزي.
+        self.report_problem(t("shell.controller.load_failed", source=name), user_reason(message))
 
     def update_project_bar(self, facts: dict[str, Any] | None = None) -> int:
         """Put the open project on its bar: which file, how many rows, how many columns.

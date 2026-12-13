@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from omni.branding.catalog import t
@@ -29,6 +30,22 @@ KNOWN: Final[tuple[tuple[str, str], ...]] = (
     ("OMNI-IO-001", "shell.failure.unreadable"),
     ("OMNI-IO-", "shell.failure.unreadable"),
 )
+
+
+#: حروف عربية: علامة إن النص جملة مكتوبة للمستخدم، مش نص استثناء.
+_ARABIC = re.compile(r"[\u0600-\u06FF]")
+
+
+def user_reason(message: str) -> str:
+    """الجملة اللي المستخدم بيقراها: نص الخدمة لو هو عربي، وإلا الترجمة.
+
+    الخدمة بتبني جملة عربية فيها السبب والخطوة («صيغة غير مدعومة: .heic — …»)،
+    والواجهة كانت بتبعت النص ده لـ`explain` فتبدّله بجملة عامة، فالسبب اللي
+    اتكتب بيضيع قبل الشاشة.
+    """
+    if _ARABIC.search(message):
+        return message
+    return explain(message)
 
 
 def explain(text: str) -> str:
