@@ -19,6 +19,13 @@ KNOWN: Final[tuple[tuple[str, str], ...]] = (
     ("No such file", "shell.failure.missing"),
     ("FileNotFoundError", "shell.failure.missing"),
     ("PermissionError", "shell.failure.permission"),
+    # الرمز بيقول السبب، والقارئ بيرجّعه مع الخطأ: كل كود ليه جملته، والجملة
+    # العامة بقت آخر احتمال مش أول واحد. قبل كده كل ملف مرفوض كان بيسمع
+    # «تالف أو محمي بكلمة سر» مهما كان السبب.
+    ("OMNI-IO-011", "shell.failure.empty"),
+    ("OMNI-IO-003", "shell.failure.unsupported"),
+    ("OMNI-IO-012", "shell.failure.ocr_missing"),
+    ("OMNI-IO-010", "shell.failure.too_big"),
     ("OMNI-IO-001", "shell.failure.unreadable"),
     ("OMNI-IO-", "shell.failure.unreadable"),
 )

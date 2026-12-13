@@ -48,3 +48,24 @@ def test_every_sentence_is_written_in_both_languages() -> None:
         "shell.failure.generic",
     ):
         assert t(key) != key, key
+
+
+def test_each_refusal_code_gets_its_own_sentence() -> None:
+    """كل كود رفض بيقول سببه، مش «تالف أو محمي بكلمة سر» لكل ملف (DF-142).
+
+    قبل الإصلاح كان `("OMNI-IO-", unreadable)` بيلقط كل الأكواد، فأربع أسباب
+    مختلفة كانت بتطلع نفس الجملة.
+    """
+    by_code = {
+        "OMNI-IO-011": t("shell.failure.empty"),
+        "OMNI-IO-003": t("shell.failure.unsupported"),
+        "OMNI-IO-012": t("shell.failure.ocr_missing"),
+        "OMNI-IO-010": t("shell.failure.too_big"),
+        "OMNI-IO-001": t("shell.failure.unreadable"),
+    }
+    for code, expected in by_code.items():
+        assert explain(f"OmniValueError: {code}: x") == expected, code
+    # والخمس جمل مختلفة عن بعضها، مش واحدة مكررة
+    assert len(set(by_code.values())) == 5
+    # والمجهول بيفضل على الجملة العامة بدل ما يدّعي سبب
+    assert explain("OMNI-IO-777: x") == t("shell.failure.unreadable")

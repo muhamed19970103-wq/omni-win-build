@@ -2140,7 +2140,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ui/shell/failures.py:22-23` و`src/omni/ui/shell/controller.py:1548`
 - القياس: `explain()` على أربع رسائل مختلفة (OMNI-IO-011 «مافيهوش صفوف»، OMNI-IO-003 «صيغة غير مدعومة»، OMNI-IO-012 «OCR غير متاح»، OMNI-IO-010 «أكبر من حد القارئ») رجّعت نفس الجملة: «مش قادر أقرأ الملف: ممكن يكون تالف أو محمي بكلمة سر». اتنفّذ على d1f656f.
 - الأثر على محمد: أي ملف بيترفض، مهما كان السبب، بيسمع إن ملفه تالف أو محمي، ويضيع وقته في تصدير ملف سليم من جديد.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: أربع جمل جديدة في الكتالوجين (`shell.failure.empty` · `unsupported` · `ocr_missing` · `too_big`) وأربع أكواد مربوطة بيها في `failures.py` قبل الـcatch-all: `OMNI-IO-011` · `003` · `012` · `010`. القياس بعد الإصلاح: كل كود بيرجّع جملته، والخمس جمل مختلفة، والكود المجهول لسه بيرجع `unreadable`. تست في `tests/test_ui_failure_messages.py`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-143 [C2 · الاستيراد والمدخلات] — ملف CSV بترميز UTF-16 من إكسل بيتعاين صح وبيترفض عند التحميل
 - الموضع: `src/omni/ingest/encoding.py:21-22` و`src/omni/storage/columnar.py:225-232`
