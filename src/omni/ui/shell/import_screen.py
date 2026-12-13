@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.core.exceptions import OmniError
+from omni.imports.service import supported_file_patterns
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
 from omni.ui.jobs import TaskRunner
@@ -163,7 +164,7 @@ class ImportScreen(QWidget):
             self,
             t("shell.import.browse"),
             str(Path.home()),
-            t("shell.controller.file_filters"),
+            t("shell.controller.file_filters", patterns=supported_file_patterns()),
         )
         if not path:
             return None

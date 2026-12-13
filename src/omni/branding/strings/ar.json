@@ -245,7 +245,7 @@
   "shell.controller.dataset_fallback": "جدول",
   "shell.controller.export_title": "صدّر الجدول",
   "shell.controller.exported": "صُدّر الجدول: {rows} صف إلى {name}",
-  "shell.controller.file_filters": "ملفات بيانات (*.csv *.tsv *.txt *.xlsx *.xls *.parquet);;كل الملفات (*)",
+  "shell.controller.file_filters": "ملفات بيانات ({patterns});;كل الملفات (*)",
   "shell.controller.imported": "استيراد: {table} من {source}",
   "shell.controller.load_busy": "فيه ملف بيتفتح دلوقتي؛ استنى يخلص",
   "shell.controller.load_failed": "مش قادر أفتح {source}",

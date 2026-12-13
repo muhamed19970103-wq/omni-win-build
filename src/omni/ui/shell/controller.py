@@ -28,7 +28,11 @@ from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.commercial.demo import DemoSession
-from omni.imports.service import ImportRequest, preview_measurement
+from omni.imports.service import (
+    ImportRequest,
+    preview_measurement,
+    supported_file_patterns,
+)
 from omni.reporting.table_report import VatEvidence, build_from_table, write_report
 from omni.reporting.templates import PROFESSIONS
 from omni.samples import materialise
@@ -1517,7 +1521,7 @@ class Shell(QObject):
             self.window,
             t("shell.common.open_file"),
             str(Path.home()),
-            t("shell.controller.file_filters"),
+            t("shell.controller.file_filters", patterns=supported_file_patterns()),
         )
         if path:
             self.load_path(path)

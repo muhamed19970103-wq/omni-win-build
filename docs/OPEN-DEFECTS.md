@@ -2221,7 +2221,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/branding/strings/ar.json:179` و`src/omni/branding/strings/en.json:179`
 - القياس: الفلتر = «ملفات بيانات (*.csv *.tsv *.txt *.xlsx *.xls *.parquet)»، والـPDF وDXF وJSON وXML والصور والكشوف البنكية (ofx/mt940/camt) وeml/msg/sqlite كلهم في `SUPPORTED_KINDS`. اتنفّذ على d1f656f.
 - الأثر على محمد: بيدوّر على ملف PDF في نافذة الفتح ومش لاقيه، ولازم يختار «كل الملفات» كل مرة.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح: الفلتر مابقاش نص مكتوب بالحرف. `supported_file_patterns()` في `imports/service.py` بيتولّد من `SUPPORTED_KINDS` (٣١ امتداد)، والنافذتين (`controller.py` و`import_screen.py`) بيمرّروه في الجملة `shell.controller.file_filters` = «ملفات بيانات ({patterns});;كل الملفات (*)». فمستحيل الفلتر والقارئ يفترقوا تاني.
+- تست: `tests/test_import_lens_gate.py::test_the_open_dialog_offers_every_supported_extension` — كل امتداد في `SUPPORTED_KINDS` لازم يكون في الفلتر، والجملة لازم تحمل `*.pdf` و`*.dxf` و`*.mt940` و`*.png`.
+- الحالة: اتصلح — 13 ديسمبر 2026
 
 ## DF-155 [E3 · الاستيراد والمدخلات] — تعليمات تحويل DWG مش بتوصل للمستخدم
 - الموضع: `src/omni/readers/dxf.py:57-62` و`:248-249` مقابل `src/omni/imports/service.py:59-95`

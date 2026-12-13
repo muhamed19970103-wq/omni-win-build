@@ -19,8 +19,10 @@ import duckdb
 import openpyxl
 import pytest
 
+from omni.branding.catalog import t
 from omni.core.exceptions import OmniValueError
 from omni.imports import ImportRequest, execute, preview
+from omni.imports.service import SUPPORTED_KINDS, supported_file_patterns
 
 #: السقف اللي readers/bounds.py بيحرسه لأي جزء داخل حاوية: 128 ميجا.
 PART_LIMIT_BYTES = 128 * 1024 * 1024
@@ -288,3 +290,14 @@ def test_a_workbook_that_expands_past_the_part_limit_is_refused(tmp_path: Path) 
         preview(ImportRequest(path, "t"))
 
     assert refused.value.code.startswith("OMNI-"), f"refused without a code: {refused.value!r}"
+
+
+def test_the_open_dialog_offers_every_supported_extension() -> None:
+    """الفلتر المكتوب بالحرف كان بيخفي الـPDF والـDXF والكشوف (DF-154)."""
+    patterns = supported_file_patterns()
+    for suffix in SUPPORTED_KINDS:
+        assert f"*{suffix}" in patterns, suffix
+    # والجملة اللي المستخدم بيقراها بتحمل نفس القايمة، مش ستة امتدادات
+    sentence = t("shell.controller.file_filters", patterns=patterns)
+    for suffix in (".pdf", ".dxf", ".mt940", ".png"):
+        assert f"*{suffix}" in sentence, sentence

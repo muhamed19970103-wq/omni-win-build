@@ -245,7 +245,7 @@
   "shell.controller.dataset_fallback": "Grid",
   "shell.controller.export_title": "Export the grid",
   "shell.controller.exported": "Exported {rows} rows to {name}",
-  "shell.controller.file_filters": "Data files (*.csv *.tsv *.txt *.xlsx *.xls *.parquet);;All files (*)",
+  "shell.controller.file_filters": "Data files ({patterns});;All files (*)",
   "shell.controller.imported": "Import: {table} from {source}",
   "shell.controller.load_busy": "A file is already opening; wait for it",
   "shell.controller.load_failed": "Cannot open {source}",
