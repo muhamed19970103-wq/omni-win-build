@@ -45,3 +45,24 @@ def test_every_value_is_a_string() -> None:
         data = json.loads((STRINGS / f"{lang}.json").read_text(encoding="utf-8"))
         wrong = sorted(key for key, value in data.items() if not isinstance(value, str))
         assert not wrong, f"{lang}.json has non-string values: {wrong[:10]}"
+
+
+#: الصيغ اللي الكتالوج اختارها، والبديل اللي مكانه مش هنا. الكتالوج بيحكي
+#: بلهجة واحدة، والعميل بيقرا الجملتين على نفس الشاشة فيبان إن حد كتب حاجة لوحده.
+ONE_DIALECT = {
+    "مافيش": "مفيش",
+    "الثاني": "التاني",
+    "متحددين": "متحددة",
+}
+
+
+def test_the_arabic_catalogue_keeps_one_dialect() -> None:
+    """«المصدر الثاني» جنب «المصدر التاني» على نفس الشاشة = نص مكتوب مرتين (DF-209)."""
+    values = json.loads((STRINGS / "ar.json").read_text(encoding="utf-8"))
+    found = {
+        (word, key): value for key, value in values.items() for word in ONE_DIALECT if word in value
+    }
+    assert not found, "صيغة تانية في الكتالوج:\n" + "\n".join(
+        f"  {key}: {value!r} (استعمل {ONE_DIALECT[word]})"
+        for (word, key), value in sorted(found.items())
+    )
