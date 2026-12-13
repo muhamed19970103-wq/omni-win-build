@@ -454,6 +454,31 @@ def _decimal_hint(values: Iterable[Any]) -> str | None:
 _THOUSANDS_TAIL = 3
 
 
+def _value_hint(text: str) -> str:
+    """الفاصل العشري لقيمة واحدة، بنفس قاعدة `storage/columnar.py` بالحرف.
+
+    لما العمود كله ميبقاش ليه قاعدة واحدة (`_decimal_hint` بترجّع ``None``)،
+    المعاينة كانت بتقرا «1.234» ألفًا والجدول بيقراه 1.234 — نفس الملف برقمين
+    (DF-140). القاعدة هنا هي نفس الـCASE اللي في `_unformatted`:
+
+    - الفاصلتين مع بعض والفاصلة بعد النقطة: الفاصلة عشرية (``","``).
+    - فاصلة لوحدها ومش مجموعة آلاف (٣ منازل في الآخر): عشرية (``","``).
+    - غير كده: النقطة عشرية والفاصلة آلاف بتتشال (``"."``).
+    """
+    stripped = text.strip()
+    if stripped.startswith("(") and stripped.endswith(")"):
+        stripped = stripped[1:-1]
+    if stripped[:1] in ("+", "-"):
+        stripped = stripped[1:]
+    has_comma, has_point = "," in stripped, "." in stripped
+    if has_comma and has_point:
+        return "," if stripped.rfind(",") > stripped.rfind(".") else "."
+    if has_comma:
+        tail = len(stripped) - stripped.rfind(",") - 1
+        return "." if tail == _THOUSANDS_TAIL else ","
+    return "."
+
+
 def _coerce(value: Any, decimal_hint: str | None = None) -> Any:
     """Read a text field the way the product reads it: a number stays a number.
 
@@ -473,7 +498,7 @@ def _coerce(value: Any, decimal_hint: str | None = None) -> Any:
         # and it is most of what a wide file holds: 400,000 such cells cost 3.3 s
         # through the reader and 0.2 s here, on a preview the user waits for.
         return Decimal(text)
-    reading = read_number(text, decimal_hint=decimal_hint)
+    reading = read_number(text, decimal_hint=decimal_hint or _value_hint(text))
     if reading.value is None or reading.percent:
         return value
     return reading.value
