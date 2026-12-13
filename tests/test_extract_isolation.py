@@ -45,17 +45,20 @@ def test_a_killed_worker_takes_its_child_with_it(tmp_path: Path) -> None:
     beat = tmp_path / "beat.txt"
     marker = tmp_path / "child.pid"
 
-    # This test spawns a worker that spawns a child, and the worker needs to get
-    # that far before the timeout fires. On a single core the rest of the suite
-    # can delay the start enough that the kill lands first, which is how this
-    # test failed once in a combined run and passed alone. The budget is wider
-    # there instead of skipping: the kill-tree guarantee is worth testing.
-    budget = 80.0 if (os.cpu_count() or 1) < 2 else 20.0
-    outcome = run_isolated(
-        "spawn_child_then_hang",
-        {"script": str(script), "marker": str(marker), "beat": str(beat)},
-        timeout=budget,
-    )
+    # العامل بيعمل طفل وبعدها بيعلّق، والقتل بيحصل عند نهاية الميزانية — يعني
+    # الميزانية هي زمن التست نفسه. كانت 80 ثانية على CPU واحد، فالتست كان بياخد
+    # 84 ثانية في كل تشغيل (DF-256). سلّم الميزانيتين بيدي نفس الضمان: جرّب
+    # قصيرة، ولو الطفل ما لحقش يبدأ على مكنة بطيئة أعد بواحدة واسعة.
+    outcome = None
+    for budget in (8.0, 40.0):
+        outcome = run_isolated(
+            "spawn_child_then_hang",
+            {"script": str(script), "marker": str(marker), "beat": str(beat)},
+            timeout=budget,
+        )
+        if marker.exists():
+            break
+    assert outcome is not None
     assert outcome.killed is True
     assert marker.exists(), "the worker never reported its child"
     assert int(marker.read_text(encoding="utf-8")) > 0

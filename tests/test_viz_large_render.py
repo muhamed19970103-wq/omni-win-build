@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 import pytest
+from tests.memory_guard import guard
 from typer.testing import CliRunner
 
 from omni.cli.main import app
@@ -99,6 +100,12 @@ def test_the_cli_chart_command_reduces_a_large_csv(tmp_path: Path, monkeypatch) 
 @pytest.mark.slow
 def test_ten_million_rows_scatter_through_render_with_a_notice(tmp_path: Path) -> None:
     rows = 10_000_000
+    # بناء 10 مليون صف على مكنة صغيرة بيقتل العملية بـOOM **وبياخد الدفعة كلها**
+    # معاه، فالـskip بيقول الأرقام بدل ما يقتل السويت (DF-256). على مكنة رامها
+    # كفاية التست بيشتغل زي ما هو.
+    reason = guard(rows=rows, columns=2)
+    if reason:
+        pytest.skip(reason)
     result = render(_spec(MarkType.POINT, rows), _frame(rows), tmp_path / "ten-million.png")
     assert "10,000,000" in result.integrity_text
     assert 0 < result.marks_drawn <= 160 * 120

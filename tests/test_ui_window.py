@@ -194,3 +194,52 @@ def test_n6_the_window_stays_inside_the_screen_after_show(app) -> None:
         assert hint.width() <= screen[0], (screen, hint.width())
         assert hint.height() <= screen[1], (screen, hint.height())
         window.close()
+
+
+def test_the_content_scroll_has_no_horizontal_bar(app) -> None:
+    """حارس منطقة التمرير: النافذة بتفتح على مقاس الشاشة، ومفيش بار أفقي.
+
+    منطقة التمرير اتعملت في N6 عشان النافذة تنزل تحت حد التخطيط (1396×820)
+    من غير ما تقصّ صف. وسياسة العرض `Ignored` على التبويبات هي اللي منعت البار
+    الأفقي (كان `h_max = 35` لأن `QTabWidget.minimumSizeHint` = 876 والمتاح
+    841). مفيش تست كان بيحرس الاتنين دول، فأي تعديل بيرجّع البار بيمرّ صامت.
+    """
+    from omni.desktop import initial_window_size  # noqa: PLC0415 - the open path helper
+
+    for screen, needs_vertical in (((1366, 768), True), ((1920, 1080), False)):
+        window = main_window(model(), dataset_label="مجموعة تجريبية")
+        width, height = initial_window_size(screen)
+        window.resize(width, height)
+        window.show()
+        app.processEvents()
+        scroll = window.content_scroll
+        assert scroll is not None, "the window content is not in a scroll area"
+        assert (window.width(), window.height()) <= screen
+        assert scroll.horizontalScrollBar().maximum() == 0, (
+            f"horizontal scroll on {screen}: {scroll.horizontalScrollBar().maximum()}"
+        )
+        vertical = scroll.verticalScrollBar().maximum()
+        if needs_vertical:
+            assert vertical > 0, f"nothing to scroll on {screen}, the panel would be squeezed"
+        else:
+            assert vertical == 0, f"content still scrolls on {screen}: {vertical}"
+        window.close()
+
+
+def test_the_guard_notices_when_the_width_policy_goes_away(app) -> None:
+    """التحكم السالب: رجّع سياسة العرض القديمة، والبار الأفقي لازم يرجع."""
+    from PySide6.QtWidgets import QSizePolicy  # noqa: PLC0415 - the policy under test
+
+    from omni.desktop import initial_window_size  # noqa: PLC0415
+
+    window = main_window(model(), dataset_label="مجموعة تجريبية")
+    window.tabs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+    width, height = initial_window_size((1366, 768))
+    window.resize(width, height)
+    window.show()
+    app.processEvents()
+    assert window.content_scroll.horizontalScrollBar().maximum() > 0, (
+        "removing the width policy did not bring the horizontal bar back, "
+        "so the guard above proves nothing"
+    )
+    window.close()
