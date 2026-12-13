@@ -54,6 +54,9 @@ trigger: none
 pr: none
 
 parameters:
+  - name: expected_sha
+    displayName: The full 40-character commit SHA this run must be built from
+    type: string
   - name: package_installer
     displayName: Also build the one-file Inno Setup installer and a 7z of dist/
     type: boolean
@@ -95,17 +98,30 @@ jobs:
       vmImage: windows-2022
     timeoutInMinutes: 60
     steps:
-      # Say which commit and which ref this job is running
+      # Fail unless this run is the commit we asked for
       - pwsh: |
-          # One ephemeral job on a personal machine: the log says what code it
-          # was before anything else runs, so a report can be tied to a commit
-          # without trusting the runner's own metadata afterwards.
-          Write-Host ("commit={0}" -f $env:GITHUB_SHA)
-          Write-Host ("ref={0} ref_name={1}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME)
-          Write-Host ("event={0} actor={1} run={2}" -f $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $(Build.BuildId))
+          # workflow_dispatch can be started on any ref, so the trigger alone does
+          # not tie a run to the commit that was reviewed. This prints the SHA
+          # first and stops the job before a single build step unless it is the
+          # commit that was asked for: no artifact from another commit counts.
+          $expected = "$env:EXPECTED_SHA".Trim().ToLowerInvariant()
+          $actual = "$env:GITHUB_SHA".Trim().ToLowerInvariant()
+          Write-Host ("expected_sha={0}" -f $expected)
+          Write-Host ("GITHUB_SHA={0}" -f $actual)
+          Write-Host ("ref={0} ref_name={1} event={2} actor={3} run={4}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME, $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $(Build.BuildId))
           Write-Host ("workspace={0}" -f $(Build.SourcesDirectory))
-          if (-not $env:GITHUB_SHA) { throw "GITHUB_SHA is empty: the log cannot say what code ran" }
-        displayName: Say which commit and which ref this job is running
+          if ($expected -notmatch '^[0-9a-f]{40}$') {
+            Write-Host "expected_sha is not a full 40-character commit SHA: stopping before the build."
+            exit 1
+          }
+          if ($actual -ne $expected) {
+            Write-Host "GITHUB_SHA is not the expected commit: stopping before the build."
+            exit 1
+          }
+          Write-Host "this run is the commit that was asked for."
+        displayName: Fail unless this run is the commit we asked for
+        env:
+          EXPECTED_SHA: ${{ parameters.expected_sha }}
       # Report the git line-ending config the runner ships with
       - pwsh: |
           # The tree records hashes and verbatim text as the bytes of LF files.
@@ -441,6 +457,8 @@ jobs:
           }
           Write-Host "all five file gates passed"
         displayName: Gates on the built exe (version, OCR, CSV, PDF)
+        env:
+          PDF_B64: JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTI3ID4+CnN0cmVhbQpCVAovRjEgMTAgVGYKNDAgNzgwIFRkCjEyIFRMCihJdGVtICAgUXR5ICAgQW1vdW50KSBUaiBUKgooQ2VtZW50IGJhZ3MgICAxMiAgIDI0MDAuMDApIFRqIFQqCihTdGVlbCBiYXJzICAgNyAgIDU2MDAuMDApIFRqIFQqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1MTYKJSVFT0YK
       # Gate the tax path in the built exe
       - pwsh: |
           $ErrorActionPreference = "Stop"
@@ -1105,6 +1123,8 @@ jobs:
           python scripts/check_baseline.py --job ui-windows --test-log @logs
           exit $LASTEXITCODE
         displayName: UI and theme files, one process each
+        env:
+          OMNI_THEME_TIMING: 1
       - task: PublishPipelineArtifact@1
         displayName: Upload the UI logs
         condition: succeededOrFailed()
@@ -1267,6 +1287,8 @@ jobs:
             }
           }
         displayName: Suite (pytest)
+        env:
+          SUITE_PATHS: ${{ parameters.tests != '' && inputs.tests || inputs.suite_paths }}
       # Name the failing tests
       - pwsh: |
           if (-not (Test-Path suite-results.xml)) {

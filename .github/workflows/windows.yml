@@ -2,10 +2,17 @@ name: Windows build and gates
 
 # Manual only. tests/test_workflows_are_manual_only.py in the tree holds every
 # workflow in this repository to that rule, and a private repo bills Windows
-# minutes at 2x. Start it from the Actions tab or with `gh workflow run windows.yml`.
+# minutes at 2x. Start it from the Actions tab or with
+# `gh workflow run windows.yml -f expected_sha=<full 40-character commit SHA>`:
+# the input is required, and the first step of the build job stops before
+# anything is built when the run is not that commit.
 on:
   workflow_dispatch:
     inputs:
+      expected_sha:
+        description: "الـcommit اللي الرن ده لازم يتبني منه، 40 حرف hex. الجوب بيوقف قبل أي بناء لو GITHUB_SHA مش هو."
+        required: true
+        type: string
       package_installer:
         description: "Also build a one-file Inno Setup installer and a 7z archive of dist/"
         type: boolean
@@ -62,17 +69,32 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
-      - name: Say which commit and which ref this job is running
+      - name: Fail unless this run is the commit we asked for
         shell: pwsh
+        # The value arrives through the environment, not pasted into the script:
+        # a dispatch input is text from outside and must never be run as code.
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
-          # One ephemeral job on a personal machine: the log says what code it
-          # was before anything else runs, so a report can be tied to a commit
-          # without trusting the runner's own metadata afterwards.
-          Write-Host ("commit={0}" -f $env:GITHUB_SHA)
-          Write-Host ("ref={0} ref_name={1}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME)
-          Write-Host ("event={0} actor={1} run={2}" -f $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $env:GITHUB_RUN_ID)
+          # workflow_dispatch can be started on any ref, so the trigger alone does
+          # not tie a run to the commit that was reviewed. This prints the SHA
+          # first and stops the job before a single build step unless it is the
+          # commit that was asked for: no artifact from another commit counts.
+          $expected = "$env:EXPECTED_SHA".Trim().ToLowerInvariant()
+          $actual = "$env:GITHUB_SHA".Trim().ToLowerInvariant()
+          Write-Host ("expected_sha={0}" -f $expected)
+          Write-Host ("GITHUB_SHA={0}" -f $actual)
+          Write-Host ("ref={0} ref_name={1} event={2} actor={3} run={4}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME, $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $env:GITHUB_RUN_ID)
           Write-Host ("workspace={0}" -f $env:GITHUB_WORKSPACE)
-          if (-not $env:GITHUB_SHA) { throw "GITHUB_SHA is empty: the log cannot say what code ran" }
+          if ($expected -notmatch '^[0-9a-f]{40}$') {
+            Write-Host "expected_sha is not a full 40-character commit SHA: stopping before the build."
+            exit 1
+          }
+          if ($actual -ne $expected) {
+            Write-Host "GITHUB_SHA is not the expected commit: stopping before the build."
+            exit 1
+          }
+          Write-Host "this run is the commit that was asked for."
 
       - name: Report the git line-ending config the runner ships with
         shell: pwsh

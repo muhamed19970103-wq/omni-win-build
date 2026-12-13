@@ -70,12 +70,35 @@ def test_the_job_carries_no_secrets() -> None:
     assert "secrets:" not in text
 
 
-def test_the_log_says_which_commit_ran_before_anything_else() -> None:
+def test_the_dispatch_requires_the_commit_it_must_build() -> None:
+    """`workflow_dispatch` بيتشغّل على أي ref، فالـcommit لازم يتطلب بالاسم."""
+    document = _document()
+    inputs = document.get("on", document.get(True))["workflow_dispatch"]["inputs"]
+    expected = inputs.get("expected_sha")
+    assert expected is not None, "the dispatch has no expected_sha input"
+    assert expected["required"] is True
+    assert expected["type"] == "string"
+
+
+def test_the_first_step_stops_the_job_on_a_different_commit() -> None:
     first = _steps()[0]
-    assert "commit" in first["name"].lower()
     body = first["run"]
     assert "GITHUB_SHA" in body
     assert "GITHUB_REF" in body
+    assert "exit 1" in body
+    assert "40" in body  # the 40-character check on the input
+    assert first["env"]["EXPECTED_SHA"] == "${{ inputs.expected_sha }}"
+    # A dispatch input is text from outside: it reaches the script through the
+    # environment and is never pasted into it.
+    assert "${{ inputs." not in body
+
+
+def test_nothing_is_built_before_that_check() -> None:
+    names = [step["name"] for step in _steps()]
+    build = [index for index, name in enumerate(names) if name.lower().startswith("build exe")]
+    assert build, "the job has no build step at all"
+    assert build[0] > 0, "the build step is the first step, so nothing checks the commit first"
+    assert "commit" in names[0].lower()
 
 
 def test_the_last_step_cleans_the_work_folder_whatever_happened() -> None:
