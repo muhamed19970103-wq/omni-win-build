@@ -210,10 +210,6 @@ def test_a_utf16_export_from_excel_can_be_imported(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- C4
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="C4: CSV بامتداد xlsx. بيترفض كتالف بدل ما يتقرا كـCSV (imports/service.py:243-282)",
-)
 def test_a_csv_named_xlsx_is_read_as_csv(tmp_path: Path) -> None:
     """الامتداد ادّعاء، والمحتوى دليل. بنك أو نظام قديم بيصدّر CSV باسم xlsx.
 

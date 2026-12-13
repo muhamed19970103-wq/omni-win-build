@@ -242,6 +242,20 @@ def _sniff_zip(path: Path) -> str | None:
     return None
 
 
+#: الامتدادات اللي لازم يكون الملف جوّاها أرشيف zip. اللي مش أرشيف بيتقرا
+#: بمحتواه، مش باسمه.
+_ZIP_BACKED_KINDS = frozenset({"xlsx", "xlsm", "xlsb", "ods", "docx", "pptx"})
+
+
+def _is_zip(path: Path) -> bool:
+    """هل الملف أرشيف zip فعلًا؟ أربع بايتات تكفي للجواب."""
+    try:
+        with path.open("rb") as handle:
+            return handle.read(4) == b"PK\x03\x04"
+    except OSError:
+        return False
+
+
 def detect_kind(path: Path | str) -> str:
     """The kind of file this suffix names, refusing anything undeclared.
 
@@ -260,6 +274,12 @@ def detect_kind(path: Path | str) -> str:
         kind = _sniff_kind(target) or kind
     elif kind == "xml" and _sniff_kind(target) == "statement":
         kind = "statement"
+    elif kind in _ZIP_BACKED_KINDS and not _is_zip(target):
+        # الامتداد ادّعاء والمحتوى دليل: نظام قديم بيصدّر CSV باسم `.xlsx`،
+        # والبرنامج عنده قارئ CSV شغال وكان بيرفض الملف كإنه مصنف تالف.
+        sniffed = _sniff_kind(target)
+        if sniffed is not None:
+            kind = sniffed
     if kind is None and suffix in PHONE_PHOTO_SUFFIXES:
         # Said plainly: this is the format an iPhone writes, it needs a decoder this
         # build does not ship, and the user can act on it in one step.
