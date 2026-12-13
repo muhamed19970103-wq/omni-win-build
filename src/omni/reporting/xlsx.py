@@ -259,9 +259,13 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
                     )
                     row += 2
             else:
-                cover.cell(
+                written = cover.cell(
                     row=row, column=1, value=block.text_ar if lang == "ar" else block.text_en
                 )
+                # نفس حراسة الخلايا: فقرة بتبدأ بـ`=` بيتعلّمها openpyxl صيغة
+                # حيّة. النص ده جاي من التقرير نفسه (وممكن من ملف عميل)، فبيتكتب
+                # نص صريح زي خلايا الجداول.
+                written.data_type = "s"
                 row += 1
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)

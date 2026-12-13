@@ -291,3 +291,24 @@ def test_the_exact_and_source_columns_are_as_wide_as_their_headers(report, tmp_p
     assert headers, "the workbook carries neither the exact-value nor the source header"
     for title, letter in headers.items():
         assert sheet.column_dimensions[letter].width >= len(title), (title, letter)
+
+
+def test_a_paragraph_that_starts_with_equals_is_text_not_a_formula(report, tmp_path: Path) -> None:
+    """فقرة من التقرير بتبدأ بـ`=` لازم تتكتب نص، مش صيغة حيّة في إكسل.
+
+    خلايا الجداول كانت محمية (`data_type="s"`) والفقرات لأ، فأي نص جاي من
+    التقرير — وممكن من ملف عميل — كان ممكن يتفتح كصيغة.
+    """
+    from omni.reporting import model  # noqa: PLC0415 - building the block here
+
+    paragraph = model.Paragraph("=cmd|'/c calc'!A1", "=cmd|'/c calc'!A1")
+    hostile = replace(report, sections=(model.Section("قسم", "Section", (paragraph,)),))
+    sheet = load_workbook(xlsx.to_xlsx(hostile, tmp_path / "h.xlsx")).active
+    written = [
+        cell
+        for row in sheet.iter_rows()
+        for cell in row
+        if isinstance(cell.value, str) and cell.value.startswith("=cmd")
+    ]
+    assert written, "the paragraph is not in the workbook"
+    assert all(cell.data_type == "s" for cell in written)
