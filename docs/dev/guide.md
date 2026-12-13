@@ -179,7 +179,7 @@ make verify    # الأربعة مع بعض
 
 **النجاح:** مجلد `dist\OmniAnalyzer\` فيه `OmniAnalyzer.exe` بيفتح.
 آخر بناء ويندوز موثّق في `BUILD-RECORD.md` أنتج `OmniAnalyzer-Setup-0.1.8.exe` في
-رن `48972178579` على `691c94d`. (الرن `48486316272` اللي في `f09fe50` أنتج
+رن `48972178579` على `691c94d`. (الرن `48486316272` اللي في `f09fe50` أنتج (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 `OmniAnalyzer-Setup-0.1.0.exe`، مش 0.1.8.) **بناء الشجرة الحالية على ويندوز: لم يُختبر.**
 
 خطوات الـCI: `.github/workflows/windows.yml` و`ci.yml` و`build-windows.yml`

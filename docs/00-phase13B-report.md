@@ -87,7 +87,7 @@
 
 ## 5. حالة سلسلة بناء ويندوز (بالدليل، بتاريخ 2026-12-08)
 
-- **آخر بناء حقيقي اشتغل:** run `48072830252` على `fccc7bd` — `diagnose` و`build` و`smoke` نجحوا، و`installer` فشل بسبب فحص خاطئ من عندنا (كان يقرأ سطح مكتب المستخدم، وNSIS يكتب على `C:\Users\Public\Desktop`). الإصلاح في `f72af65`، **ولم يُثبت**.
+- **آخر بناء حقيقي اشتغل:** run `48072830252` على `fccc7bd` — `diagnose` و`build` و`smoke` نجحوا، و`installer` فشل بسبب فحص خاطئ من عندنا (كان يقرأ سطح مكتب المستخدم، وNSIS يكتب على `C:\Users\Public\Desktop`). الإصلاح في `f72af65`، **ولم يُثبت**. (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 - **بعد كده كل التشغيلات لم تبدأ أصلًا.** كل الـjobs رجعت بفشل في ثوانٍ و**صفر steps**، والـannotation بالنص:
   «The job was not started because recent account payments have failed or your spending limit needs to be increased».
 - **تجارب تسمية السبب:** (1) ريبو جديد private تحت نفس الحساب `omnianalyzer-build` → نفس الحجب على ubuntu وwindows. (2) صور runner مثبتة (`ubuntu-22.04`, `windows-2022`) → نفس الحجب. (3) فرع `omnianalyzer-build` داخل ريبو آخر private (`proeditor`) بـ`workflow_dispatch` فقط → نفس الحجب، والفرع أُزيل بعد التجربة.

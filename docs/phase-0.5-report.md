@@ -2,7 +2,7 @@
 
 ## Baseline and scope
 
-- Tested remote revision `c3b1954`: 1,081 tracked paths. Run 48587884002 on
+- Tested remote revision `c3b1954`: 1,081 tracked paths. Run 48587884002 on (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
   GitHub Actions Windows Server 2022: 5,435 passed, 59 skipped, 1 xfailed in the
   main suite; 56 passed in the separate UI job. No real Windows 10/11 result.
 - Local work only: no push, hosted run, PR, release or tag update. No product

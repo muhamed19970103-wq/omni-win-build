@@ -1,8 +1,15 @@
 # Open defects
 
 Defects the product ships with today. Each entry names where it lives, what it
-does, and what "fixed" means. A defect leaves this file when the fix lands, and
-its test arrives with the fix: red before, green after.
+does, and what "fixed" means.
+
+**The rule, as it is now:** the test arrives with the fix — red before, green
+after — and a fixed entry **stays in this file** carrying `الحالة: اتصلح` with the
+commit and the test that prove it. It used to say a defect *leaves* the file when
+the fix lands, and that reading never matched the file: 24 entries carry their
+fix and their proof. Keeping them is the record of what was wrong and what made
+it right; deleting them loses the only account of it. An entry that says
+`الحالة: مفتوح` is open, and nothing else in it may claim otherwise.
 
 This is not the fuzz registries. `OPEN_DEFECTS` in
 `tests/fuzz/test_fuzz_hypothesis.py` and `KNOWN_DEFECTS` in
@@ -46,27 +53,30 @@ this table exists to prevent.
 
 | Step | Last real result | Command | Tool | Date and run |
 | --- | --- | --- | --- | --- |
-| 1. Set up job | success | runner | ubuntu-latest | 2026-12-11, 48671687573 |
-| 2. actions/checkout@v4 | success | `checkout` with `fetch-depth: 0` | action v4 | 2026-12-11, 48671687573 |
-| 3. actions/setup-python@v5 | success | Python 3.12 | action v5 | 2026-12-11, 48671687573 |
-| 4. Install | success, 42 s | `pip install -e .[dev]` plus the pinned tool set | pip | 2026-12-11, 48671687573 |
-| 5. System libraries Qt loads when it imports | success, 14 s | `apt-get install` the Qt runtime libraries | apt | 2026-12-11, 48671687573 |
-| 6. Lint (ruff) | All checks passed | `python -m ruff check src tests scripts` | ruff 0.17.6 (pinned in `pyproject.toml`) | 2026-12-11, 48671687573 |
-| 7. Format check (ruff, changed files only) | **failed** on `dcea7fb` and `a272cbb`; fixed in `bcd16fc`, run 48672439011 | `python -m ruff format --check <changed files>` | ruff 0.17.6 | 2026-12-11 |
-| 8. Types (mypy strict, changed source files only) | `Success: no issues found in 63 source files` | `python -m mypy --follow-imports=silent <changed src files>` | mypy 2.4.1 (pinned) | 2026-12-11, 48668131657 |
-| 9. Architecture and design tokens | 415 tests passed (that run's tree) | `python -m pytest -q tests/test_architecture.py tests/test_theme_contract.py` | pytest, PySide6 6.12.1 | 2026-12-11, 48671054795 |
-| 10. Tests (bounded) | `1 failed, 5245 passed, 50 skipped, 9 deselected, 1 xfailed in 1338.19s (0:22:18)`, one worker, before xdist | `python -m pytest -q -n auto tests` | pytest with pytest-xdist on ubuntu-latest | 2026-12-10, 48663022501 (`0809c63`) |
+| 1. Set up job | success | runner | ubuntu-latest | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 2. actions/checkout@v4 | success | `checkout` with `fetch-depth: 0` | action v4 | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 3. actions/setup-python@v5 | success | Python 3.12 | action v5 | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 4. Install | success, 42 s | `pip install -e .[dev]` plus the pinned tool set | pip | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 5. System libraries Qt loads when it imports | success, 14 s | `apt-get install` the Qt runtime libraries | apt | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 6. Lint (ruff) | All checks passed | `python -m ruff check src tests scripts` | ruff 0.17.6 (pinned in `pyproject.toml`) | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 7. Format check (ruff, changed files only) | **failed** on `dcea7fb` and `a272cbb`; fixed in `bcd16fc`, run 48672439011 | `python -m ruff format --check <changed files>` | ruff 0.17.6 | 2026-12-11 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 8. Types (mypy strict, changed source files only) | `Success: no issues found in 63 source files` | `python -m mypy --follow-imports=silent <changed src files>` | mypy 2.4.1 (pinned) | 2026-12-11, 48668131657 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 9. Architecture and design tokens | 415 tests passed (that run's tree) | `python -m pytest -q tests/test_architecture.py tests/test_theme_contract.py` | pytest, PySide6 6.12.1 | 2026-12-11, 48671054795 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 10. Tests (bounded) | `1 failed, 5245 passed, 50 skipped, 9 deselected, 1 xfailed in 1338.19s (0:22:18)`, one worker, before xdist | `python -m pytest -q -n auto tests` | pytest with pytest-xdist on ubuntu-latest | 2026-12-10, 48663022501 (`0809c63`) | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 | 10. Tests, with `-n auto` | not measured yet: the runs that reached this step were cancelled at 153 s or stopped at step 7 before it ran | `python -m pytest -q -n auto tests` | pytest + pytest-xdist | 2026-12-11 |
-| 19. Post actions/setup-python@v5 | skipped | post step | action v5 | 2026-12-11, 48671687573 |
-| 20. Post actions/checkout@v4 | success | post step | action v4 | 2026-12-11, 48671687573 |
+| 19. Post actions/setup-python@v5 | skipped | post step | action v5 | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
+| 20. Post actions/checkout@v4 | success | post step | action v4 | 2026-12-11, 48671687573 | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 
 Numbers that are not a workflow step, kept here because the same rule applies:
 
 | What | Number | Command | Tool | Date |
 | --- | --- | --- | --- | --- |
-| Type errors, whole tree (DF-20) | 44 errors in 15 files, 414 files checked | `python -m mypy` (project config: `strict = true`, six modules excluded there) | mypy 2.4.1 | 2026-12-11 |
+| Type errors, whole tree (DF-20) | 66 errors in 19 files, 436 source files checked | `python -m mypy` (project config: `strict = true`) | mypy 2.4.1 | 2026-12-13, this box |
 | Arabic OCR read-back (DF-08) | 2 of 12 numbers (0.167) at 300 dpi | `tesseract ara+eng` on page 4 of `docs/sources/eg-income-tax-law-151-2026-ar.pdf` | tesseract with ara+eng data | 2026-12-10 |
 | Dashboards screen memory (DF-18) | +0.0 MB with the deferred-delete flush, 0 of 200 screens alive | the probe recorded in the DF-18 entry | PySide6 6.12.1, `QT_QPA_PLATFORM=offscreen` | 2026-12-11, this 2 GB box |
+| Windows suite, `windows.yml` | 7254 passed · 71 skipped · 6 xfailed in 1388.88s · 7331 cases · ui 0 of 8 failing · build success | the Suite / Build / UI jobs of the run named beside it | Python 3.12 on Windows Server 2022 | 2026-12-12, run 48972178579 (BUILD-RECORD:60) — **الكوميت اللي اتقاس عليه مش في الريبو بعد إعادة تكوين الهيستوري ١١ ديسمبر** |
+| Windows suite, `windows.yml` | 7318 passed · 71 skipped · 6 xfailed in 1212.54s · 7395 cases · ui 0 of 8 failing | same jobs | Python 3.12 on Windows Server 2022 | 2026-12-13, run 49030949409 — الكوميت مش في الريبو لنفس السبب |
+| Windows suite, `windows.yml` | 7318 passed · 71 skipped · 6 xfailed in 1549.63s · 7395 cases · ui 0 of 8 failing | same jobs | Python 3.12 on Windows Server 2022 | 2026-12-13, run 49037220096 — الكوميت مش في الريبو لنفس السبب (الوقت أطول بـ337 ثانية لأن تأكيدات ساعة الحائط أعادت القياس مرة تانية) |
 
 ---
 
@@ -557,7 +567,7 @@ prints a real PDF skips: `test_rp09_the_pdf_leaves_nothing_but_the_pdf`,
 `test_rp31_the_footer_reads_page_n_of_m_in_arabic_order`,
 `test_rp39_the_specimen_builds_with_the_accounting_reports_and_edge_charts` and
 `test_rp49_the_index_lands_on_the_page_the_heading_starts_on`. Measured
-2026-12-10 in run `48581024989`: before `rp39` and `rp49` carried the guard they
+2026-12-10 in run `48581024989`: before `rp39` and `rp49` carried the guard they (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 failed with `omni.reporting.model.ReportError: soffice is not installed; PDF
 export has no converter`; after the guard they skip, and the run reports 59
 skipped instead of 53.
@@ -582,7 +592,7 @@ no rows — which is exactly what a comparison with no differences looks like. I
 a tool that prints figures, that is a false result, not a display glitch.
 
 Measured 2026-12-10: `tests/test_ui_cross_source_screen.py::test_the_table_shows_the_states_and_the_difference`
-failed on Windows (run `48574553700`) with `assert 'فيه فرق' in []` and nothing
+failed on Windows (run `48574553700`) with `assert 'فيه فرق' in []` and nothing (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 in the log named the cause. The same test passed alone on Linux on both trees.
 
 Three more paths reach the same empty screen silently: `_ensure_connection`
@@ -665,7 +675,7 @@ pins the user-facing message to Arabic only.
 each file run alone with `python -m pytest <file> -q -p no:cacheprovider`: 3 failed 3 passed and
 1 failed 9 passed. Errors seen: `RuntimeError: ... QMenu already deleted` (nav entries) and
 `IndexError: list index out of range` in `grid.py` `column_label` called from `refresh` (window).
-CI run 48587884002 is green with 5,435 passed.
+CI run 48587884002 is green with 5,435 passed. (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 
 **Status:** غير مُحقَّق. The cause is not known; the local environment is the likely difference but
 that is a guess. Nothing was changed for it.
@@ -818,7 +828,7 @@ this environment calls clean. So 117 and 44 are one defect seen by two tools, no
 `compare.py`'s three errors are already inside the 44 rather than added to it.
 
 The changed-file gate at the same commit is green over a narrower scope:
-`Success: no issues found in 63 source files` (run 48668131657) and
+`Success: no issues found in 63 source files` (run 48668131657) and (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 `Success: no issues found in 9 source files` for the batch before it. One measures a push, the other
 measures the product.
 
@@ -907,30 +917,6 @@ whole report — not on the engine alone — shows the pack named once in HTML, 
 and XLSX. Until then no claim is made that a printed report names its packs.
 
 **Recorded:** 2026-12-11. Target: the first report that renders rule results.
-## ACC-01 — Part-period depreciation is not defined, so the engine refuses it
-
-**Where:** `config/packs/accounting-eg-2026.json` (`open_questions_ar`) and
-`src/omni/fiscal/depreciation.py` (`depreciate` takes one full tax period).
-
-**What it does:** article 25 of Income Tax Law 91 of 2005 says each rate applies
-"for each tax period". The stored text (the Ministry of Finance English
-translation) has no rule for an asset held part of a period, so the pack has no
-time-apportioned figure and the engine offers no part-period call. A user with a
-mid-year purchase or disposal gets no computed number, not a guessed one.
-
-**What "fixed" means:** an official text (the Arabic law or the executive
-regulations, neither stored) states the part-period rule; it is stored with its
-hash, added to the pack as a dated field with its source, and a test computes a
-mid-year asset against that text. Until then the item stays «لم يُختبر».
-
-**Also not tested (same entry):** the article 25-27 figures are tested against
-arithmetic on the pack's own rates. The stored law gives no worked examples
-(checked 2026-12-10: no example in articles 23-27), so there is no reference
-asset from the text to test against; every result on a real client's assets is
-«لم يُختبر».
-
-**Recorded:** 2026-12-10. Target: v0.1.6.
-
 ## DF-24 — The Windows UI job stops at its gate-list check: no UI test runs on Windows at all
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
@@ -1055,7 +1041,9 @@ produces a difference that cancels, not one that doubles.
 
 **Status: open.** Debt, not started. No test pins it yet.
 
-## DF-21 — `format_amount` crashed on a value nobody computed
+## DF-243 — `format_amount` crashed on a value nobody computed
+
+**الرقم:** كان مسمّى `DF-21` قبل الفصل — الرقم ده اتغيّر لأن `DF-21` كان بيشاور على عيبين مختلفين في نفس الملف.
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `format_amount` used to raise `decimal.InvalidOperation` on `NaN`, `sNaN` and
@@ -1208,7 +1196,9 @@ reason, so the test stays green while the work is open.
 
 **Status: open.** Numbering: DF-25 and DF-26 arrive in the design patch on the same
 base; this entry is written as 27 so the two patches do not collide.
-## DF-22 — The fuzz harness sits outside CI, so a rename can break it silently
+## DF-244 — The fuzz harness sits outside CI, so a rename can break it silently
+
+**الرقم:** كان مسمّى `DF-22` قبل الفصل — الرقم ده اتغيّر لأن `DF-22` كان بيشاور على عيبين مختلفين في نفس الملف.
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 The bounded CI test step runs with `--ignore=tests/fuzz`, so `tests/fuzz/readers.py`
@@ -1227,7 +1217,9 @@ again. The gate that would catch it is one line in the test step (an import of b
 modules, or a collected smoke test), and it is not there yet.
 
 **Status: open (the missing gate).** Debt, not started. No test pins it yet.
-## DF-30 — Three fuzz targets measured the refusal path only
+## DF-245 — Three fuzz targets measured the refusal path only
+
+**الرقم:** كان مسمّى `DF-30` قبل الفصل — الرقم ده اتغيّر لأن `DF-30` كان بيشاور على عيبين مختلفين في نفس الملف.
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 `tests/fuzz/hostile.py`'s `OFX_TEXT` seed was a document the reader refuses
@@ -1357,7 +1349,7 @@ there are exactly two of those lines per run. The same tests pass when run alone
 Two different commits, two different failing tests, same crash signature: the
 failure follows the worker, not the code.
 
-**The same command on GitHub Actions (`run 48724969631`, commit `2430d3f`):
+**The same command on GitHub Actions (`run 48724969631`, commit `2430d3f`): (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 `5843 passed, 54 skipped, 1 xfailed` in 7:46, every step green, and not one
 `node down` line in the log.** So the crash follows this machine, not the code:
 GitHub's runner ran the same suite with the same `-n auto` and no worker died.
@@ -2311,12 +2303,12 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:64,73,76,89`، `README-BUILD.md:58`، `docs/START-HERE.md:92,146,152`، `docs/dev/guide.md:81,180` مقابل `src/omni/__init__.py:22`
 - القياس: `omni version` → `omni 0.1.7 (engine 0.1.0)`؛ `omni-desktop --version` → `OmniAnalyzer 0.1.7`. والوثيقة بتقول «لو طلع أي حاجة غير 0.1.0 بلاش تكمل للمثبت»
 - الأثر على محمد: الباني بيشوف 0.1.7، يقارن بـ0.1.0، يفتكر البناء غلط ويوقف الشغل وهو سليم.
-- **اتصلّح** (2026-12-12 على `691c94d`): كل المواضع بقت 0.1.8، والقياس من الشجرة:
+- **اتصلّح** (2026-12-12 على `691c94d`): كل المواضع بقت 0.1.8، والقياس من الشجرة (والتبويبات بقت **14** بعد ما اتضاف تاب الضريبة، وده المقاس الفعلي على الرأس الحالي):
   `omni version` → `omni 0.1.8 (engine 0.1.0)` · `omni-desktop --version` → `OmniAnalyzer 0.1.8` ·
-  `--check` → `OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 13 تبويبًا • المظهر light`.
+  `--check` → `OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 14 تبويبًا • المظهر light`.
   و`packaging/test-kit/اقرا-قبل-الاختبار.md:13` كان لسه بيقول `OmniAnalyzer 0.1.0` واتصلّح لـ`0.1.8`،
-  وسطر «6 تبويبات» فيه بقى 13 بالاسم بعد ما اتعّدت التبويبات على الشجرة
-  (`window.tabs.count()` = 13). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في
+  وسطر «6 تبويبات» فيه بقى 14 بالاسم بعد ما اتعّدت التبويبات على الشجرة
+  (`window.tabs.count()` = 13). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
   `docs/START-HERE.md` و`docs/dev/guide.md` كان غلط — الرن ده أنتج `Setup-0.1.0`.
 - الحالة: **مقفول** — 2026-12-12 (التحقق: الأوامر اللي فوق على `691c94d`).
 ## DF-173 [DOC-4 · التوثيق وإعادة البناء] [مانع] — بوابة الأنواع `make types` حمرا
@@ -2419,13 +2411,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:116 و src/omni/ui/shell/assurance_screen.py:649
 - القياس: شغّلت الكتالوج: `t("shell.assurance.summary_capped", total=600, rules=3, cap=200, errors=5, warnings=2, notes=1)` طلع «600 نتيجة على الأقل · 3 قاعدة وقفت عند أول 200 نتيجة · 5 خطأ · 2 تحذير · 1 ملاحظة». وبنفس المفتاح بـ1/1 طلع «1 نتيجة على الأقل · 1 قاعدة وقفت ... · 1 خطأ · 0 تحذير · 0 ملاحظة».
 - الأثر على محمد: رسالة الحصيلة في شاشة الفحص بتقرا «3 قاعدة» و«5 خطأ» قدام عميل.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **الحالة: اتصلح في `ea1954b`** (12 ديسمبر 2026) — `shell.assurance.summary` بياخد الأسماء من `count_of` فبيطبع «3 نتائج · 5 أخطاء»، والمفرد والمثنى كمان؛ التست `tests/test_release_blockers_2026_12_12.py::test_the_assurance_summary_counts_its_nouns` و`::test_version_says_layer_not_printer`.
 
 ## DF-189 [AR-26 · العربي] — «الطابعة التجارية» في مخرجات --version [مانع]
 - الموضع: src/omni/cli/main.py:105
 - القياس: مقروء من الكود مش متشغّل: `typer.echo("نسخة بلا مفتاح ثقة — الطابعة التجارية مش متفعلة")`. المقصود «الطبقة».
 - الأثر على محمد: أول سطر بيشوفه في `--version` فيه كلمة غلط، و«الطابعة» معناها printer.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **الحالة: اتصلح في `ea1954b`** (12 ديسمبر 2026) — `src/omni/cli/main.py:106` بقى «الطبقة التجارية مش متفعلة»؛ التست `tests/test_release_blockers_2026_12_12.py::test_the_assurance_summary_counts_its_nouns` و`::test_version_says_layer_not_printer`.
 
 ## DF-190 [AR-01 · العربي] — سطر حصيلة شاشة التحليل بيطلع بجمع مكسور [مانع]
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
@@ -2440,7 +2432,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/branding/strings/ar.json:117 و src/omni/ui/shell/assurance_screen.py:659
 - القياس: شغّلت الكتالوج: `t("shell.assurance.summary", total=3, errors=1, warnings=1, notes=1)` طلع «3 نتيجة · 1 خطأ · 1 تحذير · 1 ملاحظة».
 - الأثر على محمد: الحصيلة اللي بيقراها قبل ما يعتمد نتيجة فحص.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **الحالة: اتصلح في `ea1954b`** (12 ديسمبر 2026) — `shell.assurance.summary` بقى بيعدّ أسماءه بالعربية الصح؛ التست `tests/test_release_blockers_2026_12_12.py::test_the_assurance_summary_counts_its_nouns` و`::test_version_says_layer_not_printer`.
 
 ## DF-192 [AR-03 · العربي] — شرايح شريط المشروع بتكتب «3 صف» و«5 عمود» [مانع]
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)

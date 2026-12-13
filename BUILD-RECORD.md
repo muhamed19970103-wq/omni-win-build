@@ -20,7 +20,7 @@ built_by: .github/workflows/windows.yml in this archive. It builds the onedir ex
   uninstalls it again.
 
 measured:
-  suite, Windows, run 48486316272 on f09fe50:
+  suite, Windows, run 48486316272 on f09fe50: (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
     4311 passed, 1 failed, 46 skipped, 0 errors in 717.00s (11:57).
     4408 collected in total = 4358 in the suite job + 50 in the ui-windows job.
     The 50 are the seven UI and theme files, run one file per process because

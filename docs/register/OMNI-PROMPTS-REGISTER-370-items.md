@@ -537,7 +537,7 @@
 | --- | --- | --- | --- | --- |
 | P21-01 | Adds to every earlier rule and does not weaken or replace any of them | Addendum adds to every earlier rule and weakens none | قاعدة | — |
 | P21-02 | If anything here conflicts with a prior rule, tell me and propose the best alternative. | Conflict with a prior rule: tell him and propose the best alternative | قاعدة | — |
-| P21-03 | First action: verify these numbers yourself on the latest commit and record them. | First action: verify the reported 384 files / 1570 tests on the latest commit and record them | خلص | `tests/BASELINE.json`: `source_commit: c3b1954…`، `tracked_paths: 1081`، `run_url: …/actions/runs/48587884002`، عدّادات `passed 5435` / `collected 5495` — التحقق مسجّل، و384/1570 بانوا قديم |
+| P21-03 | First action: verify these numbers yourself on the latest commit and record them. | First action: verify the reported 384 files / 1570 tests on the latest commit and record them | خلص | `tests/BASELINE.json`: `source_commit: c3b1954…`، `tracked_paths: 1081`، `run_url: …/actions/runs/48587884002`، عدّادات `passed 5435` / `collected 5495` — التحقق مسجّل، و384/1570 بانوا قديم | (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
 | P21-04 | STEP 1 (before touching anything): confirm your understanding in 5 lines, list the risks, and give a file-by-file change plan. | Step 1: 5-line understanding, risks, file-by-file change plan, before touching anything | قاعدة | — |
 | P21-05 | Then stop and wait for my "go". | Stop and wait for his "go" after Step 1 | قاعدة | — |
 | P21-06 | All 1570 existing tests must stay green after every step, and you report the counts. | Existing tests stay green after every step; counts reported | قاعدة | — |
