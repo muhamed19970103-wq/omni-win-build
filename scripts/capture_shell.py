@@ -24,8 +24,9 @@ from omni.templates import as_payload as template_payloads
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
 
-#: The two modes the screens can draw. The high-contrast palette ships as
-#: tokens but no component can paint it yet, so it is not captured.
+#: The two modes the screens can draw. The high-contrast set is derived
+#: (`scripts/derive_high_contrast.py`) but its stylesheet is not built yet, so the
+#: shell cannot paint it and it is not captured.
 THEMES = ("light", "dark")
 
 
