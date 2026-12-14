@@ -86,16 +86,18 @@ def test_the_file_count_comes_from_the_index_not_the_head() -> None:
     git = shutil.which("git")
     assert git is not None
     staged = subprocess.run(  # noqa: S603 - git بمسار كامل، وأمر ثابت
-        [git, "ls-files", "--cached"], cwd=root, capture_output=True, text=True, check=False
+        [git, "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     expected = len([line for line in staged.stdout.splitlines() if line.strip()])
     assert module.tree_files() == expected
     text = (root / "docs" / "register" / "OMNI-PROMPTS-REGISTER-370-items.md").read_text(
         encoding="utf-8"
     )
-    match = re.search(
-        r"عدد الملفات المتعقّبة في الـindex \(`git ls-files --cached`\): \*\*(\d+)\*\*", text
-    )
+    match = re.search(r"عدد الملفات اللي الكوميت هيمشي بيها .*?\*\*(\d+)\*\*", text, re.S)
     assert match is not None, "the register no longer carries the generated file count"
     assert int(match.group(1)) == expected, (match.group(1), expected)
 

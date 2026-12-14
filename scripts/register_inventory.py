@@ -151,14 +151,20 @@ def numbers(rows: list[tuple[Item, str, list[str]]]) -> dict[str, int]:
 
 
 def tree_files() -> int:
-    """عدد الملفات المتعقّبة في **الـindex**، مش في الـHEAD.
+    """عدد الملفات اللي الكوميت هيمشي بيها: المتعقّبة **وغير المتعقّبة غير المتجاهَلة**.
 
     الرقم كان بيتقاس من الـHEAD، والبلوك بيتولّد قبل `git add`، فأي كوميت بيضيف
     ملفات كان بيسيب رقم قديم في نفس الكوميت: `2a9a85e` ضاف ٣ ملفات والسجل قال
-    1440 والرأس 1443 (عدسة الواجهة، جولة ٦). الـindex هو اللي بيتدفع، فمنه بيتقاس.
+    1440 والرأس 1443 (عدسة الواجهة، جولة ٦). بس الـindex بيتغيّر بـ`git add`، والجرد بيتكتب
+    قبل الإضافة، فالفحص بعده كان بيلاقي رقم أكبر ويفشل — كل كوميت كان بياخد دورتين توليد
+    وبوابتين (14 ديسمبر 2026). الشجرة مش بتتغيّر لما تحط ملفات في الـindex، فهي اللي بتتقاس.
     """
     result = subprocess.run(
-        ["git", "ls-files", "--cached"], cwd=ROOT, capture_output=True, text=True, check=False
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return len([line for line in result.stdout.splitlines() if line.strip()])
 
@@ -186,7 +192,8 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
     # من `git ls-files` على الـhead اللي الجرد بيتقاس عليه.
     lines += [
         "",
-        f"عدد الملفات المتعقّبة في الـindex (`git ls-files --cached`): **{tree_files()}**.",
+        f"عدد الملفات اللي الكوميت هيمشي بيها "
+        f"(`git ls-files --cached --others --exclude-standard`): **{tree_files()}**.",
     ]
     lines += ["", "### البنود اللي دليلها اتغيّر أو ناقص", ""]
     stale = [(item, status, missing) for item, status, missing in rows if missing]
