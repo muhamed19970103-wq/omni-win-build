@@ -32,6 +32,10 @@ _PREFIXES = ("src/", "tests/", "docs/", "config/", "packaging/", ".github/", "sc
 #: الحالات اللي البند فيها مش خالص.
 OPEN_STATUSES = ("جزئي", "ناقص", "لم يُختبر")
 
+#: حالة خامسة: قرار هندسي أجّل البند. **مش رفض من المستخدم** — البند مفتوح
+#: لو طلب المستخدم اللي بيفتحه، وكل صف «مؤجّل» لازم يقول مين أجّله وإيه اللي يفتحه.
+DEFERRED_STATUS = "مؤجّل"
+
 
 @dataclass(frozen=True)
 class Item:
@@ -139,10 +143,13 @@ def _exists(path: str) -> bool:
 def numbers(rows: list[tuple[Item, str, list[str]]]) -> dict[str, int]:
     out = {"total": len(rows), "خلص": 0, "جزئي": 0, "ناقص": 0, "لم يُختبر": 0, "قاعدة": 0}
     out["مرفوض"] = 0
+    out[DEFERRED_STATUS] = 0
     out["دليله مش لاقي أثره"] = 0
     for _item, status, missing in rows:
         if status.startswith("مرفوض"):
             out["مرفوض"] += 1
+        elif status.startswith(DEFERRED_STATUS):
+            out[DEFERRED_STATUS] += 1
         elif status in out:
             out[status] += 1
         if missing:
@@ -235,7 +242,7 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
         "| الحالة | العدد |",
         "| --- | --- |",
     ]
-    for key in ("total", "خلص", "جزئي", "ناقص", "لم يُختبر", "قاعدة", "مرفوض"):
+    for key in ("total", "خلص", "جزئي", "ناقص", "لم يُختبر", DEFERRED_STATUS, "قاعدة", "مرفوض"):
         label = "الإجمالي" if key == "total" else key
         lines.append(f"| {label} | {counted[key]} |")
     lines.append(
@@ -309,7 +316,8 @@ def main(argv: list[str] | None = None) -> int:
         REGISTER.write_text(text, encoding="utf-8")
     print(
         "total={total} خلص={خلص} جزئي={جزئي} ناقص={ناقص} لم يُختبر={لم يُختبر} "
-        "قاعدة={قاعدة} مرفوض={مرفوض} دليله-مش-لاقي-أثره={دليله مش لاقي أثره}".format(**counted)
+        "مؤجّل={مؤجّل} قاعدة={قاعدة} مرفوض={مرفوض} "
+        "دليله-مش-لاقي-أثره={دليله مش لاقي أثره}".format(**counted)
     )
     return 0
 

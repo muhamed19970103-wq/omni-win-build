@@ -22,7 +22,8 @@
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
-| مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026 · P1-19 + P4-01 (Rust) — قرار 14 ديسمبر 2026 | 4 |
+| مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026 | 2 |
+| مؤجّل | قرار هندسي أجّل البند (مش رفض من المستخدم): P1-19 + P4-01 (Rust في مسار الأرقام) — 14 ديسمبر 2026 | 2 |
 
 
 > **تحديث 13 ديسمبر 2026 (`4853fab`):** الرقمين اتحركوا 306→**303** و22→**24**، وناقص 1→**2** لأن بندين حالتهم بقت من دليل التشغيل مش من وجود الملف: **P1-37** (9 نسب خصم وإضافة لسه provisional) و**P15-07** (اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة). الجدول اللي بيقول كل ده: «جدول أدلة التشغيل» تحت.
@@ -107,7 +108,7 @@
 | P1-16 | Reproducibility: every analysis is a replayable, versioned pipeline | Replayable versioned pipeline with deterministic output and immutable audit trail | خلص | `src/omni/audit/trail.py`, `src/omni/oplog/engine.py`, `tests/test_dataset_oplog.py` |
 | P1-17 | Honest uncertainty: OCR, ML, and heuristic outputs carry confidence | OCR/ML/heuristic outputs carry confidence; low-confidence values flagged for human review | خلص | `src/omni/extract/review.py`, `src/omni/validation/confidence.py`, `tests/test_validation_confidence.py` |
 | P1-18 | Separation of fact and judgment | Fact vs judgment separated: no ML score or tax interpretation presented as a conclusion without rule, data and assumptions | خلص | `src/omni/ui/shell/trust.py`, `src/omni/validation/findings.py`, `tests/test_trust.py` |
-| P1-19 | Python 3.12 core; fast engines: Polars, DuckDB, Apache Arrow, Parquet | Python 3.12 core with Polars/DuckDB/Arrow/Parquet, plus Rust (PyO3) hot paths (parsers, number normalization, fuzzy matching) | مرفوض | **قرار المالك (14 ديسمبر 2026): «مسار الأرقام يفضل بايثون/Decimal — Rust يتسجّل مؤجّل بقرار». المسار الحالي متحقق (Decimal، و988,888.88 · 8,735.31 مقيسين، و62 موضع mypy). لو محمد طلب أداء بعدين، يتفتح تاني من أول قياس مش من أول سطر كود.** **قرار محمد (13 ديسمبر 2026): Rust فاضل في النطاق.** الموجود: `rust/omni_dedup` (174 سطر، PyO3) لمسار fuzzy matching فقط — مبني ومستورد في `tests/test_analysis_dedup.py`. **الناقص بالاسم، تلاتة:** (١) **parsers** — قراءة xlsx/csv/pdf كلها بايثون خالص (`src/omni/ingest/readers.py`، `src/omni/extract/pdf.py`)، مفيش أي مسار Rust. (٢) **number normalization** — `src/omni/normalization/numbers.py` بايثون، وده المسار اللي كل رقم بيمر عليه. (٣) **fuzzy matching** موجود لـdedup بس، مش للكيانات (`src/omni/analysis/cross_source/` بايثون). والـbuild الحالي بيبني الـextension على لينكس بس؛ على ويندوز البناء مش مقيس |
+| P1-19 | Python 3.12 core; fast engines: Polars, DuckDB, Apache Arrow, Parquet | Python 3.12 core with Polars/DuckDB/Arrow/Parquet, plus Rust (PyO3) hot paths (parsers, number normalization, fuzzy matching) | مؤجّل | **مؤجّل بقرار هندسي (14 ديسمبر 2026، من الـmain agent — مش رفض من محمد):** «مسار الأرقام يفضل بايثون/Decimal — Rust يتسجّل مؤجّل بقرار». المسار الحالي متحقق (Decimal، و988,888.88 · 8,735.31، و62 موضع mypy). **اللي يفتحه:** طلب أداء من محمد على مسار بعينه، وبعدها القرار يتاخد من أول قياس. **قرار المالك (14 ديسمبر 2026): «مسار الأرقام يفضل بايثون/Decimal — Rust يتسجّل مؤجّل بقرار». المسار الحالي متحقق (Decimal، و988,888.88 · 8,735.31 مقيسين، و62 موضع mypy). لو محمد طلب أداء بعدين، يتفتح تاني من أول قياس مش من أول سطر كود.** **قرار محمد (13 ديسمبر 2026): Rust فاضل في النطاق.** الموجود: `rust/omni_dedup` (174 سطر، PyO3) لمسار fuzzy matching فقط — مبني ومستورد في `tests/test_analysis_dedup.py`. **الناقص بالاسم، تلاتة:** (١) **parsers** — قراءة xlsx/csv/pdf كلها بايثون خالص (`src/omni/ingest/readers.py`، `src/omni/extract/pdf.py`)، مفيش أي مسار Rust. (٢) **number normalization** — `src/omni/normalization/numbers.py` بايثون، وده المسار اللي كل رقم بيمر عليه. (٣) **fuzzy matching** موجود لـdedup بس، مش للكيانات (`src/omni/analysis/cross_source/` بايثون). والـbuild الحالي بيبني الـextension على لينكس بس؛ على ويندوز البناء مش مقيس |
 | P1-20 | Out-of-core, streaming, chunked, parallel processing | Out-of-core/streaming/chunked/parallel processing, hard memory budgets, spill-to-disk | خلص | `src/omni/ingest/streaming.py`, `src/omni/storage/budget.py`, `src/omni/storage/chunking.py`, `tests/test_ingest_streaming.py` |
 | P1-21 | No layer depends on the UI. | Layered architecture connectors to reporting; no layer depends on the UI | خلص | `tests/test_architecture.py` |
 | P1-22 | Content-addressed storage and caching of parsed results | Content-addressed store, parsed-result caching, incremental re-processing | خلص | `src/omni/storage/cache.py`, `src/omni/storage/store.py`, `tests/test_storage.py` |
@@ -201,7 +202,7 @@
 
 | # | اقتباس من نصه | البند المطلوب | الحالة | الدليل في الشجرة |
 | --- | --- | --- | --- | --- |
-| P4-01 | xlsx/xlsm/xlsb/xls/ods/csv engines (streaming, calamine-based plus custom Rust hot paths) | Spreadsheet engines for xlsx/xlsm/xlsb/xls/ods/csv, streaming, calamine-based, plus custom Rust hot paths | مرفوض | **قرار المالك (14 ديسمبر 2026): «مسار الأرقام يفضل بايثون/Decimal — Rust يتسجّل مؤجّل بقرار». المسار الحالي متحقق (Decimal، و988,888.88 · 8,735.31 مقيسين، و62 موضع mypy). لو محمد طلب أداء بعدين، يتفتح تاني من أول قياس مش من أول سطر كود.** `packaging/requirements-win-build.txt`, `src/omni/ingest/readers.py`, `tests/test_ingest_corpus.py` · calamine is used; no Rust spreadsheet hot path exists in rust/ (only omni_dedup) |
+| P4-01 | xlsx/xlsm/xlsb/xls/ods/csv engines (streaming, calamine-based plus custom Rust hot paths) | Spreadsheet engines for xlsx/xlsm/xlsb/xls/ods/csv, streaming, calamine-based, plus custom Rust hot paths | مؤجّل | **مؤجّل بقرار هندسي (14 ديسمبر 2026، من الـmain agent — مش رفض من محمد):** «مسار الأرقام يفضل بايثون/Decimal — Rust يتسجّل مؤجّل بقرار». المسار الحالي متحقق (Decimal، و988,888.88 · 8,735.31، و62 موضع mypy). **اللي يفتحه:** طلب أداء من محمد على مسار بعينه، وبعدها القرار يتاخد من أول قياس. **قرار المالك (14 ديسمبر 2026): «مسار الأرقام يفضل بايثون/Decimal — Rust يتسجّل مؤجّل بقرار». المسار الحالي متحقق (Decimal، و988,888.88 · 8,735.31 مقيسين، و62 موضع mypy). لو محمد طلب أداء بعدين، يتفتح تاني من أول قياس مش من أول سطر كود.** `packaging/requirements-win-build.txt`, `src/omni/ingest/readers.py`, `tests/test_ingest_corpus.py` · calamine is used; no Rust spreadsheet hot path exists in rust/ (only omni_dedup) |
 | P4-02 | header detection | Header detection | خلص | `src/omni/ingest/headers.py`, `tests/test_ingest_infer.py` |
 | P4-03 | multi-table detection | Multi-table detection per sheet | خلص | `src/omni/ingest/engine.py`, `tests/test_ingest_corpus.py` |
 | P4-04 | merged-cell expansion | Merged-cell expansion | خلص | `scripts/bench_spill.py`, `src/omni/ingest/engine.py`, `tests/test_ingest_merged.py` |
@@ -740,8 +741,9 @@
 | جزئي | 18 |
 | ناقص | 1 |
 | لم يُختبر | 5 |
+| مؤجّل | 2 |
 | قاعدة | 30 |
-| مرفوض | 4 |
+| مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **0** |
 
 عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1477**.
