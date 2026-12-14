@@ -187,7 +187,7 @@
 | P3-04 | parsed-result cache with invalidation | Parsed-result cache with invalidation | خلص | `src/omni/storage/cache.py`, `tests/test_storage.py` |
 | P3-05 | memory budget manager with spill-to-disk | Memory budget manager with spill-to-disk | خلص | `src/omni/storage/budget.py`, `tests/test_storage.py` |
 | P3-06 | out-of-core chunk scheduler | Out-of-core chunk scheduler | خلص | `src/omni/storage/chunking.py`, `tests/test_ingest_streaming.py` |
-| P3-07 | encryption at rest | Encryption at rest | جزئي | `src/omni/storage/crypto.py`, `tests/test_p3_07_store_put_encrypts.py` (3 passed: marker مش موجود في البايتات المخزّنة، round-trip بنفس العبارة، عبارة غلط بترفض) · DF-07 (ب) لسه مفتوح: مفتاح المشروع بيتخزن جوه مجلد المشروع (`storage/project.py:219-222`)، فالتسمية تفضل «التخزين غير مشفّر» |
+| P3-07 | encryption at rest | Encryption at rest | جزئي | `src/omni/storage/crypto.py`, `tests/test_p3_07_store_put_encrypts.py` + `tests/test_p3_07_remember_key.py` (6 passed: marker مش موجود في البايتات المخزّنة، round-trip بنفس العبارة، عبارة غلط بترفض) · DF-07 (ب) لسه مفتوح: مفتاح المشروع بيتخزن جوه مجلد المشروع (`storage/project.py:219-222`)، فالتسمية تفضل «التخزين غير مشفّر» |
 | P3-08 | project file format | Project file format | خلص | `src/omni/storage/project.py`, `tests/test_project_file.py` |
 | P3-09 | Tests: budget enforced under stress | Test: memory budget enforced under stress | خلص | `src/omni/storage/budget.py`, `tests/test_perf_10m.py` |
 | P3-10 | cache correctness | Test: cache correctness | خلص | `src/omni/storage/cache.py`, `tests/test_storage.py` |

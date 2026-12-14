@@ -134,8 +134,14 @@ asset from the text to test against; every result on a real client's assets is
   (والعلامة بتظهر في البايتات — الضابط السالب).
   **التسمية في الواجهة تفضل «التخزين غير مشفّر»** لحد ما (b) يتقفل، لأن المشاريع لسه
   بتحفظ المفتاح في `keys/project.key` جنب الداتا.
-- **اللي فاضل في (أ):** «افتكر على الجهاز ده» بـDPAPI (`keyprotect.wrap` موجود) — اختياري،
-  وبيتخزن في بروفايل المستخدم مش جنب الداتا. و(b) هو اللي بيفتح التسمية.
+- **(أ) اتقفل بالكامل (14 ديسمبر 2026):** «افتكر على الجهاز ده» اتنفذ —
+  `omni store put --encrypt --remember` بيلفّ المفتاح بـ`keyprotect.wrap` وبيحفظه في
+  `$OMNI_PROFILE_DIR` (افتراضيًا `~/.omni/remembered/<hash>.json`، صلاحية 600) **مش جوه
+  مجلد المخزن**، و`omni store get` من غير عبارة سر بيستخدم المفتاح الملفوف. ولو الجهاز
+  مالوش DPAPI (زي لينكس) الأمر **بيرفض** بـ`BadParameter` بدل ما يحفظ المفتاح خام —
+  الضابط: `tests/test_p3_07_remember_key.py` (3 passed: الرفض من غير backend، الفتح من غير
+  عبارة سر مع backend، وفشل الفتح على «جهاز تاني» لما الـbackend يختفي).
+  **الباقي هو (b) بس، وهو اللي بيفتح التسمية.**
 
 One defect in two parts. Fixing (a) alone makes the screen say "encrypted"
 while the data is still unprotected, which is worse than silence. Both parts
