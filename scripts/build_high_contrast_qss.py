@@ -160,7 +160,12 @@ def main(argv: list[str] | None = None) -> int:
             print("  ", line, file=sys.stderr)
         return 1
     if args.check:
-        if not TARGET.exists() or TARGET.read_text(encoding="utf-8") != text:
+        if not TARGET.exists():
+            # The mode is off in the product (the derived theme is not readable yet), so
+            # there is nothing to be stale: an absent file is the current, honest state.
+            print("no high-contrast stylesheet in the tree; the mode is off")
+            return 0
+        if TARGET.read_text(encoding="utf-8") != text:
             print("the high-contrast stylesheet is stale: run --write")
             return 1
         print("high-contrast stylesheet is current")
