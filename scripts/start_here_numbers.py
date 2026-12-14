@@ -19,6 +19,8 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -153,23 +155,39 @@ def _missing_commits(overrides: dict[Path, str] | None = None) -> list[str]:
     return [f"{name}:{number}:{sha}" for name, number, sha in cited if sha not in present]
 
 
+def _together(*measurements: Callable[[], Any]) -> list[Any]:
+    """بينفّذ القياسات المستقلة في نفس الوقت.
+
+    السبب: القياسات دي بتشغّل أوامر خارجية (`pytest`, `ruff`, `git`) وكل واحد
+    فيهم بيقضي وقته مستني العملية التانية، فتشغيلهم واحد ورا التاني كان بيجمع
+    وقتهم. الرقم نفسه ما بيتغيّرش: كل قياس لسه بيقرا مخرج أمره.
+    """
+    with ThreadPoolExecutor(max_workers=len(measurements)) as pool:
+        return [future.result() for future in [pool.submit(m) for m in measurements]]
+
+
 def numbers() -> dict[str, Any]:
     """الأرقام الحقيقية دلوقتي، على الـhead اللي الشجرة واقفة عليه."""
     files, with_tests = _test_files()
-    fuzz = _fuzz_result()
+    fuzz, fuzz_tests, formatted, version, head = _together(
+        _fuzz_result,
+        lambda: _collected("tests/fuzz"),
+        _formatted_files,
+        _version,
+        lambda: _run(["git", "rev-parse", "--short", "HEAD"]).strip(),
+    )
     targets, seeds = _fuzz_shape()
-    head = _run(["git", "rev-parse", "--short", "HEAD"]).strip()
     return {
         "head": head,
-        "fuzz_tests": _collected("tests/fuzz"),
+        "fuzz_tests": fuzz_tests,
         "fuzz_passed": fuzz[0],
         "fuzz_skipped": fuzz[1],
         "fuzz_targets": targets,
         "fuzz_seeds": seeds,
-        "formatted_files": _formatted_files(),
+        "formatted_files": formatted,
         "test_files": files,
         "test_files_with_tests": with_tests,
-        "version": _version(),
+        "version": version,
         "missing_commits": _missing_commits(),
     }
 
