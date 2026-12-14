@@ -282,3 +282,53 @@ def test_the_gate_refuses_a_reviewed_record_pointing_at_an_unknown_reviewer(
     )
     with pytest.raises(AssertionError, match="unknown reviewer"):
         check_record(path, "tax-eg-accounting", "tax")
+
+
+def check_record_evidence(path: Path) -> None:
+    """A record says what a passing test proves, and names the test that ran.
+
+    P21-62: the tests must show the code equals the chosen formula, and the record
+    must say plainly that this does not prove the formula itself is correct.
+    """
+    text = path.read_text(encoding="utf-8")
+    assert DISCLAIMER in text, f"{path.name} does not say what a passing test proves"
+    cited = re.findall(r"`(tests/test_[^`]+\.py)`", text)
+    assert cited, (
+        f"{path.name} names no test, so nothing in the record shows the code matches "
+        "the chosen formula"
+    )
+    for name in cited:
+        assert (ROOT / name).exists(), f"{path.name} cites a missing test: {name}"
+
+
+def test_every_record_in_the_folder_is_walked_not_listed() -> None:
+    """No record escapes the check: the folder itself is read, not a hand-kept list."""
+    records = sorted(path for path in SIGNOFF.glob("*.md") if path.name != "README.md")
+    assert len(records) >= 19, [path.name for path in records]
+    for path in records:
+        check_record_evidence(path)
+
+
+def test_the_evidence_check_refuses_a_record_that_names_no_test(tmp_path: Path) -> None:
+    """Negative control: a record with the sentence but no test citation is refused."""
+    source = (SIGNOFF / "audit-holidays.md").read_text(encoding="utf-8")
+    path = tmp_path / "audit-holidays.md"
+    path.write_text(re.sub(r"`tests/test_[^`]+\.py`", "`tests/`", source), encoding="utf-8")
+
+    with pytest.raises(AssertionError, match="names no test"):
+        check_record_evidence(path)
+
+
+def test_the_evidence_check_refuses_a_record_that_cites_a_missing_test(
+    tmp_path: Path,
+) -> None:
+    """Negative control: a citation that points at nothing is refused."""
+    source = (SIGNOFF / "audit-holidays.md").read_text(encoding="utf-8")
+    path = tmp_path / "audit-holidays.md"
+    path.write_text(
+        source.replace("`tests/test_assurance_holidays.py`", "`tests/test_that_does_not_exist.py`"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(AssertionError, match="cites a missing test"):
+        check_record_evidence(path)
