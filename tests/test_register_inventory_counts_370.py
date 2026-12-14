@@ -98,3 +98,34 @@ def test_the_file_count_comes_from_the_index_not_the_head() -> None:
     )
     assert match is not None, "the register no longer carries the generated file count"
     assert int(match.group(1)) == expected, (match.group(1), expected)
+
+
+def test_the_register_can_be_read_after_it_wrote_its_own_section(tmp_path, monkeypatch) -> None:
+    """The generated section holds a three-cell table; reading it back must not crash.
+
+    Hit for real on 14 December 2026: after `--write` produced the "evidence moved or
+    missing" table, the next run died with IndexError, because those rows start with
+    `| P… |` and have no evidence cell.
+    """
+    register = tmp_path / "register.md"
+    register.write_text(
+        "| البند | نص البرومبت | المطلوب | الحالة | الدليل |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| P1-01 | شيء | قصير | خلص | `docs/START-HERE.md` |\n"
+        "\n"
+        "<!-- inventory:begin -->\n"
+        "\n"
+        "| البند | الحالة | مسارات مش لاقية أثرها |\n"
+        "| --- | --- | --- |\n"
+        "| P1-01 | جزئي | `docs/missing.md` |\n"
+        "\n"
+        "<!-- inventory:end -->\n",
+        encoding="utf-8",
+    )
+    module = _script()
+    monkeypatch.setitem(module.items.__globals__, "REGISTER", register)
+
+    parsed = module.items()
+
+    assert [item.item_id for item in parsed] == ["P1-01"]
+    assert parsed[0].status == "خلص"

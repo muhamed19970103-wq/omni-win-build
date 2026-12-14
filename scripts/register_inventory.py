@@ -47,10 +47,21 @@ class Item:
 def items() -> list[Item]:
     """الصفوف الـ370، كل واحد بمسارات دليله."""
     out: list[Item] = []
+    inside_section = False
     for line in REGISTER.read_text(encoding="utf-8").splitlines():
-        if not _ROW.match(line):
+        # القسم المولّد آخر الملف بيتخطّى: جواه جدول تلات خانات للبنود اللي دليلها
+        # ناقص، وقارئه كصف بند كان بيقع بـIndexError في أول تشغيل بعد الكتابة.
+        if line.strip() == BEGIN:
+            inside_section = True
+            continue
+        if line.strip() == END:
+            inside_section = False
+            continue
+        if inside_section or not _ROW.match(line):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 5:
+            continue
         item_id, requirement, status, evidence = cells[0], cells[2], cells[3], cells[4]
         found = []
         for raw in _PATH.findall(evidence):
