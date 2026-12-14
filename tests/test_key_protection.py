@@ -78,7 +78,7 @@ def test_a_copied_project_does_not_open_on_another_machine(
     assert caught.value.code == CODE_WRONG_MACHINE
 
 
-def test_a_legacy_plain_keyfile_still_reads_and_is_not_wrapped_on_open(
+def test_a_legacy_plain_keyfile_still_reads_and_moves_to_the_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     use_backend(monkeypatch, None)
@@ -98,10 +98,11 @@ def test_a_legacy_plain_keyfile_still_reads_and_is_not_wrapped_on_open(
     use_backend(monkeypatch, FakeDpapi("machine-a"))
     reopened = Project.open(tmp_path / "p")
     assert reopened.store.get_bytes(entry.key) == b"invoice 999"
-    # الفتح مابيرحّلش: التحويل بياخد قرار من المستخدم، والفتح بيسجّل الحقيقة بس.
-    assert EncryptionKey.keyfile_scheme(keyfile) == "legacy-v1"
+    # DF-07 (أ): المفتاح بيتنقل لبروفايل المستخدم ملفوف، ومابيفضلش جنب الداتا.
+    assert not keyfile.exists(), "the keyfile stayed beside the data"
     manifest = json.loads((tmp_path / "p" / MANIFEST_NAME).read_text(encoding="utf-8"))
-    assert manifest["encryption"]["key_protection"] == "plain-v1"
+    assert manifest["encryption"]["key_protection"] == "dpapi-v1"
+    assert manifest["encryption"]["key_location"] == "profile"
     reopened.close()
     Project.open(tmp_path / "p").close()
 

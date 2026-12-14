@@ -1,0 +1,104 @@
+"""DF-07 (أ): مفتاح المشروع بيتنقل لبروفايل المستخدم، ومش بيفضل جنب الداتا.
+
+المرجع `tests/fixtures/project-v1-plainkey` اتعمل بالنسخة اللي قبل التغيير (الشكل
+القديم: `keys/project.key` صريح جوه المجلد). التستات دي بتقيس الهجرة على نفس
+الملف: بعد الفتح الأول المفتاح مش في المجلد، والمشروع لسه بيفتح، ومفتاح الاسترجاع
+لسه مع المشروع، ومجلد منسوخ على «جهاز تاني» بيفشل برسالة تقول الطريق الصح.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from omni.storage.project import Project, profile_entry_path
+from omni.storage.project import ProjectError as _ProjectError
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "project-v1-plainkey"
+
+
+@pytest.fixture
+def profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    base = tmp_path / "profile"
+    monkeypatch.setenv("OMNI_PROFILE_DIR", str(base))
+    return base
+
+
+def _copy(tmp_path: Path, name: str = "project") -> Path:
+    target = tmp_path / name
+    shutil.copytree(FIXTURE, target)
+    return target
+
+
+def test_the_key_leaves_the_project_folder_on_first_open(tmp_path: Path, profile: Path) -> None:
+    _ = profile  # الـfixture بتضبط مجلد البروفايل على tmp_path
+    root = _copy(tmp_path)
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+
+    opened = Project.open(root)
+    try:
+        assert not (root / "keys" / "project.key").exists(), "the key is still beside the data"
+        entry = profile_entry_path(str(manifest["project_id"]))
+        assert entry.exists(), "the key did not reach the user profile"
+        assert entry.stat().st_mode & 0o777 == 0o600
+        assert opened.manifest["encryption"]["key_location"] == "profile"
+        assert opened.manifest["encryption"]["key_protection"] in {"plain-v1", "dpapi-v1"}
+        written = opened.store.put_bytes(b"after the move")
+        assert opened.store.get_bytes(written.key) == b"after the move"
+    finally:
+        opened.close()
+
+
+def test_the_recovery_entry_travels_with_the_project(tmp_path: Path, profile: Path) -> None:
+    _ = profile  # الـfixture بتضبط مجلد البروفايل على tmp_path
+    root = _copy(tmp_path)
+
+    opened = Project.open(root)
+    opened.close()
+
+    assert (root / "keys" / "recovery.key").is_file(), (
+        "the recovery entry left the project: a copied folder would have no way back"
+    )
+    assert json.loads((root / "manifest.json").read_text(encoding="utf-8"))["encryption"][
+        "recovery"
+    ]
+
+
+def test_opening_twice_does_not_touch_the_stored_key(tmp_path: Path, profile: Path) -> None:
+    _ = profile  # الـfixture بتضبط مجلد البروفايل على tmp_path
+    root = _copy(tmp_path)
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+
+    first = Project.open(root)
+    first.close()
+    entry = profile_entry_path(str(manifest["project_id"]))
+    before = entry.read_bytes()
+    second = Project.open(root)
+    second.close()
+
+    assert entry.read_bytes() == before, "the second open rewrote the stored key"
+
+
+def test_a_copied_folder_on_another_machine_names_the_recovery_key(
+    tmp_path: Path, profile: Path
+) -> None:
+    _ = profile
+    root = _copy(tmp_path)
+    opened = Project.open(root)
+    opened.close()
+    moved = tmp_path / "elsewhere" / "project"
+    moved.parent.mkdir()
+    shutil.copytree(root, moved)
+    profile_empty = tmp_path / "empty-profile"
+    import os  # noqa: PLC0415 - the profile root is read per call
+
+    os.environ["OMNI_PROFILE_DIR"] = str(profile_empty)
+
+    with pytest.raises(_ProjectError) as raised:
+        Project.open(moved)
+
+    assert raised.value.code == "OMNI-STORE-074"
+    assert "recovery key" in raised.value.message

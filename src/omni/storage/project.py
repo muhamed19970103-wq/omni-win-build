@@ -45,8 +45,11 @@ from omni.storage.catalog import Catalog
 from omni.storage.crypto import EncryptionKey
 from omni.storage.keyprotect import (
     SCHEME_DPAPI,
+    SCHEME_PLAIN,
     protection_note,
     protection_note_ar,
+    unwrap,
+    wrap,
 )
 from omni.storage.recovery import RECOVERY_FILE, KeyRecoveryError, seal_entry
 from omni.storage.schema import require_unique_columns
@@ -157,6 +160,53 @@ class RecoveryReport:
             "catalog_integrity": self.catalog_integrity,
             "notes": list(self.notes),
         }
+
+
+#: مجلد بروفايل المستخدم. المفتاح بيتحفظ فيه، مش جنب الداتا (DF-07 أ).
+PROFILE_ENV: Final[str] = "OMNI_PROFILE_DIR"
+PROFILE_FOLDER: Final[str] = "projects"
+
+
+def _profile_root() -> Path:
+    """جذر بروفايل المستخدم، أو `~/.omni` لما المتغيّر مش مضبوط."""
+    return Path(os.environ.get(PROFILE_ENV, str(Path.home() / ".omni")))
+
+
+def profile_entry_path(project_id: str) -> Path:
+    """ملف المفتاح بتاع مشروع واحد داخل البروفايل."""
+    safe = project_id.replace(":", "-").replace("/", "-").replace("\\", "-")
+    return _profile_root() / PROFILE_FOLDER / f"{safe}.json"
+
+
+def store_key_in_profile(project_id: str, root: Path, key: EncryptionKey) -> str:
+    """يلفّ المفتاح بحماية نظام التشغيل ويحفظه في البروفايل؛ بيرجع الـscheme.
+
+    الترتيب مقصود: الملف بيتكتب كامل ويتعمله fsync وبعدها بيتنقل مكانه، فالملف
+    اللي المستخدم بيقراه في المرة الجاية إما مفتاح كامل أو مش موجود.
+    """
+    payload = wrap(key.raw)
+    payload["key_id"] = key.key_id
+    payload["project_id"] = project_id
+    payload["root"] = str(root.resolve())
+    path = profile_entry_path(project_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    with temp.open("w", encoding="utf-8") as handle:
+        handle.write(json.dumps(payload, indent=2))
+        handle.flush()
+        os.fsync(handle.fileno())
+    temp.chmod(0o600)
+    temp.replace(path)
+    return str(payload["scheme"])
+
+
+def load_key_from_profile(project_id: str) -> EncryptionKey | None:
+    """المفتاح المحفوظ في البروفايل للمشروع ده، أو None."""
+    path = profile_entry_path(project_id)
+    if not path.exists():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return EncryptionKey.from_raw(unwrap(payload))
 
 
 class Project:
@@ -320,7 +370,51 @@ class Project:
         _write_atomic(manifest_path, json.dumps(manifest, indent=2, ensure_ascii=False))
 
     @classmethod
-    def open(cls, root: Path, *, key: EncryptionKey | None = None) -> Project:
+    def _move_key_out(  # noqa: PLR0917 - أجزاء نقل واحد: المشروع، بيانه، ملفه، مفتاحه
+        cls,
+        root: Path,
+        manifest: dict[str, Any],
+        manifest_path: Path,
+        keyfile: Path,
+        notes: list[str],
+        project_id: str,
+    ) -> EncryptionKey:
+        """ينقل مفتاح المشروع لبروفايل المستخدم ويمسحه من مجلد المشروع (DF-07 أ).
+
+        الأمان في الترتيب: المفتاح بيتكتب في البروفايل ويتأكد إنه بيفك بنفس
+        الـ`key_id` **قبل** ما ملف المشروع يتمسح. لو الجهاز قفل في النص، المفتاح
+        موجود في المكانين والمشروع لسه بيفتح. والتكرار آمن: البروفايل فيه المفتاح
+        والملف لسه موجود → الملف بيتمسح، ومفيش أي تغيير في المفتاح ولا في أي
+        كائن مشفّر.
+        """
+        key = EncryptionKey.load(keyfile)
+        scheme = store_key_in_profile(project_id, root, key)
+        stored = load_key_from_profile(project_id)
+        if stored is None or stored.key_id != key.key_id:
+            raise ProjectError(
+                "the project key could not be stored in the user profile, "
+                "so it was left where it is",
+                code="OMNI-STORE-077",
+                context={"project_id": project_id},
+            )
+        keyfile.unlink(missing_ok=True)
+        manifest["encryption"]["key_protection"] = scheme
+        manifest["encryption"]["key_location"] = "profile"
+        _write_atomic(manifest_path, json.dumps(manifest, indent=2, ensure_ascii=False))
+        notes.append(
+            "مفتاح المشروع اتنقل لبروفايل المستخدم على الجهاز ده واتمسح من مجلد المشروع: "
+            "نسخ المجلد لوحده مابقاش فيه المفتاح. للنقل لجهاز تاني استخدم مفتاح الاسترجاع المطبوع."
+        )
+        if scheme == SCHEME_PLAIN:
+            # على جهاز مفيهوش DPAPI المفتاح في البروفايل ملفوفش: الجملة الصادقة
+            # لازم تتقال، مش تتخفي لأن الملف بقى في مكان تاني.
+            notes.append(protection_note({"scheme": scheme}))
+        return key
+
+    @classmethod
+    def open(  # noqa: PLR0912 - فتح المشروع بيصلّح أربع حالات مختلفة، كل واحدة بمسار
+        cls, root: Path, *, key: EncryptionKey | None = None
+    ) -> Project:
         """Open an existing project, repairing an interrupted create or commit."""
         root = Path(root)
         manifest_path = root / MANIFEST_NAME
@@ -342,18 +436,23 @@ class Project:
         used_key: EncryptionKey | None = None
         if encryption.get("enabled"):
             keyfile = root / "keys" / "project.key"
+            project_id = str(manifest["project_id"])
             if key is None:
-                if not keyfile.exists():
-                    raise ProjectError(
-                        "project is encrypted but the keyfile is missing",
-                        code="OMNI-STORE-074",
-                        context={"root": str(root)},
+                if keyfile.exists():
+                    used_key = cls._move_key_out(
+                        root, manifest, manifest_path, keyfile, notes, project_id
                     )
-                used_key = EncryptionKey.load(keyfile)
+                else:
+                    used_key = load_key_from_profile(project_id)
+                    if used_key is None:
+                        raise ProjectError(
+                            "project is encrypted and its key is not in this machine's profile: "
+                            "open it with the printed recovery key",
+                            code="OMNI-STORE-074",
+                            context={"root": str(root), "project_id": project_id},
+                        )
             else:
                 used_key = key
-            if key is None:
-                cls._key_protection(keyfile, notes, manifest, manifest_path)
             if used_key.key_id != encryption.get("key_id"):
                 raise ProjectError(
                     "wrong key for this project",
