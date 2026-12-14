@@ -16,6 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import duckdb
 import pandas as pd
+from PySide6.QtCore import Qt
 
 from omni.samples import open_demo_project
 from omni.samples import payloads as sample_payloads
@@ -42,11 +43,27 @@ def _model() -> DuckTableModel:
     return DuckTableModel(connection, "src")
 
 
+def _direction(widget: object) -> str:
+    """The layout direction a widget actually drew in, as a word a test can read."""
+    reading = widget.layoutDirection()  # type: ignore[attr-defined]
+    return "rtl" if reading == Qt.LayoutDirection.RightToLeft else "ltr"
+
+
 def capture(out: Path) -> list[Path]:
     """Grab the shell's screens in every theme and return what was written."""
+    return [path for path, _ in capture_report(out)]
+
+
+def capture_report(out: Path) -> list[tuple[Path, str]]:
+    """The same screens, each with the layout direction it was drawn in.
+
+    P19-15: the images alone cannot say they are right-to-left, so a test that only
+    checks the files exist would pass while the direction line was gone. This reports
+    the direction each grab was taken in, and the caller asserts it.
+    """
     out.mkdir(parents=True, exist_ok=True)
     create_app([])
-    written: list[Path] = []
+    written: list[tuple[Path, str]] = []
     demo = open_demo_project(tempfile.mkdtemp(prefix="omni-shots-"), "ledger-sample")
     for theme in THEMES:
         window = main_window(
@@ -62,19 +79,19 @@ def capture(out: Path) -> list[Path]:
         window.repaint()
         target = out / f"shell-home-{theme}.png"
         window.grab().save(str(target))
-        written.append(target)
+        written.append((target, _direction(window)))
         if window.shell is not None:
             palette = window.shell.open_palette()
             palette.repaint()
             target = out / f"shell-palette-{theme}.png"
             palette.grab().save(str(target))
-            written.append(target)
+            written.append((target, _direction(palette)))
             window.shell.notify("انتهى استيراد: src • 36 صفًا", tone="success")
             if window.shell.notifications is not None:
                 window.shell.notifications.repaint()
                 target = out / f"shell-notifications-{theme}.png"
                 window.shell.notifications.grab().save(str(target))
-                written.append(target)
+                written.append((target, _direction(window.shell.notifications)))
         window.close()
     return written
 
