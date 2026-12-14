@@ -132,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
         if current != data["color"]["high_contrast"]:
             print("color.high_contrast is stale: run scripts/derive_high_contrast.py --write")
             return 1
-        print(f"high contrast current; {len(exceptions)} key(s) below target")
+        below = [line for line in exceptions if "not a hex colour" not in line]
+        print(f"high contrast current; {len(below)} key(s) below target")
         return 0
     if args.write:
         TOKENS.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
