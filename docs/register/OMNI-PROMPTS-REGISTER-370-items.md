@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 306 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 25 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 307 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 24 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 6 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -543,7 +543,7 @@
 | P21-09 | Keep docs/adr/ for every architectural decision and docs/phase-N-report.md for every phase. | docs/adr/ for every architectural decision, docs/phase-N-report.md for every phase | جزئي | `docs/adr/0001..0008` + `docs/00-phaseN-report.md` · ٨ ADR؛ اسم تقرير المرحلة مختلف والمضمون موجود |
 | P21-10 | Work on a branch per step with a pull request. No direct pushes to main. | Branch per step with a pull request; no direct pushes to main | قاعدة | — |
 | P21-11 | The PR template must include: goals and non-goals, test counts before/after, risks, and "not tested". | PR template with goals/non-goals, test counts before/after, risks, "not tested" | خلص | `.github/pull_request_template.md` · Goals/non-goals + Test counts + Risks + Benchmarks |
-| P21-12 | Add tests/BASELINE.json holding the current test counts, golden-screenshot set, and benchmark numbers. | tests/BASELINE.json with test counts, golden-screenshot set and benchmark numbers | جزئي | `tests/BASELINE.json` — مفاتيحه: `source_commit`، `tracked_paths`، `run_url`، `tests` (suite-windows/ui-windows)، `goldens` (`tests/golden/…`)، `benchmarks` (reference_machine، gates) |
+| P21-12 | Add tests/BASELINE.json holding the current test counts, golden-screenshot set, and benchmark numbers. | tests/BASELINE.json with test counts, golden-screenshot set and benchmark numbers | خلص | **خلص (14 ديسمبر 2026):** `tests/BASELINE.json` موجود وكل رقم فيه اتعاد حسابه مش اتقرا: **الاختبارات:** `suite-windows` 7,246 passed + 71 skipped + 6 xfailed + 0 failed = 7,323 collected، و`ui-windows` 60 = 60 — المجموع مطابق في الاتنين. **الـgoldens:** 10 ملفات، وsha256 لكل واحد اتعاد حسابه من الملف على القرص → **10 من 10 مطابق**. **الكوميتات:** `source_commit` و`head_commit` = `0adb370` وموجود فعلًا (`git cat-file -t` → commit). **اللي كان ناقص واتقفل:** `tracked_paths` كان **رقم محدش بيعيد حسابه** — قيمته 1,396، واتأكدت إنها صح: `git ls-tree -r --name-only 0adb370 | wc -l` = **1,396** (الـHEAD الحالي 1,448 فمينفعش يتقاس على الـHEAD). اتضاف في `scripts/check_baseline.py::provenance_errors` فحص بيعيد العدّ من الشجرة اللي الرن قاسها وبيفشل لو اختلف، والتست `tests/test_check_baseline.py::test_a_wrong_file_count_is_named_with_both_numbers` بيثبت إنه بيفشل بالرقمين. **تشغيل:** `pytest tests/test_check_baseline.py -q` → **12 passed in 0.36s**، و`python scripts/check_baseline.py` → **exit 0** على الملف الحقيقي. **اللي مش قابل للتحقق على الصندوق ده ومش هدّعي بيه:** أعداد ويندوز (7,246/60) ومحتاجة رن ويندوز، ورابط الـActions (`actions/runs/48952047232`) — Actions محجوب لحد ١ يناير، فمفيش رن يتقرا. المسجّل في الملف هو اللي الرن قاله، ومتحقق منه إنه متسق داخليًا بس |
 | P21-13 | CI fails if any count drops or any benchmark regresses beyond a declared threshold. | CI fails on a dropped count or a benchmark regression beyond a declared threshold | جزئي | `scripts/check_baseline.py` (بيفشل على تست ناقص، FAILED، XPASS، وانحدار مقيس) + `.github/workflows/pr-checks.yml:73`، `verification.yml:40`، `windows.yml:1039` |
 | P21-14 | Matrix: ubuntu and windows, Python 3.12. | CI matrix: ubuntu and windows, Python 3.12 | خلص | `.github/workflows/ci.yml:26` matrix + `:33` py3.12 · مصفوفة ويندوز+أوبونتو على ٣.١٢ |
 | P21-15 | Jobs: ruff, type checks, the full test suite, test_architecture, token lint, Hypothesis tests, offscreen golden screenshots, and the Rust build if present. | CI jobs: ruff, type checks, full suite, test_architecture, token lint, Hypothesis, offscreen golden screenshots, Rust build | خلص | `pr-checks.yml:168` + `verification.yml:39,41,43` + `ci.yml:80-88` · ruff/format/mypy/architecture/tokens/goldens/rust/hypothesis كلهم jobs |
@@ -736,8 +736,8 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 306 |
-| جزئي | 25 |
+| خلص | 307 |
+| جزئي | 24 |
 | ناقص | 1 |
 | لم يُختبر | 6 |
 | قاعدة | 30 |

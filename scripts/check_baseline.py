@@ -100,6 +100,18 @@ def provenance_errors(base: dict, *, shallow: bool | None = None) -> list[str]:
         errors.append(
             f"BASELINE.json head_commit {base['head_commit']!r} is not on the way to HEAD {head[:7]}"
         )
+    # P21-12: the baseline carries a file count, and a count nothing recomputes is a
+    # number that drifts. It is read from the tree the run measured, not from HEAD,
+    # so a later commit that adds files does not make a true number look false.
+    counted = len(_git("ls-tree", "-r", "--name-only", base["source_commit"]).splitlines())
+    recorded = base.get("tracked_paths")
+    if not isinstance(recorded, int) or isinstance(recorded, bool):
+        errors.append("BASELINE.json carries no tracked_paths count")
+    elif counted and counted != recorded:
+        errors.append(
+            f"BASELINE.json tracked_paths says {recorded}, but "
+            f"{base['source_commit']} tracks {counted}"
+        )
     return errors
 
 

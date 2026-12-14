@@ -56,7 +56,7 @@ def test_benchmarks_need_comparable_evidence() -> None:
     assert not CHECKER["benchmark_errors"]([gate], result)
 
 
-def _fake_git(monkeypatch, *, commits: dict[str, bool], head: str) -> None:
+def _fake_git(monkeypatch, *, commits: dict[str, bool], head: str, paths: int = 0) -> None:
     """A full clone without asking the real one: CI checks out one commit only."""
 
     def git(*arguments: str) -> str:
@@ -64,6 +64,8 @@ def _fake_git(monkeypatch, *, commits: dict[str, bool], head: str) -> None:
             return head
         if arguments[:1] == ("rev-list",):
             return "\n".join(commits)
+        if arguments[:1] == ("ls-tree",):
+            return "\n".join(f"file{number}.py" for number in range(paths))
         return ""
 
     def git_ok(*arguments: str) -> bool:
@@ -85,6 +87,7 @@ def test_the_baseline_names_the_run_that_measured_it(monkeypatch) -> None:
         "head_commit": "5f3e06f",
         "nodes_from_run": "https://example.invalid/runs/1",
         "head_run": "https://example.invalid/runs/2",
+        "tracked_paths": 0,
     }
     assert CHECKER["provenance_errors"](base) == []
 
@@ -126,3 +129,33 @@ def test_a_shallow_clone_does_not_fail_the_provenance_check() -> None:
         "head_run": "https://example.invalid/runs/2",
     }
     assert CHECKER["provenance_errors"](base, shallow=True) == []
+
+
+def test_a_file_count_nobody_recomputes_is_refused(monkeypatch) -> None:
+    """P21-12: the count in the baseline is checked against the tree it names."""
+    _fake_git(monkeypatch, commits={"c6620d3": True, "5f3e06f": True}, head="5f3e06f", paths=7)
+    base = {
+        "source_commit": "c6620d3",
+        "head_commit": "5f3e06f",
+        "nodes_from_run": "https://example.invalid/runs/1",
+        "head_run": "https://example.invalid/runs/2",
+        "tracked_paths": 7,
+    }
+
+    assert CHECKER["provenance_errors"](base) == []
+
+
+def test_a_wrong_file_count_is_named_with_both_numbers(monkeypatch) -> None:
+    """Negative control: a count that does not match the tree is refused, not tolerated."""
+    _fake_git(monkeypatch, commits={"c6620d3": True, "5f3e06f": True}, head="5f3e06f", paths=7)
+    base = {
+        "source_commit": "c6620d3",
+        "head_commit": "5f3e06f",
+        "nodes_from_run": "https://example.invalid/runs/1",
+        "head_run": "https://example.invalid/runs/2",
+        "tracked_paths": 9,
+    }
+
+    errors = CHECKER["provenance_errors"](base)
+
+    assert errors == ["BASELINE.json tracked_paths says 9, but c6620d3 tracks 7"]
