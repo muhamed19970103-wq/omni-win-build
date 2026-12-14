@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -90,6 +91,36 @@ __all__ = ["Shell"]
 
 #: Under this many seconds the elapsed figure keeps two decimals: "0.0" reads as unmeasured.
 TENTH_DECIMAL_BELOW_S = 10.0
+
+
+def report_filters(pdf_available: bool) -> str:
+    """The save filter, with PDF only where a converter can actually make one.
+
+    PDF is written by converting the Word file through LibreOffice. Offering the choice
+    where `soffice` is missing would hand the reader a button that fails at the end, so
+    the filter follows the machine (P12-03, DF-10).
+    """
+    filters = t("shell.controller.report_filters")
+    if pdf_available:
+        filters += ";;" + t("shell.controller.report_filter_pdf")
+    return filters
+
+
+def report_suffixes(pdf_available: bool) -> set[str]:
+    """The extensions this machine can write a report as."""
+    suffixes = {".docx", ".html", ".htm"}
+    if pdf_available:
+        suffixes.add(".pdf")
+    return suffixes
+
+
+def pdf_export_available() -> bool:
+    """Whether this machine can turn the Word report into a PDF.
+
+    The conversion is LibreOffice's; a machine without it cannot make a PDF, and the
+    interface must not offer one there.
+    """
+    return shutil.which("soffice") is not None
 
 
 def ask_dashboard_format(parent: Any) -> str | None:
@@ -747,6 +778,14 @@ class Shell(QObject):
         dock.raise_()
         dock.setFocus()
 
+    def report_filters(self) -> str:
+        """The save filter, with PDF only where a converter can actually make one."""
+        return report_filters(pdf_export_available())
+
+    def report_suffixes(self) -> set[str]:
+        """The extensions this machine can write a report as."""
+        return report_suffixes(pdf_export_available())
+
     def export_table(self, writer: str = "xlsxwriter") -> Path | None:
         """Write the table as it stands to an .xlsx, and say where it went.
 
@@ -830,12 +869,12 @@ class Shell(QObject):
             self.window,
             t("shell.controller.report_save"),
             suggested,
-            t("shell.controller.report_filters"),
+            self.report_filters(),
         )
         if not chosen_path:
             return None
         target = Path(chosen_path)
-        if target.suffix.lower() not in {".docx", ".html", ".htm"}:
+        if target.suffix.lower() not in self.report_suffixes():
             target = target.with_suffix(".docx")
         try:
             built = build_from_table(

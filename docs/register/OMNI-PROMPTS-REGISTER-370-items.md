@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 310 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 22 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 311 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 21 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -372,7 +372,7 @@
 | --- | --- | --- | --- | --- |
 | P12-01 | report engine and templates per profession | Report engine and per-profession templates | خلص | `src/omni/reporting/engine.py`, `src/omni/reporting/templates.py`, `tests/test_reporting_core.py` |
 | P12-02 | Excel export with live formulas | Excel export with live formulas | خلص | `src/omni/reporting/xlsx.py`, `tests/test_reporting_export.py` |
-| P12-03 | PDF/HTML/Word output | PDF, HTML and Word output | جزئي | `src/omni/reporting/html.py`, `src/omni/reporting/pdf.py`, `src/omni/reporting/word.py`, `tests/test_reporting_export.py` · DF-10 مفتوح (PDF بلا تغطية على ويندوز). **وتصحيح للجرد 2026-12-11:** زرار PDF في الواجهة **مش نسيان** — متأجل بقرار مكتوب في `src/omni/ui/shell/controller.py:786` («مش هيشوف زرار بيفشل عنده»). `write_report` بيفهم `.pdf` أصلاً (`reporting/table_report.py:483`)، والناقص سلك واجهة: `PDF (*.pdf)` في فلتر الحفظ + `.pdf` في الامتدادات المسموحة. الحل المختار: الزرار يظهر فقط لو `shutil.which("soffice")` موجود — صفر ميجا؛ شحن LibreOffice = ٣٢٣ ميجا على القرص، مرفوض. |
+| P12-03 | PDF/HTML/Word output | PDF, HTML and Word output | خلص | `src/omni/reporting/html.py`, `src/omni/reporting/word.py`, `src/omni/reporting/pdf.py`, `src/omni/reporting/table_report.py`, `src/omni/ui/shell/controller.py`, `tests/test_reporting_export.py`, `tests/test_p12_03_pdf_export_follows_the_machine.py` · **خلص (14 ديسمبر 2026):** التلات مصدّرات موجودة، و`write_report` بيوزّع على الامتداد وبيرفض أي امتداد تاني (`_SUFFIXES = (.docx, .html, .htm, .pdf)`). **اللي كان ناقص واتقفل:** واجهة التقرير كانت **بتحوّل `.pdf` لـ`.docx`** بصمت (الامتدادات المسموحة كانت `{.docx, .html, .htm}`)، والفلاتر مكانت بتعرض PDF أصلًا. اتضاف: `controller.report_filters(pdf_available)` و`report_suffixes(pdf_available)` — PDF بيتعرض ويتقبل **بس لو `shutil.which("soffice")` موجود**، لأن التحويل بيحصل بـLibreOffice؛ عرض الاختيار على مكنة مش قادرة تحوّل بيدّي القارئ زرار بيفشل في الآخر. **تشغيل:** `tests/test_p12_03_pdf_export_follows_the_machine.py` → **3 passed** (فيه تحكّم سلبي: من غير محوّل مفيش PDF في الفلتر ومفيش `.pdf` مقبول)، و`tests/test_reporting_export.py` → **18 passed in 3.61s**. **DF-10 لسه مفتوح** ومعناه باقي بيئي مش نقص: الـrunner على ويندوز مفيهوش LibreOffice فتستات الـPDF بتتخطى هناك — الواجهة بقت بتقول الحقيقة بدل ما تعرض زرار بيفشل |
 | P12-04 | full provenance appendix with click-through to source | Full provenance appendix with click-through to source | خلص | `src/omni/reporting/provenance.py`, `tests/test_reporting_core.py` |
 | P12-05 | bilingual Arabic/English RTL-correct rendering | Bilingual Arabic/English RTL-correct rendering | خلص | `src/omni/reporting/model.py`, `tests/test_report_build.py` |
 | P12-06 | hooks to embed charts from the visualization engine | Hooks to embed charts from the visualization engine | خلص | `src/omni/reporting/figures.py`, `tests/test_reporting_export.py` |
@@ -736,15 +736,15 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 310 |
-| جزئي | 22 |
+| خلص | 311 |
+| جزئي | 21 |
 | ناقص | 1 |
 | لم يُختبر | 5 |
 | قاعدة | 30 |
 | مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **0** |
 
-عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached --others --exclude-standard`): **1457**.
+عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached --others --exclude-standard`): **1458**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 

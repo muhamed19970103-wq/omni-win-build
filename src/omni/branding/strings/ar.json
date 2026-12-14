@@ -941,5 +941,6 @@
   "ui.tab.data": "تبويب البيانات",
   "ui.tab.pipeline": "تبويب المسار",
   "ui.tab.design": "تبويب التصميم",
-  "report.tax.status": "الحالة"
+  "report.tax.status": "الحالة",
+  "shell.controller.report_filter_pdf": "PDF (*.pdf)"
 }

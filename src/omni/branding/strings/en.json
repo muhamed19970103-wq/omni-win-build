@@ -941,5 +941,6 @@
   "ui.tab.data": "Data tab",
   "ui.tab.pipeline": "Pipeline tab",
   "ui.tab.design": "Design tab",
-  "report.tax.status": "Status"
+  "report.tax.status": "Status",
+  "shell.controller.report_filter_pdf": "PDF (*.pdf)"
 }
