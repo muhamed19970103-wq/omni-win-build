@@ -187,7 +187,7 @@
 | P3-04 | parsed-result cache with invalidation | Parsed-result cache with invalidation | خلص | `src/omni/storage/cache.py`, `tests/test_storage.py` |
 | P3-05 | memory budget manager with spill-to-disk | Memory budget manager with spill-to-disk | خلص | `src/omni/storage/budget.py`, `tests/test_storage.py` |
 | P3-06 | out-of-core chunk scheduler | Out-of-core chunk scheduler | خلص | `src/omni/storage/chunking.py`, `tests/test_ingest_streaming.py` |
-| P3-07 | encryption at rest | Encryption at rest | جزئي | `src/omni/storage/crypto.py`, `tests/test_storage.py` · DF-07 open: omni store put writes plaintext and the project key lives beside the data |
+| P3-07 | encryption at rest | Encryption at rest | جزئي | `src/omni/storage/crypto.py`, `tests/test_p3_07_store_put_encrypts.py` (3 passed: marker مش موجود في البايتات المخزّنة، round-trip بنفس العبارة، عبارة غلط بترفض) · DF-07 (ب) لسه مفتوح: مفتاح المشروع بيتخزن جوه مجلد المشروع (`storage/project.py:219-222`)، فالتسمية تفضل «التخزين غير مشفّر» |
 | P3-08 | project file format | Project file format | خلص | `src/omni/storage/project.py`, `tests/test_project_file.py` |
 | P3-09 | Tests: budget enforced under stress | Test: memory budget enforced under stress | خلص | `src/omni/storage/budget.py`, `tests/test_perf_10m.py` |
 | P3-10 | cache correctness | Test: cache correctness | خلص | `src/omni/storage/cache.py`, `tests/test_storage.py` |
@@ -615,7 +615,7 @@
 - **P1-45** — Rendering: GPU-accelerated for millions of points · ناقصه: Aggregation/downsampling present; no GPU path and no Datashader
 - **P1-48** — Tech: Plotly/Vega-Altair or ECharts for interactive output · ناقصه: Matplotlib and Qt WebEngine are in the build spec; no Plotly/ECharts and no Datashader
 - **P1-51** — Group/join/sort on 100M+ rows within the memory budget · ناقصه: The 100M target is refused with the memory arithmetic instead of measured (analysis/scale.py PROMPT_ROW_TARGET)
-- **P3-07** — encryption at rest · ناقصه: DF-07 open: omni store put writes plaintext and the project key lives beside the data
+- **P3-07** — encryption at rest · ناقصه: DF-07 (ب) — مفتاح المشروع بيتخزن جنب الداتا (`storage/project.py:219-222`); (أ) خلص: `store put --encrypt` بيشفّر
 - **P4-01** — xlsx/xlsm/xlsb/xls/ods/csv engines (streaming, calamine-based plus custom Rust hot paths) · ناقصه: calamine is used; no Rust spreadsheet hot path exists in rust/ (only omni_dedup)
 - **P5-06** — OCR pipeline (PaddleOCR/Tesseract, Arabic, Eastern Arabic numerals, deskew/denoise preprocessing) in isolated workers · ناقصه: DF-08 open: Arabic OCR reads Eastern-Arabic numerals at 0.167-0.25 (docs/OPEN-DEFECTS.md)
 - **P8-14** — 100M-row performance · ناقصه: analysis/scale.py refuses the 100M target with the memory arithmetic instead of measuring it
@@ -744,7 +744,7 @@
 | مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **0** |
 
-عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached --others --exclude-standard`): **1458**.
+عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached --others --exclude-standard`): **1459**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 

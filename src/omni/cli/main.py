@@ -292,16 +292,56 @@ app.add_typer(project_app, name="project")
 app.add_typer(bench_app, name="bench")
 
 
+def _passphrase_key(from_stdin: bool, root: Path, *, create: bool) -> Any:
+    """Derive a store key from a passphrase: stdin when asked, else a hidden prompt.
+
+    The key exists only in memory: nothing is written beside the data, so a copy
+    of the store directory carries ciphertext and no way to open it. The scrypt
+    salt does live in the store (``kdf.json``) because a salt is public by
+    design and the same passphrase has to derive the same key twice.
+    """
+    import sys  # noqa: PLC0415
+
+    from omni.storage.crypto import EncryptionKey  # noqa: PLC0415
+
+    salt_path = Path(root) / "kdf.json"
+    if salt_path.exists():
+        salt = bytes.fromhex(json.loads(salt_path.read_text(encoding="utf-8"))["salt"])
+    elif create:
+        salt = None
+    else:
+        raise typer.BadParameter(f"no {salt_path.name} in {root}: nothing to derive the key from")
+    passphrase = (
+        sys.stdin.readline().rstrip("\n")
+        if from_stdin
+        else typer.prompt("عبارة السر", hide_input=True)
+    )
+    key, used_salt = EncryptionKey.from_passphrase(passphrase, salt=salt)
+    if salt is None:
+        Path(root).mkdir(parents=True, exist_ok=True)
+        salt_path.write_text(
+            json.dumps({"salt": used_salt.hex(), "kdf": "scrypt"}), encoding="utf-8"
+        )
+    return key
+
+
 @store_app.command("put")
 def store_put(
     path: Path = typer.Argument(..., help="الملف المطلوب تخزينه"),
     root: Path = typer.Option(Path(".omni-store"), "--root", help="جذر المخزن"),
     media_type: str = typer.Option("application/octet-stream", "--media-type"),
+    encrypt: bool = typer.Option(
+        False, "--encrypt/--no-encrypt", help="شفّر الكائن بعبارة سر بدل ما يتخزن خام"
+    ),
+    passphrase_stdin: bool = typer.Option(
+        False, "--passphrase-stdin", help="اقرا عبارة السر من stdin بدل السؤال"
+    ),
 ) -> None:
     """Store a file and print its content key."""
     from omni.storage.store import ContentAddressedStore  # noqa: PLC0415
 
-    store = ContentAddressedStore(root)
+    key = _passphrase_key(passphrase_stdin, root, create=True) if encrypt else None
+    store = ContentAddressedStore(root, key=key)
     entry = store.put_file(path, media_type=media_type)
     typer.echo(json.dumps(entry.to_dict(), ensure_ascii=False, indent=2))
 
@@ -311,11 +351,15 @@ def store_get(
     key: str = typer.Argument(..., help="مفتاح المحتوى"),
     out: Path = typer.Option(..., "--out", help="مسار الإخراج"),
     root: Path = typer.Option(Path(".omni-store"), "--root"),
+    passphrase_stdin: bool = typer.Option(
+        False, "--passphrase-stdin", help="اقرا عبارة السر من stdin لفتح كائن مشفّر"
+    ),
 ) -> None:
     """Materialise an object and verify its hash on the way out."""
     from omni.storage.store import ContentAddressedStore  # noqa: PLC0415
 
-    store = ContentAddressedStore(root)
+    store_key = _passphrase_key(passphrase_stdin, root, create=False) if passphrase_stdin else None
+    store = ContentAddressedStore(root, key=store_key)
     target = store.get_to_file(key, out)
     typer.echo(f"wrote {target} ({target.stat().st_size} bytes, hash verified)")
 

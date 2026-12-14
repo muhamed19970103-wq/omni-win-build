@@ -124,6 +124,18 @@ asset from the text to test against; every result on a real client's assets is
 
 ## DF-07 — Storage is not encrypted at rest, and the key sits beside the data
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- **تحديث (14 ديسمبر 2026) — الجزء (a) اتقفل، و(b) لسه:** `omni store put --encrypt` بقى
+  بياخد عبارة سر (سؤال مخفي، أو `--passphrase-stdin`)، وبيشتق المفتاح بـscrypt
+  (`EncryptionKey.from_passphrase`)، والملح بيتخزن في `<root>/kdf.json` (الملح مش سر، ولازم
+  يتخزن عشان نفس العبارة تطلع نفس المفتاح). المفتاح نفسه **مش** بيتكتب جنب الداتا.
+  الدليل: `tests/test_p3_07_store_put_encrypts.py` — 3 passed: العلامة مش موجودة في بايتات
+  الكائن المشفّر، الـJSON بيقول `"encrypted": true` بـ`key_id`، و`store get` بنفس العبارة
+  بيرجّع الملف زي ما هو، وبعبارة غلط بيرفض. وبدون `--encrypt` السلوك القديم زي ما هو
+  (والعلامة بتظهر في البايتات — الضابط السالب).
+  **التسمية في الواجهة تفضل «التخزين غير مشفّر»** لحد ما (b) يتقفل، لأن المشاريع لسه
+  بتحفظ المفتاح في `keys/project.key` جنب الداتا.
+- **اللي فاضل في (أ):** «افتكر على الجهاز ده» بـDPAPI (`keyprotect.wrap` موجود) — اختياري،
+  وبيتخزن في بروفايل المستخدم مش جنب الداتا. و(b) هو اللي بيفتح التسمية.
 
 One defect in two parts. Fixing (a) alone makes the screen say "encrypted"
 while the data is still unprotected, which is worse than silence. Both parts
