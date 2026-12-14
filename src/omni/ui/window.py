@@ -81,15 +81,8 @@ class MainWindow(QMainWindow):
         templates: list[dict[str, Any]] | None = None,
         previewer: Any = None,
         samples: list[dict[str, Any]] | None = None,
-        protection_note: str = "",
     ) -> None:
-        """Build the screen around one dataset model, and its pipeline if given.
-
-        ``protection_note`` is the honest sentence about where the project key
-        lives (DF-07). It is empty for a protected project and for a window with
-        no project at all, so the line only appears when there is something to
-        say — the same rule the library already follows.
-        """
+        """Build the screen around one dataset model, and its pipeline if given."""
         super().__init__()
         # A closed window must take its ~690 widgets with it. Without this the
         # C++ object outlives the close: every later theme switch walks
@@ -102,7 +95,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"OmniAnalyzer — {dataset_label}")
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._theme_name = theme_name
-        self._protection_note = protection_note
+        self._protection_note = ""
         self._project_menu: QMenu | None = None
         self._model = model
         self._dataset_label = dataset_label
@@ -321,6 +314,11 @@ class MainWindow(QMainWindow):
             self.shell.refresh_breadcrumbs()
             self.shell.reload_screens()
         self.statusBar().showMessage(self.status_text())
+        # سطر الحماية بيتحسب من الملف اللي اتفتح فعلاً: لو جوه مشروع تخزين بيوصف
+        # حالته، ولو ملف عادي بيختفي. مفيش نص جاي من برّه.
+        from omni.ui.shell.protection import protection_headline_for  # noqa: PLC0415
+
+        self.set_protection_note(protection_headline_for(target))
         return {
             "dataset": self._dataset_label,
             "rows": rows,

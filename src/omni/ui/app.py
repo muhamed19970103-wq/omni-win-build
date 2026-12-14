@@ -103,7 +103,6 @@ def main_window(
     samples: list[dict[str, Any]] | None = None,
     brand: BrandConfig | None = None,
     demo: Any = None,
-    protection_note: str = "",
 ) -> MainWindow:
     """A window for one dataset, painted with the requested theme.
 
@@ -128,7 +127,6 @@ def main_window(
         templates=templates,
         previewer=previewer,
         samples=samples,
-        protection_note=protection_note,
     )
     if demo is not None and window.shell is not None:
         window.shell.set_demo(demo)
