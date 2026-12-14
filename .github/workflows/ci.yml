@@ -8,6 +8,9 @@ name: ci
 on:
   push:
     branches: [main]
+  # الفرع اللي مش على `main` كان بيعدّي من غير أي فحص: أرقام مولّدة قديمة، وحرّاس
+  # السجل، والتست كله. الحارس اللي بيشتغل بعد الدفع بس على فرع واحد مش حارس.
+  pull_request:
   workflow_dispatch:
 
 concurrency:

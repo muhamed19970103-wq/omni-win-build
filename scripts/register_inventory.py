@@ -151,22 +151,75 @@ def numbers(rows: list[tuple[Item, str, list[str]]]) -> dict[str, int]:
 
 
 def tree_files() -> int:
-    """عدد الملفات اللي الكوميت هيمشي بيها: المتعقّبة **وغير المتعقّبة غير المتجاهَلة**.
+    """عدد الملفات في الـindex: اللي الكوميت هيمشي بيه بالظبط.
 
-    الرقم كان بيتقاس من الـHEAD، والبلوك بيتولّد قبل `git add`، فأي كوميت بيضيف
-    ملفات كان بيسيب رقم قديم في نفس الكوميت: `2a9a85e` ضاف ٣ ملفات والسجل قال
-    1440 والرأس 1443 (عدسة الواجهة، جولة ٦). بس الـindex بيتغيّر بـ`git add`، والجرد بيتكتب
-    قبل الإضافة، فالفحص بعده كان بيلاقي رقم أكبر ويفشل — كل كوميت كان بياخد دورتين توليد
-    وبوابتين (14 ديسمبر 2026). الشجرة مش بتتغيّر لما تحط ملفات في الـindex، فهي اللي بتتقاس.
+    الرقم كان بيتقاس بـ`--cached --others`، فالملفات غير المتعقّبة كانت بتتحسب
+    قبل `git add`، فقيمة الرقم كانت بتعتمد على حالة الـindex وقت التوليد مش على
+    المحتوى. وده اللي خلّى `2a9a85e` يسلّم 1440 ورأسه 1443: البلوك اتكتب قبل
+    إضافة الملفات، والحارس كان بيقيس بنفس الأساس اللي غلط. الأساس بقى الـindex
+    وحده، والترتيب المعلن: `git add -A` الأول، وبعده `scripts/refresh_all.sh`،
+    وبعده البوابة — فأي ملف مش متضاف مش من حقّه يتحسب.
     """
     result = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        ["git", "ls-files", "--cached"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
     return len([line for line in result.stdout.splitlines() if line.strip()])
+
+
+#: مسار السجل من جذر المستودع — بيتقرا من الـHEAD كمان، مش من الشجرة بس.
+REGISTER_RELATIVE = "docs/register/OMNI-PROMPTS-REGISTER-370-items.md"
+_COUNT_LINE = re.compile(r"عدد الملفات اللي الكوميت هيمشي بيها[^\n]*\*\*(\d+)\*\*")
+
+
+def _git_lines(arguments: list[str], root: Path) -> list[str] | None:
+    """سطور أمر git، أو None لو الأمر فشل (مفيش HEAD، مفيش ملف)."""
+    result = subprocess.run(
+        ["git", *arguments], cwd=root, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.splitlines()
+
+
+def committed_number(root: Path = ROOT) -> int | None:
+    """الرقم المكتوب في السجل المتكومّت (HEAD)، مش في ملف الشجرة."""
+    shown = _git_lines(["show", f"HEAD:{REGISTER_RELATIVE}"], root)
+    if shown is None:
+        return None
+    match = _COUNT_LINE.search("\n".join(shown))
+    return int(match.group(1)) if match else None
+
+
+def head_files(root: Path = ROOT) -> int | None:
+    """عدد الملفات اللي الـHEAD نفسه شايلها."""
+    listed = _git_lines(["ls-tree", "-r", "--name-only", "HEAD"], root)
+    if listed is None:
+        return None
+    return len([line for line in listed if line.strip()])
+
+
+def committed_number_problem(root: Path = ROOT) -> str | None:
+    """الكوميت الأخير بيسلّم رقماً مطابق لملفاته، ولا لأ.
+
+    ده الحارس اللي كان ناقص: `--check` كان بيقارن ملف الشجرة بالشجرة، فالكوميت
+    اللي بيسيب رقماً قديماً بيعدّي، واللي بعده هو اللي بيحمرّ. المقارنة هنا
+    بين السجل المتكومّت وقائمة ملفات نفس الكوميت، فمابتتأثرش بحالة الـindex.
+    """
+    written = committed_number(root)
+    carried = head_files(root)
+    if written is None or carried is None:
+        return None
+    if written != carried:
+        return (
+            f"the committed register says {written} files but HEAD carries {carried}: "
+            "the block was written before its files were added. "
+            "Run `git add -A`, then `scripts/refresh_all.sh`, then the gate."
+        )
+    return None
 
 
 def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) -> str:
@@ -193,7 +246,7 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
     lines += [
         "",
         f"عدد الملفات اللي الكوميت هيمشي بيها "
-        f"(`git ls-files --cached --others --exclude-standard`): **{tree_files()}**.",
+        f"(`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **{tree_files()}**.",
     ]
     lines += ["", "### البنود اللي دليلها اتغيّر أو ناقص", ""]
     stale = [(item, status, missing) for item, status, missing in rows if missing]
@@ -228,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
     counted = numbers(rows)
     body = section(rows, counted)
     if args.check:
+        problem = committed_number_problem()
+        if problem:
+            print(problem, file=sys.stderr)
+            return 1
         text = REGISTER.read_text(encoding="utf-8")
         if BEGIN not in text or END not in text:
             print("the register carries no generated section", file=sys.stderr)

@@ -72,8 +72,10 @@ def test_the_header_numbers_are_the_ones_the_script_computes() -> None:
 def test_the_file_count_comes_from_the_index_not_the_head() -> None:
     """الرقم في السجل بيتقاس من الـindex، فمش بيفضل قديم في كوميت بيضيف ملفات.
 
-    `2a9a85e` ضاف ٣ ملفات والبلوك قال 1440 والرأس 1443، لأن البلوك اتولّد قبل
-    `git add` وكان بيعدّ من الـHEAD (عدسة الواجهة، جولة ٦).
+    `2a9a85e` ضاف ٣ ملفات والبلوك قال 1440 والرأس 1443: البلوك اتولّد قبل
+    `git add` وهو بيعدّ من الـHEAD (عدسة الواجهة، جولة ٦). و`--others` صلّح
+    المشكلة دي بس خلى الرقم يتأثر بحالة الـindex، فالحارس بقى بيقارن السجل
+    المتكومّت بملفات نفس الكوميت (`tests/test_register_inventory_head_check.py`).
     """
     root = Path(__file__).resolve().parents[1]
     spec = importlib.util.spec_from_file_location(
@@ -85,8 +87,12 @@ def test_the_file_count_comes_from_the_index_not_the_head() -> None:
     spec.loader.exec_module(module)
     git = shutil.which("git")
     assert git is not None
+    # الأساس هو الـindex وحده (14 ديسمبر 2026): `--others` كان بيخلّي الرقم
+    # بيتغيّر بـ`git add` لوحده، فالتجديد قبل الإضافة بيسيب رقماً قديماً في
+    # الكوميت (`2a9a85e`: 1440 والرأس 1443). الترتيب المعلن بقى: add، ثم
+    # refresh_all.sh، ثم البوابة.
     staged = subprocess.run(  # noqa: S603 - git بمسار كامل، وأمر ثابت
-        [git, "ls-files", "--cached", "--others", "--exclude-standard"],
+        [git, "ls-files", "--cached"],
         cwd=root,
         capture_output=True,
         text=True,
