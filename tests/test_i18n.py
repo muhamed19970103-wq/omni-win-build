@@ -195,14 +195,38 @@ def test_shell_strings_all_come_from_the_catalog() -> None:
     assert offenders == []
 
 
+#: نداء الكتالوج الحقيقي: `t("…")` مش جزء من اسم تاني. البحث القديم بـ`'t("' in text`
+#: كان بيلقط `.get("…")` كمان، فاتهم ملفاً بريئاً (`shell/protection.py`) بالترجمة الناقصة.
+_T_CALL = re.compile(r'(?<![\w.])t\("')
+
+
+def _asks_catalog_without_import(path: Path) -> bool:
+    """بينادي الكتالوج وماستوردوش."""
+    text = path.read_text(encoding="utf-8")
+    return bool(_T_CALL.search(text)) and "from omni.branding.catalog import t" not in text
+
+
 def test_the_shell_asks_the_catalog_for_its_text() -> None:
     """Every shell module that shows text imports the catalog."""
-    for path in sorted(SHELL.glob("*.py")):
-        if _arabic_literals(path) or path.name == "__init__.py":
-            continue
-        text = path.read_text(encoding="utf-8")
-        if 't("' in text:
-            assert "from omni.branding.catalog import t" in text, path.name
+    offenders = [
+        path.name
+        for path in sorted(SHELL.glob("*.py"))
+        if path.name != "__init__.py"
+        and not _arabic_literals(path)
+        and _asks_catalog_without_import(path)
+    ]
+    assert offenders == []
+
+
+def test_the_catalog_guard_sees_a_real_call_and_ignores_a_dict_get(tmp_path: Path) -> None:
+    """الضابط السالب: النداء الحقيقي بيتلقط، و`.get("…")` مابيتلقطش."""
+    real = tmp_path / "screen.py"
+    real.write_text('label = t("shell.import.title")\n', encoding="utf-8")
+    assert _asks_catalog_without_import(real) is True
+
+    innocent = tmp_path / "data.py"
+    innocent.write_text('value = manifest.get("project_id", "")\n', encoding="utf-8")
+    assert _asks_catalog_without_import(innocent) is False
 
 
 def _cross_source_keys_in_code() -> tuple[set[str], set[str]]:
