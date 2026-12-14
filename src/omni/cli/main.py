@@ -292,6 +292,45 @@ app.add_typer(project_app, name="project")
 app.add_typer(bench_app, name="bench")
 
 
+def _remembered_path(root: Path) -> Path:
+    """Where a remembered key lives: the user's profile, never the store folder."""
+    import os  # noqa: PLC0415
+
+    digest = hashlib.sha256(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:16]
+    base = Path(os.environ.get("OMNI_PROFILE_DIR", str(Path.home() / ".omni")))
+    return base / "remembered" / f"{digest}.json"
+
+
+def _remember_key(root: Path, key: Any) -> Path:
+    """Wrap the raw key with the OS and keep it in the profile, if the OS can."""
+    from omni.storage import keyprotect  # noqa: PLC0415
+
+    if keyprotect.backend() is None:
+        raise typer.BadParameter(
+            "مفيش حماية من نظام التشغيل على الجهاز ده (DPAPI على ويندوز بس)، "
+            "فمفيش «افتكر على الجهاز» — هات العبارة كل مرة"
+        )
+    payload = keyprotect.wrap(key.raw)
+    payload["root"] = str(Path(root).resolve())
+    path = _remembered_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    path.chmod(0o600)
+    return path
+
+
+def _recall_key(root: Path) -> Any:
+    """The key this machine remembered for ``root``, or ``None``."""
+    from omni.storage import keyprotect  # noqa: PLC0415
+    from omni.storage.crypto import EncryptionKey  # noqa: PLC0415
+
+    path = _remembered_path(root)
+    if not path.exists():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return EncryptionKey.from_raw(keyprotect.unwrap(payload))
+
+
 def _passphrase_key(from_stdin: bool, root: Path, *, create: bool) -> Any:
     """Derive a store key from a passphrase: stdin when asked, else a hidden prompt.
 
@@ -326,7 +365,7 @@ def _passphrase_key(from_stdin: bool, root: Path, *, create: bool) -> Any:
 
 
 @store_app.command("put")
-def store_put(
+def store_put(  # noqa: PLR0917 - typer turns every option into a parameter
     path: Path = typer.Argument(..., help="الملف المطلوب تخزينه"),
     root: Path = typer.Option(Path(".omni-store"), "--root", help="جذر المخزن"),
     media_type: str = typer.Option("application/octet-stream", "--media-type"),
@@ -336,11 +375,18 @@ def store_put(
     passphrase_stdin: bool = typer.Option(
         False, "--passphrase-stdin", help="اقرا عبارة السر من stdin بدل السؤال"
     ),
+    remember: bool = typer.Option(
+        False, "--remember", help="افتكر المفتاح على الجهاز ده بـDPAPI (مش جنب الداتا)"
+    ),
 ) -> None:
     """Store a file and print its content key."""
     from omni.storage.store import ContentAddressedStore  # noqa: PLC0415
 
     key = _passphrase_key(passphrase_stdin, root, create=True) if encrypt else None
+    if remember:
+        if key is None:
+            raise typer.BadParameter("--remember محتاج --encrypt")
+        _remember_key(root, key)
     store = ContentAddressedStore(root, key=key)
     entry = store.put_file(path, media_type=media_type)
     typer.echo(json.dumps(entry.to_dict(), ensure_ascii=False, indent=2))
@@ -358,7 +404,10 @@ def store_get(
     """Materialise an object and verify its hash on the way out."""
     from omni.storage.store import ContentAddressedStore  # noqa: PLC0415
 
-    store_key = _passphrase_key(passphrase_stdin, root, create=False) if passphrase_stdin else None
+    if passphrase_stdin:
+        store_key = _passphrase_key(passphrase_stdin, root, create=False)
+    else:
+        store_key = _recall_key(root)
     store = ContentAddressedStore(root, key=store_key)
     target = store.get_to_file(key, out)
     typer.echo(f"wrote {target} ({target.stat().st_size} bytes, hash verified)")
