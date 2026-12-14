@@ -320,6 +320,62 @@ def write(values: dict[str, Any]) -> None:
     DOC.write_text(text, encoding="utf-8")
 
 
+DOC_RELATIVE = "docs/START-HERE.md"
+_TESTS_ROW = re.compile(r"\| ملفات `tests/` \| (\d+) \|")
+_WITH_TESTS_ROW = re.compile(r"\| منها فيها اختبارات \| (\d+) \|")
+
+
+def _git(arguments: list[str], root: Path = ROOT) -> str | None:
+    """مخرجات أمر git، أو None لو فشل (مفيش HEAD، مفيش ملف)."""
+    result = subprocess.run(
+        ["git", *arguments], cwd=root, capture_output=True, text=True, check=False
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def committed_numbers(root: Path = ROOT) -> tuple[int, int] | None:
+    """(ملفات tests في HEAD، منها فيها `def test_`) — من الكوميت مش من الشجرة."""
+    listed = _git(["ls-tree", "-r", "--name-only", "HEAD", "--", "tests"], root)
+    if listed is None:
+        return None
+    files = [line for line in listed.splitlines() if line.endswith(".py") and line.strip()]
+    grepped = _git(
+        ["grep", "-l", "-E", "-e", "^def test_", "-e", "^    def test_", "HEAD", "--", "tests"],
+        root,
+    )
+    if grepped is None:
+        return (len(files), 0)
+    named = {line.split(":", 1)[1] for line in grepped.splitlines() if ":" in line}
+    return (len(files), len(named))
+
+
+def committed_block_problem(root: Path = ROOT) -> str | None:
+    """البلوك المتكومّت في HEAD بيطابق ملفات نفس الكوميت، ولا لأ.
+
+    نفس الثقب اللي كان في عدّاد السجل: `verify()` بيقارن الملف بالشجرة، فالكوميت
+    اللي بيسلّم بلوكاً قديماً بيعدّي، واللي بعده هو اللي بيحمرّ. المقارنة هنا
+    بين الـHEAD وبين نفسه، فمابتتأثرش بحالة الشجرة ولا بالـindex.
+    """
+    shown = _git(["show", f"HEAD:{DOC_RELATIVE}"], root)
+    counted = committed_numbers(root)
+    if shown is None or counted is None:
+        return None
+    files, with_tests = counted
+    row_files = _TESTS_ROW.search(shown)
+    row_with = _WITH_TESTS_ROW.search(shown)
+    if row_files is None or row_with is None:
+        return None
+    said_files, said_with = int(row_files.group(1)), int(row_with.group(1))
+    if (said_files, said_with) != (files, with_tests):
+        return (
+            f"the committed START-HERE says {said_files} test files "
+            f"({said_with} with tests) but HEAD carries {files} ({with_tests}): "
+            "the block was written before its files were added. "
+            "Run `git add -A`, then `scripts/refresh_all.sh`, then the gate."
+        )
+    return None
+
+
 def verify(deep: bool = False) -> list[str]:
     """حارس الأرقام: البلوك لازم يطابق الشجرة، مش بس يكون موجود.
 
@@ -354,6 +410,9 @@ def verify(deep: bool = False) -> list[str]:
     problems.extend(
         f"commit {sha} is cited but not in the history" for sha in values["missing_commits"]
     )
+    stale_commit = committed_block_problem()
+    if stale_commit:
+        problems.append(stale_commit)
     return [problem for problem in problems if problem]
 
 
