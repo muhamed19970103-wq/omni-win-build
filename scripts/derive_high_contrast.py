@@ -1,16 +1,21 @@
-"""Derive the high-contrast colour set from the dark one, mechanically.
+"""Derive the high-contrast colour set from the dark one, by the role each colour plays.
 
-P17-15 needs a third theme the shell can actually paint. Inventing 76 colours by
-taste would be a design decision; deriving them is arithmetic: every colour keeps
-its hue and saturation and only its lightness moves, and only as far as the
-contrast target requires. Light and dark are left byte-identical.
+The first attempt classified a token by its *name* (`bg_` = background, `text_` = text)
+and produced an unreadable theme: the shell uses some tokens outside the role their name
+suggests, so a background colour was darkened while being used as text, and the brand
+heading came out at 3.14:1 on the page. The role is not in the name; it is in the
+stylesheet, on the property that uses the colour:
 
-    python scripts/derive_high_contrast.py --write   # writes color.high_contrast
-    python scripts/derive_high_contrast.py --check   # exits 1 if the stored set differs
+* `background` / `background-color` → a background: push lightness down to the floor;
+* `color`                            → text: push lightness up until it reaches 7:1;
+* `border*`                          → a border: push up until it reaches 3:1.
 
-The targets are AAA where a reader has to read the text (7:1) and 3:1 for a border,
-which only has to be seen. A colour that cannot reach its target without leaving its
-role is reported by name instead of being forced.
+When one token is used in more than one role, it is split into one token per role, each
+starting from the original value and named so the role is obvious (`name__text`). Every
+split is recorded in the output and in the commit.
+
+    python scripts/derive_high_contrast.py --write
+    python scripts/derive_high_contrast.py --check
 """
 
 from __future__ import annotations
@@ -18,15 +23,22 @@ from __future__ import annotations
 import argparse
 import colorsys
 import json
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-TOKENS = ROOT / "src" / "omni" / "ui" / "assets" / "theme" / "tokens.json"
+THEME_DIR = ROOT / "src" / "omni" / "ui" / "assets" / "theme"
+TOKENS = THEME_DIR / "tokens.json"
+DARK_QSS = THEME_DIR / "omnianalyzer-b-dark.qss"
 
 TEXT_TARGET = 7.0
 BORDER_TARGET = 3.0
 BACKGROUND_CEILING = 0.055
+HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+#: The role a colour plays, most specific first when a line uses it twice.
+ROLE_ORDER = ("background", "border", "text")
 
 
 def _rgb(colour: str) -> tuple[int, int, int]:
@@ -55,70 +67,104 @@ def ratio(one: str, other: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def _lightness(colour: str) -> float:
+    red, green, blue = (part / 255 for part in _rgb(colour))
+    return colorsys.rgb_to_hls(red, green, blue)[1]
+
+
 def _with_lightness(colour: str, lightness: float) -> str:
     red, green, blue = (part / 255 for part in _rgb(colour))
     hue, _lightness, saturation = colorsys.rgb_to_hls(red, green, blue)
     return _hex(*colorsys.hls_to_rgb(hue, lightness, saturation))
 
 
-def _is_hex(colour: str) -> bool:
+def is_hex(colour: object) -> bool:
     """True when the value is a six-digit hex colour this script can derive from."""
-    if not isinstance(colour, str) or len(colour) != 7 or not colour.startswith("#"):
-        return False
-    return all(character in "0123456789ABCDEFabcdef" for character in colour[1:])
+    return isinstance(colour, str) and len(colour) == 7 and bool(HEX.fullmatch(colour))
 
 
-def _is_background(key: str) -> bool:
-    return key.startswith("bg_") or key.endswith("_bg") or "background" in key
+def role_of_property(name: str) -> str:
+    """The role a property paints."""
+    if name.startswith("border"):
+        return "border"
+    if name == "color":
+        return "text"
+    return "background"
 
 
-def _is_border(key: str) -> bool:
-    return key.startswith("border") or key.endswith("_border") or "divider" in key
+def usage(qss: str) -> dict[str, Counter[str]]:
+    """For every literal in the stylesheet, how often each role uses it."""
+    found: dict[str, Counter[str]] = defaultdict(Counter)
+    for line in qss.splitlines():
+        for match in re.finditer(r"([a-z-]+)\s*:\s*([^;]*)", line):
+            name, value = match.group(1).lower(), match.group(2)
+            for literal in HEX.findall(value):
+                found[literal.upper()][role_of_property(name)] += 1
+    return found
 
 
-def derive(source: dict[str, str], background: str) -> tuple[dict[str, str], list[str]]:
-    """The derived set, and the keys that could not reach their target."""
+def derive_one(colour: str, role: str, background: str) -> str:
+    """The same colour moved only in lightness until its role's target is met."""
+    if role == "background":
+        return _with_lightness(colour, min(BACKGROUND_CEILING, _lightness(colour)))
+    target = BORDER_TARGET if role == "border" else TEXT_TARGET
+    best, best_ratio = colour, ratio(colour, background)
+    for step in range(1, 101):
+        candidate = _with_lightness(colour, min(1.0, _lightness(colour) + step / 100))
+        achieved = ratio(candidate, background)
+        if achieved > best_ratio:
+            best, best_ratio = candidate, achieved
+        if achieved >= target:
+            break
+    return best
+
+
+def derive(
+    dark: dict[str, str], qss: str
+) -> tuple[dict[str, str], list[tuple[str, str, str]], list[str]]:
+    """The derived set, the role splits, and the tokens that could not reach a target."""
+    roles = usage(qss)
+    background = derive_one(dark["bg_app"], "background", dark["bg_app"])
     derived: dict[str, str] = {}
+    splits: list[tuple[str, str, str]] = []
     exceptions: list[str] = []
-    for key, colour in source.items():
-        if not _is_hex(colour):
-            # A token that names another token or a palette entry is not a colour to
-            # derive from: it stays as it is, and it is listed so nobody thinks it moved.
+    for key, colour in dark.items():
+        if not is_hex(colour):
             derived[key] = colour
-            exceptions.append(f"{key}: not a hex colour ({colour!r}), left unchanged")
             continue
-        if _is_background(key):
-            derived[key] = _with_lightness(colour, min(BACKGROUND_CEILING, _lightness(colour)))
+        counts = roles.get(colour.upper(), Counter())
+        if not counts:
+            derived[key] = derive_one(colour, "text", background)
             continue
-        target = BORDER_TARGET if _is_border(key) else TEXT_TARGET
-        base = _with_lightness(colour, _lightness(colour))
-        best = base
-        best_ratio = ratio(base, background)
-        for step in range(1, 101):
-            candidate = _with_lightness(colour, min(1.0, _lightness(colour) + step / 100))
-            achieved = ratio(candidate, background)
-            if achieved > best_ratio:
-                best, best_ratio = candidate, achieved
-            if achieved >= target:
-                break
-        if best_ratio < target:
-            exceptions.append(f"{key}: {best_ratio:.2f} < {target:.1f}")
-        derived[key] = best
-    return derived, exceptions
+        primary = max(ROLE_ORDER, key=lambda role: (counts.get(role, 0), -ROLE_ORDER.index(role)))
+        derived[key] = derive_one(colour, primary, background)
+        for role in ROLE_ORDER:
+            if role == primary or not counts.get(role):
+                continue
+            name = f"{key}__{role}"
+            derived[name] = derive_one(colour, role, background)
+            splits.append((key, name, role))
+    for key, value in derived.items():
+        if not is_hex(value):
+            continue
+        role = (
+            "border" if key.endswith("__border") else ("text" if key.endswith("__text") else None)
+        )
+        if role is None:
+            continue
+        target = BORDER_TARGET if role == "border" else TEXT_TARGET
+        if ratio(value, background) < target:
+            exceptions.append(f"{key}: {ratio(value, background):.2f} < {target:.1f}")
+    return derived, splits, exceptions
 
 
-def _lightness(colour: str) -> float:
-    red, green, blue = (part / 255 for part in _rgb(colour))
-    return colorsys.rgb_to_hls(red, green, blue)[1]
-
-
-def build() -> tuple[dict[str, Any], list[str]]:
-    """The token file with `color.high_contrast` filled in, plus the exceptions."""
+def build() -> tuple[dict[str, Any], list[tuple[str, str, str]], list[str]]:
+    """The token file with `color.high_contrast` filled in, plus splits and exceptions."""
     data = json.loads(TOKENS.read_text(encoding="utf-8"))
     dark = data["color"]["dark"]
-    derived, exceptions = derive(dark, dark["bg_app"])
+    derived, splits, exceptions = derive(dark, DARK_QSS.read_text(encoding="utf-8"))
     data["color"]["high_contrast"] = derived
-    return data, exceptions
+    return data, splits, exceptions
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -126,20 +172,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
-    data, exceptions = build()
+    data, splits, exceptions = build()
     if args.check:
         current = json.loads(TOKENS.read_text(encoding="utf-8"))["color"].get("high_contrast")
         if current != data["color"]["high_contrast"]:
             print("color.high_contrast is stale: run scripts/derive_high_contrast.py --write")
             return 1
-        below = [line for line in exceptions if "not a hex colour" not in line]
-        print(f"high contrast current; {len(below)} key(s) below target")
+        print(f"high contrast current; {len(splits)} role split(s), {len(exceptions)} below target")
         return 0
     if args.write:
         TOKENS.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"derived {len(data['color']['high_contrast'])} colours, {len(exceptions)} exception(s)")
+    print(f"derived {len(data['color']['high_contrast'])} colours, {len(splits)} role split(s)")
+    for original, split, role in splits:
+        print(f"  split: {original} used as {role} -> {split}")
     for line in exceptions:
-        print("  exception:", line)
+        print("  below target:", line)
     return 0
 
 

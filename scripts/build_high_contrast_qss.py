@@ -14,11 +14,12 @@ that surface, one in `border-*` is the border token, one in `color` is the text 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
-from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 THEME_DIR = ROOT / "src" / "omni" / "ui" / "assets" / "theme"
@@ -50,7 +51,10 @@ def _properties(line: str) -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
     for chunk in line.split(";"):
         if ":" in chunk:
-            name, _, value = chunk.partition(":")
+            # A chunk can carry the selector: `QLabel#X { color: #FFF` — the property is
+            # what follows the opening brace, not what follows the selector.
+            body = chunk.rsplit("{", 1)[-1]
+            name, _, value = body.partition(":")
             pairs.append((name.strip().lower(), value.strip()))
     return pairs
 
@@ -63,16 +67,58 @@ def _role(property_name: str) -> str:
     return "background"
 
 
+def _derive_module() -> Any:
+    """The derivation, loaded from its own file so the two cannot disagree."""
+    spec = importlib.util.spec_from_file_location(
+        "derive_high_contrast", ROOT / "scripts" / "derive_high_contrast.py"
+    )
+    if spec is None or spec.loader is None:  # pragma: no cover - a path that cannot load
+        raise SystemExit("cannot load scripts/derive_high_contrast.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["derive_high_contrast"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _role_map(
+    module: Any, dark: dict[str, str], high: dict[str, str]
+) -> dict[tuple[str, str], str]:
+    """Every (literal, role) the stylesheet can use, mapped to its derived value."""
+    roles = module.usage(SOURCE.read_text(encoding="utf-8"))
+    table: dict[tuple[str, str], str] = {}
+    ambiguous: set[tuple[str, str]] = set()
+    for key, colour in dark.items():
+        if not module.is_hex(colour):
+            continue
+        counts = roles.get(colour.upper(), {})
+        if not counts:
+            continue
+        primary = max(
+            module.ROLE_ORDER,
+            key=lambda role: (counts.get(role, 0), -module.ROLE_ORDER.index(role)),
+        )
+        for role in module.ROLE_ORDER:
+            if not counts.get(role):
+                continue
+            name = key if role == primary else f"{key}__{role}"
+            if name not in high:
+                continue
+            slot = (colour.upper(), role)
+            if slot in table and table[slot] != high[name]:
+                ambiguous.add(slot)
+            table[slot] = high[name]
+    for slot in ambiguous:
+        table.pop(slot, None)
+    return table
+
+
 def build() -> tuple[str, list[str]]:
     """The high-contrast stylesheet, and any literal that could not be resolved."""
+    module = _derive_module()
     colours = json.loads(TOKENS.read_text(encoding="utf-8"))["color"]
     dark: dict[str, str] = colours["dark"]
     high: dict[str, str] = colours["high_contrast"]
-
-    by_literal: dict[str, set[str]] = defaultdict(set)
-    for key, value in dark.items():
-        if isinstance(value, str) and HEX.fullmatch(value):
-            by_literal[value.upper()].add(key)
+    table = _role_map(module, dark, high)
 
     unresolved: list[str] = []
     out: list[str] = []
@@ -83,16 +129,11 @@ def build() -> tuple[str, list[str]]:
             if upper in EXTREME_LITERALS:
                 continue
             pairs = [(name, value) for name, value in _properties(line) if upper in value.upper()]
-            keys = by_literal.get(upper, set())
-            if len({high[key].upper() for key in keys}) == 1 and keys:
-                replacement = high[next(iter(keys))]
-            else:
-                role = _role(pairs[0][0]) if pairs else None
-                token = SHARED_LITERALS.get(upper, {}).get(role or "")
-                if token is None:
-                    unresolved.append(f"{upper} in {line.strip()[:60]!r} (role {role})")
-                    continue
-                replacement = high[token]
+            role = _role(pairs[0][0]) if pairs else "background"
+            replacement = table.get((upper, role))
+            if replacement is None:
+                unresolved.append(f"{upper} as {role} in {line.strip()[:60]!r}")
+                continue
             replaced = re.sub(re.escape(literal), replacement, replaced, flags=re.IGNORECASE)
         out.append(replaced)
     header = (
