@@ -200,6 +200,15 @@ def store_key_in_profile(project_id: str, root: Path, key: EncryptionKey) -> str
     return str(payload["scheme"])
 
 
+def profile_key_scheme(project_id: str) -> str | None:
+    """الـscheme اللي المفتاح المحفوظ في البروفايل ملفوف بيه، أو None."""
+    path = profile_entry_path(project_id)
+    if not path.exists():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return str(payload.get("scheme", ""))
+
+
 def load_key_from_profile(project_id: str) -> EncryptionKey | None:
     """المفتاح المحفوظ في البروفايل للمشروع ده، أو None."""
     path = profile_entry_path(project_id)
@@ -277,15 +286,27 @@ class Project:
             used_key = key or EncryptionKey.generate()
             keys_dir = staging / "keys"
             keys_dir.mkdir(exist_ok=True)
-            keyfile = keys_dir / "project.key"
-            used_key.save(keyfile)
+            # DF-07 (أ): المفتاح بيتحفظ في بروفايل المستخدم من الأول، مش جنب الداتا
+            # وبعدين يتنقل. لو الحفظ فشل، المشروع مايتعملش خالص — مشروع بلا مفتاح
+            # أسوأ من مفيش مشروع.
+            try:
+                scheme = store_key_in_profile(project_id, root, used_key)
+            except OSError as exc:
+                shutil.rmtree(staging, ignore_errors=True)
+                raise ProjectError(
+                    "the project key could not be stored in the user profile, "
+                    "so the project was not created",
+                    code="OMNI-STORE-077",
+                    context={"project_id": project_id, "reason": str(exc)},
+                ) from exc
             # The second door: the same data key wrapped under a printed key, so a
             # lost Windows account or a replaced machine does not mean lost data.
             recovery_text = seal_entry(used_key, keys_dir / RECOVERY_FILE)
             manifest["encryption"] = {
                 "enabled": True,
                 "key_id": used_key.key_id,
-                "key_protection": EncryptionKey.keyfile_scheme(keyfile),
+                "key_protection": scheme,
+                "key_location": "profile",
                 "recovery": True,
             }
             # A recovery key nobody wrote down is no way back. The project is only
@@ -294,6 +315,9 @@ class Project:
             if recovery_proof is not None and not recovery_proof(recovery_text):
                 catalog.close()
                 shutil.rmtree(staging, ignore_errors=True)
+                # المفتاح اتكتب في البروفايل قبل كده؛ لو المشروع مش هيتعمل،
+                # مايفضلش مفتاح يتيم لمشروع مش موجود.
+                profile_entry_path(project_id).unlink(missing_ok=True)
                 raise KeyRecoveryError(
                     "the recovery key was not typed back correctly, so the project was not "
                     "created: nothing was written and no data is at risk",
@@ -360,6 +384,26 @@ class Project:
         # الملف عليه؛ التحويل أمر يدوي.
         notes.append(protection_note({"scheme": protection}))
         return protection
+
+    @staticmethod
+    def _record_profile_truth(
+        manifest: dict[str, Any], manifest_path: Path, project_id: str
+    ) -> None:
+        """يخلّي البيان يقول الحقيقة عن مفتاح في البروفايل (مكانه والـscheme).
+
+        نفس فكرة `_record_protection` للملف: البيان ملاحظة عن الواقع، ولو تشغيل
+        مات في النص سايب ملاحظة قديمة، الفتح بيصلّحها بدل ما يسيبها غلط.
+        """
+        scheme = profile_key_scheme(project_id)
+        changed = False
+        if scheme and manifest["encryption"].get("key_protection") != scheme:
+            manifest["encryption"]["key_protection"] = scheme
+            changed = True
+        if manifest["encryption"].get("key_location") != "profile":
+            manifest["encryption"]["key_location"] = "profile"
+            changed = True
+        if changed:
+            _write_atomic(manifest_path, json.dumps(manifest, indent=2, ensure_ascii=False))
 
     @staticmethod
     def _record_protection(manifest: dict[str, Any], manifest_path: Path, scheme: str) -> None:
@@ -444,6 +488,7 @@ class Project:
                     )
                 else:
                     used_key = load_key_from_profile(project_id)
+                    cls._record_profile_truth(manifest, manifest_path, project_id)
                     if used_key is None:
                         raise ProjectError(
                             "project is encrypted and its key is not in this machine's profile: "
@@ -579,7 +624,10 @@ class Project:
                 {"scheme": self._protection()},
                 str(self.manifest["encryption"].get("key_location", "project")),
             ),
-            "protection_note_en": protection_note({"scheme": self._protection()}),
+            "protection_note_en": protection_note(
+                {"scheme": self._protection()},
+                str(self.manifest["encryption"].get("key_location", "project")),
+            ),
             "recovery_entry": (self.root / "keys" / RECOVERY_FILE).exists(),
             "catalog": self.catalog.stats(),
             "store": self.store.stats(),

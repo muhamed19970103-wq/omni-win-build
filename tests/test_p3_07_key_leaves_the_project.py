@@ -16,6 +16,7 @@ import pytest
 
 from omni.storage.project import Project, profile_entry_path
 from omni.storage.project import ProjectError as _ProjectError
+from omni.storage.recovery import KeyRecoveryError
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "project-v1-plainkey"
 
@@ -148,3 +149,42 @@ def test_the_note_after_the_move_describes_the_profile_not_the_folder(
     assert "أي حد يفتح مجلد المشروع يقدر يقراه" not in note, (
         "the note still describes a keyfile inside the project folder"
     )
+
+
+def test_a_new_project_never_writes_a_keyfile_beside_the_data(
+    tmp_path: Path, profile: Path
+) -> None:
+    """DF-07 (أ) في مسار الإنشاء: المفتاح بيتحفظ في البروفايل من الأول، مش جنب الداتا."""
+    _ = profile
+    root = tmp_path / "new"
+
+    project = Project.create(root, "جديد", encrypt=True)
+    try:
+        assert not (root / "keys" / "project.key").exists(), (
+            "a new project wrote its key beside the data"
+        )
+        entry = profile_entry_path(str(project.manifest["project_id"]))
+        assert entry.exists()
+        assert project.manifest["encryption"]["key_location"] == "profile"
+        written = project.store.put_bytes(b"new project")
+        assert project.store.get_bytes(written.key) == b"new project"
+    finally:
+        project.close()
+
+    reopened = Project.open(root)
+    try:
+        assert reopened.store.key is not None
+    finally:
+        reopened.close()
+
+
+def test_a_failed_recovery_proof_leaves_no_key_behind(tmp_path: Path, profile: Path) -> None:
+    """لو المستخدم ماعادش كتابة مفتاح الاسترجاع، مفيش مشروع ومفيش مفتاح يتيم."""
+    root = tmp_path / "refused"
+
+    with pytest.raises(KeyRecoveryError, match="was not typed back correctly"):
+        Project.create(root, "مرفوض", encrypt=True, recovery_proof=lambda _text: False)
+
+    assert not root.exists()
+    entries = list((profile / "projects").glob("*.json")) if (profile / "projects").exists() else []
+    assert entries == [], f"a key was left for a project that was never created: {entries}"

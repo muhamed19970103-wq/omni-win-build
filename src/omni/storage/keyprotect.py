@@ -285,8 +285,19 @@ def protection_note_ar(payload: dict[str, Any], location: str = "project") -> st
     return NOTE_AR_LEGACY
 
 
-def protection_note(payload: dict[str, Any]) -> str:
-    """Say plainly what the current keyfile protects against."""
+def protection_note(payload: dict[str, Any], location: str = "project") -> str:
+    """Say plainly what the stored key protects against, and where it lives."""
+    if location == "profile":
+        if is_os_bound(payload):
+            return (
+                "the project key is wrapped by Windows DPAPI for this user and kept in the "
+                "user profile: the project folder alone no longer holds it"
+            )
+        return (
+            "the project key is stored unwrapped in the user profile on this machine: this "
+            "platform has no DPAPI, so any program running as this user can read it. The "
+            "project folder alone no longer holds the key"
+        )
     if is_os_bound(payload):
         return "the project key is wrapped by Windows DPAPI for this user on this machine"
     return (

@@ -16,7 +16,7 @@ from omni.storage.keyprotect import (
     SCHEME_PLAIN,
     KeyProtectionError,
 )
-from omni.storage.project import MANIFEST_NAME, Project
+from omni.storage.project import MANIFEST_NAME, Project, profile_entry_path
 
 
 class FakeDpapi:
@@ -51,15 +51,19 @@ def use_backend(monkeypatch: pytest.MonkeyPatch, backend: object | None) -> None
     monkeypatch.setitem(keyprotect._STATE, "resolved", True)
 
 
-def test_the_keyfile_holds_no_readable_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_stored_key_holds_no_readable_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DF-07 (أ): المفتاح بقى في البروفايل، ولسه ملفوف — مش خام في أي مكان."""
     use_backend(monkeypatch, FakeDpapi("machine-a"))
     key = EncryptionKey.generate()
     project = Project.create(tmp_path / "p", "سري", encrypt=True, key=key)
-    keyfile = tmp_path / "p" / "keys" / "project.key"
-    text = keyfile.read_text(encoding="utf-8")
+    entry = profile_entry_path(str(project.manifest["project_id"]))
+    assert not (tmp_path / "p" / "keys" / "project.key").exists()
+    text = entry.read_text(encoding="utf-8")
     payload = json.loads(text)
     assert payload["scheme"] == SCHEME_DPAPI
-    assert "key" not in payload
+    assert "raw" not in payload
     assert base64.b64encode(key.raw).decode("ascii") not in text
     assert key.raw.hex() not in text
     project.close()
@@ -116,7 +120,11 @@ def test_the_fallback_says_the_protection_is_lower(
     manifest = json.loads((tmp_path / "p" / MANIFEST_NAME).read_text(encoding="utf-8"))
     assert manifest["encryption"]["key_protection"] == SCHEME_PLAIN
     reopened = Project.open(tmp_path / "p")
-    assert any("unwrapped" in note for note in reopened.recovery.notes)
+    # المفتاح بقى في البروفايل، فالجملة الصادقة بقت من `info()` مش من ملاحظات الفتح.
+    note = str(reopened.info()["protection_note_ar"])
+    assert "بروفايل المستخدم" in note
+    assert "من غير حماية من نظام التشغيل" in note
+    assert "unwrapped" in str(reopened.info()["protection_note_en"])
     reopened.close()
 
 

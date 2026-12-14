@@ -87,7 +87,10 @@ class TestTheTruthInBothLanguages:
         project = Project.create(tmp_path / "p", "سري", encrypt=True)
         info = project.info()
         assert info["key_protection"] == SCHEME_PLAIN
-        assert "صريح" in info["protection_note_ar"]
+        # الجملة اتغيّرت مع DF-07 (أ): المفتاح مش في مجلد المشروع خلاص.
+        assert "مش مشفّر" in info["protection_note_ar"]
+        assert "بروفايل المستخدم" in info["protection_note_ar"]
+        assert "من غير حماية من نظام التشغيل" in info["protection_note_ar"]
         assert "unwrapped" in info["protection_note_en"]
         project.close()
 
