@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 308 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 24 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 309 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 23 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -594,7 +594,7 @@
 | P21-60 | Either close each gap or record a deferral decision with a reason. | Each chart gap closed or recorded as a deferral decision with a reason | خلص | `docs/chart-coverage.md:23` و`:110` — كل فرق مسجّل كقرار تأجيل بسببه: histogram, heatmap, candlestick, gantt, small_multiples |
 | P21-61 | docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>). | docs/signoff/ with a file per audit/tax/sampling pack: formula, reference, review status | خلص | `docs/signoff/` ٢٢ ملف: README + ٢٠ حزمة (١٢ تدقيق، ٣ معاينة، ٥ ضرائب) + `index.json`؛ كل ملف فيه الصيغة/الإجراء والمرجع والحالة (مثال `audit-accruals.md`: الحالة `unreviewed`، معرّف الحزمة، الملف، بند A9) |
 | P21-62 | Tests must show that the code equals the chosen formula, and must state explicitly that this does NOT prove the formula itself is correct. | Tests show code equals the chosen formula and state this does NOT prove the formula correct | خلص | **خلص (14 ديسمبر 2026):** الجملة الحرفية «الاختبار يثبت أن الكود يطابق الصيغة المختارة، ولا يثبت أن الصيغة نفسها صحيحة.» موجودة في **19 من 19** سجل في `docs/signoff/` (فحص آلي في `tests/test_signoff_gate.py::test_every_record_in_the_folder_is_walked_not_listed`)، والسجل اللي بيسمّي اختبار مش موجود أو مش بيسمّي أي اختبار بيترفض. **اللي كان ناقص واتقفل:** `audit-holidays` كان بلا أي اختبار خالص (صفر ذكر في `tests/`)، فاتضاف `tests/test_assurance_holidays.py` — 6 اختبارات بتثبت إن الكود بيعمل اللي السجل بيقوله: البصمة بتتعاد من الملف المخزّن وتغيير بايت واحد بيخلّي الفحص يفشل، والسنة اللي مفيش لها مستند بتظهر «غير مغطاة»، والسنة المعروفة-مش-مخزّنة بتظهر «مغطاة جزئيًا» بالقرار رقم 294، ودرجة كل يوم من المصدر اللي وراه (2 من 21 بقرار جريدة رسمية)، وتحكّم سلبي بيثبت إن الدرجة بتتغير لما القرارات تتشال. تشغيل: `pytest tests/test_signoff_gate.py tests/test_assurance_holidays.py` → **40 passed in 0.47s** |
-| P21-63 | Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so. | Independent reference per formula (published or second implementation); say so if unsure | جزئي | **قرار محمد (13 ديسمبر 2026): المرجع هو نص القانون نفسه، ومقارنة ببرنامج تاني مش إثبات.** الموجود فعلًا: كل صيغة ضريبية بتشير لمصدر مخزّن ببصمته — `src/omni/fiscal/data/eg-income-2026.json` (نسبة 2.5٪ ← المادة 43 من `docs/sources/eg-income-tax-law-151-2026-ar.pdf`، بصمة `08b56d57…`)، `config/packs/eg-wht-2026.json` (حدود 300/100 ← `docs/sources/eg-mof-405-2018/405-p2.jpg`، بصمة `8ef5aa49…`)، و`config/packs/accounting-eg-2026.json` (المادة 25 ← النص المخزّن). **الناقص:** الصيغ اللي مصدرها `citation` بس من غير مستند مخزّن لازم تتعلّم «بلا مرجع» في الحزمة نفسها — البند ده لسه مفتوح |
+| P21-63 | Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so. | Independent reference per formula (published or second implementation); say so if unsure | خلص | **قرار محمد (13 ديسمبر 2026): المرجع هو نص القانون نفسه، ومقارنة ببرنامج تاني مش إثبات.** **خلص (14 ديسمبر 2026):** الموجود: كل صيغة ضريبية بتشير لمصدر مخزّن ببصمته — `src/omni/fiscal/data/eg-income-2026.json` (2.5٪ ← المادة 43 من `docs/sources/eg-income-tax-law-151-2026-ar.pdf`، بصمة `08b56d57…`)، و`config/packs/eg-wht-2026.json` (حدود 300/100)، و`config/packs/accounting-eg-2026.json` (المادة 25). **اللي كان ناقص واتقفل:** القاعدة «الصيغة اللي مصدرها citation بس من غير مستند مخزّن لازم تتعلّم «بلا مرجع»» كانت **مكتوبة كنية ومش مفروضة**. اتضاف `src/omni/fiscal/sourcecheck.py::rules_without_a_reference` — بيرجّع كل قاعدة مصدرها مش مخزّن (البصمة مش مطابقة أو الملف مش موجود) ومش حاطة علامة `no_reference`/`reference_ar`، و`tests/test_p21_63_every_rule_has_a_reference.py` بيحاسب **الحزم الحيّة** (أعلى نسخة من كل pack_id) على كده. **القياس:** `accounting-eg-2026` (2026.3.1) و`eg-vat-2026` (2026.2.10) و`eg-wht-2026` (2026.2.5) → **صفر قاعدة بلا مرجع** في التلاتة. **التست:** **3 passed in 0.37s** — منهم تحكّم سلبي (بشيل ملف مصدر فالقواعد اللي بتشير له بتتبلّغ بأسمائها) وتست تاني بيثبت إن العلامة الصريحة بتوقف البلاغ. **ملاحظة تاريخية:** نسخ الحزم القديمة (`eg-vat-2026.2.0…2.9`) فيها مصادر بلا ملف مخزّن — دي تاريخ مش الحزمة الشغالة، والحيّة (`2.10`) كل مصادرها مخزّنة وبصماتها مطابقة |
 | P21-64 | Do not print all code in the reply. Push to the repository and deliver a report: PR link, files changed, new tests, counts before/after, CI results, benchmarks with their machine, and "not tested". | Delivery style: no full code in the reply; push to the repo and report PR link, files, tests, counts, CI, benchmarks with machine, "not tested" | قاعدة | — |
 | P21-65 | Never say something works if it was not actually run. Do not modify an existing test unless the reason is written in the PR. | Never claim it works unless run; modify an existing test only with the reason written in the PR | قاعدة | — |
 | P21-66 | ORDER A1, A2, A3, A4, A6, A5, A7, A8, A9. | Execution order: A1, A2, A3, A4, A6, A5, A7, A8, A9 | قاعدة | — |
@@ -736,15 +736,15 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 308 |
-| جزئي | 24 |
+| خلص | 309 |
+| جزئي | 23 |
 | ناقص | 1 |
 | لم يُختبر | 5 |
 | قاعدة | 30 |
 | مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **0** |
 
-عدد الملفات المتعقّبة في الـindex (`git ls-files --cached`): **1451**.
+عدد الملفات المتعقّبة في الـindex (`git ls-files --cached`): **1452**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 

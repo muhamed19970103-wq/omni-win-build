@@ -16,7 +16,7 @@ from typing import Any
 
 from omni.fiscal.packs import RulePack
 
-__all__ = ["SourceCheck", "check_sources"]
+__all__ = ["SourceCheck", "check_sources", "rules_without_a_reference"]
 
 
 @dataclass(frozen=True)
@@ -78,3 +78,23 @@ def check_sources(
 def failures(checks: Iterable[SourceCheck]) -> list[SourceCheck]:
     """The checks that are a mismatch or a missing file."""
     return [c for c in checks if c.status in ("mismatch", "missing_file")]
+
+
+def rules_without_a_reference(pack: RulePack, root: str | Path) -> list[str]:
+    """Rule ids that point at a source with no stored copy and no «بلا مرجع» mark.
+
+    P21-63: the user decided the reference is the law text itself. A rule whose
+    source document is not in the repository therefore has no reference a reader can
+    check, and the pack must say so in the rule itself instead of implying one exists.
+    A source counts as stored only when its file is there and its digest matches.
+    """
+    stored = {check.source_id for check in check_sources(pack, root) if check.ok}
+    unmarked: list[str] = []
+    for rule in pack.rules:
+        source_id = str(rule.get("source_id", ""))
+        if source_id in stored:
+            continue
+        if rule.get("no_reference") is True or str(rule.get("reference_ar", "")).strip():
+            continue
+        unmarked.append(str(rule.get("rule_id", "")))
+    return unmarked
