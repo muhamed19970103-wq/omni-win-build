@@ -17,9 +17,9 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 304 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 305 |
 | جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 25 |
-| ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 2 |
+| ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 7 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026، مثبّت 11 ديسمبر 2026 | 2 |
@@ -514,7 +514,7 @@
 | P19-12 | chart-to-source-rows inspector | Chart-to-source-rows inspector | خلص | `src/omni/ui/inspector.py`, `tests/test_ui_inspector.py` |
 | P19-13 | UI automation, responsiveness benchmarks, RTL screenshots, accessibility. | Test: UI automation, responsiveness benchmarks, RTL screenshots, accessibility | خلص | `tests/test_ui_automation.py` |
 | P19-14 | responsiveness benchmarks | Test: responsiveness benchmarks | خلص | `tests/test_ui_benchmark.py` |
-| P19-15 | RTL screenshots | Test: RTL screenshots | ناقص | `tests/test_ui_screenshots.py` |
+| P19-15 | RTL screenshots | Test: RTL screenshots | خلص | **خلص (14 ديسمبر 2026):** اللقطات كانت **أصلًا RTL** (`src/omni/ui/app.py:32` بيندَه `app.setLayoutDirection(RightToLeft)`)، والناقص إن **مفيش حاجة كانت بتقفل الاتجاه**: التست القديم كان بيتأكد إن الصور موجودة وحجمها معقول، فلو سطر الاتجاه اتشال كانت اللقطات هتنجح وهي LTR. اتضاف: `scripts/capture_shell.py::capture_report` بترجّع `(مسار، اتجاه)` لكل لقطة (شاشة/بالِت/إشعارات)، و`tests/test_ui_screenshots.py::test_every_screen_is_drawn_right_to_left` بيتأكد إن كلها `rtl`. **التحكّم السلبي:** `test_the_grab_follows_the_direction_it_was_drawn_in` — اتجاه التطبيق **مش** بيوصل للنافذة (جرّبت `app.setLayoutDirection(LeftToRight)` فطلعت النافذة RTL واللقطة **نفس البايتات**: sha256 `2209881ea2dd…` للاتنين)، فالتحكّم بيتعمل على مستوى النافذة: `window.setLayoutDirection(LeftToRight)` → البكسلات اتغيرت (94,806 بايت مقابل 93,579). **تشغيل:** `pytest tests/test_ui_screenshots.py -q` → **3 passed in 5.78s**. **فحص بالعين:** 6 لقطات RTL (فاتح/غامق) اتولّدت واتفحصت: الشريط الجانبي على اليمين، ترتيب أعمدة الجدول من اليمين (الشهر ← الحساب ← المبلغ ← المستند)، أرقام الصفوف على اليمين، والبالِت بيعرض الاسم يمين والاختصار شمال. الكوميتات: `d9062af` + `47c6fad` |
 
 ## البرومبت 20 — approved. Proceed to Phase N only  ← مش موجود في docs/prompts-18-verbatim.md
 
@@ -736,9 +736,9 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 304 |
+| خلص | 305 |
 | جزئي | 25 |
-| ناقص | 2 |
+| ناقص | 1 |
 | لم يُختبر | 7 |
 | قاعدة | 30 |
 | مرفوض | 2 |
