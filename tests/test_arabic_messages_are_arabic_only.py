@@ -52,13 +52,25 @@ def test_the_detector_leaves_a_clean_arabic_message_alone() -> None:
 #: «الاسم بالإنجليزي» والمثال اسم شخص. الاسم مش رسالة.
 NAME_SAMPLES = {"shell.reviewers.new_name_en_hint"}
 
+#: صيغة فلتر ملفات: `PDF (*.pdf)`. مش جملة إنجليزي — دي القيمة اللي مربّع الحفظ
+#: بيعرضها، والامتداد نفسه لازم يبقى لاتيني عشان النظام يفتح الملف. اللي بيتقاس
+#: هنا إن **الرسائل** عربية، والفلتر مش رسالة.
+FILTER_PATTERNS = re.compile(r"^[A-Za-z0-9 .+-]+ \(\*\.[A-Za-z0-9]+\)$")
+
+
+def _is_a_file_filter(value: str) -> bool:
+    return bool(FILTER_PATTERNS.match(value))
+
 
 def test_every_catalogue_string_is_arabic_only() -> None:
     catalogue = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     dirty = {
         key: value
         for key, value in catalogue.items()
-        if isinstance(value, str) and key not in NAME_SAMPLES and has_english_sentence(value)
+        if isinstance(value, str)
+        and key not in NAME_SAMPLES
+        and not _is_a_file_filter(value)
+        and has_english_sentence(value)
     }
     assert not dirty, f"جمل إنجليزي جوّه نصوص عربية: {sorted(dirty)}"
 
@@ -132,3 +144,10 @@ def test_a_short_english_message_with_a_number_in_it_is_not_arabic() -> None:
     assert sentence == GENERIC_AR or any(
         "\u0600" <= character <= "\u06ff" for character in sentence
     )
+
+
+def test_a_file_filter_is_not_a_sentence_but_prose_still_is() -> None:
+    """الضابط السالب: الفلتر مابيتلقطش، والجملة الحقيقية بتتلقط."""
+    assert _is_a_file_filter("PDF (*.pdf)") is True
+    assert _is_a_file_filter("Word (*.docx)") is True
+    assert _is_a_file_filter("الملف مش مقروء: File is not a zip file") is False
