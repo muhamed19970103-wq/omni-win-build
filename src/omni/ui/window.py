@@ -69,7 +69,7 @@ REVIEW_ROWS = (
 class MainWindow(QMainWindow):
     """One dataset, its catalog, its cells and the values awaiting review."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0915 - بناء نافذة واحدة: كل سطر بيوصّل جزء من الشاشة
         self,
         model: DuckTableModel,
         *,
@@ -81,8 +81,15 @@ class MainWindow(QMainWindow):
         templates: list[dict[str, Any]] | None = None,
         previewer: Any = None,
         samples: list[dict[str, Any]] | None = None,
+        protection_note: str = "",
     ) -> None:
-        """Build the screen around one dataset model, and its pipeline if given."""
+        """Build the screen around one dataset model, and its pipeline if given.
+
+        ``protection_note`` is the honest sentence about where the project key
+        lives (DF-07). It is empty for a protected project and for a window with
+        no project at all, so the line only appears when there is something to
+        say — the same rule the library already follows.
+        """
         super().__init__()
         # A closed window must take its ~690 widgets with it. Without this the
         # C++ object outlives the close: every later theme switch walks
@@ -95,6 +102,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"OmniAnalyzer — {dataset_label}")
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._theme_name = theme_name
+        self._protection_note = protection_note
         self._project_menu: QMenu | None = None
         self._model = model
         self._dataset_label = dataset_label
@@ -161,7 +169,37 @@ class MainWindow(QMainWindow):
             self.tabs.currentChanged.connect(lambda _index: self.shell.refresh_breadcrumbs())
             self.build_project_menu()
         self.statusBar().showMessage(self.status_text())
+        self._show_protection_note()
         self._scroll_the_content()
+
+    def _show_protection_note(self) -> None:
+        """سطر واحد في الشريط بيقول مكان المفتاح، ويختفي لما مفيش حاجة تتقال.
+
+        نفس نص المكتبة (`protection_note_ar`) بالحرف: الواجهة والمكتبة مايختلفوش
+        في جملة واحدة عن التشفير. الشريط بيبان في كل الشاشات، فالجملة بتوصل
+        لصاحب المشروع من غير ما تتحوّل لضوضاء دايمة على مشروع محمي.
+        """
+        if not self._protection_note:
+            return
+        self.protection_label = QLabel(self._protection_note, self)
+        self.protection_label.setObjectName("protectionNote")
+        self.protection_label.setToolTip(self._protection_note)
+        self.statusBar().addPermanentWidget(self.protection_label)
+
+    def set_protection_note(self, note: str) -> None:
+        """حدّث سطر الحماية بعد فتح مشروع (أو إغلاقه، بنص فاضي)."""
+        self._protection_note = note
+        label = getattr(self, "protection_label", None)
+        if not note:
+            if label is not None:
+                label.deleteLater()
+                self.protection_label = None
+            return
+        if label is None:
+            self._show_protection_note()
+            return
+        label.setText(note)
+        label.setToolTip(note)
 
     def _scroll_the_content(self) -> None:
         """لفّ محتوى النافذة في منطقة تمرير، فالنافذة تقدر تنزل تحت حد التخطيط.

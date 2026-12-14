@@ -188,3 +188,21 @@ def test_a_failed_recovery_proof_leaves_no_key_behind(tmp_path: Path, profile: P
     assert not root.exists()
     entries = list((profile / "projects").glob("*.json")) if (profile / "projects").exists() else []
     assert entries == [], f"a key was left for a project that was never created: {entries}"
+
+
+def test_the_headline_is_short_and_comes_from_the_same_state(tmp_path: Path, profile: Path) -> None:
+    """سطر الشريط قصير، لكنه من نفس الحالة اللي بيوصفها النص الطويل."""
+    _ = profile
+    root = _copy(tmp_path)
+
+    opened = Project.open(root)
+    try:
+        info = opened.info()
+    finally:
+        opened.close()
+
+    headline = str(info["protection_headline_ar"])
+    assert len(headline) <= 90, f"the status bar line is too long: {len(headline)}"
+    assert "بروفايل المستخدم" in headline
+    assert "مش مشفّر" in headline
+    assert "بروفايل المستخدم" in str(info["protection_note_ar"])

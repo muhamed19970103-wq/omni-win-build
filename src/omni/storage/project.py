@@ -46,6 +46,7 @@ from omni.storage.crypto import EncryptionKey
 from omni.storage.keyprotect import (
     SCHEME_DPAPI,
     SCHEME_PLAIN,
+    protection_headline_ar,
     protection_note,
     protection_note_ar,
     unwrap,
@@ -621,6 +622,10 @@ class Project:
             "key_id": self.manifest["encryption"]["key_id"],
             "key_protection": self._protection(),
             "protection_note_ar": protection_note_ar(
+                {"scheme": self._protection()},
+                str(self.manifest["encryption"].get("key_location", "project")),
+            ),
+            "protection_headline_ar": protection_headline_ar(
                 {"scheme": self._protection()},
                 str(self.manifest["encryption"].get("key_location", "project")),
             ),

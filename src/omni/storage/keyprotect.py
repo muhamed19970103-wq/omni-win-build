@@ -266,6 +266,29 @@ NOTE_AR_PROFILE_DPAPI: Final[str] = (
 )
 
 
+#: سطر الشريط: قصير عشان يقعد في شريط الحالة، ومن نفس المصدر عشان مايختلفش
+#: مع `protection_note_ar` اللي بيقراه `omni project info`.
+NOTE_HEADLINE_AR_PROFILE_PLAIN: Final[str] = (
+    "المشروع ده مش مشفّر: مفتاحه في بروفايل المستخدم من غير حماية من نظام التشغيل"
+)
+NOTE_HEADLINE_AR_PROFILE_DPAPI: Final[str] = "المفتاح محمي على الجهاز ده، ومش بينتقل مع المجلد"
+NOTE_HEADLINE_AR_PLAIN: Final[str] = "المشروع ده مش مشفّر: أي حد يفتح المجلد يقرا كل حاجة"
+
+
+def protection_headline_ar(payload: dict[str, Any], location: str = "project") -> str:
+    """سطر واحد قصير للحماية، من نفس الحالة اللي بيوصفها النص الطويل."""
+    scheme = str(payload.get("scheme", ""))
+    if location == "profile":
+        return (
+            NOTE_HEADLINE_AR_PROFILE_DPAPI
+            if scheme == SCHEME_DPAPI
+            else NOTE_HEADLINE_AR_PROFILE_PLAIN
+        )
+    if scheme == SCHEME_DPAPI:
+        return NOTE_HEADLINE_AR_PROFILE_DPAPI
+    return NOTE_HEADLINE_AR_PLAIN
+
+
 def protection_note_ar(payload: dict[str, Any], location: str = "project") -> str:
     """The same statement in Arabic, for the reader the product is written for.
 
