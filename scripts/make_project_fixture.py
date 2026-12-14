@@ -21,6 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="يبني fixture مشروع بالنسخة الحالية")
     parser.add_argument("target", type=Path, help="مجلد الـfixture (لازم ما يكونش موجود)")
+    parser.add_argument(
+        "--after-move",
+        action="store_true",
+        help="افتح المشروع مرة قبل التجميد، عشان المفتاح يتنقل للبروفايل (شكل ما بعد DF-07 أ)",
+    )
     args = parser.parse_args(argv)
     target = args.target if args.target.is_absolute() else (Path.cwd() / args.target)
     if target.exists():
@@ -32,6 +37,16 @@ def main(argv: list[str] | None = None) -> int:
     target.parent.mkdir(parents=True, exist_ok=True)
     created = project.Project.create(target, "مشروع مرجعي — شكل 1", encrypt=True)
     created.close()
+    if args.after_move:
+        # فتح واحد بينقل المفتاح لبروفايل المستخدم ويمسحه من المجلد — الشكل اللي
+        # المشاريع بقت عليه بعد DF-07 (أ). البروفايل هنا مؤقت، والـfixture بيتجمّد
+        # من غير مفتاح: ده اللي بيتست حقاً (مجلد لوحده مش بيفتح).
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="omni-fixture-profile-") as scratch:
+            os.environ["OMNI_PROFILE_DIR"] = scratch
+            project.Project.open(target).close()
     manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
     print(
         f"wrote {target}: format_version={manifest['format_version']} "

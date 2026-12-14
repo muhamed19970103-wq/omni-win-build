@@ -102,3 +102,30 @@ def test_a_copied_folder_on_another_machine_names_the_recovery_key(
 
     assert raised.value.code == "OMNI-STORE-074"
     assert "recovery key" in raised.value.message
+
+
+AFTER_MOVE = Path(__file__).resolve().parent / "fixtures" / "project-v1-profile-key"
+
+
+def test_the_after_move_fixture_has_no_key_beside_the_data() -> None:
+    """الشكل بعد (أ): المجلد فيه مفتاح الاسترجاع بس، ومفيش مفتاح خام."""
+    manifest = json.loads((AFTER_MOVE / "manifest.json").read_text(encoding="utf-8"))
+
+    assert not (AFTER_MOVE / "keys" / "project.key").exists()
+    assert (AFTER_MOVE / "keys" / "recovery.key").is_file()
+    assert manifest["encryption"]["key_location"] == "profile"
+    assert manifest["format_version"] == 1
+
+
+def test_the_after_move_fixture_needs_the_profile_or_the_recovery_key(
+    tmp_path: Path, profile: Path
+) -> None:
+    _ = profile  # الـfixture بتخلي البروفايل فاضي، فالمفتاح مش موجود في أي مكان
+    root = tmp_path / "project"
+    shutil.copytree(AFTER_MOVE, root)
+
+    with pytest.raises(_ProjectError) as raised:
+        Project.open(root)
+
+    assert raised.value.code == "OMNI-STORE-074"
+    assert "recovery key" in raised.value.message
