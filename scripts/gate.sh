@@ -50,6 +50,7 @@ step() {
 step "generated numbers are current (start here)" "$PYTHON" scripts/start_here_numbers.py --check
 step "generated numbers are current (register)" "$PYTHON" scripts/register_inventory.py --check
 step "generated numbers are current (sign-off records)" "$PYTHON" scripts/signoff_numbers.py --check
+step "register rows are still true (no fixed defect called open)" "$PYTHON" scripts/check_register_staleness.py --check
 step "ruff check" "$PYTHON" -m ruff check src tests scripts
 step "ruff format --check" "$PYTHON" -m ruff format --check src tests scripts
 step "mypy baseline" "$PYTHON" scripts/check_mypy_baseline.py
