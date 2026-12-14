@@ -254,11 +254,28 @@ NOTE_AR_LEGACY: Final[str] = (
     "مفتاح المشروع مخزّن صريح بالصيغة القديمة: أي حد يفتح مجلد المشروع يقدر يقراه."
 )
 NOTE_AR_NONE: Final[str] = "التخزين غير مشفّر: أي حد يفتح مجلد المشروع يقرا كل حاجة."
+#: بعد DF-07 (أ) المفتاح بقى في بروفايل المستخدم مش في مجلد المشروع، فالجملة
+#: القديمة بقت كذب: المجلد لوحده مابقاش فيه المفتاح. الحالتين ليهم نصّهم.
+NOTE_AR_PROFILE_PLAIN: Final[str] = (
+    "المشروع ده مش مشفّر: مفتاحه محفوظ في بروفايل المستخدم على الجهاز ده من غير حماية من "
+    "نظام التشغيل، فأي برنامج يشتغل بحسابك يقدر يقراه. مجلد المشروع لوحده مابقاش فيه المفتاح."
+)
+NOTE_AR_PROFILE_DPAPI: Final[str] = (
+    "مفتاح المشروع ملفوف بحساب ويندوز بتاعك ومحفوظ في بروفايل المستخدم: مجلد المشروع لوحده "
+    "مابقاش فيه المفتاح، والنقل لجهاز تاني بمفتاح الاسترجاع المطبوع."
+)
 
 
-def protection_note_ar(payload: dict[str, Any]) -> str:
-    """The same statement in Arabic, for the reader the product is written for."""
+def protection_note_ar(payload: dict[str, Any], location: str = "project") -> str:
+    """The same statement in Arabic, for the reader the product is written for.
+
+    ``location`` is where the key lives: ``project`` (the keyfile beside the data)
+    or ``profile`` (the user profile, after DF-07 (أ)). The sentence has to say
+    which one, or it describes a file that is not there any more.
+    """
     scheme = str(payload.get("scheme", ""))
+    if location == "profile":
+        return NOTE_AR_PROFILE_DPAPI if scheme == SCHEME_DPAPI else NOTE_AR_PROFILE_PLAIN
     if scheme == SCHEME_DPAPI:
         return NOTE_AR_DPAPI
     if scheme == SCHEME_PLAIN:

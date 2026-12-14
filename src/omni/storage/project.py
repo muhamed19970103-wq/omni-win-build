@@ -575,7 +575,10 @@ class Project:
             "encrypted": bool(self.manifest["encryption"]["enabled"]),
             "key_id": self.manifest["encryption"]["key_id"],
             "key_protection": self._protection(),
-            "protection_note_ar": protection_note_ar({"scheme": self._protection()}),
+            "protection_note_ar": protection_note_ar(
+                {"scheme": self._protection()},
+                str(self.manifest["encryption"].get("key_location", "project")),
+            ),
             "protection_note_en": protection_note({"scheme": self._protection()}),
             "recovery_entry": (self.root / "keys" / RECOVERY_FILE).exists(),
             "catalog": self.catalog.stats(),

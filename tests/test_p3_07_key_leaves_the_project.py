@@ -129,3 +129,22 @@ def test_the_after_move_fixture_needs_the_profile_or_the_recovery_key(
 
     assert raised.value.code == "OMNI-STORE-074"
     assert "recovery key" in raised.value.message
+
+
+def test_the_note_after_the_move_describes_the_profile_not_the_folder(
+    tmp_path: Path, profile: Path
+) -> None:
+    """الجملة اللي بيقراها المستخدم لازم تقول الحقيقة الجديدة، مش القديمة."""
+    _ = profile
+    root = _copy(tmp_path)
+
+    opened = Project.open(root)
+    try:
+        note = str(opened.info()["protection_note_ar"])
+    finally:
+        opened.close()
+
+    assert "بروفايل المستخدم" in note
+    assert "أي حد يفتح مجلد المشروع يقدر يقراه" not in note, (
+        "the note still describes a keyfile inside the project folder"
+    )
