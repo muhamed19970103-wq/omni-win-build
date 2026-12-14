@@ -93,6 +93,8 @@ jobs:
           python scripts/start_here_numbers.py --check
           python scripts/register_inventory.py --check
           python scripts/signoff_numbers.py --check
+          # صف في السجل بيدّعي إن عيباً لسه مفتوح والعيب اتقفل: نفس نوع الرقم القديم.
+          python scripts/check_register_staleness.py --check
       - name: Lint (ruff)
         run: python -m ruff check src tests scripts
       - name: Format check (ruff)
