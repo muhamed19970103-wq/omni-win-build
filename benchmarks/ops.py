@@ -28,6 +28,8 @@ from __future__ import annotations
 import functools
 import inspect
 import random
+import resource
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -374,6 +376,92 @@ def sort_rows(workload: Workload, *, source: str = "parquet") -> dict[str, Any]:
     }
 
 
+def _dir_bytes(root: Path) -> int:
+    """How many bytes are sitting in a directory right now."""
+    total = 0
+    for path in root.rglob("*"):
+        if path.is_file():
+            try:
+                total += path.stat().st_size
+            except OSError:  # a file the engine removed between listing and stat
+                continue
+    return total
+
+
+class _SpillWatch:
+    """Watches the spill directory while a query runs and keeps the peak.
+
+    The engine removes its temporary files when the query ends, so a size read
+    after the run says nothing. The peak is the only honest number: it says the
+    query really did put its working set on disk.
+    """
+
+    def __init__(self, root: Path, interval: float = 0.02) -> None:
+        self.root = root
+        self.interval = interval
+        self.peak = 0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._sample, daemon=True)
+
+    def _sample(self) -> None:
+        while not self._stop.is_set():
+            self.peak = max(self.peak, _dir_bytes(self.root))
+            self._stop.wait(self.interval)
+
+    def __enter__(self) -> _SpillWatch:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._stop.set()
+        self._thread.join(timeout=5)
+        self.peak = max(self.peak, _dir_bytes(self.root))
+
+
+def spill_sort(workload: Workload, *, rows: int = 10_000_000, memory_mb: int = 192) -> dict[str, Any]:
+    """A sort and grouping whose working set does not fit the cap, so it spills.
+
+    P3-13: the target is ten million rows. The rows are generated in the engine
+    from ``range`` so the measurement is the spill path itself and not the CSV
+    importer, and the peak number of bytes the engine wrote to disk is recorded
+    beside the time. A run that fits the cap reports ``spill_bytes`` of 0, which
+    is the negative control the test uses.
+    """
+    spill_dir = workload.root / "spill-sort"
+    spill_dir.mkdir(parents=True, exist_ok=True)
+    connection = _connect(memory_mb=memory_mb, spill=spill_dir)
+    connection.execute(
+        "CREATE TABLE spill_probe AS SELECT "
+        "i AS entry_no, (i * 7919) % 1000003 AS bucket, "
+        "printf('حساب %d', i % 500) AS account, "
+        "((i * 104729) % 100000000) / 100.0 AS amount "
+        "FROM range(?) AS t(i)",
+        [rows],
+    )
+    started = time.perf_counter()
+    with _SpillWatch(spill_dir) as watch:
+        rows_out = connection.execute(
+            "SELECT bucket, count(*) AS lines, sum(amount) AS total "
+            "FROM spill_probe GROUP BY bucket ORDER BY total DESC LIMIT 10"
+        ).fetchall()
+    ended = time.perf_counter()
+    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    connection.close()
+    return {
+        "seconds": ended - started,
+        "rows": len(rows_out),
+        "peak_rss_mb": round(peak_rss, 1),
+        "details": {
+            "rows_scanned": rows,
+            "memory_limit_mb": memory_mb,
+            "spill_bytes": watch.peak,
+            "spill_mb": round(watch.peak / (1024 * 1024), 1),
+            "temp_directory": str(spill_dir),
+            "peak_rss_mb": round(peak_rss, 1),
+        },
+    }
+
+
 def aggregate_rows(workload: Workload, *, source: str = "parquet") -> dict[str, Any]:
     """Group the whole table by account and currency, with sums."""
     from omni.viz.aggregate import identifier
@@ -510,5 +598,6 @@ OPS: dict[str, Any] = {
     "filter": filter_rows,
     "sort": sort_rows,
     "aggregate": aggregate_rows,
+    "spill_sort": spill_sort,
     "export_xlsx": export_xlsx,
 }
