@@ -10,7 +10,13 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from scripts.capture_shell import THEMES, capture
+from PySide6.QtCore import Qt
+from scripts.capture_shell import THEMES, _model, capture, capture_report
+
+from omni.samples import open_demo_project
+from omni.samples import payloads as sample_payloads
+from omni.templates import as_payload as template_payloads
+from omni.ui.app import create_app, main_window
 
 
 @pytest.mark.slow
@@ -30,8 +36,6 @@ def test_every_screen_is_drawn_right_to_left(tmp_path: Path) -> None:
     The images are the evidence, so the direction each one was drawn in is asserted
     here rather than assumed from the file being a PNG.
     """
-    from scripts.capture_shell import capture_report
-
     written = capture_report(tmp_path)
     assert written
     wrong = [(path.name, direction) for path, direction in written if direction != "rtl"]
@@ -45,14 +49,6 @@ def test_the_grab_follows_the_direction_it_was_drawn_in(tmp_path: Path) -> None:
     Without this, the assertion above would pass on a grab that ignores direction
     altogether, and the test would prove nothing about what the user sees.
     """
-    from PySide6.QtCore import Qt
-
-    from scripts.capture_shell import THEMES, _model
-    from omni.samples import open_demo_project
-    from omni.samples import payloads as sample_payloads
-    from omni.templates import as_payload as template_payloads
-    from omni.ui.app import create_app, main_window
-
     create_app([])
     demo = open_demo_project(str(tmp_path / "demo"), "ledger-sample")
     window = main_window(
