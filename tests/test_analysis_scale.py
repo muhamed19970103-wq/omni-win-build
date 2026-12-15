@@ -18,6 +18,7 @@ from omni.analysis.scale import (
     ScaleMeasurement,
     answer_for_prompt_target,
     measure_group_by,
+    measure_join,
     memory_needed_mb,
     refusal,
 )
@@ -77,3 +78,36 @@ def test_the_hundred_million_row_target_is_measured_or_refused_with_a_reason() -
 def test_a_non_positive_row_count_is_refused() -> None:
     with pytest.raises(ValueError, match="rows must be a positive count"):
         measure_group_by(0)
+
+
+def test_a_join_counts_every_row_and_reports_the_memory_it_used() -> None:
+    measurement = measure_join(1_000_000, keys=1000)
+
+    assert isinstance(measurement, ScaleMeasurement)
+    assert measurement.operation == "join"
+    assert measurement.rows == 1_000_000
+    # كل صف في الجانب الكبير بيلاقي صف واحد بالظبط في جانب المفاتيح الفريدة:
+    # العدد بعد الـjoin يساوي عدد الصفوف يعني مفيش صف ضاع ومفيش تفريع.
+    assert measurement.counted == 1_000_000
+    assert measurement.counted_every_row is True
+    assert measurement.seconds > 0
+    assert measurement.to_dict()["peak_rss_mib"] >= 0.0
+
+
+def test_the_hundred_million_row_join_is_measured_or_refused_with_a_reason() -> None:
+    answer = answer_for_prompt_target(budget_mb=512, operation="join")
+
+    if isinstance(answer, ScaleMeasurement):
+        assert answer.operation == "join"
+        assert answer.rows == PROMPT_ROW_TARGET
+        assert answer.counted_every_row is True
+        assert answer.seconds > 0
+    else:
+        assert answer["measured"] is False
+        assert answer["rows"] == PROMPT_ROW_TARGET
+        assert "512 MB" in str(answer["reason"])
+
+
+def test_an_unknown_operation_is_refused() -> None:
+    with pytest.raises(ValueError, match="operation must be"):
+        answer_for_prompt_target(operation="cross_join")

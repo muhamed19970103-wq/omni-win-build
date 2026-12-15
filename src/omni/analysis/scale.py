@@ -23,8 +23,14 @@ the engine saw all the rows instead of trusting a timer.
 
 from __future__ import annotations
 
+import sys
 import time
 from dataclasses import dataclass
+
+try:  # Linux/macOS only; Windows has no ``resource`` module
+    import resource
+except ImportError:  # pragma: no cover - Windows
+    resource = None  # type: ignore[assignment]
 
 import duckdb
 
@@ -54,6 +60,13 @@ class ScaleMeasurement:
     engine: str
     budget_mb: int
     note: str = ""
+    #: Which streaming operation was measured: ``"group_by"`` or ``"join"``.
+    #: A number belongs to the path that produced it, so it travels with it.
+    operation: str = "group_by"
+    #: Peak resident memory of the measuring process, in MiB, read from the OS.
+    #: It is the whole process's peak, so a clean figure comes from a fresh
+    #: process; ``0.0`` where the platform exposes no such counter.
+    peak_rss_mib: float = 0.0
 
     @property
     def rows_per_second(self) -> float:
@@ -77,6 +90,8 @@ class ScaleMeasurement:
             "engine": self.engine,
             "budget_mb": self.budget_mb,
             "note": self.note,
+            "operation": self.operation,
+            "peak_rss_mib": round(self.peak_rss_mib, 1),
         }
 
 
@@ -122,6 +137,70 @@ def measure_group_by(
         engine="duckdb",
         budget_mb=budget_mb,
         note="streamed from range(); no frame materialised",
+        operation="group_by",
+        peak_rss_mib=_peak_rss_mib(),
+    )
+
+
+def _peak_rss_mib() -> float:
+    """The peak resident memory of this process in MiB, or ``0.0`` if unknown."""
+    usage_of = getattr(resource, "getrusage", None)
+    if usage_of is None:  # Windows: no such counter exists
+        return 0.0
+    usage = float(usage_of(getattr(resource, "RUSAGE_SELF", 0)).ru_maxrss)
+    if sys.platform == "darwin":  # macOS reports bytes, Linux reports KiB
+        return usage / (1024.0 * 1024.0)
+    return usage / 1024.0
+
+
+def measure_join(
+    rows: int,
+    *,
+    keys: int = 1000,
+    budget_mb: int = DEFAULT_BUDGET_MB,
+) -> ScaleMeasurement:
+    """Join ``rows`` streamed rows to a unique-keyed ``keys``-row side and measure it.
+
+    Both sides come from DuckDB's ``range()``: the fact side is generated row by
+    row and the dimension side is a small table whose key column ``k`` holds each
+    value from ``0`` to ``keys - 1`` exactly once. The fact key is ``i % keys``,
+    so every fact row matches exactly one dimension row: the joined count equals
+    the row count exactly when no row was dropped and nothing fanned out, which
+    is what :attr:`ScaleMeasurement.counted_every_row` checks.
+    """
+    if rows <= 0:
+        raise ValueError("rows must be a positive count")
+    if keys <= 0:
+        raise ValueError("keys must be a positive count")
+    if budget_mb <= 0:
+        raise ValueError("budget_mb must be a positive count")
+
+    connection = duckdb.connect(":memory:")
+    try:
+        connection.execute(f"SET memory_limit='{budget_mb}MB'")
+        connection.execute("SET threads=1")
+        started = time.perf_counter()
+        result = connection.execute(
+            "SELECT count(*) AS n, sum(f.i % 97) AS s "
+            "FROM range(?) AS f(i) "
+            "JOIN range(?) AS d(k) ON (f.i % ?) = d.k",
+            [rows, keys, keys],
+        ).fetchall()
+        seconds = time.perf_counter() - started
+    finally:
+        connection.close()
+
+    counted = int(result[0][0])
+    return ScaleMeasurement(
+        rows=rows,
+        keys=keys,
+        counted=counted,
+        seconds=seconds,
+        engine="duckdb",
+        budget_mb=budget_mb,
+        note="streamed join over two range() sources; no frame materialised",
+        operation="join",
+        peak_rss_mib=_peak_rss_mib(),
     )
 
 
@@ -153,6 +232,7 @@ def answer_for_prompt_target(
     *,
     budget_mb: int = DEFAULT_BUDGET_MB,
     rows: int = PROMPT_ROW_TARGET,
+    operation: str = "group_by",
 ) -> ScaleMeasurement | dict[str, object]:
     """Measure the prompt's row target, or report the refusal that replaced it.
 
@@ -160,7 +240,11 @@ def answer_for_prompt_target(
     ``measured: False``, the target, the budget and the reason. Callers can tell
     the two apart by type, and the honest answer is never an estimate.
     """
+    if operation not in ("group_by", "join"):
+        raise ValueError("operation must be 'group_by' or 'join'")
     try:
+        if operation == "join":
+            return measure_join(rows, budget_mb=budget_mb)
         return measure_group_by(rows, budget_mb=budget_mb)
     except (duckdb.Error, MemoryError) as error:  # the budget refused the run
         return {

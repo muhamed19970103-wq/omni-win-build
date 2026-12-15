@@ -94,6 +94,8 @@ jobs:
           python scripts/signoff_numbers.py --check
           # صف في السجل بيدّعي إن عيباً لسه مفتوح والعيب اتقفل: نفس نوع الرقم القديم.
           python scripts/check_register_staleness.py --check
+          # رقم ١٠٠ مليون في أي نص للمستخدم لازم يذكر مسار البث (قرار ١٥ ديسمبر).
+          python scripts/check_scale_claims.py --check
       - name: Lint (ruff)
         run: python -m ruff check src tests scripts
       - name: Format check (ruff)
