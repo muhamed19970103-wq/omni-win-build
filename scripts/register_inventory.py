@@ -271,6 +271,41 @@ def section(rows: list[tuple[Item, str, list[str]]], counted: dict[str, int]) ->
     return "\n".join(lines)
 
 
+#: صفوف جدول الحالات في مقدمة السجل، بلابلها زي ما هي مكتوبة.
+HEADER_LABELS = (
+    "خلص",
+    "جزئي",
+    "ناقص",
+    "لم يُختبر",
+    DEFERRED_STATUS,
+    "قاعدة",
+    "مرفوض بقرار المستخدم",
+)
+
+
+def sync_header_counts(text: str, counted: dict[str, int]) -> str:
+    """رجّع النص وعدادات جدول الحالات في مقدمته مساوية للأرقام المحسوبة.
+
+    الجدول في المقدمة كان مكتوب بالإيد والعدّاد في آخر الملف بيتولّد، فاتنين
+    بيرقموا نفس الحاجة وبيختلفوا لما حالة بند تتغيّر. الخانة اللي بتتغيّر هي
+    خانة الرقم بس، ووصف كل حالة بيفضل زي ما هو.
+    """
+    head, marker, rest = text.partition(BEGIN)
+    # ``split("\n")`` مش ``splitlines()``: التانية بتاكل السطر الفاضي اللي قبل
+    # العلامة، فالنص بيرجع ناقص سطر كل مرة تتشغّل فيها.
+    lines = head.split("\n")
+    for index, line in enumerate(lines):
+        for label in HEADER_LABELS:
+            key = "مرفوض" if label == "مرفوض بقرار المستخدم" else label
+            if key not in counted:
+                continue
+            match = re.fullmatch(rf"\| {re.escape(label)} \|(.+)\| \d+ \|", line)
+            if match is not None:
+                lines[index] = f"| {label} |{match.group(1)}| {counted[key]} |"
+                break
+    return "\n".join(lines) + marker + rest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="جرد بنود السجل على الشجرة الحالية")
     parser.add_argument("--write", action="store_true", help="اكتب القسم في ملف السجل")
@@ -298,6 +333,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         head, _, rest = text.partition(BEGIN)
         _, _, tail = rest.partition(END)
+        if sync_header_counts(head + BEGIN + rest, counted) != text:
+            print(
+                "the register's status table at the top is stale: run scripts/refresh_all.sh",
+                file=sys.stderr,
+            )
+            return 1
         if head + body + tail != text:
             print(
                 "the register's generated section is stale: run scripts/refresh_all.sh",
@@ -313,6 +354,7 @@ def main(argv: list[str] | None = None) -> int:
             text = head + body + tail
         else:
             text = text.rstrip() + "\n\n" + body + "\n"
+        text = sync_header_counts(text, counted)
         REGISTER.write_text(text, encoding="utf-8")
     print(
         "total={total} خلص={خلص} جزئي={جزئي} ناقص={ناقص} لم يُختبر={لم يُختبر} "
