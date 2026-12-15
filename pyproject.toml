@@ -41,9 +41,6 @@ dependencies = [
   # that ships, so a clean install has to bring them
   "numpy>=1.26,<3",
   "matplotlib>=3.8,<4",
-  # الرسم التفاعلي (قرار 15 ديسمبر 2026: Plotly يدخل، Datashader يخرج). بيترسم
-  # بـScattergl فوق تخفيض LTTB الموجود في `viz/aggregate.py`، فمفيش مكتبة تخفيض تانية.
-  "plotly>=5.24,<7",
   "python-calamine>=0.2,<1",
   # Pinned, not ranged: the suite on Linux and the exe on Windows have to
   # measure the same PyMuPDF. A range let the two drift a whole major apart
@@ -76,6 +73,10 @@ dependencies = [
 
 [project.optional-dependencies]
 ui = ["PySide6>=6.7,<7"]
+# الرسم التفاعلي: Plotly بيترسم بـScattergl فوق تخفيض LTTB الموجود في
+# `viz/aggregate.py`. **اختياري ومش في بناء ويندوز** (قرار 15 ديسمبر 2026):
+# `line_figure` مش موصول بأي شاشة، فمفيش سبب ندفع 38.6 ميجا في حجم النسخة.
+viz-interactive = ["plotly>=5.24,<7"]
 ocr = ["paddleocr>=2.8,<3", "paddlepaddle>=2.6,<3"]
 ml = ["onnxruntime>=1.18,<2"]
 # The four server drivers are optional: a clean install still opens the app and

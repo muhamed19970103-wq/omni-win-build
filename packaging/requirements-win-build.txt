@@ -34,7 +34,6 @@ openpyxl==3.1.5
 xlsxwriter==3.3.5
 numpy==2.5.5
 matplotlib==3.11.2
-plotly==6.9.0
 python-calamine==0.10.0
 pymupdf==1.28.2
 python-docx==1.2.0
@@ -52,3 +51,8 @@ pyinstaller==6.22.3
 reportlab==4.5.1
 arabic-reshaper==3.1.0
 python-bidi==0.6.12
+
+# **مش هنا عن قصد: plotly.** الرسم التفاعلي (`omni.viz.interactive`) اختياري:
+# `line_figure` مش موصول بأي شاشة، وplotly مش بتتستورد على مستوى الموديول،
+# فـPyInstaller مش هيلقطها. لو اتصلت بشاشة يوم، السطر بيرجع هنا ومعاه تمنه:
+# wheel ويندوز لـplotly 6.9.0 = 38.6 ميجا. الحالة متابَعة في صف UI-01 في السجل.

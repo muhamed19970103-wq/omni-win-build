@@ -11,12 +11,29 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, cast
-
-import plotly.graph_objects as go
+from typing import TYPE_CHECKING, Any, cast
 
 from omni.viz.aggregate import downsample_series
 from omni.viz.models import Downsampling
+
+if TYPE_CHECKING:  # pragma: no cover - الأنواع بس
+    import plotly.graph_objects as go
+
+#: الـextra اللي بيجيب Plotly. المكتبة **مش** في بناء ويندوز (قرار ١٥ ديسمبر
+#: ٢٠٢٦): الرسم التفاعلي مش موصّل بشاشة، فمفيش سبب ندفع ٣٨٫٦ ميجا في حجم النسخة.
+PLOTLY_EXTRA = "viz-interactive"
+
+
+def _graph_objects() -> Any:
+    """موديول Plotly، أو ImportError بيقول اسم الـextra اللي بيجيبه."""
+    try:
+        import plotly.graph_objects as go  # noqa: PLC0415 - الاستيراد مؤجّل عن قصد
+    except ImportError as error:  # الباكدج مش منصّب: ده مسار متوقع، مش عطل
+        raise ImportError(
+            f"الرسم التفاعلي محتاج plotly: نصّب `pip install -e .[{PLOTLY_EXTRA}]`"
+        ) from error
+    return go
+
 
 #: سقف النقط اللي بتوصل للرسم. فوقه LTTB بيقلّل، والرسم بيقول إنه قلّل.
 DEFAULT_TARGET_POINTS = 20_000
@@ -48,6 +65,7 @@ def line_figure(
     ``Scattergl`` مش اختيار تجميلي: هو مسار WebGL في Plotly، والمسار العادي
     (SVG) بيموت على عشرات الآلاف من النقط.
     """
+    go = _graph_objects()
     xs, ys, downsampling = downsample_series(x, y, target)
     figure = go.Figure(
         go.Scattergl(
