@@ -40,6 +40,7 @@ from omni.viz import (
     design_style,
     engine_bridge,
     export,
+    interactive,
     lint,
     marks_extra,
     palettes,
@@ -82,6 +83,12 @@ class Capability:
 #: several packages cannot collide.
 CAPABILITIES: Final[tuple[Capability, ...]] = (
     # -- aggregation: the path from a table too large to draw to a grid
+    Capability(
+        name="viz.interactive.line_figure",
+        summary="Draw an interactive line chart on WebGL, downsampling first and saying so.",
+        call=interactive.line_figure,
+        module="omni.viz.interactive",
+    ),
     Capability(
         name="viz.aggregate.identifier",
         summary="Accept a plain column name and refuse anything else.",
@@ -432,6 +439,7 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
 #: Value types are the vocabulary a caller receives, not an operation it calls;
 #: the exceptions are raised, not invoked; the enums are choices a caller passes.
 NOT_CAPABILITIES: Final[dict[str, str]] = {
+    "viz.interactive.InteractiveFigure": "a returned value: a figure plus its declared reduction",
     "viz.aggregate.AggregationResult": "a returned value: the binned frame and its confession",
     "viz.cache.CacheStats": "a counter a caller reads, not an operation",
     "viz.categories.CategoryCap": "a returned value: what the cap did",
