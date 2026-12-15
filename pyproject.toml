@@ -41,6 +41,9 @@ dependencies = [
   # that ships, so a clean install has to bring them
   "numpy>=1.26,<3",
   "matplotlib>=3.8,<4",
+  # الرسم التفاعلي (قرار 15 ديسمبر 2026: Plotly يدخل، Datashader يخرج). بيترسم
+  # بـScattergl فوق تخفيض LTTB الموجود في `viz/aggregate.py`، فمفيش مكتبة تخفيض تانية.
+  "plotly>=5.24,<7",
   "python-calamine>=0.2,<1",
   # Pinned, not ranged: the suite on Linux and the exe on Windows have to
   # measure the same PyMuPDF. A range let the two drift a whole major apart
@@ -341,6 +344,12 @@ no_implicit_reexport = true
 pretty = true
 show_error_codes = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+# Plotly ships no stubs (`py.typed` غايب)، فكل نداء ليه بيرجع Any. الحدود بتاعتنا
+# (`InteractiveFigure` و`line_figure`) هي اللي متيبّة، والنداء الجوّاني هو الاستثناء.
+module = ["plotly.*"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # The optional database drivers ship no stubs; the connector talks to them
