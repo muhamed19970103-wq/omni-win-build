@@ -211,6 +211,18 @@ def build() -> tuple[dict[str, Any], list[tuple[str, str, str]], list[str]]:
     data = json.loads(TOKENS.read_text(encoding="utf-8"))
     dark = data["color"]["dark"]
     derived, splits, exceptions = derive(dark, DARK_QSS.read_text(encoding="utf-8"), python_usage())
+    # الحبر اللي بيتكتب على الـaccent بيفضل غامق: الوضع التالت معمول للناس اللي
+    # محتاجة تباين عالي، وتفتيح الحبر ده بيخلّي النص على الـaccent شبه غير مقروء.
+    if "text_on_accent" in derived:
+        derived["text_on_accent"] = dark["text_on_accent"]
+    # وخلفيات الاختيار بتفضل بدرجة الـaccent، مش بتغمّق لحد ما الاختيار يختفي.
+    for key, source in (("nav_selected", "accent_primary"), ("nav_hover", "accent_hover")):
+        if key in derived and source in derived:
+            derived[key] = derived[source]
+    # والحبر لازم يوصل ٧:١ على الخلفية الزاهية دي؛ لو قرب، بيغمّق للأسود.
+    ink = derived.get("text_on_accent")
+    if ink and ratio(ink, derived["nav_selected"]) < TEXT_TARGET:
+        derived["text_on_accent"] = "#000000"
     data["color"]["high_contrast"] = derived
     return data, splits, exceptions
 

@@ -107,6 +107,12 @@ def test_every_split_is_recorded_and_keeps_the_original_value() -> None:
         assert dark[original] in {high[original], high[split]} or high[split]
 
 
+#: أدوار ليها قاعدة مختلفة بقصد: خلفيات الاختيار بتاخد درجة الـaccent نفسه (عشان
+#: الاختيار يبان في وضع معمول للتباين العالي)، والحبر اللي عليها بيبقى أسود.
+#: الاتنين مكتوبين في `scripts/derive_high_contrast.py` بالسبب.
+_DELIBERATELY_MOVED = {"nav_selected", "nav_hover", "text_on_accent"}
+
+
 def test_the_derived_set_keeps_each_colours_hue() -> None:
     """Deriving lightness is allowed; changing what the colour means is not."""
     module = _script()
@@ -115,6 +121,8 @@ def test_the_derived_set_keeps_each_colours_hue() -> None:
     for key, value in colours["high_contrast"].items():
         base = key.split("__")[0]
         source = colours["dark"].get(base)
+        if base in _DELIBERATELY_MOVED:
+            continue
         if not module.is_hex(value) or not module.is_hex(source or ""):
             continue
         if abs(_hue(value) - _hue(source)) > 0.02:

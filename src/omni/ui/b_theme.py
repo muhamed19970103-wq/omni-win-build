@@ -562,8 +562,8 @@ def chrome_qss(mode: str) -> str:
     padding: {z[12]} {z[12]} {z[8]} {z[12]}; }}
 QPushButton#navItem {{ background: transparent; color: {c["nav_item"]}; border: {z[0]};
     text-align: right; padding: {z[6]} {z[14]}; font-size: {size["base"]}px; }}
-QPushButton#navItem:hover {{ background: {c["nav_hover"]}; color: {c["text_onDark"]}; }}
-QPushButton#navItem:checked {{ background: {c["nav_selected"]}; color: {c["text_onDark"]};
+QPushButton#navItem:hover {{ background: {c["nav_hover"]}; color: {c["text_on_accent"]}; }}
+QPushButton#navItem:checked {{ background: {c["nav_selected"]}; color: {c["text_on_accent"]};
     font-weight: 600; }}
 #navSection {{ color: {c["text_onDark_muted"]}; font-size: {size["caption"]}px;
     padding: {z[10]} {z[14]} {z[4]} {z[14]}; }}
@@ -572,7 +572,7 @@ QLineEdit#navSearch {{ background: {c["bg_sidebar_deep"]}; color: {c["text_onDar
     padding: {z[4]} {z[8]}; margin: {z[0]} {z[10]}; font-size: {size["caption"]}px; }}
 QTreeWidget#navTree {{ background: transparent; color: {c["nav_item"]}; border: {z[0]};
     font-size: {size["caption"]}px; }}
-QTreeWidget#navTree::item:selected {{ background: {c["nav_hover"]}; color: {c["text_onDark"]}; }}
+QTreeWidget#navTree::item:selected {{ background: {c["nav_hover"]}; color: {c["text_on_accent"]}; }}
 #navUser {{ color: {c["text_onDark_muted"]}; font-size: {size["caption"]}px;
     padding: {z[6]} {z[14]}; }}
 QPushButton#navCollapse {{ background: {c["bg_sidebar_deep"]}; color: {c["nav_item"]};

@@ -122,6 +122,44 @@ def _role_map(
     return table
 
 
+#: حالات الاختيار: الخلفية لازم تفضل بدرجة الـaccent والنص عليها حبر غامق.
+#: الوضع التالت معمول للناس اللي محتاجة تباين عالي، فدلالة اختيار شبه مخفية
+#: (زي #051117 على خلفية #090D13) أسوأ عيب فيه.
+SELECTION_STATES: tuple[str, ...] = (":selected", ":checked", ":hover")
+
+#: الحبر اللي بيتكتب على الـaccent: أسود، بيوصل ٧:١ على أزرق الـaccent.
+SELECTION_INK = "#000000"
+
+
+def _selection_rules(lines: list[str], accent: str, ink: str) -> list[str]:
+    """قواعد الاختيار والهوفر: خلفية بدرجة الـaccent ونص بحبر غامق.
+
+    الحبر على الـaccent في الوضع التالت كان أبيض على خلفية غمقها المولّد لـ٧:١،
+    فالاختيار كان بيختفي. الخلفية بترجع لدرجة الـaccent، والنص بيتحول للحبر.
+    """
+    out: list[str] = []
+    selector = ""
+    for original in lines:
+        line = original
+        # A rule can open on one line and set its colours on the next, so the
+        # selector is remembered until the rule closes.
+        if "{" in line:
+            selector = line.split("{", 1)[0]
+        if any(state in selector for state in SELECTION_STATES):
+            # الخلفية بترجع لدرجة الـaccent (سواء كانت hex أو rgba)، والنص بيبقى
+            # الحبر الغامق، بدل ما الاختيار يبان كأنه مفيش اختيار.
+            line = re.sub(
+                r"background(-color)?:\s*(#[0-9A-Fa-f]{6}|rgba?\([^)]*\))",
+                lambda match: f"background{match.group(1) or ''}: {accent}",
+                line,
+            )
+            line = re.sub(r"(?<![\w-])color:\s*#[0-9A-Fa-f]{6}", f"color: {ink}", line)
+        if "}" in line:
+            selector = ""
+        out.append(line)
+    return out
+
+
 def build() -> tuple[str, list[str]]:
     """The high-contrast stylesheet, and any literal that could not be resolved."""
     module = _derive_module()
@@ -153,7 +191,7 @@ def build() -> tuple[str, list[str]]:
         "scripts/build_high_contrast_qss.py — لا تعدّل هذا الملف يدويًا\n"
         "   ============================================================ */\n"
     )
-    body = "\n".join(out)
+    body = "\n".join(_selection_rules(out, high["accent_primary"], SELECTION_INK))
     body = re.sub(r"^/\* =+.*?=+ \*/\n", "", body, count=1, flags=re.S)
     return header + body, unresolved
 
