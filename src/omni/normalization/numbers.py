@@ -21,9 +21,10 @@ in this module imports the extractor.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 from typing import Any, Final
 
 from omni.normalization.reasons import message_ar
@@ -128,6 +129,77 @@ AMBIGUOUS_SEPARATOR_CODE: Final[str] = "OMNI-NRM-018"
 #: pattern: 12.345 as a decimal is not a number any market writes, so the
 #: thousands reading is the decisive one there (owner's decision, ١٠ ديسمبر ٢٠٢٦).
 AMBIGUOUS: Final[re.Pattern[str]] = re.compile(r"^\d[.,]\d{3}$")
+
+
+#: اصطلاح الفواصل في الأرقام. القاعدة **هنا وبس** (قرار main agent، ١٦ ديسمبر ٢٠٢٦):
+#: في سياق مكتب مصري الفاصلة آلاف والنقطة عشرية — النمط الإنجليزي ``1,234.56`` هو
+#: الافتراضي، ومش بيتسأل عنه المستخدم. الملف الأوروبي (``1.234,56``) بيتعرف من
+#: **الملف نفسه**: لو كل أرقامه على النمط الأوروبي يتقرا أوروبي، ولو فيه أي إشارة
+#: للنمط الإنجليزي أو النمطين مع بعض، الافتراضي إنجليزي ومعه تحذير.
+class NumberFormat(StrEnum):
+    """أي علامة عشرية بيستخدمها الملف."""
+
+    ENGLISH = "english"
+    EUROPEAN = "european"
+
+
+DEFAULT_NUMBER_FORMAT: Final[NumberFormat] = NumberFormat.ENGLISH
+
+#: ``1,234`` أو ``1,234.56``: فاصلة بتجمّع آلاف.
+ENGLISH_NUMBER: Final[re.Pattern[str]] = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d{1,2}")
+#: ``1.234`` أو ``1.234,56``: نقطة بتجمّع آلاف وفاصلة عشرية.
+EUROPEAN_NUMBER: Final[re.Pattern[str]] = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d{1,2}")
+
+NUMBER_TOKEN: Final[re.Pattern[str]] = re.compile(r"\d[\d.,]*")
+
+#: الأرقام العربية الشرقية والفارسية والفاصلتين العربيتين، عشان الكشف يشوف الملف
+#: اللي أرقامه عربية زي ما بيشوف اللاتيني.
+_DETECT_FOLD: Final[dict[int, str]] = {
+    **{0x0660 + index: str(index) for index in range(10)},
+    **{0x06F0 + index: str(index) for index in range(10)},
+    0x066B: ".",
+    0x066C: ",",
+}
+
+
+def decimal_hint_for(number_format: NumberFormat) -> str:
+    """العلامة العشرية اللي الشكل ده بيستخدمها، بالشكل اللي ``parse_decimal`` بتفهمه."""
+    return "." if number_format is NumberFormat.ENGLISH else ","
+
+
+def detect_number_format(tokens: Iterable[object]) -> tuple[NumberFormat, str]:
+    """شكل الأرقام من الملف نفسه: الشكل والتحذير (فاضي لو مفيش).
+
+    التحذير بيرجع نص عربي جاهز للعرض لما الملف يخلط النمطين، ولما مفيش دليل
+    خالص بيرجع الافتراضي الإنجليزي بلا تحذير — الشكل الافتراضي مش تخمين، هو
+    القاعدة المتقررة لسياق المكتب المصري.
+    """
+    english = 0
+    european = 0
+    for raw in tokens:
+        folded = str(raw).translate(_DETECT_FOLD)
+        for token in NUMBER_TOKEN.findall(folded):
+            if "," in token and "." in token:
+                # الفاصل الأخير هو العشري: ده دليل قاطع على الشكل.
+                if token.rfind(",") > token.rfind("."):
+                    european += 1
+                else:
+                    english += 1
+            elif EUROPEAN_NUMBER.fullmatch(token):
+                european += 1
+            elif ENGLISH_NUMBER.fullmatch(token):
+                english += 1
+    if european and english:
+        return (
+            DEFAULT_NUMBER_FORMAT,
+            "الملف بيخلط بين فاصلة الآلاف والنقطة العشرية: الأرقام اتقرت على النمط "
+            "الإنجليزي (1,234.56). راجع الملف لو الأرقام أوروبية (1.234,56).",
+        )
+    if european and not english:
+        return NumberFormat.EUROPEAN, ""
+    return DEFAULT_NUMBER_FORMAT, ""
+
+
 _CURRENCY_PATTERN: Final[re.Pattern[str]] = re.compile(
     "|".join(re.escape(token) for token in CURRENCY_TOKENS), re.IGNORECASE
 )
