@@ -60,6 +60,50 @@ jobs:
       - name: Every fuzz target, plus the bounded budget
         run: python -m pytest tests/fuzz/ tests/test_fuzz_budget.py -q -rf -p no:cacheprovider
 
+  benchmarks:
+    name: benchmarks measured, stored as an artifact, and compared
+    # P21-22: البند بيطلب «benchmarks stored as artifacts and compared». الميكانيزم
+    # كان موجود في check_baseline.py من غير أي job بيشغّله؛ الـjob ده هو اللي
+    # بيقيس، بيرفع النتيجة كأرتيفاكت، وبعدين يقارنها بالعتبات المعلنة في
+    # tests/BASELINE.json. العتبات نفسها لسه `not measured` (مستنية مكنة مرجعية)،
+    # فالخطوة بتعدّي وتقول «مفيش عتبة معلنة» لحد ما تتسجّل.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Build a bounded dataset
+        # ٢٠٠ ألف صف: كافي إن المسارات كلها تشتغل، وقصير بما إن الليل عنده jobs تانية.
+        run: python -m benchmarks.dataset --rows 200000 --stock-rows 20000 --out /tmp/omni-perf
+      - name: Measure every operation
+        env:
+          QT_QPA_PLATFORM: "offscreen"
+        run: python -m benchmarks.run --dataset /tmp/omni-perf --op all
+      - name: Keep the run's result as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: benchmarks/results/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Compare against the declared thresholds
+        # أحدث ملف هو نتيجة الرن ده (الـrunner بيسمّي بالطابع الزمني).
+        run: |
+          latest="$(ls -t benchmarks/results/*.json | head -n 1)"
+          echo "comparing $latest"
+          python scripts/check_baseline.py --benchmark-result "$latest"
+
   soak-smoke:
     name: ten minutes of soak, to prove the harness still runs
     # Hosted runners stop a job at six hours, so a real 24-hour soak cannot live

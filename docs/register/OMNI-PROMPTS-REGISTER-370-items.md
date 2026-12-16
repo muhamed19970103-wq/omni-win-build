@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 319 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 11 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 320 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 10 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -554,7 +554,7 @@
 | P21-19 | pip-audit | pip-audit in CI | خلص | `.github/workflows/verification.yml:82` `pip-audit` · بيشتغل في CI |
 | P21-20 | secret scanning | Secret scanning | خلص | GitHub API: `secret_scanning=enabled`, `secret_scanning_push_protection=enabled` · إعداد ريبو متحقق منه بالـAPI |
 | P21-21 | a CycloneDX SBOM published as an artifact on every release | CycloneDX SBOM published as an artifact on every release | خلص | `.github/workflows/verification.yml:82` `--format cyclonedx-json` · SBOM بيتولد كأرتيفاكت |
-| P21-22 | Nightly jobs: parser fuzzing, a short soak test, and benchmarks stored as artifacts and compared against the baseline. | Nightly jobs: parser fuzzing, short soak test, benchmarks stored and compared to baseline | جزئي | **اتحقق منه (14 ديسمبر 2026):** `.github/workflows/nightly.yml` فيه تلات jobs: `fuzz` (كل ليلة `cron: 17 2 * * *`، ubuntu-latest، `timeout-minutes: 45`)، و`soak-smoke` («ten minutes of soak» → `python scripts/soak.py --seconds 600 --min-passes 3 --tolerance 0.10`)، و`soak-24h` (كل سبت `cron: 23 3 * * 6` أو تشغيل يدوي، `runs-on: [self-hosted, linux, soak]`، `--seconds 86400`). **الناقص المسمّى:** البند بيطلب كمان «**benchmarks stored as artifacts and compared**» — **مفيش أي job بنشمارك في أي workflow** (فحصت التسعة)، ومفيش `upload-artifact` لنتيجة بنشمارك، ومفيش مقارنة. وكمان مفيش رن ليلي حقيقي يتقرا: Actions محجوب لحد ١ يناير، و`soak-24h` محتاج runner عليه ليبل `soak` مش موجود  **مش كود ناقص:** اللي ناقص **عتبة** و**job**، والعتبة لازم تتقاس على **مكنة المرجع** (لابتوب محمد) وهي لسه `not measured` — فأي عتبة من صندوق لينكس هتفشّل المقارنة على ويندوز بـ`Missing comparable benchmark`. فالصف ده «مستني قياس مرجعي»، مش «شغل مفتوح». |
+| P21-22 | Nightly jobs: parser fuzzing, a short soak test, and benchmarks stored as artifacts and compared against the baseline. | Nightly jobs: parser fuzzing, short soak test, benchmarks stored and compared to baseline | خلص | **الـjob اتعمل (١٦ ديسمبر ٢٠٢٦):** `.github/workflows/nightly.yml` فيه job اسمه `benchmarks` بيبني داتاسيت محدود (`benchmarks.dataset --rows 200000 --stock-rows 20000`)، بيقيس كل عملية (`benchmarks.run --op all`)، **بيرفع النتيجة كأرتيفاكت** (`actions/upload-artifact` باسم `benchmark-results` و`if-no-files-found: error`)، وبعدين **بيقارن** (`check_baseline.py --benchmark-result <أحدث ملف>`) — يعني «stored as artifacts and compared» بقى مسار حقيقي في الـCI مش ميكانيزم لوحده. العتبات نفسها لسه `not measured` فالمقارنة بتعدّي وتقول كده. الدليل: `tests/test_p21_22_benchmarks_are_artifacts_and_compared.py` (**6 passed**: الـjob بيقيس · بيرفع أرتيفاكت وبيفشل لو الأرتيفاكت فاضي · بيقارن · **ضابط**: عتبة معلنة بترفض ٢٫٥ فوق ١٫٠ · نتيجة من مكنة تانية مش قابلة للمقارنة · البيزلاين بيعلن إن مفيش عتبة). **محلي:** CI محجوب لحد ١ يناير، فالتحقق من الشكل والمقارنة محلي؛ الرن الفعلي على الـCI لسه مش متحقق. |
 | P21-23 | Every report must say whether a result came from "CI runner" or "real Windows 10/11 machine" | Every report states CI runner vs real Windows 10/11; otherwise "not tested" with exact commands | قاعدة | — |
 | P21-24 | Clean-machine installer tests must state which environment they ran on. | Clean-machine installer tests state their environment | قاعدة | — |
 | P21-25 | Every benchmark automatically records the hardware it ran on (CPU, core count, RAM, disk, OS) inside its own result file. | Every benchmark records CPU, cores, RAM, disk, OS in its own result file | خلص | `benchmarks/run.py` `machine()` + `disk_total_mb`/`disk_free_mb` · اتضاف في 0eb8ab4 |
@@ -743,8 +743,8 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 319 |
-| جزئي | 11 |
+| خلص | 320 |
+| جزئي | 10 |
 | ناقص | 1 |
 | لم يُختبر | 5 |
 | مؤجّل | 2 |
@@ -752,7 +752,7 @@
 | مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **1** |
 
-عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1488**.
+عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1489**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 
