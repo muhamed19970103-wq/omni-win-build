@@ -35,6 +35,9 @@ DARK_QSS = THEME_DIR / "omnianalyzer-b-dark.qss"
 
 TEXT_TARGET = 7.0
 BORDER_TARGET = 3.0
+#: النص الأبهت في الشاشة (`text_faint`) ليه هدف أعلى: الوضع التالت معمول
+#: للناس اللي محتاجة تباين عالي، و٧:١ «عدّت بالعافية» مش كفاية ليه.
+FAINT_TARGET = 9.0
 BACKGROUND_CEILING = 0.055
 HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 #: The role a colour plays, most specific first when a line uses it twice.
@@ -223,6 +226,18 @@ def build() -> tuple[dict[str, Any], list[tuple[str, str, str]], list[str]]:
     ink = derived.get("text_on_accent")
     if ink and ratio(ink, derived["nav_selected"]) < TEXT_TARGET:
         derived["text_on_accent"] = "#000000"
+    # النص الأبهت بيترفع لحد ٩:١ على الخلفية، وبيغيّر الإضاءة بس.
+    for key, value in list(derived.items()):
+        if key.split("__")[0] != "text_faint" or not is_hex(value):
+            continue
+        background = derived.get("bg_app", "#000000")
+        if ratio(value, background) >= FAINT_TARGET:
+            continue
+        for step in range(1, 101):
+            candidate = _with_lightness(value, min(1.0, _lightness(value) + step / 100))
+            if ratio(candidate, background) >= FAINT_TARGET:
+                derived[key] = candidate
+                break
     data["color"]["high_contrast"] = derived
     return data, splits, exceptions
 
