@@ -33,16 +33,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
           python -m pip install -r packaging/requirements-win-build.txt
           if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
-          python -m pip install -e .
-          if ($LASTEXITCODE -ne 0) { throw "pip install -e . failed" }
-      - uses: ./.github/actions/vendor-ocr
-      - name: Install pytest (the build set does not carry it)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          python -m pip install --disable-pip-version-check --quiet pytest
-          if ($LASTEXITCODE -ne 0) { throw "pytest did not install" }
+          # حزمة البناء فيها وقت التشغيل بس. السويت محتاجة الـdev extra
+          # (pytest · hypothesis · jsonschema · nbclient …) وإلا ملفات كتير
+          # بتطلع ERROR عند الـcollection مش فشل حقيقي.
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
           python -m pytest --version
+          if ($LASTEXITCODE -ne 0) { throw "pytest is not importable after the dev extra" }
+      - uses: ./.github/actions/vendor-ocr
       - name: The whole suite, on this machine, before anything is built
         shell: pwsh
         run: |
