@@ -3237,7 +3237,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/storage/project.py:199` · `src/omni/storage/crypto.py:134` · `src/omni/storage/recovery.py:154` (`chmod(0o600)` وحده).
 - القياس: `assert (33206 & 511) == 384` أي `0o666 != 0o600` على `windows-2022`: NTFS مش بيقرا بتات POSIX، فالملف بيفضل مقروءًا لكل المستخدمين. و`test_the_headline_is_short_and_comes_from_the_same_state` كشف كمان إن سطر الحماية على ويندوز مابيقولش إن المفتاح في بروفايل المستخدم.
 - الإصلاح: `src/omni/core/filemode.py` — `restrict_to_current_user()` بيعمل `icacls <file> /inheritance:r /grant:r <account>:(F)` على ويندوز و`chmod 0o600` على POSIX، والتلاتة بينادوه؛ وسطر الحماية بقى «المفتاح في بروفايل المستخدم، ملفوف بحساب ويندوز بتاعك، ومش بينتقل مع المجلد» (٧٥ حرفًا).
-- حارس: `tests/test_p3_07_key_leaves_the_project.py` بيسأل بـ`private_files.owner_only` (mode على POSIX، `icacls` على ويندوز) بدل `st_mode == 0o600`؛ و`tests/test_tax_screen.py::test_x4` بقى `skipif` على ويندوز بسبب مكتوب (مسار `C:\...` شكل منصة، واللف بـLRE/PDF سليم على الاتنين).
+- حارس: `tests/test_p3_07_key_leaves_the_project.py` بيسأل بـ`private_files.owner_only` (mode على POSIX، `icacls` على ويندوز) بدل `st_mode == 0o600`؛ و`tests/test_tax_screen.py::test_x4_a_path_on_screen_reads_left_to_right` بقى `skipif` على ويندوز بسبب مكتوب (مسار `C:\...` شكل منصة، واللف بـLRE/PDF سليم على الاتنين).
 - الحالة: اتصلح — 16 ديسمبر 2026.
 
 ## DF-265 [UI-3 · الواجهة] — اللقطات الذهبية مرجعها لينكس، وويندوز بيقارن بيها بتسامح أعلى
