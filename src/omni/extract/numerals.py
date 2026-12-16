@@ -700,6 +700,41 @@ class NumeralsUnavailableError(Exception):
     """Raised when the digit model is not part of this build."""
 
 
+def _folded_digits(text: str) -> str:
+    """Every digit of ``text`` as ASCII, in order, with nothing else."""
+    return "".join(character for character in to_ascii(text) if character in ASCII_DIGITS)
+
+
+def _keeps_separators(reading_text: str, word_text: str) -> str:
+    """The reader's digits inside the OCR word's own separators.
+
+    The reader works on shapes, so it sees ``١٢٣٤٥٦`` where the page printed
+    ``١,٢٣٤.٥٦``; putting the digits back without the separators turns a
+    thousand-and-something into a hundred-thousand (DF-08b case 2). When the two
+    digit counts agree, each digit takes the place it had, the reading keeps its
+    own characters, and the separators stay where the page put them. When they do
+    not agree the text comes back exactly as the reader wrote it: a separator
+    invented in the wrong place is a wrong amount.
+    """
+    folded = to_ascii(word_text)
+    printed = _folded_digits(folded)
+    separators = [character for character in folded if character in SEPARATORS]
+    if not printed or not separators:
+        return reading_text
+    digits = [character for character in reading_text if character in ALL_DIGITS]
+    if len(digits) != len(printed):
+        return reading_text
+    out: list[str] = []
+    index = 0
+    for character in folded:
+        if character in ASCII_DIGITS:
+            out.append(digits[index])
+            index += 1
+        elif character in SEPARATORS:
+            out.append(character)
+    return "".join(out)
+
+
 def merge_into_words(words: list[Word], readings: list[NumberReading]) -> list[Word]:
     """Put the reader's numbers where the engine's wrong ones were.
 
@@ -707,17 +742,47 @@ def merge_into_words(words: list[Word], readings: list[NumberReading]) -> list[W
     reading of those characters is what this replaces. A word that mixes letters
     and digits is kept, because the letters around a number are still right, and
     the number arrives beside it as its own word.
+
+    A reading replaces a word only when the two agree on **how many digits** there
+    are (DF-08b case 3). On a page that is 35% Arabic the reader also looks at
+    Latin tokens, and on ``2026/778899`` it once came back with one or two
+    digits: replacing an eleven-character invoice number with that is worse than
+    leaving the engine's own reading alone. When the counts agree the reader is
+    saying the same thing about the same run, which is the case it was built for
+    (``00`` read by the engine where the page printed ``٥٠``). A reading whose
+    count disagrees is dropped, and its word stays as the engine read it.
     """
     if not readings:
         return list(words)
     kept: list[Word] = []
+    replaced: dict[int, str] = {}
+    dropped: set[int] = set()
     for word in words:
-        covered = any(_covers(reading.bbox, word.bbox) for reading in readings)
+        covering = next((reading for reading in readings if _covers(reading.bbox, word.bbox)), None)
         letters = any(character.isalpha() for character in word.text)
-        if covered and not letters:
-            continue
+        if covering is not None:
+            printed = _folded_digits(word.text)
+            read = _folded_digits(covering.text)
+            if printed and len(printed) != len(read):
+                dropped.add(id(covering))
+                kept.append(word)
+                continue
+            replaced[id(covering)] = _keeps_separators(covering.text, word.text)
+            if not letters:
+                continue
         kept.append(word)
-    kept.extend(reading.as_word() for reading in readings)
+    effective = [reading for reading in readings if id(reading) not in dropped]
+    if not effective:
+        return kept
+    kept.extend(
+        Word(
+            text=replaced.get(id(reading), reading.text),
+            bbox=reading.bbox,
+            page=reading.page,
+            confidence=reading.confidence,
+        )
+        for reading in effective
+    )
     return kept
 
 

@@ -275,3 +275,39 @@ def test_an_amount_that_mixes_the_two_digit_scripts_is_not_a_number() -> None:
     values = extract_fields(lines, ["total"], ocr=True)
     assert values[0].value is None
     assert values[0].note == MIXED_SCRIPT_NOTE
+
+
+def test_the_printed_separators_survive_the_readers_digits() -> None:
+    """DF-08b case 2: «١,٢٣٤.٥٦» مايتحولش لـ`123456` (أكبر ١٠٠ مرة)."""
+    reading = NumberReading(
+        value="123456",
+        text="١٢٣٤٥٦",
+        bbox=BBox(10, 10, 60, 20),
+        page=0,
+        confidence=0.99,
+        uncertain=False,
+    )
+    word = Word(text="١,٢٣٤.٥٦", bbox=BBox(11, 11, 59, 19), page=0, confidence=0.88)
+
+    merged = merge_into_words([word], [reading])
+
+    texts = [item.text for item in merged]
+    assert texts == ["١,٢٣٤.٥٦"]
+    assert to_ascii(texts[0]) == "1,234.56"
+
+
+def test_a_reading_that_disagrees_on_the_digit_count_leaves_the_word_alone() -> None:
+    """DF-08b case 3: «2026/778899» رجع منها قراءة من رقم واحد — تتساب زي ما هي."""
+    reading = NumberReading(
+        value="5",
+        text="٥",
+        bbox=BBox(10, 10, 60, 20),
+        page=0,
+        confidence=0.99,
+        uncertain=False,
+    )
+    word = Word(text="2026/778899", bbox=BBox(11, 11, 59, 19), page=0, confidence=0.93)
+
+    merged = merge_into_words([word], [reading])
+
+    assert [item.text for item in merged] == ["2026/778899"]
