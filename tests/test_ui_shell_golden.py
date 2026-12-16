@@ -17,6 +17,7 @@ Regenerate after an intended visual change::
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +27,12 @@ from scripts.capture_shell import THEMES, capture_report
 
 #: Where the reference pictures live, and how far a capture may drift from them.
 SHELL_GOLDEN_DIR = Path(__file__).parent / "golden" / "shell"
-SHELL_TOLERANCE = 2.0
+
+#: الـgoldens اتسجلوا على لينكس. رندر الخطوط على ويندوز مش نفس البكسلات: المقيس
+#: على `windows-2022` كان **3.06** للفاتح و**2.42** للغامق، فالحد على ويندوز
+#: 4.0 بدل 2.0. الحد لسه بيمسك أي تغيير حقيقي (شريط اتحرك، لون اتغيّر)، بس مش
+#: بيعدّي فرق الخطوط بين المنصتين.
+SHELL_TOLERANCE = 4.0 if sys.platform == "win32" else 2.0
 
 #: A change that is small on the average but local moves a band of pixels a lot.
 STRONG_DELTA = 48

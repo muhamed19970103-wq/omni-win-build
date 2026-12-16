@@ -51,8 +51,9 @@ jobs:
 
       # نفس تقسيمة الـCI بتاع المستودع الحقيقي: ملفات الواجهة والثيم بتتشغّل
       # كل ملف في عملية لوحده (هناك في جوب تاني)، لأن تعليق ملف واحد ما يوقّفش
-      # السويت كلها. `tests/test_p3_13_spill_benchmark.py` مستبعد لأن
-      # `benchmarks/ops.py` بيستورد `resource` وهو موجود على POSIX بس.
+      # السويت كلها. مفيش ملف مستبعد: `import resource` في `benchmarks/ops.py`
+      # بقى محمي، و`tests/test_p3_13_spill_benchmark.py` بيتخطى على ويندوز
+      # بـ`skipif` (DF-258).
       - name: The whole suite, on this machine, before anything is built
         shell: pwsh
         run: |
@@ -67,7 +68,7 @@ jobs:
             "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
             "tests/test_ui_windows_do_not_accumulate.py"
           )
-          $ignore = @("--ignore=tests/test_p3_13_spill_benchmark.py")
+          $ignore = @()
           foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
           Write-Host ("suite, ignoring the per-file UI set and the POSIX-only benchmark: " + ($ignore -join " "))
           python -m pytest -q -p no:randomly --tb=short -rf --timeout=180 --timeout-method=thread @ignore 2>&1 | Tee-Object -FilePath suite.log

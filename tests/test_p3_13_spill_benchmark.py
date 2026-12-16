@@ -13,10 +13,17 @@ because a test that runs it would take minutes on this box.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
 from benchmarks.ops import spill_sort
+
+# `spill_sort` بيقيس الذاكرة بـ`resource`، وهو POSIX بس — فالتستات بتتخطى على
+# ويندوز بدل ما تفشل عند الاستيراد (شوف `benchmarks/ops.py:peak_rss_mb`).
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="resource is POSIX-only; the RSS measure cannot run here"
+)
 
 ROWS = 400_000
 

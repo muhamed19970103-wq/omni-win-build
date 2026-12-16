@@ -117,7 +117,10 @@ def peak_rss_mb() -> float:
     # Windows suite fail at collection, before a single test ran. The import
     # lives here so the module imports anywhere and only the measurement that
     # needs it asks for it.
-    import resource
+    try:
+        import resource
+    except ImportError as missing:  # ويندوز: مفيش `resource`، والقياس مش موجود
+        raise RuntimeError("قياس الذاكرة مش مدعوم على ويندوز (resource مش موجود)") from missing
 
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
 

@@ -3197,3 +3197,18 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **القاعدة من هنا ورايح:** أي دعوى على الواجهة (تباين، لون، ترتيب، مقاس) بتتقاس على تكوين
   ممكن يحصل فعلاً في المنتج. مفيش بروب بـmonkeypatch، ومفيش ويدجت مبني بإيد برّه التطبيق.
   ولو احتجت بروب عشان تطلع رقم، الرقم مايدخلش السجل — يتكتب إن القياس مش موجود والسبب.
+
+## DF-258 [PKG-12 · البناء والتغليف] — استيراد POSIX-only في `benchmarks/` بيكسر أي استيراد على ويندوز
+- الموضع: `benchmarks/ops.py:31` (و`benchmarks/crossfilter_bench.py:6` و`benchmarks/run.py:120`).
+- القياس: على مكنة بناء ويندوز (`windows-2022`) السويت وقفت في الـcollection: `tests/test_p3_13_spill_benchmark.py` → `ModuleNotFoundError: No module named 'resource'`. الاستيراد كان على مستوى الموديول، فأي أداة بتستورد `benchmarks.ops` كانت بتفشل قبل أي تست — حتى لو مش هتستخدم قياس الذاكرة.
+- الإصلاح: `import resource` بقى في `try/except ImportError` مع `resource = None`، والقياس اتنقل لدالة `peak_rss_mb()` بترمي `RuntimeError("قياس الذاكرة مش مدعوم على ويندوز (resource مش موجود)")`؛ و`run.py` بيقول نفس الجملة، و`crossfilter_bench.py` بيطبع `peak_rss_mb: null` بدل ما يفشل. و`tests/test_p3_13_spill_benchmark.py` بقى عليه `pytestmark = skipif(sys.platform == "win32")`.
+- حارس: `tests/test_p3_13_spill_benchmark.py` (بيتخطى على ويندوز بدل ما يفشل) + السويت على مكنة ويندوز في وركفلو `public-build.yml` بقت بتشغّله من غير `--ignore`.
+- الحالة: اتصلح — 16 ديسمبر 2026 (كوميت `b4a88a1` وما بعده؛ الدليل: تشغيل السويت على `windows-2022`).
+
+## DF-259 [PKG-13 · البناء والتغليف] — نهايات السطور على ويندوز بتغيّر بصمات الملفات المحسوبة
+- الموضع: `.gitattributes` (كان بيثبّت ملفين بس: `tests/golden/report_golden.json` والـPNG).
+- القياس: على مكنة بناء ويندوز، **~٢٩ تست** بتقارن بصمة `sha256` لملف في الشجرة (حزم ضريبية · سجلات مصادر · النص المنقول · الكوربس) فشلت برسالة «البيت في الشجرة مش البيت المسجّل»، ونفس التستات على **نفس الشجرة** على لينكس: **68 passed · 2 failed** (الفشلين بتوع الهيستوري بس). يعني الـcheckout على ويندوز حوّل نهايات السطور لـ`CRLF` فتغيّرت البصمات — ومنها كمان `test_prompts_verbatim` اللي بيدوّر على سنتينل بينتهي بـ`\n`.
+- الإصلاح: `* text=auto eol=lf` في `.gitattributes`، فالملفات النصية بتتـcheckout بـLF على أي منصة. الاستثناءان القديمان زي ما هما.
+- حارس: `tests/test_gitattributes_pins_lf_for_hashed_files.py` — `git check-attr eol` لازم يقول `lf` لكل ملف بتتحسب بصمته، والـ`report_golden.json` نصّي `lf` والـPNG `binary`، والشجرة نفسها مفيهاش `CRLF`.
+- الحالة: اتصلح — 16 ديسمبر 2026 (كوميت `39b197e`).
+
