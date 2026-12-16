@@ -28,12 +28,29 @@ from __future__ import annotations
 import functools
 import inspect
 import random
-import resource
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+try:  # `resource` هو POSIX بس، ووضع ويندوز مالوش بديل مباشر
+    import resource
+except ImportError:  # pragma: no cover - الفرع ده بيشتغل على ويندوز بس
+    resource = None  # type: ignore[assignment]
+
+
+def peak_rss_mb() -> float:
+    """أعلى ذاكرة مقيمة للعملية، بالميجابايت.
+
+    على ويندوز مفيش `resource`، والقياس ده مش موجود. بنقولها بصراحة بـ
+    `RuntimeError` بدل ما الموديول كله يفشل عند الاستيراد — الاستيراد الفاشل
+    بيكسر أي أداة بتستورد الملف حتى لو مش هتستخدم القياس.
+    """
+    if resource is None:
+        raise RuntimeError("قياس الذاكرة مش مدعوم على ويندوز (resource مش موجود)")
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
 
 PAGE_ROWS = 256
 SCROLL_PAGES = 200
@@ -445,7 +462,7 @@ def spill_sort(workload: Workload, *, rows: int = 10_000_000, memory_mb: int = 1
             "FROM spill_probe GROUP BY bucket ORDER BY total DESC LIMIT 10"
         ).fetchall()
     ended = time.perf_counter()
-    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    peak_rss = peak_rss_mb()
     connection.close()
     return {
         "seconds": ended - started,

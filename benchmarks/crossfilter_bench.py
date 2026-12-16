@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
-import resource
 import sys
 import time
 from pathlib import Path
 
 import duckdb
+
+try:  # `resource` هو POSIX بس
+    import resource
+except ImportError:  # pragma: no cover - على ويندوز بس
+    resource = None  # type: ignore[assignment]
 
 from omni.viz.aggregate import register_parquet
 from omni.viz.crossfilter import CrossFilterEngine
@@ -31,7 +35,10 @@ def main(path: str) -> None:
             _, timing = engine.timed(selections)
             runs.append(round(timing.elapsed_ms, 1))
         out[name] = {"runs_ms": runs, "rows_out": timing.rows_out, "rows_in": timing.rows_in}
-    out["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    if resource is None:  # ويندوز: القياس مش موجود، والبرنامج لسه بيطبع التوقيتات
+        out["peak_rss_mb"] = None
+    else:
+        out["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
     print(json.dumps(out))
 
 
