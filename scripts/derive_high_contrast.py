@@ -103,6 +103,37 @@ def usage(qss: str) -> dict[str, Counter[str]]:
     return found
 
 
+#: استدعاء اللون من كود بايثون: `design.colour("text_primary", self._mode)`.
+PY_COLOUR = re.compile(r"design\.colour\(\s*[\"']([a-z0-9_]+)[\"']")
+
+
+def role_of_python_line(line: str) -> str:
+    """دور اللون من الطريقة اللي الكود بيرسم بيها، مش من اسم التوكِن.
+
+    تعبئة/فرشاة = خلفية · قلم = نص. والاسم بيغلب في حالة الحدود: توكِن اسمه
+    `border_*` حتى لو اترسم بقلم هو حد.
+    """
+    lowered = line.lower()
+    if any(marker in lowered for marker in ("fillrect", "setbrush", "qbrush", "fill =")):
+        return "background"
+    return "text"
+
+
+def python_usage(root: Path = ROOT / "src" / "omni") -> dict[str, Counter[str]]:
+    """لكل توكِن، كام مرة استُخدم في كود بايثون وبأي دور.
+
+    الـQSS مش المستهلك الوحيد للتوكنات: الشل بيرسم نصوص وأعمدة بـ
+    `design.colour("…")` مباشرة. التصنيف من الـQSS لوحده غمّق `text_primary`
+    لأنه أكتر استخداماته هناك خلفية، والكود بيرسم بيه عنوان، فالعنوان طلع 3.06:1.
+    """
+    found: dict[str, Counter[str]] = defaultdict(Counter)
+    for path in sorted(root.rglob("*.py")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            for match in PY_COLOUR.finditer(line):
+                found[match.group(1)][role_of_python_line(line)] += 1
+    return found
+
+
 def derive_one(colour: str, role: str, background: str) -> str:
     """The same colour moved only in lightness until its role's target is met."""
     if role == "background":
@@ -120,26 +151,41 @@ def derive_one(colour: str, role: str, background: str) -> str:
 
 
 def derive(
-    dark: dict[str, str], qss: str
+    dark: dict[str, str], qss: str, code_roles: dict[str, Counter[str]] | None = None
 ) -> tuple[dict[str, str], list[tuple[str, str, str]], list[str]]:
-    """The derived set, the role splits, and the tokens that could not reach a target."""
+    """The derived set, the role splits, and the tokens that could not reach a target.
+
+    ``code_roles`` هي استخدامات كود بايثون لكل توكِن. بتوزن **ضعف** استخدامات
+    الـQSS، لأن اللي الكود بيرسمه هو اللي المستخدم بيشوفه؛ والباقي بيتفرّع
+    لتوكِن بدوره (`name__background`).
+    """
     roles = usage(qss)
+    code_roles = code_roles or {}
     background = derive_one(dark["bg_app"], "background", dark["bg_app"])
     derived: dict[str, str] = {}
     splits: list[tuple[str, str, str]] = []
     exceptions: list[str] = []
+    primary_roles: dict[str, str] = {}
     for key, colour in dark.items():
         if not is_hex(colour):
             derived[key] = colour
             continue
         counts = roles.get(colour.upper(), Counter())
-        if not counts:
+        code = code_roles.get(key, Counter())
+        if not counts and not code:
             derived[key] = derive_one(colour, "text", background)
             continue
-        primary = max(ROLE_ORDER, key=lambda role: (counts.get(role, 0), -ROLE_ORDER.index(role)))
+        primary = max(
+            ROLE_ORDER,
+            key=lambda role: (
+                2 * code.get(role, 0) + counts.get(role, 0),
+                -ROLE_ORDER.index(role),
+            ),
+        )
         derived[key] = derive_one(colour, primary, background)
+        primary_roles[key] = primary
         for role in ROLE_ORDER:
-            if role == primary or not counts.get(role):
+            if role == primary or not (counts.get(role) or code.get(role)):
                 continue
             name = f"{key}__{role}"
             derived[name] = derive_one(colour, role, background)
@@ -148,9 +194,11 @@ def derive(
         if not is_hex(value):
             continue
         role = (
-            "border" if key.endswith("__border") else ("text" if key.endswith("__text") else None)
+            "border"
+            if key.endswith("__border")
+            else ("text" if key.endswith("__text") else primary_roles.get(key))
         )
-        if role is None:
+        if role not in ("text", "border"):
             continue
         target = BORDER_TARGET if role == "border" else TEXT_TARGET
         if ratio(value, background) < target:
@@ -162,7 +210,7 @@ def build() -> tuple[dict[str, Any], list[tuple[str, str, str]], list[str]]:
     """The token file with `color.high_contrast` filled in, plus splits and exceptions."""
     data = json.loads(TOKENS.read_text(encoding="utf-8"))
     dark = data["color"]["dark"]
-    derived, splits, exceptions = derive(dark, DARK_QSS.read_text(encoding="utf-8"))
+    derived, splits, exceptions = derive(dark, DARK_QSS.read_text(encoding="utf-8"), python_usage())
     data["color"]["high_contrast"] = derived
     return data, splits, exceptions
 

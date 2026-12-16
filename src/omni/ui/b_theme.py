@@ -19,15 +19,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontInfo, QPalette
 from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QWidget
 
 from omni.ui.components.qss import component_stylesheet
 from omni.ui.fonts import register_fonts as register_bundled_fonts
-from omni.ui.theme import dark_theme, light_theme
+from omni.ui.theme import dark_theme, high_contrast_theme, light_theme
 
 __all__ = [
+    "EXPERIMENTAL_MODES",
     "MODES",
     "THEME_DIR",
     "apply",
@@ -45,12 +46,18 @@ __all__ = [
     "switch_profile",
     "toggle",
     "tokens",
+    "user_modes",
     "without_font_families",
 ]
 
 THEME_DIR = Path(__file__).with_name("assets") / "theme"
 FONT_DIR = THEME_DIR / "assets" / "fonts"
-MODES = ("light", "dark")
+MODES = ("light", "dark", "high_contrast")
+
+#: الأوضاع اللي المستخدم بيشوفها في المظهر. الوضع الثالث لسه بيتبني وبيتقاس،
+#: فمخفي ورا متغيّر بيئة لحد ما يطلع نضيف: ممنوع يظهر في قائمة المظهر وفيه
+#: سطح أبيض أو نص باهت. تفعيله للتجربة: ``OMNI_THEME_EXPERIMENTAL=1``.
+EXPERIMENTAL_MODES: tuple[str, ...] = ("high_contrast",)
 
 _SETTINGS_ORGANISATION = "OmniAnalyzer"
 _SETTINGS_APPLICATION = "ui"
@@ -157,10 +164,20 @@ def _restyle(app: QApplication, mode: str, profile: dict[str, Any] | None = None
     polished = 0
     started = time.perf_counter()
     for widget in app.allWidgets():
-        if mode == "dark" and widget.styleSheet():
+        if mode in ("dark", "high_contrast"):
             # A widget that painted itself kept the light colours it was built
-            # with; the dark sheet and the palette are the only colour source now.
-            widget.setStyleSheet("")
+            # with; the mode's sheet and the palette are the only colour source
+            # now. The third mode has the same problem the dark mode had: a local
+            # light sheet left on the widget paints a white strip inside a dark
+            # screen, and the palette cannot reach it.
+            if widget.styleSheet():
+                widget.setStyleSheet("")
+            if widget.testAttribute(Qt.WidgetAttribute.WA_SetPalette):
+                # A sheet anywhere above this widget froze a resolved palette on
+                # it; that frozen palette is what fills the widget's background,
+                # and the mode's palette never reaches it. An empty palette hands
+                # the widget back to its parent, which now carries the mode.
+                widget.setPalette(QPalette())
         setter = getattr(widget, "set_theme", None)
         if callable(setter):
             began = time.perf_counter()
@@ -457,7 +474,14 @@ def apply(app: QApplication, mode: str = "light", *, profile: dict[str, Any] | N
     # The component rules are appended after the design's own sheet: they style
     # the widgets this build already had by property, and without them those
     # widgets fall back to a flat default look.
-    components = component_stylesheet(dark_theme() if mode == "dark" else light_theme())
+    # الطقم بيمشي مع الوضع: الوضع الثالث كان بياخد طقم الفاتح، فشريط التابس
+    # والكارت والشريط التاني كانوا بيطلعوا أسطح بيضا في نص شاشة غامقة.
+    builders = {
+        "light": light_theme,
+        "dark": dark_theme,
+        "high_contrast": high_contrast_theme,
+    }
+    components = component_stylesheet(builders[mode]())
     sheet = qss(mode) + chrome_qss(mode) + components
     began = time.perf_counter()
     app.setStyleSheet(sheet)
@@ -499,7 +523,18 @@ def toggle(app: QApplication | None = None) -> str:
     application = app if app is not None else QApplication.instance()
     if not isinstance(application, QApplication):
         return "light"
-    return apply(application, "dark" if current_mode(application) == "light" else "light")
+    shown = user_modes()
+    current = current_mode(application)
+    if current not in shown:
+        current = shown[0]
+    return apply(application, shown[(shown.index(current) + 1) % len(shown)])
+
+
+def user_modes() -> tuple[str, ...]:
+    """الأوضاع اللي بيقدر المستخدم يختارها، من غير التجريبية."""
+    if os.environ.get("OMNI_THEME_EXPERIMENTAL") == "1":
+        return MODES
+    return tuple(mode for mode in MODES if mode not in EXPERIMENTAL_MODES)
 
 
 def mode_name_ar(mode: str) -> str:

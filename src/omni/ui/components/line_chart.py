@@ -19,7 +19,7 @@ from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
 from omni.ui import b_theme
-from omni.viz.aggregate import downsample_series
+from omni.viz.aggregate import MIN_LTTB_POINTS, downsample_series
 from omni.viz.axis import axis_ticks
 
 #: أقصى عدد نقط بيوصل للرسم. فوقه LTTB بيقلّل، والرسم بيقول إنه قلّل.
@@ -79,7 +79,10 @@ class InteractiveLineChart(QWidget):
             return 0
         positions = [float(index) for index in range(len(pairs))]
         values = [value for _label, value in pairs]
-        xs, ys, reduction = downsample_series(positions, values, min(target, len(pairs)))
+        # ودجت ضيّق بيحسب هدف صغير (٢ مثلاً)؛ الحد الأدنى بيتحط هنا عشان الرسم
+        # ما يضربش بدل ما يرسم، والسلسلة القصيرة أصلاً مش محتاجة تقليل.
+        wanted = min(max(int(target), MIN_LTTB_POINTS), len(pairs))
+        xs, ys, reduction = downsample_series(positions, values, wanted)
         # التسميات بتتختار بنفس مؤشرات التقليل عشان كل نقطة تفضل معاها تسميتها.
         keep = np.searchsorted(np.asarray(positions), xs).clip(0, len(pairs) - 1)
         self._labels = [pairs[int(index)][0] for index in keep]

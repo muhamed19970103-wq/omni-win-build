@@ -320,12 +320,15 @@ def lttb(x: Sequence[float], y: Sequence[float], target: int) -> np.ndarray:
     y_values = np.asarray(y, dtype=float)
     if len(x_values) != len(y_values):
         raise ValueError("x and y must be the same length")
+    if target >= len(x_values):
+        # Nothing to reduce: a two-point series asked for two points is the whole
+        # series, not a bad target. This is checked first so a small series never
+        # meets the refusal below, which is about long series only.
+        return np.arange(len(x_values))
     if target < MIN_LTTB_POINTS:
         # Keeping every point would answer "draw two million points" with two
         # million points, which is the freeze this function exists to prevent.
         raise ValueError(f"target must be at least {MIN_LTTB_POINTS} points, not {target}")
-    if target >= len(x_values):
-        return np.arange(len(x_values))
     sampled = np.empty(target, dtype=int)
     sampled[0] = 0
     sampled[-1] = len(x_values) - 1

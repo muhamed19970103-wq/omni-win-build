@@ -80,15 +80,19 @@ def _contrast(first: str, second: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
-def test_the_token_file_is_the_source_and_holds_both_modes() -> None:
+def test_the_token_file_is_the_source_and_holds_every_mode() -> None:
+    """كل وضع في التوكنات، واللي بيشوفه المستخدم فاتح وغامق بس."""
     tokens = b_theme.tokens()
-    assert set(b_theme.MODES) == {"light", "dark"}
+    # الوضع الثالث بيتبني ورا متغيّر بيئة لحد ما يطلع نضيف، فمش في قايمة المستخدم.
+    assert set(b_theme.user_modes()) == {"light", "dark"}
+    assert set(b_theme.user_modes()) < set(b_theme.MODES)
     for mode in b_theme.MODES:
         colours = tokens["color"][mode]
         assert len(colours) >= 50
         assert colours["bg_app"].startswith("#")
-    # the two modes differ, and the sizes do not
+    # the modes differ, and the sizes do not
     assert tokens["color"]["light"]["bg_app"] != tokens["color"]["dark"]["bg_app"]
+    assert tokens["color"]["high_contrast"]["bg_app"] != tokens["color"]["dark"]["bg_app"]
     assert tokens["metrics"]["table"]["row_height"] == 26
 
 

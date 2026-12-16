@@ -38,8 +38,8 @@ class Theme:
 
     @property
     def is_dark(self) -> bool:
-        """Whether the theme paints a dark surface."""
-        return self.name == "dark"
+        """Whether the theme paints a dark surface (the third mode does too)."""
+        return self.name in ("dark", "high_contrast")
 
 
 def _theme_from_tokens(name: str) -> Theme:

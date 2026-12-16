@@ -41,7 +41,7 @@ THEME_DIR = Path(__file__).resolve().parents[1] / "assets" / "theme"
 DESIGN_FILE = THEME_DIR / "tokens.final.json"
 
 #: The two modes the design draws, and the only ones a component accepts.
-MODES: tuple[str, ...] = ("light", "dark")
+MODES: tuple[str, ...] = ("light", "dark", "high_contrast")
 
 #: A padding token carries two lengths: vertical first, then horizontal.
 _PAD_VALUES = 2
@@ -59,6 +59,22 @@ def tokens() -> dict[str, Any]:
     """The design's token file, parsed once."""
     payload: dict[str, Any] = json.loads(DESIGN_FILE.read_text(encoding="utf-8"))
     return payload
+
+
+@cache
+def _generated_colours() -> dict[str, dict[str, str]]:
+    """الطقم المولّد من `tokens.json` للأوضاع اللي ملف التصميم مابيحملهاش.
+
+    `tokens.final.json` هو ملف التصميم، وفيه الفاتح والغامق بس. الوضع الثالث
+    (عالي التباين) بيتولّد في `tokens.json` بـ`scripts/derive_high_contrast.py`،
+    فالمكوّنات بتقراه من هناك بدل ما نكتب في ملف التصميم بإيدينا.
+    """
+    path = THEME_DIR / "tokens.json"
+    if not path.is_file():  # pragma: no cover - الشجرة دايماً فيها الملف
+        return {}
+    payload: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    colours = payload.get("color")
+    return colours if isinstance(colours, dict) else {}
 
 
 def check_mode(mode: str) -> str:
@@ -125,14 +141,16 @@ def line_height(name: str = "normal") -> float:
 
 
 def colour(role: str, mode: str = "light") -> str:
-    """One colour of one mode, as the design writes it."""
+    """One colour of one mode: من ملف التصميم، وإلا من الطقم المولّد."""
     modes = _group("color")
+    if mode in modes and role in modes[mode]:
+        return str(modes[mode][role])
+    generated = _generated_colours().get(mode, {})
+    if role in generated:
+        return str(generated[role])
     if mode not in modes:
         raise DesignError(f"the design has no colours for {mode!r}")
-    palette = modes[mode]
-    if role not in palette:
-        raise DesignError(f"the design has no colour {role!r} in {mode}")
-    return str(palette[role])
+    raise DesignError(f"the design has no colour {role!r} in {mode}")
 
 
 def rgb(role: str, mode: str = "light") -> tuple[int, int, int]:

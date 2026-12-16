@@ -85,20 +85,30 @@ def _role_map(
 ) -> dict[tuple[str, str], str]:
     """Every (literal, role) the stylesheet can use, mapped to its derived value."""
     roles = module.usage(SOURCE.read_text(encoding="utf-8"))
+    # دور التوكِن بيتحسب بنفس قاعدة التوليد: استخدام الكود بيوزن ضعف الـQSS،
+    # والتوكِن اللي بيستخدم في دورين بيتفرّع. قبل كده كان الحساب هنا من الـQSS
+    # لوحده، فالتلات توكنات اللي ليهم نفس اللون (`bg_table_header_pressed`,
+    # `border_grid`, `table_pinned_header_bg`) كانوا بيتحسبوا كلهم «خلفية»
+    # ويدوسوا على بعض فيبقى اللون «غير محلول» والملف مايتولّدش.
+    code_roles = module.python_usage()
     table: dict[tuple[str, str], str] = {}
     ambiguous: set[tuple[str, str]] = set()
     for key, colour in dark.items():
         if not module.is_hex(colour):
             continue
         counts = roles.get(colour.upper(), {})
-        if not counts:
+        code = code_roles.get(key, {})
+        if not counts and not code:
             continue
         primary = max(
             module.ROLE_ORDER,
-            key=lambda role: (counts.get(role, 0), -module.ROLE_ORDER.index(role)),
+            key=lambda role: (
+                2 * code.get(role, 0) + counts.get(role, 0),
+                -module.ROLE_ORDER.index(role),
+            ),
         )
         for role in module.ROLE_ORDER:
-            if not counts.get(role):
+            if not (counts.get(role) or code.get(role)):
                 continue
             name = key if role == primary else f"{key}__{role}"
             if name not in high:
