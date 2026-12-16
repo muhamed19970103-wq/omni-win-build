@@ -39,6 +39,7 @@ import pyarrow as pa
 
 from omni import ENGINE_VERSION
 from omni.core.exceptions import OmniError
+from omni.core.filemode import restrict_to_current_user
 from omni.storage.budget import MemoryBudget
 from omni.storage.cache import ParsedResultCache
 from omni.storage.catalog import Catalog
@@ -196,7 +197,7 @@ def store_key_in_profile(project_id: str, root: Path, key: EncryptionKey) -> str
         handle.write(json.dumps(payload, indent=2))
         handle.flush()
         os.fsync(handle.fileno())
-    temp.chmod(0o600)
+    restrict_to_current_user(temp)
     temp.replace(path)
     return str(payload["scheme"])
 

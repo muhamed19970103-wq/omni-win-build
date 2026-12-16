@@ -17,6 +17,7 @@ import pytest
 from omni.storage.project import Project, profile_entry_path
 from omni.storage.project import ProjectError as _ProjectError
 from omni.storage.recovery import KeyRecoveryError
+from private_files import owner_only
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "project-v1-plainkey"
 
@@ -44,7 +45,9 @@ def test_the_key_leaves_the_project_folder_on_first_open(tmp_path: Path, profile
         assert not (root / "keys" / "project.key").exists(), "the key is still beside the data"
         entry = profile_entry_path(str(manifest["project_id"]))
         assert entry.exists(), "the key did not reach the user profile"
-        assert entry.stat().st_mode & 0o777 == 0o600
+        locked, measured = owner_only(entry)
+        assert locked, f"anyone on this machine can read the stored key: {measured}"
+
         assert opened.manifest["encryption"]["key_location"] == "profile"
         assert opened.manifest["encryption"]["key_protection"] in {"plain-v1", "dpapi-v1"}
         written = opened.store.put_bytes(b"after the move")
@@ -203,6 +206,11 @@ def test_the_headline_is_short_and_comes_from_the_same_state(tmp_path: Path, pro
 
     headline = str(info["protection_headline_ar"])
     assert len(headline) <= 90, f"the status bar line is too long: {len(headline)}"
-    assert "بروفايل المستخدم" in headline
-    assert "مش مشفّر" in headline
+    assert "بروفايل المستخدم" in headline, headline
+    # السطر بيقول نفس حالة النص الطويل: مشفّر بمفتاح ملفوف بحساب ويندوز، أو مش
+    # مشفّر خالص. التوكيد القديم كان بيفترض الحالة التانية بس (لينكس).
+    if str(info["key_protection"]) == "plain-v1":
+        assert "مش مشفّر" in headline, headline
+    else:
+        assert "ملفوف" in headline or "محمي" in headline, headline
     assert "بروفايل المستخدم" in str(info["protection_note_ar"])

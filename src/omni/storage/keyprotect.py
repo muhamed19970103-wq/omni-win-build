@@ -271,7 +271,9 @@ NOTE_AR_PROFILE_DPAPI: Final[str] = (
 NOTE_HEADLINE_AR_PROFILE_PLAIN: Final[str] = (
     "المشروع ده مش مشفّر: مفتاحه في بروفايل المستخدم من غير حماية من نظام التشغيل"
 )
-NOTE_HEADLINE_AR_PROFILE_DPAPI: Final[str] = "المفتاح محمي على الجهاز ده، ومش بينتقل مع المجلد"
+NOTE_HEADLINE_AR_PROFILE_DPAPI: Final[str] = (
+    "المفتاح في بروفايل المستخدم، ملفوف بحساب ويندوز بتاعك، ومش بينتقل مع المجلد"
+)
 NOTE_HEADLINE_AR_PLAIN: Final[str] = "المشروع ده مش مشفّر: أي حد يفتح المجلد يقرا كل حاجة"
 
 

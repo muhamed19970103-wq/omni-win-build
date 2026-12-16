@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from omni.core.exceptions import OmniError
+from omni.core.filemode import restrict_to_current_user
 from omni.storage.keyprotect import SCHEME_DPAPI, SCHEME_PLAIN, active_scheme, unwrap, wrap
 
 KEY_BYTES: Final[int] = 32
@@ -131,7 +132,7 @@ class EncryptionKey:
             # the bytes are still in the page cache leaves a project that cannot be
             # opened after a power cut, so the bytes go to the disk first.
             os.fsync(handle.fileno())
-        tmp.chmod(0o600)
+        restrict_to_current_user(tmp)
         tmp.replace(path)
 
     @classmethod

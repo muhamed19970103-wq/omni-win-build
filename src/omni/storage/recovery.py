@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from omni.core.exceptions import OmniError
+from omni.core.filemode import restrict_to_current_user
 from omni.storage.crypto import EncryptionKey, OmniCryptoError
 
 __all__ = [
@@ -151,7 +152,7 @@ class RecoveryEntry:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
-        tmp.chmod(0o600)
+        restrict_to_current_user(tmp)
         tmp.replace(path)
 
     @classmethod
