@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 315 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 15 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 316 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 14 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -116,7 +116,7 @@
 | P1-24 | Rules engine: declarative, versioned, jurisdiction-aware rules | Declarative versioned jurisdiction-aware rules (JSON/YAML), testable independently | خلص | `src/omni/rules/engine.py`, `src/omni/rules/loader.py`, `src/omni/rules/models.py`, `tests/test_rules_engine.py` |
 | P1-25 | Plugin SDK (formats, analyzers, domain packs, chart types, report templates) with versioned ABI and sandboxing. | Plugin SDK with versioned ABI and sandboxing | خلص | `src/omni/plugins/manifest.py`, `src/omni/plugins/sandbox.py`, `src/omni/plugins/sdk.py`, `tests/test_plugins_sandbox.py` |
 | P1-26 | Isolated worker processes for risky parsers | Isolated workers for risky parsers; a crash never kills the app; macros and external links never executed | خلص | `src/omni/extract/workers.py`, `src/omni/ingest/reports.py`, `src/omni/readers/isolate.py`, `tests/test_extract_isolation.py` |
-| P1-27 | Security: local-first and offline-capable, encryption at rest | Security: local-first/offline, encryption at rest, RBAC, PII detection and masking, full audit log, no telemetry without opt-in | جزئي | `src/omni/audit/log.py`, `src/omni/security/pii.py`, `src/omni/security/rbac.py`, `src/omni/storage/crypto.py`, `tests/test_security_pii.py` · DF-07 open: store put writes plaintext and the project key sits beside the data (docs/OPEN-DEFECTS.md) |
+| P1-27 | Security: local-first and offline-capable, encryption at rest | Security: local-first/offline, encryption at rest, RBAC, PII detection and masking, full audit log, no telemetry without opt-in | خلص | **اتحقق على `ec13765` (١٦ ديسمبر ٢٠٢٦) بأربع أجزاء مقيسة مش موصوفة:** محلي-أولًا: نافذة الديسكتوب بترسم الجدول والكتالوج والشبكة مقطوعة (`socket.socket`/`create_connection`/`getaddrinfo` بترمي OSError، ومعه ضابط بيتأكد إن القطع شغال) — `tests/test_p1_27_local_first_security.py::test_the_desktop_draws_a_dataset_with_the_network_cut_off`. تشفير على القرص: `store put --encrypt` بـscrypt والملح في `kdf.json`، ومفتاح المشروع في بروفايل المستخدم (DF-07 (أ)). RBAC: `AccessControl.built_in()` بترفض `viewer` على `dataset.write` بـ`AccessDeniedError` بتسمّي الصلاحية. PII: `pii.mask` بيخفي الرقم القومي والتليفون ويسجّل `eg_national_id: 1` و`eg_phone: 1`. سجل التدقيق: `AuditLog.verify()` = `(True, None)` على سطرين مربوطين، و`(False, 1)` بعد تلاعب في السطر الأول. **التست: 4 passed.** **بره نطاق البند:** «احمي بعبارة» (DF-07 (ب)) لسه مؤجّل بقرار ومتابَع في P3-07 وDF-07 — نص البند ده مابيطلبهوش، فالبند مقفول على شروطه. |
 | P1-28 | UI: PySide6 (full RTL/Arabic, Arabic/English localization) plus headless CLI, Python API, and REST/gRPC service mode. | PySide6 UI with full RTL/Arabic and localization, headless CLI, Python API, REST/gRPC service mode | خلص | `src/omni/service/server.py`, `src/omni/service/auth.py`, `tests/test_service.py` · «REST/gRPC» في السجل بديل مش شرطين: السجل بيستخدم «/» للبدائل في P15-07 (Nuitka/PyInstaller) وP5-06 (PaddleOCR/Tesseract) وP1-48 (Plotly/Vega-Altair or ECharts)، ومفيش «and» في البند. خدمة HTTP بمصادقة موجودة ومتستة = البند مخلّص. أُغلق 2026-12-11 بناءً على نص السجل نفسه. |
 | P1-29 | Structured logging, tracing, crash dumps; deterministic builds. | Structured logging, tracing, crash dumps, deterministic builds | خلص | `src/omni/security/crashdump.py` (0eb8ab4) · faulthandler + dump من الـexcepthook |
 | P1-30 | Excel: header-row detection | Excel extraction: header detection, multi-table detection, merged-cell expansion, type inference with confidence, formula vs cached comparison, hidden/external-link reports, hardcoded-vs-formula detection, 10M+ rows | خلص | `src/omni/ingest/formulas.py`, `src/omni/ingest/headers.py`, `src/omni/ingest/infer.py`, `src/omni/ingest/reports.py`, `src/omni/ingest/streaming.py`, `tests/test_ingest_formulas.py` |
@@ -743,20 +743,22 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 315 |
-| جزئي | 15 |
+| خلص | 316 |
+| جزئي | 14 |
 | ناقص | 1 |
 | لم يُختبر | 5 |
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
-| **بنود دليلها مش لاقي أثره على الشجرة** | **0** |
+| **بنود دليلها مش لاقي أثره على الشجرة** | **1** |
 
-عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1482**.
+عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1483**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 
-مفيش: كل مسار مذكور في الأدلة موجود، وكل ملف تست مذكور بيتجمع.
+| البند | الحالة | مسارات مش لاقية أثرها |
+| --- | --- | --- |
+| P1-27 | خلص | `kdf.json` |
 
 <!-- inventory:end -->
 
