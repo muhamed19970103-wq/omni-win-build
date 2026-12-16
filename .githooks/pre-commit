@@ -1,0 +1,3 @@
+#!/bin/sh
+# One project per repository: the accountant's analyser is not this one.
+exec python3 scripts/pre_commit_scope.py

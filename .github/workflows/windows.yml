@@ -1,0 +1,1310 @@
+name: Windows build and gates
+
+# Manual only. tests/test_workflows_are_manual_only.py in the tree holds every
+# workflow in this repository to that rule, and a private repo bills Windows
+# minutes at 2x. Start it from the Actions tab or with
+# `gh workflow run windows.yml -f expected_sha=<full 40-character commit SHA>`:
+# the input is required, and the first step of the build job stops before
+# anything is built when the run is not that commit.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "الـcommit اللي الرن ده لازم يتبني منه، 40 حرف hex. الجوب بيوقف قبل أي بناء لو GITHUB_SHA مش هو."
+        required: true
+        type: string
+      package_installer:
+        description: "Also build a one-file Inno Setup installer and a 7z archive of dist/"
+        type: boolean
+        default: false
+      suite_paths:
+        description: "Optional pytest targets for the suite job (empty runs the whole suite)"
+        type: string
+        default: ""
+      tests:
+        description: "Optional pytest targets for a quick Windows iteration (empty runs the whole suite). Takes precedence over suite_paths, and no installer is built."
+        required: false
+        type: string
+        default: ""
+      baseline_record:
+        description: "Recording run only: write this run's per-test outcomes to a file instead of comparing them against the baseline. The next run compares again (DF-243)."
+        type: boolean
+        default: false
+      mypy_record:
+        description: "Recording run only: write this platform's mypy baseline instead of comparing against it. The next run compares again."
+        type: boolean
+        default: false
+
+concurrency:
+  # Queue a second run of the same kind instead of cancelling the one in flight:
+  # a dispatch while the suite was still running used to kill it, and that result
+  # is worth keeping. A packaging run is a different kind, so it does not wait
+  # behind a long build-and-suite run.
+  group: windows-${{ github.ref }}-${{ inputs.package_installer || 'build' }}
+  cancel-in-progress: false
+
+# The build job runs on a self-hosted machine (Mohamed's laptop) when the runner
+# is live, so the surface is kept to what this file needs: a dispatch, read-only
+# contents, and every action pinned to a full commit SHA instead of a tag that
+# can be moved under it. tests/test_windows_workflow_is_hardened.py holds it.
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  # GitHub runners have no display. Qt runs offscreen so the app can build its
+  # window and count tabs. This is NOT a substitute for the visual check
+  # (window title, fonts, RTL), which stays on a real Windows desktop.
+  QT_QPA_PLATFORM: "offscreen"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  # The build and the gates are one job with nothing hanging off it: a failure
+  # in the suite must not stop the exe from being built and measured. This job
+  # answers "does the product open a file and show rows on Windows", and it
+  # answers it with numbers even when something else in the tree is broken.
+  build-and-gate:
+    name: Build the exe and run the file gates
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Fail unless this run is the commit we asked for
+        shell: pwsh
+        # The value arrives through the environment, not pasted into the script:
+        # a dispatch input is text from outside and must never be run as code.
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          # workflow_dispatch can be started on any ref, so the trigger alone does
+          # not tie a run to the commit that was reviewed. This prints the SHA
+          # first and stops the job before a single build step unless it is the
+          # commit that was asked for: no artifact from another commit counts.
+          $expected = "$env:EXPECTED_SHA".Trim().ToLowerInvariant()
+          $actual = "$env:GITHUB_SHA".Trim().ToLowerInvariant()
+          Write-Host ("expected_sha={0}" -f $expected)
+          Write-Host ("GITHUB_SHA={0}" -f $actual)
+          Write-Host ("ref={0} ref_name={1} event={2} actor={3} run={4}" -f $env:GITHUB_REF, $env:GITHUB_REF_NAME, $env:GITHUB_EVENT_NAME, $env:GITHUB_ACTOR, $env:GITHUB_RUN_ID)
+          Write-Host ("workspace={0}" -f $env:GITHUB_WORKSPACE)
+          if ($expected -notmatch '^[0-9a-f]{40}$') {
+            Write-Host "expected_sha is not a full 40-character commit SHA: stopping before the build."
+            exit 1
+          }
+          if ($actual -ne $expected) {
+            Write-Host "GITHUB_SHA is not the expected commit: stopping before the build."
+            exit 1
+          }
+          Write-Host "this run is the commit that was asked for."
+
+      - name: Report the git line-ending config the runner ships with
+        shell: pwsh
+        run: |
+          # The tree records hashes and verbatim text as the bytes of LF files.
+          # A checkout that rewrites them to CRLF changes every one of them, so
+          # this records what the runner had before the override below. git
+          # config exits 1 for a key that is not set, so each read is guarded.
+          foreach ($pair in @(@("--system", "core.autocrlf"), @("--global", "core.autocrlf"), @("--system", "core.eol"), @("--global", "core.eol"))) {
+            $value = git config $pair[0] --get $pair[1] 2>$null
+            if (-not $value) { $value = "<unset>" }
+            Write-Host ("{0} {1}={2}" -f $pair[0], $pair[1], $value)
+          }
+          exit 0
+
+      - name: Turn off CRLF rewriting before the checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
+          Write-Host ("core.eol=" + (git config --get core.eol))
+          exit 0
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: The pinned PyMuPDF is the same in both files
+        # Two pins for one library drift apart the moment one file is edited,
+        # and then the suite measures a different library from the one the
+        # installer ships. This fails instead.
+        shell: bash
+        run: |
+          a=$(grep -oE 'pymupdf==[0-9.]+' pyproject.toml | head -1 | cut -d= -f3)
+          b=$(grep -oE 'pymupdf==[0-9.]+' packaging/requirements-win-build.txt | head -1 | cut -d= -f3)
+          echo "pyproject.toml=${a:-none} packaging/requirements-win-build.txt=${b:-none}"
+          if [ -z "$a" ] || [ "$a" != "$b" ]; then
+            echo "::error::pymupdf is pinned differently: pyproject.toml='${a}' packaging/requirements-win-build.txt='${b}'"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          # packaging/requirements-win-build.txt is the tree's pinned Windows build
+          # set: exact versions, PySide6-Essentials instead of the metapackage with
+          # the Addons the app never imports, and pyinstaller 6.22.3. The build uses
+          # these pins, not the ranges in pyproject.toml.
+          if (-not (Test-Path "packaging/requirements-win-build.txt")) { throw "packaging/requirements-win-build.txt is missing" }
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          # The worker gate imports the application, which needs the dev extras for
+          # nothing but pytest's absence; install the runtime set plus the package.
+          python -m pip install -e "."
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e . failed" }
+          python -c "import PyInstaller, PySide6, numpy, pandas; print('pyinstaller', PyInstaller.__version__); print('PySide6', PySide6.__version__); print('numpy', numpy.__version__); print('pandas', pandas.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "the pinned build set does not import" }
+
+      - name: Lint and types (ruff, mypy against its baseline)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The build set does not carry the linters: this job builds an exe, it does
+          # not install the dev extra. They are pinned here to the same versions
+          # pyproject.toml pins, so a red here means the same thing as a red locally.
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:GITHUB_WORKSPACE "gate-logs") | Out-Null
+          python -m pip install "ruff==0.17.6" "mypy==2.4.1"
+          if ($LASTEXITCODE -ne 0) { throw "the linters did not install" }
+          python -m ruff check src tests scripts
+          if ($LASTEXITCODE -ne 0) { throw "ruff check failed" }
+          python -m ruff format --check src tests scripts
+          if ($LASTEXITCODE -ne 0) { throw "ruff format --check failed" }
+          # mypy strict carries errors that predate this gate, recorded per file in
+          # ci/mypy-baseline.txt (POSIX) and ci/mypy-baseline-windows.txt (win32).
+          # The two differ because mypy resolves the other platform's stubs: on win32
+          # it reports the `resource`/`os` calls that only exist on POSIX, and those
+          # modules are guarded at runtime. The check fails on growth only, on either
+          # platform: a file that carries more, or an error in a file its baseline
+          # does not name.
+          if ("${{ inputs.mypy_record }}" -eq "true") {
+            python scripts/check_mypy_baseline.py --write
+            if ($LASTEXITCODE -ne 0) { throw "the mypy baseline was not written" }
+          } else {
+            python scripts/check_mypy_baseline.py
+            if ($LASTEXITCODE -ne 0) { throw "mypy debt grew past the baseline for this platform" }
+          }
+          "lint: ruff clean, mypy inside its baseline" | Add-Content -Path (Join-Path $env:GITHUB_WORKSPACE "gate-logs/lint.txt") -Encoding utf8
+
+      - name: Upload the recorded mypy baseline
+        if: ${{ inputs.mypy_record }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mypy-baseline-windows
+          path: ci/mypy-baseline-windows.txt
+          if-no-files-found: error
+
+      - name: Stamp the tree with the commit it was built from
+        shell: pwsh
+        run: |
+          # COMMIT is generated, never written by hand: an archive that names the
+          # wrong commit cannot be matched to the build it came from.
+          python scripts/commit_stamp.py --write
+          if ($LASTEXITCODE -ne 0) { throw "could not write COMMIT from git rev-parse HEAD" }
+
+      - name: The stamp names the commit this run built
+        shell: pwsh
+        run: |
+          # A stamp written from anything other than the commit that was checked
+          # out is worse than no stamp, so the run stops here instead of shipping it.
+          python scripts/commit_stamp.py --check
+          if ($LASTEXITCODE -ne 0) { throw "COMMIT does not name the commit this run built" }
+
+      - name: Archive the source with the stamp inside
+        shell: pwsh
+        run: |
+          python scripts/make_source_zip.py
+          if ($LASTEXITCODE -ne 0) { throw "could not build the source archive" }
+
+      - name: Upload the source archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: omnianalyzer-source
+          path: source-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Vendor the OCR engine (tesseract + ara/eng/osd)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          # packaging/omnianalyzer.spec stops the build when vendor/tesseract is
+          # missing or incomplete. The folder sits at the REPOSITORY ROOT, not
+          # under packaging/: ocr_bundle.VENDOR_FOLDER is "vendor/tesseract" and
+          # the spec calls problems(ROOT) with ROOT = Path(SPECPATH).parent, the
+          # repository root. This fills it, then asks the tree's own predicate.
+          # No `choco install`: on a self-hosted machine that writes into
+          # Program Files and the registry. The OCR engine is taken from what the
+          # machine already has, and its absence is a named stop, not an install.
+          $install = @("C:\Program Files\Tesseract-OCR", "C:\Program Files (x86)\Tesseract-OCR") |
+            Where-Object { Test-Path (Join-Path $_ "tesseract.exe") } |
+            Select-Object -First 1
+          if (-not $install) {
+            $found = Get-Command tesseract.exe -ErrorAction SilentlyContinue
+            if ($found) { $install = Split-Path $found.Source }
+          }
+          if (-not $install) {
+            throw "tesseract is not on this machine. The job does not install it: that writes into Program Files and the registry, which is not allowed on a self-hosted laptop. Install tesseract + ara/eng/osd on the build machine once, or run this job on a GitHub-hosted runner."
+          }
+          Write-Host "tesseract install: $install"
+
+          $tessdata = Join-Path $install "tessdata"
+          New-Item -ItemType Directory -Force -Path $tessdata | Out-Null
+          foreach ($model in @("ara", "osd")) {
+            $file = Join-Path $tessdata "$model.traineddata"
+            if (-not (Test-Path $file)) {
+              Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$model.traineddata" -OutFile $file
+            }
+            if ((Get-Item $file).Length -lt 100000) { throw "$model.traineddata did not download properly" }
+          }
+          # BUNDLED-OCR.md: keep tessdata to the three models the program asks
+          # for, so the build ships no model under another licence.
+          Get-ChildItem -Path $tessdata -Filter *.traineddata |
+            Where-Object { $_.Name -notin @("ara.traineddata", "eng.traineddata", "osd.traineddata") } |
+            Remove-Item -Force
+
+          $env:TESSDATA_PREFIX = $tessdata
+          $langs = & (Join-Path $install "tesseract.exe") --list-langs 2>&1 | Out-String
+          Write-Host $langs
+          foreach ($language in @("ara", "eng", "osd")) {
+            if ($langs -notmatch "(?m)^$language\s*$") { throw "tesseract does not list $language" }
+          }
+
+          $vendor = "vendor/tesseract"
+          New-Item -ItemType Directory -Force -Path $vendor | Out-Null
+          Copy-Item -Path (Join-Path $install "*") -Destination $vendor -Recurse -Force
+          "vendored size MB: " + [math]::Round(((Get-ChildItem -Path $vendor -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), 1)
+
+          # Show the folder as the build will see it, so the report can carry it.
+          Write-Host "=== $vendor"
+          Get-ChildItem -Path $vendor | ForEach-Object {
+            if ($_.PSIsContainer) { Write-Host "  [dir]  $($_.Name)" } else { Write-Host "  $($_.Length)`t$($_.Name)" }
+          }
+          Write-Host "=== $vendor/tessdata"
+          Get-ChildItem -Path (Join-Path $vendor "tessdata") | ForEach-Object { Write-Host "  $($_.Length)`t$($_.Name)" }
+          foreach ($required in @("tesseract.exe", "tessdata/ara.traineddata", "tessdata/eng.traineddata", "tessdata/osd.traineddata")) {
+            if (-not (Test-Path (Join-Path $vendor $required))) { throw "$vendor/$required is missing after the copy" }
+          }
+          $vendorLines = @("=== vendor/tesseract") + (Get-ChildItem -Path $vendor | ForEach-Object { if ($_.PSIsContainer) { "  [dir]  $($_.Name)" } else { "  $($_.Length)`t$($_.Name)" } })
+          $vendorLines += @("=== vendor/tesseract/tessdata") + (Get-ChildItem -Path (Join-Path $vendor "tessdata") | ForEach-Object { "  $($_.Length)`t$($_.Name)" })
+          $vendorLines | Set-Content -Path "gate-logs/vendor.txt" -Encoding utf8
+
+          $predicate = 'import sys; sys.path.insert(0, "packaging"); from pathlib import Path; from ocr_bundle import problems; found = problems(Path(".")); print("OCR problems:", found); sys.exit(1 if found else 0)'
+          python -c $predicate
+          if ($LASTEXITCODE -ne 0) { throw "ocr_bundle.problems still reports a gap; the build would stop here" }
+
+      - name: Build exe (PyInstaller)
+        id: build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path "packaging/omnianalyzer.spec")) { throw "packaging/omnianalyzer.spec is missing" }
+          python -m PyInstaller --noconfirm packaging/omnianalyzer.spec
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
+          $exe = Get-ChildItem -Path dist -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          if (-not $exe) { throw "no OmniAnalyzer.exe under dist/ after the build" }
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          $files = Get-ChildItem -Path dist -Recurse -File
+          $total = ($files | Measure-Object -Property Length -Sum).Sum
+          Write-Host "exe: $($exe.FullName) $($exe.Length) bytes"
+          Write-Host "dist files: $($files.Count) bytes: $total"
+          "SHA256: " + (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          "exe=$($exe.FullName)" | Set-Content -Path gate-logs/dist.txt -Encoding utf8
+          "exe_bytes=$($exe.Length)" | Add-Content -Path gate-logs/dist.txt -Encoding utf8
+          "dist_files=$($files.Count)" | Add-Content -Path gate-logs/dist.txt -Encoding utf8
+          "dist_bytes=$total" | Add-Content -Path gate-logs/dist.txt -Encoding utf8
+          $files | Sort-Object FullName | ForEach-Object { "$($_.Length)`t$($_.FullName)" } | Add-Content -Path gate-logs/dist.txt -Encoding utf8
+          "EXE_PATH=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "DIST_FILES=$($files.Count)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "DIST_BYTES=$total" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Gates on the built exe (version, OCR, CSV, PDF)
+        shell: pwsh
+        env:
+          PDF_B64: "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTI3ID4+CnN0cmVhbQpCVAovRjEgMTAgVGYKNDAgNzgwIFRkCjEyIFRMCihJdGVtICAgUXR5ICAgQW1vdW50KSBUaiBUKgooQ2VtZW50IGJhZ3MgICAxMiAgIDI0MDAuMDApIFRqIFQqCihTdGVlbCBiYXJzICAgNyAgIDU2MDAuMDApIFRqIFQqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1MTYKJSVFT0YK"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $logs = Join-Path $env:GITHUB_WORKSPACE "gate-logs"
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP "gate"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+          $csvPath = Join-Path $work "ledger.csv"
+          $csvText = "item,qty,amount`r`ncement,12,2400.00`r`nsteel,7,5600.00`r`n"
+          [IO.File]::WriteAllText($csvPath, $csvText, (New-Object System.Text.UTF8Encoding($false)))
+
+          $pdfPath = Join-Path $work "invoice.pdf"
+          [IO.File]::WriteAllBytes($pdfPath, [Convert]::FromBase64String($env:PDF_B64))
+          if ((Get-Item $pdfPath).Length -lt 500) { throw "the PDF fixture was not written" }
+
+          $script:failures = New-Object System.Collections.ArrayList
+          $script:summary = New-Object System.Collections.ArrayList
+
+          # The shipped build is windowed, so stdout only exists when the process
+          # is started with a redirect. Every wait is bounded: a step that never
+          # returns hides the failure instead of reporting it.
+          function Invoke-App {
+            param([string]$Label, [string[]]$AppArgs, [int]$Seconds = 180)
+            $out = Join-Path $work "$Label.out.txt"
+            $err = Join-Path $work "$Label.err.txt"
+            $startlog = Join-Path $work "$Label.startup.log"
+            Remove-Item $out, $err, $startlog -ErrorAction SilentlyContinue
+            $env:OMNI_STARTUP_LOG = $startlog
+            $proc = Start-Process -FilePath $exe -ArgumentList $AppArgs -NoNewWindow -PassThru `
+              -RedirectStandardOutput $out -RedirectStandardError $err
+            if (-not $proc.WaitForExit($Seconds * 1000)) {
+              try { $proc.Kill() } catch { }
+              throw "$Label did not return within $Seconds seconds"
+            }
+            $text = ""
+            foreach ($path in @($out, $err, $startlog)) {
+              if (Test-Path $path) { $text += [string](Get-Content $path -Raw -Encoding UTF8) }
+            }
+            $flat = ($text -replace '\s+', ' ').Trim()
+            Write-Host "--- $Label (exit $($proc.ExitCode))"
+            Write-Host $flat
+            "=== $Label exit=$($proc.ExitCode)" | Add-Content -Path (Join-Path $logs "$Label.log") -Encoding utf8
+            $flat | Add-Content -Path (Join-Path $logs "$Label.log") -Encoding utf8
+            if ($proc.ExitCode -ne 0) { throw "$Label exited with code $($proc.ExitCode)" }
+            if ([string]::IsNullOrWhiteSpace($text)) { throw "$Label printed nothing" }
+            return $text
+          }
+
+          function Record([string]$Name, [string]$Line) {
+            [void]$script:summary.Add("$Name`: $Line")
+          }
+          function Record-Failure([string]$Name, [string]$Message) {
+            [void]$script:failures.Add("$Name`: $Message")
+            [void]$script:summary.Add("$Name`: FAIL - $Message")
+            Write-Host "GATE FAILED: $Name - $Message"
+          }
+
+          try {
+            $version = Invoke-App -Label "version" -AppArgs @("--version") -Seconds 120
+            if ($version -notmatch "OmniAnalyzer\s+\d+\.\d+\.\d+") { throw "unexpected --version output" }
+            Record "version" (($version -replace '\s+', ' ').Trim())
+          } catch { Record-Failure "version" "$_" }
+
+          try {
+            $ocr = Invoke-App -Label "ocr" -AppArgs @("--ocr-check") -Seconds 180
+            if ($ocr -notmatch "arabic:\s*yes") { throw "the built exe cannot read Arabic" }
+            if ($ocr -notmatch "languages:.*ara") { throw "the built exe does not list ara" }
+            Record "ocr" (($ocr -replace '\s+', ' ').Trim())
+          } catch { Record-Failure "ocr" "$_" }
+
+          try {
+            $sample = Invoke-App -Label "check" -AppArgs @("--check") -Seconds 180
+            if ($sample -notmatch "(\d+)\s*صفًا") { throw "no row count in the sample output" }
+            Record "check" (($sample -replace '\s+', ' ').Trim())
+          } catch { Record-Failure "check" "$_" }
+
+          try {
+            $csvOut = Invoke-App -Label "csv" -AppArgs @("--check", "--file", ('"{0}"' -f $csvPath)) -Seconds 180
+            if ($csvOut -notmatch "(\d+)\s*صفًا") { throw "no row count for the CSV" }
+            $csvRows = [int]$Matches[1]
+            if ($csvRows -lt 2) { throw "the CSV holds two data rows and the app reported $csvRows" }
+            $csvCols = 0
+            if ($csvOut -match "(\d+)\s*عمودًا") { $csvCols = [int]$Matches[1] }
+            Record "csv" (($csvOut -replace '\s+', ' ').Trim())
+            Record "csv rows/columns" "$csvRows rows, $csvCols columns"
+          } catch { Record-Failure "csv" "$_" }
+
+          try {
+            $pdfOut = Invoke-App -Label "pdf" -AppArgs @("--check", "--file", ('"{0}"' -f $pdfPath)) -Seconds 240
+            if ($pdfOut -notmatch "(\d+)\s*صفًا") { throw "no row count for the PDF" }
+            $pdfRows = [int]$Matches[1]
+            if ($pdfRows -lt 1) { throw "the PDF holds one page and the app reported $pdfRows" }
+            Record "pdf" (($pdfOut -replace '\s+', ' ').Trim())
+            Record "pdf rows" "$pdfRows"
+          } catch { Record-Failure "pdf" "$_" }
+
+          $script:summary | Set-Content -Path (Join-Path $logs "gate-summary.txt") -Encoding utf8
+          if ($script:failures.Count -gt 0) {
+            throw ("{0} of 5 gates failed: {1}" -f $script:failures.Count, ($script:failures -join " | "))
+          }
+          Write-Host "all five file gates passed"
+
+      - name: Gate the tax path in the built exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $logs = Join-Path $env:GITHUB_WORKSPACE "gate-logs"
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP "taxgate"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+          # The tax packs are data files, not imports: PyInstaller follows the imports
+          # from desktop.py and nothing else, so a pack that fell out of the build
+          # leaves the window opening fine and the tax screen empty, on a green run.
+          $dist = Join-Path $logs "dist.txt"
+          if (-not (Test-Path $dist)) { throw "gate-logs/dist.txt is missing: the build wrote no file list" }
+          $fiscal = @(Get-Content $dist -Encoding UTF8 | Where-Object { $_ -match 'omni[\\/]fiscal[\\/]data[\\/].+\.json$' })
+          if ($fiscal.Count -lt 14) { throw "the built app carries $($fiscal.Count) fiscal pack files; the tree ships 14" }
+          if (-not ($fiscal | Where-Object { $_ -match 'eg-income-2026\.json$' })) {
+            throw "the built app is missing eg-income-2026.json, the active income pack"
+          }
+          "tax_pack_files=$($fiscal.Count)" | Add-Content -Path (Join-Path $logs "tax.txt") -Encoding utf8
+
+          $out = Join-Path $work "tax.out.txt"
+          $err = Join-Path $work "tax.err.txt"
+          $startlog = Join-Path $work "tax.startup.log"
+          $env:OMNI_STARTUP_LOG = $startlog
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--tax-check") -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(240 * 1000)) {
+            try { $proc.Kill() } catch { }
+            throw "--tax-check did not return within 240 seconds"
+          }
+          $text = ""
+          foreach ($path in @($out, $err, $startlog)) {
+            if (Test-Path $path) { $text += [string](Get-Content $path -Raw -Encoding UTF8) }
+          }
+          $flat = ($text -replace '\s+', ' ').Trim()
+          Write-Host "--- tax-check (exit $($proc.ExitCode))"
+          Write-Host $flat
+          "=== tax-check exit=$($proc.ExitCode)" | Add-Content -Path (Join-Path $logs "tax.txt") -Encoding utf8
+          $flat | Add-Content -Path (Join-Path $logs "tax.txt") -Encoding utf8
+          if ($proc.ExitCode -ne 0) { throw "--tax-check exited with code $($proc.ExitCode): $flat" }
+          if ($flat -notmatch 'tax=225000\.00') {
+            throw "the built exe did not compute the known corporate case (a million at 22.5% is 225,000.00): $flat"
+          }
+          Write-Host "the tax path answers from the built exe"
+
+      - name: Open the real window from the built exe
+        shell: pwsh
+        run: |
+          # The shipped build is windowed, so `& $exe` returns before the app has
+          # written anything and its exit code proves nothing. Every run here is
+          # started with Start-Process and waited on, and the evidence is the
+          # startup log the app writes plus the facts line it prints.
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          # Was %LOCALAPPDATA%\OmniAnalyzer: a self-hosted runner wrote a probe
+          # file into the person's own app-data folder. The probe is inside the
+          # workspace now; the real-profile check is deferred to an isolated
+          # Windows environment (OPEN-DEFECTS DF-253).
+          $default = Join-Path (Get-Location) "_work\appdata-probe"
+          New-Item -ItemType Directory -Force -Path $default | Out-Null
+          Set-Content -Path (Join-Path $default "writable-probe.txt") -Value "written by the runner" -Encoding utf8
+          if (-not (Test-Path (Join-Path $default "writable-probe.txt"))) { throw "the runner cannot write to $default" }
+          Write-Host ("the probe folder is writable: {0}" -f $default)
+          $logs = Join-Path $env:GITHUB_WORKSPACE "gate-logs"
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP "smoke"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $csv = Join-Path $work "smoke.csv"
+          [IO.File]::WriteAllText($csv, "a,b`r`n1,2`r`n3,4`r`n", (New-Object System.Text.UTF8Encoding($false)))
+          $xlsx = Join-Path $work "smoke.xlsx"
+          python -c "import pandas as pd; pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]}).to_excel(r'$xlsx', index=False)"
+          if ($LASTEXITCODE -ne 0) { throw "could not write the xlsx fixture" }
+          $cases = @(
+            @{ Label = "window-only"; Args = @("--check") },
+            @{ Label = "csv-then-window"; Args = @("--file", $csv, "--check") },
+            @{ Label = "xlsx-then-window"; Args = @("--file", $xlsx, "--check") }
+          )
+          foreach ($case in $cases) {
+            $out = Join-Path $work ("{0}.out.txt" -f $case.Label)
+            $err = Join-Path $work ("{0}.err.txt" -f $case.Label)
+            $log = Join-Path $work ("{0}.startup.log" -f $case.Label)
+            Remove-Item $out, $err, $log -ErrorAction SilentlyContinue
+            $env:OMNI_STARTUP_LOG = $log
+            $exeArgs = $case.Args
+            $proc = Start-Process -FilePath $exe -ArgumentList $exeArgs -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            if (-not $proc.WaitForExit(180 * 1000)) {
+              try { $proc.Kill() } catch { }
+              throw ("{0}: the exe did not return within 180 seconds" -f $case.Label)
+            }
+            Write-Host ("--- {0}: exit={1}" -f $case.Label, $proc.ExitCode)
+            foreach ($path in @($err, $out)) {
+              if (Test-Path $path) { Get-Content $path -Encoding UTF8 | ForEach-Object { if ($_) { Write-Host ("  " + $_) } } }
+            }
+            if ($proc.ExitCode -ne 0) { throw ("{0}: the exe exited {1}" -f $case.Label, $proc.ExitCode) }
+            if (-not (Test-Path $log)) { throw ("{0}: the exe wrote no startup log to {1}" -f $case.Label, $log) }
+            $text = Get-Content $log -Raw -Encoding UTF8
+            Write-Host ("  startup log {0}:" -f $log)
+            ($text -split "`n") | ForEach-Object { if ($_) { Write-Host ("    " + $_) } }
+            if ($text -notmatch "OMNI-STARTUP-OK") { throw ("{0}: the startup log has no OMNI-STARTUP-OK" -f $case.Label) }
+            if ($text -match "OMNI-STARTUP-FAILED") { throw ("{0}: the startup log records a failure:`n{1}" -f $case.Label, $text) }
+            if ($text -notmatch "window-title=\S+") { throw ("{0}: no window-title line, so no window was built" -f $case.Label) }
+            Copy-Item $log (Join-Path $logs ("startup-{0}.log" -f $case.Label)) -Force
+            Write-Host ("{0}: window built and recorded" -f $case.Label)
+          }
+          Write-Host ("--- what the default folder holds afterwards ({0}):" -f $default)
+          Get-ChildItem -Path $default -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_.Name + " " + $_.Length) }
+
+      - name: Run the built exe's selftest
+        shell: pwsh
+        run: |
+          # --check answers "did a window build". --selftest answers the next
+          # questions: did the table load with rows, did the screens take it (or
+          # did they stay on «مفيش جدول مفتوح», DF-216), and does the export the
+          # user keeps actually write a file. It exits non-zero on the first
+          # failed check, so an empty build stops here instead of reaching a user.
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $out = Join-Path $env:RUNNER_TEMP "selftest.out.txt"
+          $err = Join-Path $env:RUNNER_TEMP "selftest.err.txt"
+          Remove-Item $out, $err -ErrorAction SilentlyContinue
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--selftest") -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(180 * 1000)) {
+            try { $proc.Kill() } catch { }
+            throw "the selftest did not return within 180 seconds"
+          }
+          $text = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + (Get-Content $err -Raw -ErrorAction SilentlyContinue))
+          if (-not $text) { $text = "" }
+          ($text -split "`n") | ForEach-Object { if ($_) { Write-Host ("  " + $_) } }
+          Write-Host ("selftest exit={0}" -f $proc.ExitCode)
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          Set-Content -Path "gate-logs/selftest.txt" -Value $text -Encoding utf8
+          if ($proc.ExitCode -ne 0) { throw ("the built exe's selftest exited {0}" -f $proc.ExitCode) }
+          if ($text -notmatch "selftest: ok") { throw "the selftest printed no 'selftest: ok' line" }
+
+      - name: Create a project in the real user folder and open it again
+        shell: pwsh
+        run: |
+          # The "new project" button writes under %LOCALAPPDATA%\OmniAnalyzer, not
+          # into a pytest temp folder, and the WinError 5 that broke that button
+          # only appears on the real path. Two separate processes, so "create" and
+          # "open it again" are two runs of the program and not one object kept
+          # alive in memory.
+          # Was %LOCALAPPDATA%\OmniAnalyzer: on a self-hosted machine that is the
+          # user's own profile, so the job wrote into it. The folder now sits in
+          # the workspace; the real-profile path is recorded as deferred to an
+          # isolated Windows environment (OPEN-DEFECTS DF-253).
+          $root = Join-Path (Get-Location) ("_work\smoke-projects\smoke-" + $env:GITHUB_RUN_ID)
+          $env:SMOKE_ROOT = $root
+          $env:SMOKE_NAME = "مشروع دخان"
+          $env:SMOKE_ROWS = "30"
+          $env:SMOKE_ID_FILE = Join-Path $env:RUNNER_TEMP "smoke-dataset-id.txt"
+          python .github/smoke/create_project.py
+          if ($LASTEXITCODE -ne 0) { throw "creating the project failed" }
+          if (-not (Test-Path $root)) { throw "no project folder on disk: $root" }
+          $manifest = Join-Path $root "manifest.json"
+          if (-not (Test-Path $manifest)) { throw "no manifest.json in ${root}: the project was not really created" }
+          $leaf = Split-Path $root -Leaf
+          $left = @(Get-ChildItem -Path (Split-Path $root -Parent) -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like (".{0}.creating-*" -f $leaf) })
+          if ($left.Count -gt 0) { throw ("a staging folder was left behind: " + ($left.Name -join ", ")) }
+          Write-Host ("project on disk: {0}" -f $root)
+          Write-Host ("manifest bytes: {0}" -f (Get-Item $manifest).Length)
+          python .github/smoke/reopen_project.py
+          if ($LASTEXITCODE -ne 0) { throw "opening the project again failed" }
+          Write-Host "the project survived a close and a second process read it back"
+
+      - name: Workers answer on their real protocols
+        # Runs after a successful build even when a file gate failed, so one red
+        # gate does not hide the worker evidence as well.
+        if: steps.build.outcome == 'success'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # readers.worker reads one pickle of (task, args) and writes one pickled
+          # outcome; plugins.worker reads one JSON request and writes one JSON
+          # answer. This drives both the way the application drives them.
+          $gate = @'
+          """Both workers must answer on the protocol they were built for."""
+          import json
+          import pickle
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+
+          def call(module, payload, timeout=300):
+              return subprocess.run(
+                  [sys.executable, "-m", module],
+                  input=payload,
+                  capture_output=True,
+                  timeout=timeout,
+              )
+
+
+          def main():
+              work = Path(tempfile.mkdtemp(prefix="omni-gate-"))
+              csv = work / "ledger.csv"
+              csv.write_text(
+                  "item,qty,amount\ncement,12,2400.00\nsteel,7,5600.00\n",
+                  encoding="utf-8",
+              )
+
+              from omni.imports.service import ImportRequest
+
+              request = ImportRequest(csv, "gate_table")
+              payload = pickle.dumps(("preview", (request, 1)), protocol=pickle.HIGHEST_PROTOCOL)
+              done = call("omni.readers.worker", payload)
+              print("readers.worker exit:", done.returncode)
+              if done.stderr:
+                  print("readers.worker stderr:", done.stderr.decode("utf-8", "replace")[:2000])
+              if done.returncode != 0:
+                  print("FAIL: omni.readers.worker exited", done.returncode)
+                  return 1
+              status, value = pickle.loads(done.stdout)
+              print("readers.worker status:", status, "rows:", getattr(value, "row_count", None))
+              if status != "ok":
+                  print("FAIL: the reader reported", value)
+                  return 1
+              if not getattr(value, "row_count", 0):
+                  print("FAIL: the reader returned no rows")
+                  return 1
+
+              plugin = work / "gate_plugin.py"
+              plugin.write_text(
+                  'def run(payload):\n    return {"echo": payload.get("n")}\n',
+                  encoding="utf-8",
+              )
+              answer = json.dumps(
+                  {"entry": str(plugin), "callable": "run", "payload": {"n": 7}}
+              ).encode()
+              done = call("omni.plugins.worker", answer)
+              print("plugins.worker exit:", done.returncode)
+              if done.stderr:
+                  print("plugins.worker stderr:", done.stderr.decode("utf-8", "replace")[:2000])
+              if done.returncode != 0:
+                  print("FAIL: omni.plugins.worker exited", done.returncode)
+                  return 1
+              reply = json.loads(done.stdout.decode("utf-8"))
+              print("plugins.worker answer:", reply)
+              if not reply.get("ok") or reply.get("value", {}).get("echo") != 7:
+                  print("FAIL: the plugin worker did not answer the call")
+                  return 1
+              print("both workers answered")
+              return 0
+
+
+          raise SystemExit(main())
+          '@
+          $gate | Set-Content -Path worker_gate.py -Encoding utf8
+          python worker_gate.py 2>&1 | Tee-Object -FilePath "gate-logs/workers.log"
+          if ($LASTEXITCODE -ne 0) { throw "worker gate failed with exit code $LASTEXITCODE" }
+
+      - name: Upload the exe and the gate logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: omnianalyzer-windows-evidence
+          # The launcher plus the full dist listing and every gate log. The whole
+          # onedir is hundreds of megabytes of third-party DLLs and does not fit a
+          # private repo's artifact storage, so the listing carries what it holds.
+          path: |
+            dist/OmniAnalyzer/OmniAnalyzer.exe
+            dist/OmniAnalyzer.exe
+            gate-logs/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Package a one-file installer (Inno Setup)
+        if: ${{ !contains(runner.labels, 'self-hosted') && inputs.package_installer && inputs.tests == '' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          $dist = Join-Path (Get-Location) "dist\OmniAnalyzer"
+          if (-not (Test-Path (Join-Path $dist "OmniAnalyzer.exe"))) { throw "dist\OmniAnalyzer\OmniAnalyzer.exe is missing, so there is nothing to package" }
+
+          # The version the app itself reported in the gates, so the installer
+          # and the product cannot drift apart.
+          $version = "0.1.5"
+          if (Test-Path "gate-logs/gate-summary.txt") {
+            $summary = Get-Content "gate-logs/gate-summary.txt" -Raw -Encoding UTF8
+            if ($summary -match "OmniAnalyzer (\d+\.\d+\.\d+)") { $version = $Matches[1] }
+          }
+          Write-Host "packaging version: $version"
+
+          $isccCandidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe was not found, so no installer can be built" }
+          Write-Host "ISCC: $iscc"
+
+          $out = Join-Path (Get-Location) "installer"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $iss = @"
+          [Setup]
+          AppName=OmniAnalyzer
+          AppVersion=$version
+          AppVerName=OmniAnalyzer $version
+          AppPublisher=OmniAnalyzer
+          DefaultDirName={autopf}\OmniAnalyzer
+          DefaultGroupName=OmniAnalyzer
+          DisableProgramGroupPage=yes
+          OutputDir=$out
+          OutputBaseFilename=OmniAnalyzer-Setup-$version
+          Compression=lzma2/ultra64
+          SolidCompression=yes
+          WizardStyle=modern
+          PrivilegesRequired=lowest
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          UninstallDisplayIcon={app}\OmniAnalyzer.exe
+          UninstallDisplayName=OmniAnalyzer $version
+          AllowNoIcons=yes
+
+          [Languages]
+          Name: "english"; MessagesFile: "compiler:Default.isl"
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+
+          [Files]
+          Source: "$dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{group}\OmniAnalyzer"; Filename: "{app}\OmniAnalyzer.exe"; WorkingDir: "{app}"
+          Name: "{group}\Uninstall OmniAnalyzer"; Filename: "{uninstallexe}"
+          Name: "{autodesktop}\OmniAnalyzer"; Filename: "{app}\OmniAnalyzer.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+          [Run]
+          Filename: "{app}\OmniAnalyzer.exe"; Description: "Launch OmniAnalyzer"; Flags: nowait postinstall skipifsilent
+          "@
+          $iss = ($iss -split "`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
+          $iss | Set-Content -Path "installer.iss" -Encoding ascii
+          & $iscc "/Qp" "installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          $setup = Get-ChildItem -Path $out -Filter "*.exe" | Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $setup) { throw "Inno Setup wrote no installer into $out" }
+
+      - name: Archive dist as a 7z LZMA file
+        if: ${{ !contains(runner.labels, 'self-hosted') && inputs.package_installer && inputs.tests == '' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = Join-Path (Get-Location) "dist\OmniAnalyzer"
+          $candidates = @("C:\Program Files\7-Zip\7z.exe", "C:\Program Files (x86)\7-Zip\7z.exe")
+          $sevenZip = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $sevenZip) {
+            choco install 7zip --no-progress -y
+            $sevenZip = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $sevenZip) { throw "7z.exe was not found, so the archive cannot be built" }
+          Write-Host "7z: $sevenZip"
+
+          $archive = Join-Path (Get-Location) "dist-omnianalyzer.7z"
+          if (Test-Path $archive) { Remove-Item $archive -Force }
+          & $sevenZip a -t7z -m0=lzma2 -mx=9 -mmt=on $archive $dist | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE" }
+
+          $setup = Get-ChildItem -Path (Join-Path (Get-Location) "installer") -Filter "*.exe" | Sort-Object Length -Descending | Select-Object -First 1
+          $files = Get-ChildItem -Path $dist -Recurse -File
+          $distBytes = ($files | Measure-Object -Property Length -Sum).Sum
+          $archiveBytes = (Get-Item $archive).Length
+          $lines = @(
+            "installer_name=$($setup.Name)",
+            "installer_bytes=$($setup.Length)",
+            ("installer_sha256=" + (Get-FileHash $setup.FullName -Algorithm SHA256).Hash),
+            "archive_name=$(Split-Path $archive -Leaf)",
+            "archive_bytes=$archiveBytes",
+            ("archive_sha256=" + (Get-FileHash $archive -Algorithm SHA256).Hash),
+            "dist_files=$($files.Count)",
+            "dist_bytes=$distBytes"
+          )
+          $lines | Set-Content -Path "gate-logs/packaging.txt" -Encoding utf8
+          $lines | ForEach-Object { Write-Host $_ }
+          Write-Host ("installer MB: " + [math]::Round($setup.Length / 1MB, 1))
+          Write-Host ("archive MB: " + [math]::Round($archiveBytes / 1MB, 1))
+          Write-Host ("dist MB: " + [math]::Round($distBytes / 1MB, 1))
+          Write-Host ("archive ratio: " + [math]::Round(100 * $archiveBytes / $distBytes, 1) + "% of dist")
+          Write-Host ("installer ratio: " + [math]::Round(100 * $setup.Length / $distBytes, 1) + "% of dist")
+
+      - name: Upload the one-file installer and the archive
+        if: ${{ success() && inputs.package_installer && inputs.tests == '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: omnianalyzer-windows-installer
+          path: |
+            installer/*.exe
+            dist-omnianalyzer.7z
+            gate-logs/packaging.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Theme switch timing on this machine
+        shell: pwsh
+        run: |
+          # The builder measures the theme switch on Linux, where every family is
+          # installed and nothing is substituted. Windows is where a switch took
+          # 2.7 s, so the number that matters is this one. The script is new and
+          # not in every tree, so a tree without it says so instead of failing.
+          if (-not (Test-Path "scripts/theme_timing.py")) {
+            Write-Host "scripts/theme_timing.py is not in this tree; nothing to measure"
+            exit 0
+          }
+          # The script borrows a helper from the tests, so the test runner has
+          # to be here; without it the import fails and says nothing about the
+          # theme.
+          python -m pip install --disable-pip-version-check --quiet pytest
+          python scripts/theme_timing.py 2>&1 | Tee-Object -FilePath "gate-logs/theme-timing.txt"
+          if ($LASTEXITCODE -ne 0) { throw "theme_timing.py failed with exit code $LASTEXITCODE" }
+          Write-Host "--- the lines this machine printed:"
+          Select-String -Path "gate-logs/theme-timing.txt" -Pattern "fonts:|SUBSTITUTED|setStyleSheet|switch" | ForEach-Object { Write-Host $_.Line }
+          exit 0
+
+      - name: Capture the shell's screens
+        shell: pwsh
+        run: |
+          # Real grabs of real widgets, offscreen: three themes over the screens a
+          # person is shown. They are the picture a reviewer looks at without a
+          # Windows desktop, and they are captured from the tree the exe was built
+          # from, in the same run.
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
+          python scripts/capture_shell.py "artifacts/screens"
+          if ($LASTEXITCODE -ne 0) { throw ("capture_shell exited {0}" -f $LASTEXITCODE) }
+          $shots = Get-ChildItem -Path "artifacts/screens" -Filter *.png -Recurse
+          Write-Host ("captured {0} screenshots" -f $shots.Count)
+          if ($shots.Count -eq 0) { throw "capture_shell wrote no screenshots" }
+          $shots | ForEach-Object { Write-Host ("  " + $_.Name + " " + $_.Length) }
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-screenshots
+          path: artifacts/screens
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $lines = New-Object System.Collections.ArrayList
+          [void]$lines.Add("### Windows build + gates")
+          [void]$lines.Add("")
+          if (Test-Path "gate-logs/dist.txt") {
+            Get-Content "gate-logs/dist.txt" -Encoding UTF8 | Select-Object -First 4 | ForEach-Object { [void]$lines.Add("- $_") }
+          }
+          if (Test-Path "gate-logs/gate-summary.txt") {
+            Get-Content "gate-logs/gate-summary.txt" -Encoding UTF8 | ForEach-Object { [void]$lines.Add("- $_") }
+          }
+          [void]$lines.Add("- QT_QPA_PLATFORM=offscreen builds the window and counts tabs. It is NOT a visual check: window title, fonts and RTL still need a real Windows desktop.")
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Clean the runner's work folder
+        if: always()
+        shell: pwsh
+        run: |
+          # The runner is one ephemeral job: it shuts down when this job ends, and
+          # what it unpacked stays on the machine until then. This removes it, and
+          # says out loud what it could not remove instead of failing on it — the
+          # folder this script runs from is locked while it runs, so a leftover
+          # there is expected, not a fault.
+          $ErrorActionPreference = "Continue"
+          $repo = Split-Path -Path $env:GITHUB_WORKSPACE -Parent
+          $work = Split-Path -Path $repo -Parent
+          if (-not $work -or -not (Test-Path -LiteralPath $work)) {
+            Write-Host "there is no _work folder to clean"
+            exit 0
+          }
+          Write-Host ("cleaning {0}" -f $work)
+          Get-ChildItem -LiteralPath $work -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+              Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+            } catch {
+              Write-Host ("left behind: {0} ({1})" -f $_.Name, $_.Exception.Message)
+            }
+          }
+          $left = @(Get-ChildItem -LiteralPath $work -Force -ErrorAction SilentlyContinue)
+          Write-Host ("_work holds {0} item(s) after cleanup" -f $left.Count)
+          foreach ($item in $left) { Write-Host ("  " + $item.Name) }
+          exit 0
+
+  # The suite on its own. It reports its own result and never gates the build:
+  # a Windows-only collection error must be visible without hiding the exe.
+  ui-linux:
+    name: UI and theme on Linux
+    # The window froze on the runner: one test held apply_theme in
+    # widget.style().polish for more than three minutes, the 180 s timeout killed
+    # the pytest process, and 10% of the suite never ran. This job runs each UI
+    # and theme file in its own process, so a hang names its file and costs one
+    # file instead of the rest of the run. It is the cheapest test in the suite
+    # for the defect that froze the product, so it runs on every dispatch.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Report the git line-ending config the runner ships with
+        shell: pwsh
+        run: |
+          foreach ($pair in @(@("--system", "core.autocrlf"), @("--global", "core.autocrlf"), @("--system", "core.eol"), @("--global", "core.eol"))) {
+            $value = git config $pair[0] --get $pair[1] 2>$null
+            if (-not $value) { $value = "<unset>" }
+            Write-Host ("{0} {1}={2}" -f $pair[0], $pair[1], $value)
+          }
+          exit 0
+
+      - name: Turn off CRLF rewriting before the checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
+          Write-Host ("core.eol=" + (git config --get core.eol))
+          exit 0
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Qt's system libraries, for an offscreen window
+        # Qt draws nothing without these on a bare Ubuntu image, and the failure
+        # reads as «could not load the Qt platform plugin» rather than a missing
+        # package. NOT YET RUN on Linux: the list is what a Qt 6 offscreen window
+        # needs, and a run that names a further library adds it here.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libxcb-cursor0
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          # `packaging/requirements-win-build.txt` is the Windows build set: it pins
+          # PySide6-Essentials and pyinstaller for the exe. This job runs on Linux
+          # and needs the test set, so it installs the project's own extra.
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install pytest-timeout
+          if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
+
+      - name: Every UI test file is in one of the two gate lists
+        shell: pwsh
+        run: |
+          # The two lists decide which UI file runs where. A file in neither is a
+          # file no gate was chosen for, and a name that drifted between them is a
+          # file that runs twice or not at all.
+          python scripts/check_ui_gate_lists.py
+          if ($LASTEXITCODE -ne 0) { throw "a UI test file has no gate: fix the lists named above" }
+
+      - name: UI and theme files, one process each
+        shell: pwsh
+        env:
+          # The product can be asked to print how long it spends styling. The
+          # variable is harmless in a tree that does not read it.
+          OMNI_THEME_TIMING: "1"
+        run: |
+          # One file per pytest process. A file that hangs is killed by its own
+          # 180 s timeout and the loop carries on with the next file, so this
+          # job always logs per-file verdicts. Missing baseline files fail the job.
+          $files = @(
+            "tests/test_ui_access.py",
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
+            "tests/test_ui_windows_do_not_accumulate.py"
+          )
+          $rows = @()
+          $failed = 0
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) {
+              Write-Host "ui file ${file}: not in this tree"
+              $rows += ("{0} | absent" -f $file)
+              continue
+            }
+            $slug = [System.IO.Path]::GetFileNameWithoutExtension($file)
+            $log = "ui-$slug.log"
+            $watch = [System.Diagnostics.Stopwatch]::StartNew()
+            python -m pytest -v --timeout=180 --timeout-method=thread --durations=10 $file 2>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            $watch.Stop()
+            $secs = [math]::Round($watch.Elapsed.TotalSeconds, 1)
+            Write-Host ("ui file {0}: exit={1} in {2}s" -f $file, $code, $secs)
+            $rows += ("{0} | exit={1} | {2}s" -f $file, $code, $secs)
+            if ($code -ne 0) { $failed++ }
+          }
+          Write-Host "===== ui summary ====="
+          $rows | ForEach-Object { Write-Host $_ }
+          Write-Host "ui files failing: $failed of $($files.Count)"
+          # نفس السبب في الـsuite: رن التسجيل بيسجّل الأول وينفشل بعده، عشان
+          # ملف فاشل ما يمنعش كتابة البيزلاين.
+          if ("${{ inputs.baseline_record }}" -eq "true") {
+            $logs = @(Get-ChildItem -File -Filter 'ui-*.log' | ForEach-Object { $_.FullName })
+            if ($logs.Count -ne $files.Count) { throw "missing UI test logs" }
+            python scripts/check_baseline.py --job ui-windows --test-log @logs --record baseline-ui-windows.json
+            if ($LASTEXITCODE -ne 0) { throw "the UI baseline was not recorded" }
+            if ($failed -ne 0) { exit 1 }
+            exit 0
+          }
+          if ($failed -ne 0) { exit 1 }
+          $logs = @(Get-ChildItem -File -Filter 'ui-*.log' | ForEach-Object { $_.FullName })
+          if ($logs.Count -ne $files.Count) { throw "missing UI test logs" }
+          # المقارنة بالبيزلاين في الرن العادي؛ التسجيل اتعمل فوق قبل أي خروج.
+          python scripts/check_baseline.py --job ui-windows --test-log @logs
+          exit $LASTEXITCODE
+
+      - name: Upload the UI logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-theme-logs
+          path: |
+            ui-*.log
+            baseline-ui-windows.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  suite-linux:
+    name: Suite on Linux
+    # The suite runs in the packaging run too: the delivery decision needs the
+    # suite result and the installer from one tree, not from two runs.
+    runs-on: ubuntu-latest
+    # The isolation tests spawn children that import polars, and polars compares
+    # the host's CPU flags against a list it ships. A host whose flags carry a
+    # name that list does not know dies at import with "unknown feature flag:
+    # 'sse3'" before the test's own code runs, which measures the runner rather
+    # than the file. This switch is polars' own, read in polars/_cpu_check.py:
+    # it turns off a warning about flags, not a safety check. The image is
+    # pinned above as well, so a new `latest` cannot move the ground again.
+    env:
+      POLARS_SKIP_CPU_CHECK: "1"
+    # The suite really does take about an hour on Windows: a complete run
+    # measured 3447 s (57:27). A 60 minute cap cut the previous one off with
+    # pytest still going, so the cap sits above the measured time.
+    timeout-minutes: 150
+    steps:
+      - name: Report the git line-ending config the runner ships with
+        shell: pwsh
+        run: |
+          # The tree records hashes and verbatim text as the bytes of LF files.
+          # A checkout that rewrites them to CRLF changes every one of them, so
+          # this records what the runner had before the override below. git
+          # config exits 1 for a key that is not set, so each read is guarded.
+          foreach ($pair in @(@("--system", "core.autocrlf"), @("--global", "core.autocrlf"), @("--system", "core.eol"), @("--global", "core.eol"))) {
+            $value = git config $pair[0] --get $pair[1] 2>$null
+            if (-not $value) { $value = "<unset>" }
+            Write-Host ("{0} {1}={2}" -f $pair[0], $pair[1], $value)
+          }
+          exit 0
+
+      - name: Turn off CRLF rewriting before the checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
+          Write-Host ("core.eol=" + (git config --get core.eol))
+          exit 0
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Measure the line endings in the checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $eol = git ls-files --eol
+          $crlf = ($eol | Select-String -SimpleMatch 'w/crlf').Count
+          $lf = ($eol | Select-String -SimpleMatch 'w/lf').Count
+          $mixed = ($eol | Select-String -SimpleMatch 'w/mixed').Count
+          Write-Host "git ls-files --eol: files=$($eol.Count) w/crlf=$crlf w/lf=$lf w/mixed=$mixed"
+          $eol | Select-String -SimpleMatch 'docs/sources/' | Select-Object -First 4 | ForEach-Object { Write-Host $_.Line }
+          $sample = Get-ChildItem -Path "docs/sources" -Filter *.json -Recurse | Select-Object -First 1
+          if ($sample) {
+            $bytes = [System.IO.File]::ReadAllBytes($sample.FullName)
+            $hex = ($bytes[0..7] | ForEach-Object { $_.ToString('X2') }) -join ' '
+            $cr = 0
+            for ($i = 0; $i -lt $bytes.Length - 1; $i++) { if ($bytes[$i] -eq 13 -and $bytes[$i+1] -eq 10) { $cr++ } }
+            Write-Host "sample $($sample.Name): first bytes $hex, CRLF pairs $cr in $($bytes.Length) bytes"
+          } else {
+            Write-Host "no docs/sources/*.json to sample"
+          }
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          # `packaging/requirements-win-build.txt` is the Windows build set: it pins
+          # PySide6-Essentials and pyinstaller for the exe. This job runs on Linux
+          # and needs the test set, so it installs the project's own extra.
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          # pytest-timeout is a test tool of this workflow, not part of the tree.
+          # A Windows test that hangs must name itself instead of holding the job
+          # for its whole 60 minute cap.
+          python -m pip install pytest-timeout
+          if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
+
+      - name: LibreOffice, for the PDF conversion the tests drive
+        # The product shells out to a LibreOffice already on the machine; the
+        # runner has none, so the conversion test skipped there. This was
+        # `choco install libreoffice-fresh` and the `C:\Program Files` path while
+        # the suite ran on Windows; on Linux it is apt and `soffice` on PATH.
+        # NOT YET RUN on Linux: if apt cannot provide it, the conversion test
+        # reports itself skipped rather than failing.
+        timeout-minutes: 12
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice
+          soffice --version
+      - name: The PyMuPDF the tests will import
+        # Read from the environment that runs the tests, not from a requirements
+        # file: the two can disagree, and then every number below is about a
+        # different library than the one the installer ships.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -c "import sys, pymupdf; print('pymupdf-version', pymupdf.__version__); print('pymupdf-version-tuple', getattr(pymupdf, 'version', ('?',))); print('mupdf-version', getattr(pymupdf, 'mupdf_version', '?')); print('pymupdf-file', pymupdf.__file__); print('python', sys.version.split()[0]); print('interpreter', sys.executable); print('sys-path-0', sys.path[0])"
+
+      - name: Suite (pytest)
+        shell: pwsh
+        # A step limit of its own: the suite takes 17-19 minutes, so 45 is a
+        # hang, not a slow run. The job gets 150 so the runner's own cleanup
+        # ("Cleaning up orphan processes") finishes inside the job instead of
+        # turning a finished suite into a cancelled run (DF-41).
+        timeout-minutes: 45
+        env:
+          # Passed through the environment, never spliced into the script.
+          SUITE_PATHS: ${{ inputs.tests != '' && inputs.tests || inputs.suite_paths }}
+        run: |
+          # -v prints every test as it starts, so the last one to begin is visible
+          # even if the job is killed. --timeout kills a hung test after three
+          # minutes and reports its name, so one stuck test cannot cost an hour.
+          # A full run measures about an hour, so a dispatch can name the files
+          # it wants instead of paying for all of them.
+          # --timeout-method=thread dumps the stacks of a hung test and then ends
+          # the pytest process: on Windows there is no SIGALRM, so a hang still
+          # takes the whole invocation with it. That is why the UI and theme
+          # files are left out here and run one file per process in the
+          # ui-windows job: one hang there costs one file, and this run still
+          # reaches its summary line.
+          # The interpreter is named once and printed, so a run that dies before
+          # its summary says which python it was running.
+          # The `--job suite-windows` key below names the file the outcomes are
+          # recorded in (tests/baseline-windows-nodes.json), not the runner's OS.
+          # Those outcomes were measured on Windows, so the first run of this job
+          # on Linux must be a recording run (`baseline_record=true`) before the
+          # comparison means anything.
+          $python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+          Write-Host "suite interpreter: $python"
+          $uiFiles = @(
+            "tests/test_ui_access.py",
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
+            "tests/test_ui_windows_do_not_accumulate.py"
+          )
+          $targets = @()
+          if ($env:SUITE_PATHS) { $targets = @($env:SUITE_PATHS -split '\s+' | Where-Object { $_ }) }
+          if ($targets.Count -gt 0) {
+            Write-Host ("suite targets: " + ($targets -join " "))
+            & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @targets
+          } else {
+            $ignore = @()
+            foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
+            Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
+            & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore 2>&1 | Tee-Object -FilePath suite-pytest.log
+            # الرن اللي بيسجّل ما يقارنش، فما يفشلش على نتيجة: لو رمينا هنا قبل
+            # التسجيل، أي تست فاشل بيمنع كتابة البيزلاين — والرن اللي اتعمل
+            # عشان يسجّل الواقع ما بيسجّلش حاجة. بنسجّل الأول، وبعدها بنفشل.
+            $suiteCode = $LASTEXITCODE
+            if ("${{ inputs.baseline_record }}" -eq "true") {
+              & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log --record baseline-suite-windows.json
+              if ($LASTEXITCODE -ne 0) { throw "the suite baseline was not recorded" }
+              if ($suiteCode -ne 0) { throw "pytest failed with exit code $suiteCode (recorded, not compared)" }
+            } else {
+              if ($suiteCode -ne 0) { throw "pytest failed with exit code $suiteCode" }
+              & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log
+              if ($LASTEXITCODE -ne 0) { throw "the suite does not match the recorded baseline" }
+            }
+          }
+
+      - name: Name the failing tests
+        # The count in the summary says how many failed; the gate needs their
+        # names without asking anyone. They are read from the same XML the
+        # artifact carries, so a run that died before its summary still names
+        # what it got through.
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path suite-results.xml)) {
+            Write-Host "no suite-results.xml: the suite did not reach its summary"
+            exit 0
+          }
+          [xml]$doc = Get-Content suite-results.xml
+          $cases = @($doc.testsuites.testsuite | ForEach-Object { $_.testcase })
+          $failed = @($cases | Where-Object { $_.failure -or $_.error })
+          if ($failed.Count -eq 0) {
+            Write-Host ("no failing test; " + $cases.Count + " cases in suite-results.xml")
+            exit 0
+          }
+          Write-Host ("failing tests: " + $failed.Count + " of " + $cases.Count)
+          foreach ($case in $failed) {
+            Write-Host ("FAILED " + $case.classname + "::" + $case.name)
+          }
+
+      - name: Upload the suite results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: suite-results
+          path: |
+            suite-results.xml
+            baseline-suite-windows.json
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Upload the fixture PDFs a diagnostic run wrote
+        # A test that writes its own document to /tmp leaves the only copy of the
+        # document this machine drew. Uploading it lets the same file be opened
+        # somewhere else, which is how a platform question gets answered without
+        # another run.
+        #
+        # The profile directory is named, not globbed. `C:/Users/*` also matches
+        # `C:\Users\Default User`, which the runner cannot read, and the whole step
+        # then fails with EPERM: operation not permitted, scandir 'C:\Users\Default
+        # User' - a green suite reported as a red job. GitHub's Windows runners run
+        # as `runneradmin`.
+        if: always() && inputs.tests != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unruled-fixture-pdf
+          path: |
+            /tmp/omni-*.pdf
+            D:/tmp/omni-*.pdf
+            C:/tmp/omni-*.pdf
+            C:/Users/runneradmin/AppData/Local/Temp/omni-*.pdf
+            ${{ runner.temp }}/omni-*.pdf
+          if-no-files-found: warn
+          retention-days: 3

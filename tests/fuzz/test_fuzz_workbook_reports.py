@@ -1,0 +1,109 @@
+"""P15-15: the safety reports the import screen runs before anything is loaded.
+
+Every workbook that enters a project is scanned first: hidden sheets, hidden rows
+and columns, defined names, external links, formula cells, macro payloads. Those
+reports decide what the user is told and what is refused, and they parse the
+container's XML parts themselves, which makes them the second place, after the
+readers, where a hostile file can turn into a bare exception.
+
+The contract is the same one the readers owe: a value, or ``OmniError``. The five
+functions that parse a part with ``defusedxml`` used to let ``EntitiesForbidden``
+escape on an XML entity bomb (DF-05); that is closed, so every combination below
+is expected to answer or refuse with a code. ``DEFECTS`` stays as the one place a
+regression is recorded, and the strict marker is what makes the entry impossible
+to leave behind once it is fixed.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from tests.fuzz import hostile
+
+from omni.core.exceptions import OmniError
+from omni.ingest import reports
+
+FUNCTIONS: tuple[str, ...] = (
+    "sheet_visibility",
+    "hidden_sheets",
+    "hidden_rows_and_columns",
+    "defined_names",
+    "external_links",
+    "macro_report",
+    "formula_cells",
+)
+
+#: (label, the seed in ``tests/fuzz/hostile.py``, the suffix written on disk). The
+#: label is the suffix the function is handed and the name ``DEFECTS`` is keyed by;
+#: the seed is the one that carries that container's parts, and ``hostile.SEEDS``
+#: now has a real ``xlsm`` one (an xlsx with a macro part), so it is used as is.
+SEEDS: tuple[tuple[str, str, str], ...] = (
+    ("xlsx", "xlsx", ".xlsx"),
+    ("xlsm", "xlsm", ".xlsm"),
+    ("ods", "ods", ".ods"),
+)
+
+#: The five functions that parse a part with defusedxml.
+PART_PARSERS = frozenset(
+    {
+        "sheet_visibility",
+        "hidden_sheets",
+        "hidden_rows_and_columns",
+        "defined_names",
+        "formula_cells",
+    }
+)
+
+#: Empty on purpose. DF-05 was open when this file arrived and is closed in
+#: commit 020b68a: a part that carries an entity bomb is refused with
+#: ``OMNI-ING-046`` instead of escaping as ``EntitiesForbidden``. A regression
+#: belongs back here with its measured combinations, and the strict marker is
+#: what forces the list to be trimmed again once it is fixed.
+DEFECTS: frozenset[tuple[str, str, str]] = frozenset()
+
+
+def _params() -> list[pytest.ParameterSet]:
+    params: list[pytest.ParameterSet] = []
+    for name in FUNCTIONS:
+        for label, seed, suffix in SEEDS:
+            for case, payload in hostile.cases(seed, "zip"):
+                marks = (
+                    (
+                        pytest.mark.xfail(
+                            strict=True,
+                            reason="DF-05 open: defusedxml's refusal is not caught",
+                        ),
+                    )
+                    if (name, label, case) in DEFECTS
+                    else ()
+                )
+                params.append(
+                    pytest.param(
+                        name,
+                        case,
+                        suffix,
+                        payload,
+                        id=f"{name}:{label}:{case}",
+                        marks=marks,
+                    )
+                )
+    return params
+
+
+@pytest.mark.parametrize(("function", "case", "suffix", "payload"), _params())
+def test_a_workbook_report_answers_or_refuses_with_a_code(
+    tmp_path: Path, function: str, case: str, suffix: str, payload: bytes
+) -> None:
+    """A hostile part is reported or refused with a code, never a traceback."""
+    path = tmp_path / f"{case}{suffix}"
+    path.write_bytes(payload)
+    code: str | None = None
+    try:
+        report = getattr(reports, function)(path)
+    except OmniError as refusal:
+        code = refusal.code
+    else:
+        assert report is not None
+    if code is not None:
+        assert code.startswith("OMNI-")

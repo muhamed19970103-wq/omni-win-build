@@ -1,0 +1,164 @@
+name: Nightly fuzz
+
+# The whole fuzz corpus, every night. It is not part of the PR checks on
+# purpose: pr-checks.yml runs `--ignore=tests/fuzz`, because 45 parser targets
+# and the bounded budget would slow every pull request. Before this file the
+# only fuzz that ran anywhere was tests/test_fuzz_budget.py plus one file from
+# tests/fuzz/, so the targets added for P1-56 never ran in CI at all.
+#
+# Measured on a 1-core Linux box, `tests/fuzz/ tests/test_fuzz_budget.py` is
+# 65.38s and 1019 passed before the Arabic OCR data is installed; with the data
+# it is 1021 passed. Those two numbers are a measurement from the day it was
+# written, not a live count: the suite holds more tests now. The current count
+# comes from `python scripts/start_here_numbers.py`. Well under the 30-minute
+# ceiling, so it stays one job.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+    - cron: "23 3 * * 6"
+  workflow_dispatch:
+    inputs:
+      soak_hours:
+        description: "Hours of soak to run now on the self-hosted runner (0 = nothing)"
+        type: number
+        required: false
+        default: 0
+
+jobs:
+  fuzz:
+    name: every parser target
+    # The Saturday cron is the soak's; this job keeps the nightly clock.
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMNI_FUZZ_CASES: "2000"
+      QT_QPA_PLATFORM: "offscreen"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,ui]"
+      - name: System libraries Qt loads when it imports
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0
+      - name: Arabic OCR data (tesseract)
+        run: |
+          dir="$RUNNER_TEMP/tessdata"
+          mkdir -p "$dir/configs"
+          curl -sSL -o "$dir/ara.traineddata" https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
+          curl -sSL -o "$dir/eng.traineddata" https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata
+          printf 'tessedit_create_tsv 1\n' > "$dir/configs/tsv"
+          echo "OMNI_TESSDATA=$dir" >> "$GITHUB_ENV"
+      - name: Every fuzz target, plus the bounded budget
+        run: python -m pytest tests/fuzz/ tests/test_fuzz_budget.py -q -rf -p no:cacheprovider
+
+  benchmarks:
+    name: benchmarks measured, stored as an artifact, and compared
+    # P21-22: البند بيطلب «benchmarks stored as artifacts and compared». الميكانيزم
+    # كان موجود في check_baseline.py من غير أي job بيشغّله؛ الـjob ده هو اللي
+    # بيقيس، بيرفع النتيجة كأرتيفاكت، وبعدين يقارنها بالعتبات المعلنة في
+    # tests/BASELINE.json. العتبات نفسها لسه `not measured` (مستنية مكنة مرجعية)،
+    # فالخطوة بتعدّي وتقول «مفيش عتبة معلنة» لحد ما تتسجّل.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Build a bounded dataset
+        # ٢٠٠ ألف صف: كافي إن المسارات كلها تشتغل، وقصير بما إن الليل عنده jobs تانية.
+        run: python -m benchmarks.dataset --rows 200000 --stock-rows 20000 --out /tmp/omni-perf
+      - name: Measure every operation
+        env:
+          QT_QPA_PLATFORM: "offscreen"
+        run: python -m benchmarks.run --dataset /tmp/omni-perf --op all
+      - name: Keep the run's result as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: benchmarks/results/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Compare against the declared thresholds
+        # أحدث ملف هو نتيجة الرن ده (الـrunner بيسمّي بالطابع الزمني).
+        run: |
+          latest="$(ls -t benchmarks/results/*.json | head -n 1)"
+          echo "comparing $latest"
+          python scripts/check_baseline.py --benchmark-result "$latest"
+
+  soak-smoke:
+    name: ten minutes of soak, to prove the harness still runs
+    # Hosted runners stop a job at six hours, so a real 24-hour soak cannot live
+    # here. Ten minutes on the nightly clock keeps the harness honest and costs
+    # about ten of the free public-repository minutes.
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Ten minutes of soak
+        env:
+          QT_QPA_PLATFORM: "offscreen"
+        run: python scripts/soak.py --seconds 600 --min-passes 3 --tolerance 0.10
+
+  soak-24h:
+    name: 24-hour soak, weekly, on a runner that is not metered
+    # Nothing queues until the owner registers the runner and sets the variable:
+    # a job waiting for a runner that does not exist fails a day later and looks
+    # like a product failure. Gated the same way security.yml gates CodeQL.
+    if: >-
+      vars.OMNI_SOAK_RUNNER == 'true' && (github.event.schedule == '23 3 * * 6' ||
+      (github.event_name == 'workflow_dispatch' && inputs.soak_hours != '0'))
+    runs-on: [self-hosted, linux, soak]
+    timeout-minutes: 1500
+    concurrency:
+      group: soak-24h
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Twenty-four hours of soak
+        env:
+          QT_QPA_PLATFORM: "offscreen"
+        run: python scripts/soak.py --seconds 86400 --min-passes 3 --tolerance 0.10
