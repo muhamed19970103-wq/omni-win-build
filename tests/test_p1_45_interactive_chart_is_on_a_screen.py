@@ -193,3 +193,49 @@ def test_the_value_axis_is_round_numbers_not_the_data_values() -> None:
     step = steps.pop()
     assert step % 10 == 0, f"الخطوة مش مستديرة: {step}"
     assert max(ticks) >= 98000.0
+
+
+@pytest.mark.usefixtures("app")
+def test_a_bar_starts_at_zero_and_not_at_the_bottom_of_the_plot() -> None:
+    """العمود بيتعلق على خط الصفر: تحته لون الخلفية، مش لون العمود.
+
+    ده كان عيبًا حقيقيًا في الصورة: قاع الرسم هو أدنى علامة على المحور، والعمود
+    كان بيرسم منه لخط الصفر، فالأعمدة كانت بتطلع معلّقة من الصفر لتحت.
+    """
+    chart = InteractiveLineChart()
+    chart.resize(600, 300)
+    chart.set_shape("bars")
+    # قيمة سالبة واحدة بتخلي خط الصفر جوه الرسم، فالنقطتين اللي بنقارنهم
+    # (فوقه وتحته عند نفس العمود الموجب) بيبان الفرق بينهم.
+    chart.set_series([("أ", 10.0), ("ب", -20.0), ("ج", 30.0)])
+
+    image = chart.grab().toImage()
+    _left, top, _right, base = chart._plot()
+    ticks = chart.tick_values()
+    low = min(ticks[0], 0.0)
+    high = max(ticks[-1], 0.0)
+    zero_y = chart._value_y(0.0, low=low, high=high, top=top, base=base)
+    x0, _x1, _step = chart._layout(3)
+    x = int(x0)
+
+    above = image.pixelColor(x, max(zero_y - 6, top + 2)).name()
+    below = image.pixelColor(x, min(zero_y + 12, base - 2)).name()
+    assert above != below, "العمود مرسوم على نفس اللون فوق وتحت خط الصفر"
+    assert below.lower() not in {"#1d6fa5", "#0b6e4f", "#52be80"}, (
+        f"تحت خط الصفر فيه لون عمود: {below}"
+    )
+
+
+@pytest.mark.usefixtures("app")
+def test_the_last_bar_is_not_clipped_at_the_widget_edge() -> None:
+    chart = InteractiveLineChart()
+    chart.resize(600, 300)
+    chart.set_shape("bars")
+    chart.set_series([("أ", 1.0), ("ب", 2.0), ("ج", 3.0)])
+
+    _left, _top, right, _base = chart._plot()
+    x0, x1, _step = chart._layout(3)
+
+    assert right <= chart.width() - 10, "مفيش هامش يمين: آخر عمود هيتقص"
+    assert x1 <= right
+    assert x0 >= _left

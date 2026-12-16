@@ -149,8 +149,10 @@ class InteractiveLineChart(QWidget):
         left, _top, right, _bottom = self._plot()
         if not (left <= position.x() <= right):
             return None
-        share = (position.x() - left) / max(right - left, 1)
-        index = min(start + int(share * count), end - 1)
+        x0, _x1, step = self._layout(count)
+        if step <= 0:
+            return None
+        index = min(start + max(round((position.x() - x0) / step), 0), end - 1)
         local = index - start
         if not 0 <= local < len(self._values[start:end]):
             return None
@@ -227,8 +229,25 @@ class InteractiveLineChart(QWidget):
 
     # ---- الرسم ---------------------------------------------------------
     def _plot(self) -> tuple[int, int, int, int]:
-        """مستطيل الرسم داخل الودجت: يسار، فوق، يمين، تحت."""
-        return (self._pad(), 28, self.width() - 12, self.height() - 24)
+        """مستطيل الرسم داخل الودجت: يسار، فوق، يمين، تحت.
+
+        الهامش تحت واسع عشان أسماء الفئات تحت الأعمدة، واليمين فيه هامش متساوي
+        مع الشمال عشان آخر عمود مايتقصّش على حرف الودجت.
+        """
+        return (self._pad(), 28, self.width() - 16, self.height() - 44)
+
+    def _layout(self, count: int) -> tuple[float, float, float]:
+        """حدود رسم السلسلة: أول موضع، آخر موضع، والمسافة بين نقطتين.
+
+        الأعمدة بتاخد نص خانة هامش من كل ناحية، فالأول والتالي بيتقروا كاملين.
+        """
+        left, _top, right, _base = self._plot()
+        if count <= 0:
+            return (left, right, 0.0)
+        if self._shape == "bars":
+            slot = (right - left) / count
+            return (left + slot / 2, right - slot / 2, slot)
+        return (left, right, (right - left) / max(count - 1, 1))
 
     def _pad(self) -> int:
         """مساحة أرقام المحور الرأسي على جهة القراءة."""
@@ -252,16 +271,48 @@ class InteractiveLineChart(QWidget):
         top: int,
         right: int,
         base: int,
+        ticks: list[float],
     ) -> None:
         """المحور: خط القاعدة، خط الصفر، وعلامات مستديرة على جهة القراءة."""
         painter.setPen(QPen(QColor(tokens["border_subtle"]), 1, Qt.PenStyle.DashLine))
         painter.drawLine(left, base, right, base)
         painter.drawLine(left, top, left, base)
-        for step in self.tick_values():
+        for step in ticks:
             y = self._value_y(step, low=low, high=high, top=top, base=base)
             painter.setPen(QPen(QColor(tokens["text_faint"])))
             label = f"{step:,.0f}" if float(step).is_integer() else f"{step:,.2f}"
             painter.drawText(QRect(0, y - 8, left - 6, 16), Qt.AlignmentFlag.AlignRight, label)
+        self._paint_categories(painter, tokens, base=base)
+
+    def _paint_categories(
+        self,
+        painter: QPainter,
+        tokens: dict[str, str],
+        *,
+        base: int,
+    ) -> None:
+        """أسماء الفئات تحت المحور، مقصوصة بميل لو ماكانش فيه مكان."""
+        start, end = self.visible_range()
+        count = end - start
+        if count <= 0 or not self._labels:
+            return
+        x0, _x1, step = self._layout(count)
+        metrics = painter.fontMetrics()
+        width = max(int(step * 0.95), 24)
+        painter.setPen(QPen(QColor(tokens["text_secondary"])))
+        shown = count if self._shape == "bars" else min(count, 6)
+        stride = 1 if self._shape == "bars" else max(count // shown, 1)
+        for local in range(0, count, stride):
+            index = start + local
+            if index >= len(self._labels):
+                break
+            text = metrics.elidedText(self._labels[index], Qt.TextElideMode.ElideRight, width)
+            centre = int(x0 + local * step)
+            painter.drawText(
+                QRect(centre - width // 2, base + 6, width, 18),
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                text,
+            )
 
     def _paint_series(
         self,
@@ -278,16 +329,21 @@ class InteractiveLineChart(QWidget):
     ) -> None:
         """السلسلة: أعمدة للفئات، وخط للنقط المتصلة."""
         painter.setPen(QPen(QColor(tokens["accent_primary"]), 2))
-        step_x = (right - left) / max(len(values) - 1, 1)
+        x0, _x1, step_x = self._layout(len(values))
         if self._shape == "bars":
             width = max(int(step_x * 0.6), 2)
+            # العمود بيبدأ من **خط الصفر** مش من قاع الرسم: قاع الرسم هو أدنى علامة
+            # على المحور، والرسم بيه من هناك كان بيطلّع أعمدة معلّقة من الصفر لتحت.
+            zero_y = self._value_y(0.0, low=low, high=high, top=top, base=base)
             for index, value in enumerate(values):
-                x = int(left + index * step_x)
+                x = int(x0 + index * step_x)
                 y = self._value_y(float(value), low=low, high=high, top=top, base=base)
                 painter.fillRect(
-                    QRect(x - width // 2, min(y, base), width, abs(base - y)),
+                    QRect(x - width // 2, min(y, zero_y), width, abs(zero_y - y)),
                     QColor(tokens["accent_primary"]),
                 )
+            painter.setPen(QPen(QColor(tokens["border_default"]), 1))
+            painter.drawLine(left, zero_y, right, zero_y)
             return
         previous: tuple[int, int] | None = None
         for index, value in enumerate(values):
@@ -319,8 +375,8 @@ class InteractiveLineChart(QWidget):
         local = self._hover.index - start
         if not 0 <= local < len(values):
             return
-        step_x = (right - left) / max(len(values) - 1, 1)
-        x = int(left + local * step_x)
+        x0, _x1, step_x = self._layout(len(values))
+        x = int(x0 + local * step_x)
         y = self._value_y(float(values[local]), low=low, high=high, top=top, base=base)
         painter.setPen(QPen(QColor(tokens["text_primary"]), 1))
         painter.setBrush(QColor(tokens["accent_primary"]))
@@ -344,12 +400,23 @@ class InteractiveLineChart(QWidget):
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "مفيش بيانات للرسم")
             painter.end()
             return
-        low = float(min(values.min(), 0.0))
-        high = float(max(values.max(), 0.0))
+        # المدى بيتوسّع لعلامات المحور نفسها: العلامة المستديرة اللي فوق أعلى قيمة
+        # أو تحت أقل قيمة لازم تبان، وإلا المحور بيقول أرقام مش على الرسم.
+        ticks = self.tick_values()
+        low = float(min([values.min(), 0.0, *(ticks[:1] or [0.0])]))
+        high = float(max([values.max(), 0.0, *(ticks[-1:] or [0.0])]))
         if high == low:
             high = low + 1.0
         self._paint_axis(
-            painter, tokens, low=low, high=high, left=left, top=top, right=right, base=base
+            painter,
+            tokens,
+            low=low,
+            high=high,
+            left=left,
+            top=top,
+            right=right,
+            base=base,
+            ticks=ticks,
         )
         self._paint_series(
             painter, tokens, values, low=low, high=high, left=left, top=top, right=right, base=base
