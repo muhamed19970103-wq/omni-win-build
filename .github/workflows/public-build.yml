@@ -41,14 +41,44 @@ jobs:
           python -m pytest --version
           if ($LASTEXITCODE -ne 0) { throw "pytest is not importable after the dev extra" }
       - uses: ./.github/actions/vendor-ocr
+      - name: Install pytest plugins the suite uses
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+          if ($LASTEXITCODE -ne 0) { throw "pytest-timeout did not install" }
+          python -m pytest --version
+
+      # نفس تقسيمة الـCI بتاع المستودع الحقيقي: ملفات الواجهة والثيم بتتشغّل
+      # كل ملف في عملية لوحده (هناك في جوب تاني)، لأن تعليق ملف واحد ما يوقّفش
+      # السويت كلها. `tests/test_p3_13_spill_benchmark.py` مستبعد لأن
+      # `benchmarks/ops.py` بيستورد `resource` وهو موجود على POSIX بس.
       - name: The whole suite, on this machine, before anything is built
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          python -m pytest -q -p no:randomly 2>&1 | Tee-Object -FilePath suite.log
+          $uiFiles = @(
+            "tests/test_ui_access.py",
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
+            "tests/test_ui_windows_do_not_accumulate.py"
+          )
+          $ignore = @("--ignore=tests/test_p3_13_spill_benchmark.py")
+          foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
+          Write-Host ("suite, ignoring the per-file UI set and the POSIX-only benchmark: " + ($ignore -join " "))
+          python -m pytest -q -p no:randomly --tb=short -rf --timeout=180 --timeout-method=thread @ignore 2>&1 | Tee-Object -FilePath suite.log
           $code = $LASTEXITCODE
           Get-Content suite.log -Tail 5
           if ($code -ne 0) { throw "the suite failed on the build machine; no installer is built" }
+          foreach ($file in $uiFiles) {
+            Write-Host "UI file, one process: $file"
+            python -m pytest -q -p no:randomly --tb=short --timeout=180 --timeout-method=thread $file
+            if ($LASTEXITCODE -ne 0) { throw "a UI/theme file failed on the build machine: $file" }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
