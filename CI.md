@@ -29,6 +29,7 @@ the files themselves so it cannot go stale.
 | `connectors-db.yml` | `workflow_dispatch` | `real-servers` |
 | `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` · `benchmarks` |
 | `public-build.yml` | `workflow_dispatch` | `suite` · `installer` · `release` |
+| `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |

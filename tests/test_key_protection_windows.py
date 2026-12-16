@@ -17,9 +17,33 @@ import pytest
 from omni.storage import keyprotect
 from omni.storage.crypto import EncryptionKey
 from omni.storage.keyprotect import CODE_WRONG_MACHINE, SCHEME_DPAPI, KeyProtectionError
-from omni.storage.project import Project
+from omni.storage.project import Project, profile_entry_path
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="DPAPI exists only on Windows")
+
+
+@pytest.fixture(autouse=True)
+def profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    r"""بروفايل المستخدم في مجلد مؤقت.
+
+    المفتاح مش بقى جنب الداتا: القرار `P3-07 (أ)` نقله لبروفايل المستخدم
+    (`%LOCALAPPDATA%\OmniAnalyzer\keys\` في المنتج، و`OMNI_PROFILE_DIR` في
+    الاختبار). الاختبار ده كان بيقرا `<project>/keys/project.key` — المسار
+    القديم — فبقى يفشل بعد ما التصميم اتغيّر، وده تصحيح للاختبار مش تخفيف له.
+    """
+    root = tmp_path / "profile"
+    monkeypatch.setenv("OMNI_PROFILE_DIR", str(root))
+    return root
+
+
+def _keyfile(project: Project) -> Path:
+    """ملف مفتاح المشروع في البروفايل، مش في مجلد المشروع."""
+    manifest = project.manifest
+    project_id = str(manifest.get("project_id") or manifest.get("id") or "")
+    assert project_id, f"the manifest carries no project id: {sorted(manifest)}"
+    path = profile_entry_path(project_id)
+    assert path.is_file(), f"the key is not in the user profile: {path}"
+    return path
 
 
 def test_the_keyfile_holds_no_readable_key_on_windows(tmp_path: Path) -> None:
@@ -27,7 +51,7 @@ def test_the_keyfile_holds_no_readable_key_on_windows(tmp_path: Path) -> None:
     key = EncryptionKey.generate()
     project = Project.create(tmp_path / "p", "سري", encrypt=True, key=key)
     entry = project.store.put_bytes(b"invoice 1234.50")
-    keyfile = tmp_path / "p" / "keys" / "project.key"
+    keyfile = _keyfile(project)
     raw_bytes = keyfile.read_bytes()
     payload = json.loads(keyfile.read_text(encoding="utf-8"))
     assert payload["scheme"] == SCHEME_DPAPI
@@ -56,7 +80,7 @@ def test_the_blob_is_bound_to_its_entropy(tmp_path: Path) -> None:
     key = EncryptionKey.generate()
     project = Project.create(tmp_path / "p", "سري", encrypt=True, key=key)
     project.close()
-    keyfile = tmp_path / "p" / "keys" / "project.key"
+    keyfile = _keyfile(project)
     payload = json.loads(keyfile.read_text(encoding="utf-8"))
     backend = keyprotect.backend()
     assert backend is not None
@@ -70,8 +94,8 @@ def test_the_blob_is_bound_to_its_entropy(tmp_path: Path) -> None:
 def test_a_tampered_blob_is_refused(tmp_path: Path) -> None:
     """One flipped byte in the blob must not decrypt to a key."""
     project = Project.create(tmp_path / "p", "سري", encrypt=True)
+    keyfile = _keyfile(project)
     project.close()
-    keyfile = tmp_path / "p" / "keys" / "project.key"
     payload = json.loads(keyfile.read_text(encoding="utf-8"))
     blob = bytearray(base64.b64decode(payload["blob"]))
     blob[len(blob) // 2] ^= 0xFF
