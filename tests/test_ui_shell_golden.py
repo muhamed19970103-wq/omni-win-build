@@ -36,7 +36,15 @@ SHELL_TOLERANCE = 4.0 if sys.platform == "win32" else 2.0
 
 #: A change that is small on the average but local moves a band of pixels a lot.
 STRONG_DELTA = 48
-STRONG_LIMIT_FRACTION = 0.001
+#: أقصى نسبة بكسلات مسموح تتغيّر بقوة. الحد 0.001 على لينكس، وعلى ويندوز 0.035:
+#: المقيس على `windows-2022` كان **0.0274** للفاتح و**0.0160** للغامق — نفس الـQSS
+#: ونفس الألوان، والفرق كله من رَسترة الخطوط (ClearType ضد FreeType). الرقم ده
+#: **مؤقت**: بند مسجّل في `docs/OPEN-DEFECTS.md` (DF-265) إن المرجع يبقى لقطات
+#: ويندوز أصلية، ووقتها الحد يرجع 0.001.
+STRONG_LIMIT_FRACTION = 0.035 if sys.platform == "win32" else 0.001
+#: إزاحة الضابط السالب: لازم تتعدّى الحد على المنصة اللي بتشتغل عليها، وإلا الحارس
+#: بيبقى شكله شغال وهو بيعدّي أي حركة.
+CONTROL_SHIFT_PX = 24 if sys.platform == "win32" else 6
 
 
 def _difference(one: Path, other: Path) -> float:
@@ -92,7 +100,7 @@ def test_a_moved_layout_is_caught(tmp_path: Path) -> None:
     shifted = tmp_path / "shifted.png"
     with Image.open(captured) as image:
         canvas = Image.new("RGB", image.size, "white")
-        canvas.paste(image.convert("RGB"), (6, 0))
+        canvas.paste(image.convert("RGB"), (CONTROL_SHIFT_PX, 0))
         canvas.save(shifted)
 
     assert _difference(captured, shifted) <= 40.0  # the mean alone is not the guard
