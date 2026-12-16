@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 316 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 14 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 317 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 13 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -564,7 +564,7 @@
 | P21-29 | corpus/ with a manifest entry per file: source, license, SHA-256, type (synthetic/real), and labels. | corpus/ with a manifest entry per file (source, license, SHA-256, type, labels) | خلص | `corpus/manifest.json` — لكل ملف: `name`, `path`, `bytes`, `sha256`, `type`, `source`, `license`, `labels`, `split`؛ **١٢ ملف** في `corpus/files/` (والـmanifest فيه ١٢، والهاشات مطابقة) و`corpus/generate.py` بيولّدهم |
 | P21-30 | Synthetic data comes from a seeded generator and is labeled synthetic. | Synthetic data from a seeded generator, labeled synthetic | خلص | `corpus/generate.py` + `corpus/manifest.json` (seed) · مولّد مبذور موسوم synthetic |
 | P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (c9a6f8a) · **استخراج** الحقول: synthetic 1.0 precision/recall؛ real لم يُختبر · **مطابقة الكيانات** (2026-12-11): `corpus/entity_matching.py` + `tests/test_p21_31_entity_matching_metrics.py` — synthetic (split dev) ١٤ رؤية / ٧ كيانات / ٩ أزواج: tp 9، fp 0، fn 0، precision 1.0، recall 1.0 (تشغيل فعلي على `85041fb`)؛ **real = `{}`** لأن مفيش ملف حقيقي مخفي الهوية، والـ`metrics.merged` بيرفض أي رقم واحد |
-| P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | جزئي | **اتحقق منه (14 ديسمبر 2026):** القاعدة نفسها موجودة ومقفولة بالهاش — `corpus/manifest.py::split_of` = `int(sha256[:8],16) % 100` (0-69 train، 70-84 dev، 85-99 test)، مفيش قايمة محفوظة ولا عشوائية، وكل صف في `corpus/manifest.json` اتأكد إن `split` بتاعه = اللي القاعدة بتحسبه. **الاختبار:** `tests/test_p21_32_hash_locked_split.py` → **4 passed in 1.05s**، وفيه قيم ذهبية بتقفل القاعدة نفسها (بصمة `0…0` → train، `f…f` → test، `a1b2c3d4…` → train) فلو حد غيّر القاعدة الصفوف كلها هتتحرك والاختبار يفشل. **الناقص المسمّى:** نص البند التاني «never tune any logic on the test split» — الحارس `assert_not_test` موجود ومتحقق منه، بس **مفيش أي كود بيندَه غير تست الحارس نفسه**: مفيش مسار ضبط بيقرا `corpus/manifest.json` لسه. يعني القاعدة مكتوبة ومقفولة، بس مش مفروضة على أي مسار حقيقي |
+| P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | خلص | **البوابة اتعملت (١٦ ديسمبر ٢٠٢٦):** `corpus/manifest.py::tuning_entries()` بترجّع صفوف train وdev بس، وبتعدّي كل صف على `assert_not_test` قبل ما ترجّعه، و`tuning_paths()` بترجّع المسارات. الحارس كان موجود ومتست من غير أي نادة؛ دلوقتي هو البوابة الوحيدة لأي كود ضبط. التست: `tests/test_p21_32_tuning_never_sees_the_test_split.py` (**4 passed**: البوابة مابترجّعش أي صف test · بترجّع كل train/dev بنفس ترتيب المانيفست · الحارس بيتنادى فعلًا — monkeypatch بيرفض فالبوابة بتفشل · الضابط السالب: فيه ملفات test في المانيفست وبرضه مش بترجع) + `tests/test_p21_32_hash_locked_split.py` (4 passed). **مفيش كود ضبط في المنتج دلوقتي**، فالبوابة جاهزة لأول واحد؛ والقاعدة (الهاش) والحارس مقفولين من قبل. |
 | P21-33 | Real files I provide must never be committed to a public repository unless anonymized by a documented procedure | Real files never committed to a public repo unless anonymized by a documented procedure | قاعدة | — |
 | P21-34 | Document the anonymization procedure in docs. | Anonymization procedure documented in docs | خلص | `docs/anonymization.md` · إجراء إخفاء الهوية موثّق |
 | P21-35 | Reference outputs (Excel/LibreOffice recalculated values) are stored together with how they were generated and the tool versions used. | Reference outputs stored with how they were generated and tool versions | خلص | `corpus/reference/build_reference.py` + `tests/test_p21_35_reference_outputs.py` · مرجع مخزّن مع نسخ الأدوات |
@@ -743,8 +743,8 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 316 |
-| جزئي | 14 |
+| خلص | 317 |
+| جزئي | 13 |
 | ناقص | 1 |
 | لم يُختبر | 5 |
 | مؤجّل | 2 |
@@ -752,7 +752,7 @@
 | مرفوض | 2 |
 | **بنود دليلها مش لاقي أثره على الشجرة** | **1** |
 
-عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1485**.
+عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1486**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 

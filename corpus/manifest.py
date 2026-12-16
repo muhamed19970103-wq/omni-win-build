@@ -126,6 +126,30 @@ def assert_not_test(name: str, manifest_path: Path = MANIFEST) -> None:
     raise KeyError(f"{name} مش في المانيفست")
 
 
+def tuning_entries(manifest_path: Path = MANIFEST) -> list[dict]:
+    """صفوف المانيفست المسموح الضبط عليها — train و dev بس.
+
+    دي نقطة العبور الوحيدة لأي كود بيظبّط منطق على الكوربس: الـtest split
+    بيتشال قبل ما يترجّع، فمفيش مسار يوصله بالغلط. البند `P21-32` بيطلب
+    «never tune any logic on the test split»، والحارس `assert_not_test` كان
+    موجود من غير ما حاجة تناديه؛ الدالة دي بتخلّيه هو البوابة.
+    """
+    entries = load(manifest_path).get("files", [])
+    allowed: list[dict] = []
+    for entry in entries:
+        name = str(entry.get("name", ""))
+        if entry.get("split") == "test":
+            continue
+        assert_not_test(name, manifest_path)  # الحارس بيتنادى على كل صف بيعدّي
+        allowed.append(entry)
+    return allowed
+
+
+def tuning_paths(manifest_path: Path = MANIFEST, root: Path = ROOT) -> list[Path]:
+    """مسارات ملفات الضبط، بنفس ترتيب المانيفست، وبعد مرور الحارس عليها."""
+    return [Path(root) / str(entry.get("path", "")) for entry in tuning_entries(manifest_path)]
+
+
 def main() -> int:
     problems = check()
     for problem in problems:
