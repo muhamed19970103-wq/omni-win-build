@@ -1,0 +1,58 @@
+name: diagnose-windows
+
+# تشخيص على ويندوز: بيشغّل **تستات مسمّاة** بـ`--tb=long` ويطبع التتبع كامل،
+# عشان السبب الجذري يبان من رن ٣ دقايق بدل ما نستنى سويت ٣٠ دقيقة.
+# **مش بيبني مثبت ولا بيعمل release** — أداة قراءة بس.
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "ملفات أو تستات pytest مفصولة بمسافات"
+        required: true
+        default: "tests/test_startup_imports.py"
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  diagnose:
+    name: Run the named tests with full tracebacks
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+      - uses: ./.github/actions/vendor-ocr
+      - name: The named tests, full tracebacks, no truncation
+        shell: pwsh
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          $targets = @($env:TARGETS -split '\s+' | Where-Object { $_ })
+          Write-Host ("diagnose targets: " + ($targets -join " "))
+          python -m pytest -v --tb=long -rA --timeout=180 --timeout-method=thread --maxfail=100 @targets 2>&1 | Tee-Object -FilePath diagnose.log
+          Get-Content diagnose.log -Tail 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnose-log
+          path: diagnose.log
+          if-no-files-found: warn
