@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QWidget
 
 from omni.ui import b_theme
 from omni.viz.aggregate import downsample_series
+from omni.viz.axis import axis_ticks
 
 #: أقصى عدد نقط بيوصل للرسم. فوقه LTTB بيقلّل، والرسم بيقول إنه قلّل.
 DEFAULT_TARGET_POINTS = 20_000
@@ -56,6 +57,7 @@ class InteractiveLineChart(QWidget):
         self._drag_from = QPoint()
         self._drag_offset = 0.0
         self._reduction_note = ""
+        self._shape = "line"
 
     # ---- البيانات ------------------------------------------------------
     def set_series(
@@ -158,6 +160,30 @@ class InteractiveLineChart(QWidget):
             value=float(self._values[index]),
         )
 
+    def shape(self) -> str:
+        """الشكل اللي بيترسم: ``line`` لسلسلة متصلة، ``bars`` لفئات منفصلة."""
+        return self._shape
+
+    def set_shape(self, shape: str) -> str:
+        """يختار الشكل: خط للسلاسل المتصلة (تواريخ/فترات)، وأعمدة للفئات.
+
+        الخط بين فئات منفصلة بيوحي باستمرار مش موجود: خط بين «نقص» و«خطأ» ممكن
+        يتقرا اتجاه، والحقيقة إنهم فئات مالهاش ترتيب.
+        """
+        if shape not in ("line", "bars"):
+            raise ValueError("shape must be 'line' or 'bars'")
+        self._shape = shape
+        self.update()
+        return self._shape
+
+    def tick_values(self) -> list[float]:
+        """علامات المحور الرأسي: أرقام مستديرة من ``axis_ticks`` مش من البيانات."""
+        start, end = self.visible_range()
+        values = self._values[start:end]
+        if len(values) == 0:
+            return []
+        return axis_ticks([float(value) for value in values])
+
     def set_theme(self, mode: str) -> None:
         """يرسم بألوان الوضع الحالي (فاتح/غامق)."""
         self._mode = mode
@@ -215,8 +241,97 @@ class InteractiveLineChart(QWidget):
             return base
         return int(base - (value - low) / span * (base - top))
 
+    def _paint_axis(
+        self,
+        painter: QPainter,
+        tokens: dict[str, str],
+        *,
+        low: float,
+        high: float,
+        left: int,
+        top: int,
+        right: int,
+        base: int,
+    ) -> None:
+        """المحور: خط القاعدة، خط الصفر، وعلامات مستديرة على جهة القراءة."""
+        painter.setPen(QPen(QColor(tokens["border_subtle"]), 1, Qt.PenStyle.DashLine))
+        painter.drawLine(left, base, right, base)
+        painter.drawLine(left, top, left, base)
+        for step in self.tick_values():
+            y = self._value_y(step, low=low, high=high, top=top, base=base)
+            painter.setPen(QPen(QColor(tokens["text_faint"])))
+            label = f"{step:,.0f}" if float(step).is_integer() else f"{step:,.2f}"
+            painter.drawText(QRect(0, y - 8, left - 6, 16), Qt.AlignmentFlag.AlignRight, label)
+
+    def _paint_series(
+        self,
+        painter: QPainter,
+        tokens: dict[str, str],
+        values: np.ndarray,
+        *,
+        low: float,
+        high: float,
+        left: int,
+        top: int,
+        right: int,
+        base: int,
+    ) -> None:
+        """السلسلة: أعمدة للفئات، وخط للنقط المتصلة."""
+        painter.setPen(QPen(QColor(tokens["accent_primary"]), 2))
+        step_x = (right - left) / max(len(values) - 1, 1)
+        if self._shape == "bars":
+            width = max(int(step_x * 0.6), 2)
+            for index, value in enumerate(values):
+                x = int(left + index * step_x)
+                y = self._value_y(float(value), low=low, high=high, top=top, base=base)
+                painter.fillRect(
+                    QRect(x - width // 2, min(y, base), width, abs(base - y)),
+                    QColor(tokens["accent_primary"]),
+                )
+            return
+        previous: tuple[int, int] | None = None
+        for index, value in enumerate(values):
+            point = (
+                int(left + index * step_x),
+                self._value_y(float(value), low=low, high=high, top=top, base=base),
+            )
+            if previous is not None:
+                painter.drawLine(previous[0], previous[1], point[0], point[1])
+            previous = point
+
+    def _paint_hover(
+        self,
+        painter: QPainter,
+        tokens: dict[str, str],
+        values: np.ndarray,
+        *,
+        low: float,
+        high: float,
+        left: int,
+        top: int,
+        right: int,
+        base: int,
+    ) -> None:
+        """نقطة المؤشر وقيمتها فوق الرسم."""
+        if self._hover is None:
+            return
+        start, _end = self.visible_range()
+        local = self._hover.index - start
+        if not 0 <= local < len(values):
+            return
+        step_x = (right - left) / max(len(values) - 1, 1)
+        x = int(left + local * step_x)
+        y = self._value_y(float(values[local]), low=low, high=high, top=top, base=base)
+        painter.setPen(QPen(QColor(tokens["text_primary"]), 1))
+        painter.setBrush(QColor(tokens["accent_primary"]))
+        painter.drawEllipse(QPoint(x, y), 4, 4)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        text = f"{self._hover.label}: {self._hover.value:,.2f}"
+        box = QRect(left, max(top - 4, 0), right - left, 20)
+        painter.drawText(box, Qt.AlignmentFlag.AlignLeft, text)
+
     def paintEvent(self, _event: Any) -> None:  # noqa: N802 - اسم Qt
-        """يرسم المحور والخط والتقليل والقيمة اللي تحت المؤشر."""
+        """يرسم المحور والسلسلة والتقليل والقيمة اللي تحت المؤشر."""
         tokens = b_theme.tokens()["color"][self._mode]
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -233,41 +348,15 @@ class InteractiveLineChart(QWidget):
         high = float(max(values.max(), 0.0))
         if high == low:
             high = low + 1.0
-        painter.setPen(QPen(QColor(tokens["border_subtle"]), 1, Qt.PenStyle.DashLine))
-        painter.drawLine(left, base, right, base)
-        painter.drawLine(left, top, left, base)
-        for step in (low, (low + high) / 2, high):
-            y = self._value_y(step, low=low, high=high, top=top, base=base)
-            painter.setPen(QPen(QColor(tokens["text_faint"])))
-            painter.drawText(
-                QRect(0, y - 8, left - 6, 16), Qt.AlignmentFlag.AlignRight, f"{step:,.2f}"
-            )
-
-        pen = QPen(QColor(tokens["accent_primary"]), 2)
-        painter.setPen(pen)
-        step_x = (right - left) / max(len(values) - 1, 1)
-        previous: tuple[int, int] | None = None
-        for index, value in enumerate(values):
-            point = (
-                int(left + index * step_x),
-                self._value_y(float(value), low=low, high=high, top=top, base=base),
-            )
-            if previous is not None:
-                painter.drawLine(previous[0], previous[1], point[0], point[1])
-            previous = point
-        if self._hover is not None:
-            local = self._hover.index - start
-            if 0 <= local < len(values):
-                x = int(left + local * step_x)
-                y = self._value_y(float(values[local]), low=low, high=high, top=top, base=base)
-                painter.setPen(QPen(QColor(tokens["text_primary"]), 1))
-                painter.setBrush(QColor(tokens["accent_primary"]))
-                painter.drawEllipse(QPoint(x, y), 4, 4)
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                text = f"{self._hover.label}: {self._hover.value:,.2f}"
-                painter.drawText(
-                    QRect(left, max(top - 4, 0), right - left, 20), Qt.AlignmentFlag.AlignLeft, text
-                )
+        self._paint_axis(
+            painter, tokens, low=low, high=high, left=left, top=top, right=right, base=base
+        )
+        self._paint_series(
+            painter, tokens, values, low=low, high=high, left=left, top=top, right=right, base=base
+        )
+        self._paint_hover(
+            painter, tokens, values, low=low, high=high, left=left, top=top, right=right, base=base
+        )
         if self._reduction_note:
             painter.setPen(QPen(QColor(tokens["text_faint"])))
             painter.drawText(

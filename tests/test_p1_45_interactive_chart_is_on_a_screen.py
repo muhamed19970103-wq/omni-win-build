@@ -152,3 +152,44 @@ def test_the_reduction_is_monotone_and_keeps_the_extremes() -> None:
 
     assert drawn.max() == pytest.approx(float(values.max()), abs=1.0)
     assert drawn.min() == pytest.approx(float(values.min()), abs=1.0)
+
+
+@pytest.mark.usefixtures("app")
+def test_a_categorical_axis_is_drawn_as_bars_not_a_line() -> None:
+    """قرار ١٦ ديسمبر: الفئات أعمدة — الخط بينها بيوحي باستمرار مش موجود."""
+    frame = pd.DataFrame({"finding": ["نقص", "خطأ", "تأخر"], "amount": [1600.5, -100.0, 98000.0]})
+    editor = ChartEditor(frame)
+
+    assert editor.chart_shape() == "bars"
+    assert editor.interactive.shape() == "bars"
+    assert "أعمدة" in editor.interactive_caption.text()
+
+
+@pytest.mark.usefixtures("app")
+def test_a_temporal_axis_stays_a_line() -> None:
+    frame = pd.DataFrame(
+        {"date": ["2026-01-01", "2026-01-02", "2026-01-03"], "amount": [10.0, 20.0, 30.0]}
+    )
+    editor = ChartEditor(frame)
+
+    assert editor.chart_shape() == "line"
+    assert editor.interactive.shape() == "line"
+    assert "خط" in editor.interactive_caption.text()
+
+
+@pytest.mark.usefixtures("app")
+def test_the_value_axis_is_round_numbers_not_the_data_values() -> None:
+    """علامات المحور مستديرة (0/50,000/100,000) مش مشتقة من البيانات (48,950)."""
+    chart = InteractiveLineChart()
+    chart.resize(600, 260)
+    chart.set_series([("نقص", 1600.5), ("خطأ", -100.0), ("تأخر", 98000.0)])
+
+    ticks = chart.tick_values()
+
+    assert ticks, "مفيش علامات على المحور"
+    assert 48950.0 not in ticks
+    steps = {ticks[index + 1] - ticks[index] for index in range(len(ticks) - 1)}
+    assert len(steps) == 1, f"علامات مش متساوية: {ticks}"
+    step = steps.pop()
+    assert step % 10 == 0, f"الخطوة مش مستديرة: {step}"
+    assert max(ticks) >= 98000.0

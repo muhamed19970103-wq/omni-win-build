@@ -538,6 +538,23 @@ class ChartEditor(QWidget):
         series = {"sum": grouped.sum, "mean": grouped.mean, "count": grouped.count}[str(mode)]()
         return [(str(label), float(value)) for label, value in series.items()]
 
+    def chart_shape(self) -> str:
+        """الشكل من نوع المحور الأفقي: خط للتواريخ/الأرقام المتصلة، أعمدة للفئات.
+
+        القرار من العمود نفسه (`looks_temporal` + كونه أرقام) مش من ذوق: خط بين
+        فئات منفصلة بيوحي باستمرار مش موجود.
+        """
+        x_name = self.x_field.currentText()
+        if x_name not in self._frame.columns:
+            return "bars"
+        column = self._frame[x_name]
+        if looks_temporal(column.tolist()):
+            return "line"
+        numeric = pd.to_numeric(column, errors="coerce")
+        if len(column) and numeric.notna().all():
+            return "line"
+        return "bars"
+
     def interactive_caption_text(self, count: int) -> str:
         """جملة تحت الرسم: إيه اللي بيتعرض وكام نقطة، وإزاي يتفاعل معاه."""
         mode = self.aggregate.currentData()
@@ -546,8 +563,9 @@ class ChartEditor(QWidget):
             "mean": "متوسط لكل فئة",
             "count": "عدد لكل فئة",
         }.get(str(mode), "كل صف نقطة")
+        shape = "أعمدة" if self.chart_shape() == "bars" else "خط"
         return (
-            f"تفاعلي: {what} · {count:,} نقطة معروضة · عجلة الماوس تزوّم، "
+            f"تفاعلي ({shape}): {what} · {count:,} نقطة معروضة · عجلة الماوس تزوّم، "
             "السحب يحرّك، والوقوف على نقطة يقول قيمتها"
         )
 
@@ -589,6 +607,7 @@ class ChartEditor(QWidget):
             )
         )
         shown = self.interactive.set_series(self.series_for_interactive())
+        self.interactive.set_shape(self.chart_shape())
         self.interactive_caption.setText(self.interactive_caption_text(shown))
         self.changed.emit()
         return self.preview.pixmap()
