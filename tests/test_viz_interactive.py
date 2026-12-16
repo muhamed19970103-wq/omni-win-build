@@ -10,6 +10,11 @@ from __future__ import annotations
 import json
 
 import numpy as np
+import pytest
+
+# Plotly extra اختياري (`viz-interactive`) ومش في بناء ويندوز بقرار 15 ديسمبر.
+# التستات دي بتتخطى لو مش مسطّب بدل ما تفشل بـImportError.
+pytest.importorskip("plotly", reason="الرسم التفاعلي محتاج plotly (extra: viz-interactive)")
 
 from omni.viz.interactive import DEFAULT_TARGET_POINTS, line_figure
 

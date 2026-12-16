@@ -15,6 +15,12 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+from tests.build_repo_history import REASON, is_single_commit_tree
+
+# مستودع بناء بشجرة واحدة مالوش تاريخ، والاختبارات دي بتقارن بالتاريخ.
+pytestmark = pytest.mark.skipif(is_single_commit_tree(), reason=REASON)
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "register_inventory.py"
 REGISTER_RELATIVE = "docs/register/OMNI-PROMPTS-REGISTER-370-items.md"
 

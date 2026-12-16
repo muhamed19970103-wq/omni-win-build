@@ -1,3 +1,9 @@
+# كل ملف نصي بيتـcheckout بـLF على أي منصة. البصمات المحسوبة على الملفات
+# (حزم ضريبية · سجلات مصادر · النص المنقول · الكوربس) لازم تفضل نفس البايتات
+# على ويندوز ولينكس، وإلا `sha256` المسجّل ما يطابقش الشجرة ويفشل على ويندوز
+# وهو سليم على لينكس (شوف DF-259).
+* text=auto eol=lf
+
 # Golden content is hashed across both supported checkouts.
 tests/golden/report_golden.json text eol=lf
 tests/golden/viz/*.png binary
