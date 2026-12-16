@@ -87,7 +87,7 @@ def test_opening_twice_does_not_touch_the_stored_key(tmp_path: Path, profile: Pa
 
 
 def test_a_copied_folder_on_another_machine_names_the_recovery_key(
-    tmp_path: Path, profile: Path
+    tmp_path: Path, profile: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = profile
     root = _copy(tmp_path)
@@ -97,9 +97,10 @@ def test_a_copied_folder_on_another_machine_names_the_recovery_key(
     moved.parent.mkdir()
     shutil.copytree(root, moved)
     profile_empty = tmp_path / "empty-profile"
-    import os  # noqa: PLC0415 - the profile root is read per call
-
-    os.environ["OMNI_PROFILE_DIR"] = str(profile_empty)
+    # بـmonkeypatch مش بـos.environ: الكتابة المباشرة كانت بتسيب مجلد البروفايل
+    # موجّه لمجلد tmp اتشال، فالتستات اللي بعدها كانت بتدور على المفتاح في مكان
+    # غلط (تسريب حالة بين التستات، بان في السويت الكاملة على ويندوز).
+    monkeypatch.setenv("OMNI_PROFILE_DIR", str(profile_empty))
 
     with pytest.raises(_ProjectError) as raised:
         Project.open(moved)
