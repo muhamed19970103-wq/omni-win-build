@@ -195,8 +195,15 @@ jobs:
           echo "asset: $setup"
           echo "bytes: $bytes"
           echo "sha256: $hash"
-          version=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          # النسخة من اسم الملف اللي المثبت نفسه طلعه، مش من pyproject.toml:
+          # الجوب ده مابيعملش checkout للريبو (بينزّل الأرتيفاكت بس)، فالقريا
+          # من ملف مش موجود فشلت الرن (الرن 49817668098، جوب release، exit 2).
+          version=$(basename "$setup" | sed -E 's/^OmniAnalyzer-Setup-(.*)\.exe$/\1/')
           echo "version: $version"
+          if [ -z "$version" ]; then
+            echo "could not read the version from $setup" >&2
+            exit 1
+          fi
           notes=$(mktemp)
           {
             echo "بناء ويندوز على مستودع عام (دقايق Actions الخاصة محجوبة)."
