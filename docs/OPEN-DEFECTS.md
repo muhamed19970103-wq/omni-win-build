@@ -3219,3 +3219,24 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - حارس: نفس التستات التسعة على ويندوز (كانت ٩ فاشلة، وبقت بتعدّي بعد الإصلاح).
 - الحالة: اتصلح — 16 ديسمبر 2026.
 
+## DF-261 [PKG-14 · البناء والتغليف] — المنتج نفسه بيقرا مخرجات الأوامر بترميز الصفحة على ويندوز
+- الموضع: `src/omni/plugins/sandbox.py:159` · `src/omni/extract/ocr.py:118` · `src/omni/extract/ocr.py:452` · `src/omni/reporting/pdf.py:64` — أربع نداءات `subprocess` بـ`text=True` ومن غير `encoding`.
+- القياس: على `windows-2022` (رن التشخيص `49804994711`) خرجت ثلاث علامات من نفس السبب: (١) قالب تقرير من إضافة رجع نصًا مشوّهًا `'\xd8\xaa\xd9\u201a...'` بدل «تقرير مراجعة» — UTF-8 مقروء بـcp1252؛ (٢) إضافة حزمة قواعد رجعت `plugin vat wrote no JSON answer` وخيط القراءة مات بـ`UnicodeDecodeError: 'charmap' codec can't decode byte 0x81`؛ (٣) نفس الخيط قتل `test_startup_log` و`test_startup_imports`.
+- الأثر على محمد: قارئ الصور (OCR) بيموت على ويندوز قبل ما يقرا ملف الـTSV لو المستند عربي — يعني فاتورة مسحوبة عربية مش بتتقرا في v0.1.8. ونفس الشيء في أي إضافة بترجّع نص عربي.
+- الإصلاح: ترميز صريح `encoding="utf-8", errors="replace"` في الأربعة، و`UnicodeError` اتضاف لمتلقط استثناءات `available_languages` (كان بيطير لأنه مش `OSError`).
+- حارس: `tests/test_child_process_encoding.py` — فحص AST على `src/omni` بيمنع أي `text=True` من غير `encoding`، وضابط سالب بيقيس إن cp1252 بيشوّه نفس الإجابة، وقياس حقيقي: صورة فيها «تقرير مراجعة» بالخط العربي اللي المنتج بيشحنه، tesseract بيرجّع ١١ حرفًا عربيًا سليمًا.
+- الحالة: اتصلح — 16 ديسمبر 2026.
+
+## DF-262 [PLG-02 · الإضافات] — استثناء الإضافة كان dataclass متجمّدة فبيتحول لـFrozenInstanceError
+- الموضع: `src/omni/plugins/sandbox.py` (`PluginFailure`).
+- القياس: `dataclasses.FrozenInstanceError: cannot assign to field '__traceback__'` من `contextlib._GeneratorContextManager.__exit__` — أي `contextmanager` بيعيد رفع الاستثناء بيسند `__traceback__`، والـdataclass المتجمّدة بترفض، فالسبب الحقيقي («الإضافة مكتبتش إجابة JSON») اختفى.
+- الإصلاح: `PluginFailure` بقى `Exception` عادي بيحفظ `reason`.
+- الحالة: اتصلح — 16 ديسمبر 2026.
+
+## DF-263 [STORE-07 · التخزين] — مفتاح المشروع في البروفايل كان مقروءًا لكل مستخدمي الجهاز على ويندوز
+- الموضع: `src/omni/storage/project.py:199` · `src/omni/storage/crypto.py:134` · `src/omni/storage/recovery.py:154` (`chmod(0o600)` وحده).
+- القياس: `assert (33206 & 511) == 384` أي `0o666 != 0o600` على `windows-2022`: NTFS مش بيقرا بتات POSIX، فالملف بيفضل مقروءًا لكل المستخدمين. و`test_the_headline_is_short_and_comes_from_the_same_state` كشف كمان إن سطر الحماية على ويندوز مابيقولش إن المفتاح في بروفايل المستخدم.
+- الإصلاح: `src/omni/core/filemode.py` — `restrict_to_current_user()` بيعمل `icacls <file> /inheritance:r /grant:r <account>:(F)` على ويندوز و`chmod 0o600` على POSIX، والتلاتة بينادوه؛ وسطر الحماية بقى «المفتاح في بروفايل المستخدم، ملفوف بحساب ويندوز بتاعك، ومش بينتقل مع المجلد» (٧٥ حرفًا).
+- حارس: `tests/test_p3_07_key_leaves_the_project.py` بيسأل بـ`private_files.owner_only` (mode على POSIX، `icacls` على ويندوز) بدل `st_mode == 0o600`؛ و`tests/test_tax_screen.py::test_x4` بقى `skipif` على ويندوز بسبب مكتوب (مسار `C:\...` شكل منصة، واللف بـLRE/PDF سليم على الاتنين).
+- الحالة: اتصلح — 16 ديسمبر 2026.
+

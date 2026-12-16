@@ -116,13 +116,18 @@ def available_languages() -> tuple[str, ...]:
             [TESSERACT, "--list-langs"],
             capture_output=True,
             text=True,
+            # Tesseract بيكتب UTF-8 دايمًا؛ ترميز الصفحة على ويندوز بيكسر العربي (DF-261).
+            encoding="utf-8",
+            errors="replace",
             env=env,
             timeout=30,
             check=False,
         )
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        # UnicodeError معاهم: ترميز غلط مش OSError، وكان بيطير من هنا بدل ما
+        # يرجّع «مفيش لغات» (DF-261).
         return ()
-    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    lines = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
     return tuple(line for line in lines if " " not in line and not line.endswith(":"))
 
 
@@ -449,7 +454,16 @@ def ocr_image(
         ]
         try:
             completed = subprocess.run(
-                command, capture_output=True, text=True, env=env, timeout=300, check=False
+                command,
+                capture_output=True,
+                text=True,
+                # عمود النص في TSV هو النص المتعرّف عليه: عربي في مستند عربي.
+                # قراءته بترميز الصفحة على ويندوز بترمي استثناء أو تشوّه النص (DF-261).
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+                timeout=300,
+                check=False,
             )
         except subprocess.TimeoutExpired as exc:
             raise OcrError(

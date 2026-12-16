@@ -55,9 +55,18 @@ class PluginResult:
     limits: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
 class PluginFailure(Exception):  # noqa: N818 - the failure is the plugin's, not an error type
-    """A plugin call that never produced an answer the host can use."""
+    """A plugin call that never produced an answer the host can use.
+
+    Exception عادي مش dataclass متجمّدة: `contextlib` بيعيد رفع الاستثناء بـ
+    إسناد `__traceback__`، والـdataclass المتجمّدة بترفض الإسناد، فالاستثناء
+    الحقيقي كان بيتحول لـ`FrozenInstanceError` والسبب الأصلي يختفي (DF-262).
+    """
+
+    def __init__(self, reason: str = "") -> None:
+        """احفظ السبب في الرسالة وفي `reason`."""
+        super().__init__(reason)
+        self.reason = reason
 
     reason: str
 
@@ -157,6 +166,11 @@ def _call(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            # الطفل بيكتب UTF-8 (PYTHONIOENCODING في child_environment)، والأب
+            # على ويندوز بيقرا cp1252 لو مفيش ترميز صريح: العربي بيرجع مشوّه،
+            # وأي بايت مش معرّف في cp1252 بيقتل خيط القراءة فالإجابة بتضيع (DF-261).
+            encoding="utf-8",
+            errors="replace",
             env=_environment(scratch),
             cwd=str(scratch),
             start_new_session=not WINDOWS,

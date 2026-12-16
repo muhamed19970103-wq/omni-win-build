@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -444,6 +445,13 @@ def test_a_broken_pack_card_names_the_pack_and_the_next_step(
     assert "التفاصيل الخام في:" in notes, notes
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "المسار على ويندوز بيبدأ بحرف محرك (C:\\...) مش بشرطة، والعرض نفسه سليم: "
+        "اللف بـLRE/PDF في tax_screen.py واحد على كل المنصات — التست بيفترض مسار POSIX"
+    ),
+)
 def test_x4_a_path_on_screen_reads_left_to_right(
     screen: TaxScreen, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

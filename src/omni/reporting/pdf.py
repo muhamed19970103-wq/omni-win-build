@@ -62,6 +62,9 @@ def _convert(converter: str, docx: Path, profile: Path) -> Path:
         command,
         capture_output=True,
         text=True,
+        # رسالة الخطأ من soffice بتحتوي مسار المشروع، وده ممكن يكون عربي (DF-261).
+        encoding="utf-8",
+        errors="replace",
         timeout=CONVERSION_TIMEOUT_SECONDS,
         check=False,
     )
