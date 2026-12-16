@@ -1,9 +1,10 @@
-"""الرسم التفاعلي موجود ككود، ومش متاح للمستخدم: الحارس بيمنع الادعاء والعودة.
+"""الرسم التفاعلي على شاشة، والادعاء عنه لازم يطابق اللي في الشجرة.
 
-قرار ١٥ ديسمبر ٢٠٢٦ (main agent): plotly **مش** في بناء ويندوز، لأن `line_figure`
-مش موصول بأي شاشة — مفيش سبب ندفع ٣٨٫٦ ميجا في حجم النسخة مقابل كود محدش يوصله.
+قرار ١٥ ديسمبر ٢٠٢٦ (main agent): plotly **مش** في بناء ويندوز — مفيش سبب ندفع
+٣٨٫٦ ميجا في حجم النسخة. والشاشة اللي المستخدم بيشوفها (١٦ ديسمبر ٢٠٢٦) اتعملت
+بـQt خالص (`InteractiveLineChart` + LTTB) فمابتحتاجش الباكدج أصلًا.
 الحارس ده بيقفل تلات أبواب: الرقم في قايمة البناء، والاستيراد من غير الباكدج،
-والصف اللي في السجل اللي بيقول إن التوصيل لسه ناقص.
+والصف اللي في السجل اللي بيقول إن الشاشة موجودة وإيه اللي بتحتاجه.
 """
 
 from __future__ import annotations
@@ -81,10 +82,13 @@ def test_the_entry_still_offers_the_capability_by_name() -> None:
     assert "viz.interactive.line_figure" in names
 
 
-def test_the_register_says_the_ui_wiring_is_not_done() -> None:
+def test_the_register_says_the_screen_exists_and_needs_no_extra() -> None:
     text = REGISTER.read_text(encoding="utf-8")
     rows = [line for line in text.splitlines() if line.startswith("| UI-01 |")]
     assert len(rows) == 1, "صف UI-01 مش موجود أو متكرر"
     row = rows[0]
-    assert "| جزئي |" in row
-    assert "مفيش زرار" in row
+    # الشاشة اتعملت (P1-45/P1-48): الرسم التفاعلي على شاشة المصمّم، Qt خالص،
+    # وplotly باقية extra اختياري مش في بناء ويندوز.
+    assert "| خلص |" in row
+    assert "InteractiveLineChart" in row
+    assert "extra اختياري" in row

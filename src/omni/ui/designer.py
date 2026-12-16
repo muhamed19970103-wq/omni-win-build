@@ -37,6 +37,7 @@ from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.dataset.temporal import looks_temporal
 from omni.format.numbers import number_text
+from omni.ui.components.line_chart import InteractiveLineChart
 from omni.ui.inspector import SourceInspector
 from omni.ui.jobs import JobCancelledError, TaskRunner
 from omni.ui.scratch import scratch_folder, scratch_number
@@ -346,6 +347,13 @@ class ChartEditor(QWidget):
         self.preview = QLabel(self)
         self.preview.setMinimumSize(380, 230)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # الرسم التفاعلي (P1-45/P1-48): نفس السلسلة اللي الصورة الثابتة بترسمها،
+        # بس بتتقلل بـLTTB وتترسم على ودجت بيتزوّم ويتسحب ويقول القيمة تحت المؤشر.
+        self.interactive = InteractiveLineChart(self)
+        self.interactive.setObjectName("designerInteractive")
+        self.interactive_caption = QLabel("", self)
+        self.interactive_caption.setObjectName("interactiveCaption")
+        self.interactive_caption.setWordWrap(True)
         # The cap notice is a label of its own, not a tooltip: a picture that
         # folded thirty thousand categories must say so where it is looked at.
         self.cap_notice = QLabel("", self)
@@ -365,6 +373,8 @@ class ChartEditor(QWidget):
         layout.addLayout(rows)
         layout.addWidget(self.preview, 1)
         layout.addWidget(self.cap_notice)
+        layout.addWidget(self.interactive_caption)
+        layout.addWidget(self.interactive, 1)
         self.mark.currentIndexChanged.connect(self.refresh)
         self.x_field.currentIndexChanged.connect(self.refresh)
         self.y_field.currentIndexChanged.connect(self.refresh)
@@ -499,6 +509,48 @@ class ChartEditor(QWidget):
             aggregated=bool(aggregate),
         )
 
+    def series_for_interactive(self) -> list[tuple[str, float]]:
+        """السلسلة اللي الرسم التفاعلي بيرسمها: نفس اختيارات المحرّر.
+
+        «بدون تجميع» = كل صف نقطة بتسمية محوره الأفقي؛ وأي تجميع = فئة واحدة لكل
+        قيمة على المحور الأفقي. مفيش اختراع: نفس الأعمدة اللي المحرّر بيوصفها.
+        """
+        x_name = self.x_field.currentText()
+        y_name = self.y_field.currentText()
+        if x_name not in self._frame.columns or y_name not in self._frame.columns:
+            return []
+        numeric = pd.to_numeric(self._frame[y_name], errors="coerce")
+        labels = self._frame[x_name].astype(str)
+        pairs = [
+            (str(label), float(value))
+            for label, value in zip(labels.tolist(), numeric.tolist(), strict=False)
+            if pd.notna(value)  # NaN مش نقطة
+        ]
+        mode = self.aggregate.currentData()
+        if not mode:
+            return pairs
+        frame = pd.DataFrame(
+            {"label": [label for label, _ in pairs], "value": [v for _, v in pairs]}
+        )
+        if frame.empty:
+            return []
+        grouped = frame.groupby("label", sort=False)["value"]
+        series = {"sum": grouped.sum, "mean": grouped.mean, "count": grouped.count}[str(mode)]()
+        return [(str(label), float(value)) for label, value in series.items()]
+
+    def interactive_caption_text(self, count: int) -> str:
+        """جملة تحت الرسم: إيه اللي بيتعرض وكام نقطة، وإزاي يتفاعل معاه."""
+        mode = self.aggregate.currentData()
+        what = {
+            "sum": "مجموع لكل فئة",
+            "mean": "متوسط لكل فئة",
+            "count": "عدد لكل فئة",
+        }.get(str(mode), "كل صف نقطة")
+        return (
+            f"تفاعلي: {what} · {count:,} نقطة معروضة · عجلة الماوس تزوّم، "
+            "السحب يحرّك، والوقوف على نقطة يقول قيمتها"
+        )
+
     def refresh(self) -> QPixmap | None:
         """Draw the current spec and show it."""
         target = scratch_folder("preview") / f"preview-{scratch_number()}.png"
@@ -536,6 +588,8 @@ class ChartEditor(QWidget):
                 Qt.TransformationMode.SmoothTransformation,
             )
         )
+        shown = self.interactive.set_series(self.series_for_interactive())
+        self.interactive_caption.setText(self.interactive_caption_text(shown))
         self.changed.emit()
         return self.preview.pixmap()
 
