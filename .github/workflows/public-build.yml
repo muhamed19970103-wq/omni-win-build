@@ -1,0 +1,176 @@
+name: public-windows-build
+
+# بناء نسخة ويندوز على مستودع عام: دقايق Actions على المستودعات العامة مجانية،
+# والمستودع الخاص بتاع محمد محجوب لحد ~١ يناير. الوركفلو ده **ما بيبنيش مثبت
+# غير لما السويت الكاملة تعدّي على نفس مكنة البناء** — لو خطوة واحدة حمرا، مفيش
+# ملف ومفيش release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  suite:
+    name: Full suite on the build machine
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e .
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e . failed" }
+      - uses: ./.github/actions/vendor-ocr
+      - name: The whole suite, on this machine, before anything is built
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pytest -q -p no:randomly 2>&1 | Tee-Object -FilePath suite.log
+          $code = $LASTEXITCODE
+          Get-Content suite.log -Tail 5
+          if ($code -ne 0) { throw "the suite failed on the build machine; no installer is built" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-log
+          path: suite.log
+          if-no-files-found: warn
+
+  installer:
+    name: Build the installer and install it
+    runs-on: windows-2022
+    needs: suite
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          python -m pip install -e .
+      - uses: ./.github/actions/vendor-ocr
+      - name: Build the exe with PyInstaller
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pyinstaller packaging\omnianalyzer.spec --noconfirm
+          if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
+      - name: Build the installer with NSIS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install nsis --no-progress -y
+          & "C:\Program Files (x86)\NSIS\makensis.exe" packaging\installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Get-ChildItem dist -Filter *.exe | ForEach-Object { "$($_.Name) $($_.Length)" }
+      - name: Install silently, run it, confirm it opens, then uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = Get-ChildItem dist -Filter "OmniAnalyzer-Setup-*.exe" | Select-Object -First 1
+          if (-not $setup) { throw "setup exe not built" }
+          "setup: $($setup.FullName) $($setup.Length) bytes"
+          "setup sha256: " + (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $installed = "$env:ProgramFiles\OmniAnalyzer\OmniAnalyzer.exe"
+          if (-not (Test-Path $installed)) { throw "not installed at $installed" }
+          "installed exe bytes: " + (Get-Item $installed).Length
+          $menuLnk = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\OmniAnalyzer\OmniAnalyzer.lnk"
+          "start menu shortcut: " + (Test-Path $menuLnk)
+          if (-not (Test-Path $menuLnk)) { throw "start menu shortcut missing" }
+
+          # رقم النسخة من الملف المثبّت نفسه، مش من الشجرة.
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $out = Join-Path $env:RUNNER_TEMP 'installed-version.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'installed-version.err.txt'
+          $proc = Start-Process -FilePath $installed -ArgumentList '--version' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw "the installed exe never answered --version" }
+          $versionText = ((((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+', ' ').Trim())
+          "installed --version: $versionText"
+          if ($versionText -notmatch 'OmniAnalyzer 0\.1\.9') { throw "the installed exe does not report 0.1.9: $versionText" }
+
+          # النافذة: تشغيل الملف المثبّت ونتأكد إن العملية عاشت ١٠ ثواني
+          # (انهيار فوري بيرجّع كود خروج)، وبعدها بنقفلها.
+          $window = Start-Process -FilePath $installed -PassThru
+          Start-Sleep -Seconds 10
+          if ($window.HasExited) { throw "the installed app exited on its own (code $($window.ExitCode))" }
+          "the app was still running after 10 seconds (pid $($window.Id))"
+          Stop-Process -Id $window.Id -Force
+          $checkOut = Join-Path $env:RUNNER_TEMP 'installed-check.txt'
+          $checkProc = Start-Process -FilePath $installed -ArgumentList '--check' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $checkOut -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'installed-check.err.txt')
+          if (-not $checkProc.WaitForExit(90000)) { $checkProc.Kill(); throw "the installed exe never answered --check" }
+          "installed --check: " + (((Get-Content $checkOut -Raw) -replace '\s+', ' ').Trim())
+
+          $uninst = "$env:ProgramFiles\OmniAnalyzer\Uninstall.exe"
+          if (-not (Test-Path $uninst)) { throw "uninstaller missing" }
+          Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 5
+          if (Test-Path $installed) { throw "uninstall did not remove $installed" }
+          "uninstalled cleanly"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: omnianalyzer-windows-setup
+          path: dist/OmniAnalyzer-Setup-*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    runs-on: ubuntu-latest
+    needs: installer
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: omnianalyzer-windows-setup
+          path: release
+      - name: Size, hash and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          setup=$(ls release/OmniAnalyzer-Setup-*.exe | head -1)
+          bytes=$(stat -c%s "$setup")
+          hash=$(sha256sum "$setup" | cut -d' ' -f1)
+          echo "asset: $setup"
+          echo "bytes: $bytes"
+          echo "sha256: $hash"
+          version=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          echo "version: $version"
+          notes=$(mktemp)
+          {
+            echo "بناء ويندوز على مستودع عام (دقايق Actions الخاصة محجوبة)."
+            echo
+            echo "الرأس: ${GITHUB_SHA}"
+            echo "السويت الكاملة عدّت على نفس مكنة البناء قبل بناء المثبت."
+            echo
+            echo "الملف: $(basename "$setup") | ${bytes} بايت | sha256 ${hash}"
+          } > "$notes"
+          gh release create "v${version}" "$setup" \
+            --title "OmniAnalyzer v${version}" \
+            --notes-file "$notes" \
+            --repo "${GITHUB_REPOSITORY}"
