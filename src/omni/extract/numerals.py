@@ -500,9 +500,7 @@ def _dot_zeros(kept: list[dict[str, Any]], rejected: list[dict[str, Any]]) -> li
     for dot in rejected:
         width = dot["x1"] - dot["x0"]
         height = dot["y1"] - dot["y0"]
-        if not (DOT_ZERO_MIN_HEIGHT <= height <= DOT_ZERO_MAX_HEIGHT):
-            continue
-        if width > DOT_ZERO_MAX_HEIGHT:
+        if height < DOT_ZERO_MIN_HEIGHT:
             continue
         centre = (dot["y0"] + dot["y1"]) / 2
         beside: list[dict[str, Any]] = []
@@ -521,7 +519,13 @@ def _dot_zeros(kept: list[dict[str, Any]], rejected: list[dict[str, Any]]) -> li
             key=lambda item: abs((item["y0"] + item["y1"]) / 2 - centre),
         )
         reach = max(neighbour["y1"] - neighbour["y0"], 1)
-        if height > DOT_ZERO_MAX_SHARE * reach or width > DOT_ZERO_MAX_SHARE * reach:
+        # السقف المطلق ٦ بكسل كان بيسقط الصفر المدوّر في الخطوط العادية: عند
+        # 300dpi و14pt الصفر بيتطبع نقطة 8×7، فكان بيتشال قبل ما حد يشوفه،
+        # والرقم بيقصر خانة (DF-08b حالة ١). السقف بقى **نسبي** لارتفاع الرقم
+        # اللي جنبه، والحد المطلق بقى أرضية مش سقف. الفاصلة والحركة لسه بيترفضوا
+        # من اختبار الشريط تحت (الفاصلة بتتدلى تحت الشريط والحركة فوقه).
+        ceiling = max(DOT_ZERO_MAX_HEIGHT, DOT_ZERO_MAX_SHARE * reach)
+        if height > ceiling or width > ceiling:
             continue
         band_top = neighbour["y0"]
         band_height = max(neighbour["y1"] - band_top, 1)

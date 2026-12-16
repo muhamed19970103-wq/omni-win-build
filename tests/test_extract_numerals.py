@@ -311,3 +311,36 @@ def test_a_reading_that_disagrees_on_the_digit_count_leaves_the_word_alone() -> 
     merged = merge_into_words([word], [reading])
 
     assert [item.text for item in merged] == ["2026/778899"]
+
+
+def _render_arabic_number(text: str, *, size: int) -> np.ndarray:
+    """يرسم رقم عربي شرقي بالخط المشحون ويرجّع الصفحة رمادي عند ٣٠٠ dpi."""
+    document = pymupdf.open()
+    try:
+        page = document.new_page(width=595, height=200)
+        page.insert_font(fontname="ar", fontfile=FONT)
+        page.insert_text((60, 100), text, fontsize=size, fontname="ar")
+        pixmap = page.get_pixmap(dpi=300, colorspace=pymupdf.csGRAY)
+        return np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(pixmap.height, pixmap.width)
+    finally:
+        document.close()
+
+
+def test_a_round_zero_is_read_not_dropped() -> None:
+    """DF-08b case 1: «٣٧٤٨٢٥١٦٠» كانت ترجع ٨ أرقام (٣٧٤٨٢٥١٦) لأن الصفر المدوّر اتشال."""
+    printed = "٣٧٤٨٢٥١٦٠"
+    readings = read_numbers(_render_arabic_number(printed, size=14), page=0, dpi=300)
+
+    assert readings, "مفيش قراءة خالص"
+    assert len(readings) == 1, [(item.text, item.reason) for item in readings]
+    assert to_ascii(readings[0].text) == to_ascii(printed)
+
+
+def test_a_comma_is_never_promoted_to_a_zero() -> None:
+    """الضابط السالب للسقف النسبي: الفاصلة بتتدلى تحت شريط الرقم فمش صفر."""
+    printed = "١,٢٣٤"
+    readings = read_numbers(_render_arabic_number(printed, size=14), page=0, dpi=300)
+
+    assert readings
+    text = "".join(item.text for item in readings)
+    assert to_ascii(text).replace(",", "").replace(".", "") == "1234"
