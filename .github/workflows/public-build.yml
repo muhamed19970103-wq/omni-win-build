@@ -36,6 +36,13 @@ jobs:
           python -m pip install -e .
           if ($LASTEXITCODE -ne 0) { throw "pip install -e . failed" }
       - uses: ./.github/actions/vendor-ocr
+      - name: Install pytest (the build set does not carry it)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --disable-pip-version-check --quiet pytest
+          if ($LASTEXITCODE -ne 0) { throw "pytest did not install" }
+          python -m pytest --version
       - name: The whole suite, on this machine, before anything is built
         shell: pwsh
         run: |
