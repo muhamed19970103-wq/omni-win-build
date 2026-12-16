@@ -18,6 +18,7 @@ from PySide6.QtCore import QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
+from omni.format.numbers import number_text
 from omni.ui import b_theme
 from omni.viz.aggregate import MIN_LTTB_POINTS, downsample_series
 from omni.viz.axis import axis_ticks
@@ -283,7 +284,9 @@ class InteractiveLineChart(QWidget):
         for step in ticks:
             y = self._value_y(step, low=low, high=high, top=top, base=base)
             painter.setPen(QPen(QColor(tokens["text_faint"])))
-            label = f"{step:,.0f}" if float(step).is_integer() else f"{step:,.2f}"
+            # صيغة الرقم مكانها وحدة الأرقام، مش سطر جوّه الرسم.
+            places = 0 if float(step).is_integer() else 2
+            label = number_text(step, "number", places=places)
             painter.drawText(QRect(0, y - 8, left - 6, 16), Qt.AlignmentFlag.AlignRight, label)
         self._paint_categories(painter, tokens, base=base)
 
@@ -385,7 +388,7 @@ class InteractiveLineChart(QWidget):
         painter.setBrush(QColor(tokens["accent_primary"]))
         painter.drawEllipse(QPoint(x, y), 4, 4)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        text = f"{self._hover.label}: {self._hover.value:,.2f}"
+        text = f"{self._hover.label}: {number_text(self._hover.value, 'number', places=2)}"
         box = QRect(left, max(top - 4, 0), right - left, 20)
         painter.drawText(box, Qt.AlignmentFlag.AlignLeft, text)
 

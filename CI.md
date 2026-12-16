@@ -27,7 +27,7 @@ the files themselves so it cannot go stale.
 | `ci.yml` | `push` (main) · `workflow_dispatch` | `quality` · `fuzz` · `windows-paths` · `build` |
 | `connectors-db-extra.yml` | `workflow_dispatch` | `real-servers-mssql-oracle` |
 | `connectors-db.yml` | `workflow_dispatch` | `real-servers` |
-| `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` |
+| `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` · `benchmarks` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |
