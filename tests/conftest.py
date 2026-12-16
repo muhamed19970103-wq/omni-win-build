@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 from collections.abc import Iterator
 from typing import Any
 
@@ -12,6 +14,33 @@ try:  # a machine without Qt runs no UI test at all
 except ImportError:  # pragma: no cover - depends on the machine, not the code
     QFileDialog = None  # type: ignore[assignment]
     QMessageBox = None  # type: ignore[assignment]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def children_speak_utf8() -> Iterator[None]:
+    """كل عملية فرعية في التستات بتتكتب وتتقرا UTF-8.
+
+    على ويندوز بايثون بيستخدم ترميز الصفحة (cp1252) في `subprocess`، فأي طفل
+    بيطبع عربي على stdout بيكسر خيط القراءة (`UnicodeDecodeError: 'charmap'`)
+    و`stdout` بيرجع `None` — والتست بيفشل بـ`'NoneType' has no attribute
+    'strip'` وهو سليم على لينكس (DF-260). الحل: ترميز صريح في الطرفين، والطفل
+    بياخده من البيئة.
+    """
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    os.environ.setdefault("PYTHONUTF8", "1")
+    real_run = subprocess.run
+
+    def run(*args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("text") or kwargs.get("universal_newlines"):
+            kwargs.setdefault("encoding", "utf-8")
+            kwargs.setdefault("errors", "replace")
+        return real_run(*args, **kwargs)
+
+    subprocess.run = run  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        subprocess.run = real_run  # type: ignore[assignment]
 
 
 @pytest.fixture(autouse=True)

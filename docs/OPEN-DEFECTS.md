@@ -3212,3 +3212,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - حارس: `tests/test_gitattributes_pins_lf_for_hashed_files.py` — `git check-attr eol` لازم يقول `lf` لكل ملف بتتحسب بصمته، والـ`report_golden.json` نصّي `lf` والـPNG `binary`، والشجرة نفسها مفيهاش `CRLF`.
 - الحالة: اتصلح — 16 ديسمبر 2026 (كوميت `39b197e`).
 
+## DF-260 [PKG-14 · البناء والتغليف] — العمليات الفرعية في التستات بتتقرا بترميز الصفحة على ويندوز
+- الموضع: `tests/` (٢٢ موضع `subprocess.run(..., text=True)`)، والجذر في `tests/conftest.py`.
+- القياس: على `windows-2022` تسع تستات فشلت بـ`AttributeError: 'NoneType' object has no attribute 'strip'` و`TypeError: argument of type 'NoneType' is not iterable` و`PytestUnhandledThreadExceptionWarning`. الـ`--tb=long` بيّن السبب بالحرف: `UnicodeDecodeError: 'charmap' codec can't decode byte 0x81` في `_readerthread` — الطفل بيطبع عربي UTF-8 والأب بيقرا بـ`cp1252`، فخيط القراءة بيموت و`stdout` بيرجع `None`.
+- الإصلاح: `tests/conftest.py` بقى يضبط `PYTHONIOENCODING=utf-8` و`PYTHONUTF8=1` في بيئة الجلسة (الطفل بيورّثها) ويلفّ `subprocess.run` بـ`encoding="utf-8", errors="replace"` لما يكون `text=True`.
+- حارس: نفس التستات التسعة على ويندوز (كانت ٩ فاشلة، وبقت بتعدّي بعد الإصلاح).
+- الحالة: اتصلح — 16 ديسمبر 2026.
+
