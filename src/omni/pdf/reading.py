@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import contextlib
+import itertools
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from typing import Any
 _POINTS_PER_USER_UNIT = 72.0
 #: المسافة القصوى بين حرفين قبل ما نعتبرهم كلمتين (بالنقاط).
 _CHARACTER_GAP = 0.6
+#: أقل عدد نقط لشكل متجه عشان يتحسب خط (نقطتين = خط واحد).
+_MINIMUM_POINTS = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,3 +235,75 @@ def _merge(parts: list[Word]) -> Word:
         x1=max(part.x1 for part in parts),
         y1=max(part.y1 for part in parts),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Drawing:
+    """رسم متجه على الصفحة: صندوقه وخطوطه (بصيغة PyMuPDF نفسها)."""
+
+    rect: Box
+    items: tuple[tuple[Any, ...], ...]
+    line_width: float = 1.0
+
+
+def _layout(path: str | Path, index: int) -> Any:
+    """تخطيط صفحة واحدة من `pdfminer.six`."""
+    from pdfminer.high_level import extract_pages  # noqa: PLC0415 - pdfminer عند الطلب
+
+    for number, layout in enumerate(extract_pages(str(path))):
+        if number == index:
+            return layout
+    raise ValueError(f"الصفحة {index} مش موجودة في {path}")
+
+
+def _walk(element: Any) -> Any:
+    """كل عناصر التخطيط، جوّه الحاويات كمان (`LTFigure`)."""
+    yield element
+    for child in getattr(element, "__iter__", lambda: [])():
+        yield from _walk(child)
+
+
+def drawings(path: str | Path, index: int) -> list[Drawing]:
+    """خطوط وأشكال الصفحة المتجهة، بإحداثيات من فوق لتحت.
+
+    جداول كثيرة في الفواتير مرسومة بخطوط، مش بحدود خلايا: كشفها بيقوم على
+    وجود خط أفقي وخط رأسي. `pdfminer` بيرجّع كل شكل كـ`LTCurve` بنقطه، وده
+    اللي بيتحوّل هنا لنفس شكل `get_drawings()` اللي الكود كان بيستناه.
+    """
+    from pdfminer.layout import LTCurve  # noqa: PLC0415 - pdfminer عند الطلب
+
+    height = page_size(path, index)[1]
+    found: list[Drawing] = []
+    for element in _walk(_layout(path, index)):
+        if not isinstance(element, LTCurve):
+            continue
+        points = [(float(x), height - float(y)) for x, y in element.pts]
+        if len(points) < _MINIMUM_POINTS:
+            continue
+        xs = [point[0] for point in points]
+        ys = [point[1] for point in points]
+        items: list[tuple[Any, ...]] = []
+        for start, end in itertools.pairwise(points):
+            items.append(("l", start, end))
+        found.append(
+            Drawing(
+                rect=(min(xs), min(ys), max(xs), max(ys)),
+                items=tuple(items),
+                line_width=float(getattr(element, "linewidth", 1.0) or 1.0),
+            )
+        )
+    return found
+
+
+def image_boxes(path: str | Path, index: int) -> list[Box]:
+    """صناديق الصور المرسومة على الصفحة، بإحداثيات من فوق لتحت."""
+    from pdfminer.layout import LTImage  # noqa: PLC0415 - pdfminer عند الطلب
+
+    height = page_size(path, index)[1]
+    boxes: list[Box] = []
+    for element in _walk(_layout(path, index)):
+        if not isinstance(element, LTImage):
+            continue
+        x0, y0, x1, y1 = (float(value) for value in element.bbox)
+        boxes.append((x0, height - y1, x1, height - y0))
+    return boxes

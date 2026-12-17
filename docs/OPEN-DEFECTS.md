@@ -2138,9 +2138,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   «من فوق لتحت» زي PyMuPDF مرة واحدة — والاختبار اللي بيسأل عن `bbox.y0 == 40` هو اللي كشف الفرق.
   الحارس: `test_df100_pdf_layer_matches_pymupdf.py` بقى **`7 passed`** (فيه لستة الملفات المتحوّلة)،
   و`test_p1_31_coordinates_on_every_path.py` + `test_extract_pipeline.py` = **`24 passed`**.
-- **الباقي:** 5 ملفات (`pdf` · `engine` · `tables` · `ocr` · `signatures`) + عمليتين ناقصتين في الطبقة:
-  `drawings` (خطوط الجداول — محتاج `page.get_objects()` في pypdfium2) و**مواضع الصور** (الـsignatures
-  بيستخدم `image_marks` اللي محتاجة مكان كل صورة على الصفحة، وpypdf بيدّي الصور من غير مواضع).
+- **الطبقة اتكمّلت** (18 ديسمبر 2026): `drawings` (خطوط وأشكال متجهة بصندوقها، بنفس شكل
+  `get_drawings()` اللي `tables.py` كان بيستناه) و`image_boxes` (مواضع الصور). الاتنين من
+  `pdfminer.six` مش من pypdfium2 — `LTCurve`/`LTImage` بيدّوا النقط والصندوق جاهزين، والصور
+  بتطلع جوه `LTFigure` فلازم المشي المتداخل. الحارس بقى **`8 passed`**: 3 خطوط مرسومة (٢ أفقيين)،
+  وصورة واحدة في مكانها الصح.
+- **الباقي:** 5 ملفات (`pdf` · `engine` · `tables` · `ocr` · `signatures`) — الطبقة بقت مغطّية كل
+  اللي بيحتاجوه، فالباقي تحويل ملف ملف بحارس.
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
