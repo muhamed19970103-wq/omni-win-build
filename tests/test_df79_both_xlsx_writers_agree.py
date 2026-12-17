@@ -12,7 +12,6 @@ import zipfile
 from pathlib import Path
 
 import duckdb
-import pytest
 
 from omni.storage.xlsx_direct import export_query_direct
 from omni.storage.xlsx_stream import ExportResult, export_query
