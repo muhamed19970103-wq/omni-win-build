@@ -75,6 +75,19 @@ def _set_bidi(paragraph: Paragraph) -> None:
     properties.append(OxmlElement("w:bidi"))
 
 
+def _set_ltr(paragraph: Paragraph) -> None:
+    """خانة الرقم اتجاهها LTR صريح.
+
+    خلية الفلوس في جدول عربي بتورث اتجاه RTL، وفي فقرة RTL معنى «right» هو
+    الناحية الشمال — فالأرقام كانت بتطلع محاذية شمال والفاصلة العشرية مش على
+    خط واحد (DF-135). باتجاه LTR صريح، «right» هي الحرف اليمين زي أي كشف.
+    """
+    properties = paragraph._p.get_or_add_pPr()
+    direction = OxmlElement("w:bidi")
+    direction.set(qn("w:val"), "0")
+    properties.append(direction)
+
+
 def _ref_words(ref: object) -> str:
     """اسم المصدر، ورقم الصفحة لو المرجع على صفحة — مش «pNone» لما مفيش صفحة."""
     page = getattr(ref, "page", None)
@@ -755,6 +768,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
                 run.font.name = "Consolas"
                 run.font.size = size
                 _set_rtl(run, arabic=False)
+                _set_ltr(paragraph)
                 paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
                 continue
             _set_bidi(paragraph)
