@@ -741,6 +741,25 @@ def _row_rules(row: Any, *, header_row: bool) -> None:
     properties.append(OxmlElement("w:cantSplit"))
 
 
+def _cell_margins(table: Any, points: float = 2.0) -> None:
+    """حشوة الخلية فوق وتحت النص، بالـtwips.
+
+    الافتراضي صفر، فالحرف بيلزق في حد الخلية: القياس على ورق ويندوز (17 ديسمبر)
+    طلع **١ بكسل** بين الحبر والحد في كل صف، و«الإجمالي» بانت مقطوعة (DF-273).
+    الحشوة بتتكتب في الجدول نفسه (`tblCellMar`)، لأن `CELL_MARGIN` بتحسب تقدير
+    الارتفاع بس ومش بتوصّل حاجة للمستند.
+    """
+    twips = str(int(points * 20))
+    properties = table._tbl.tblPr
+    margins = OxmlElement("w:tblCellMar")
+    for side in ("top", "bottom"):
+        element = OxmlElement(f"w:{side}")
+        element.set(qn("w:w"), twips)
+        element.set(qn("w:type"), "dxa")
+        margins.append(element)
+    properties.append(margins)
+
+
 def _no_wrap(cell: Any) -> None:
     """خانة رقمية ممنوع تكسر الرقم على سطرين."""
     properties = cell._tc.get_or_add_tcPr()
@@ -761,6 +780,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
     grid.style = "Table Grid"
     grid.autofit = False
     grid._tbl.tblPr.append(OxmlElement("w:bidiVisual"))
+    _cell_margins(grid)
     layout = OxmlElement("w:tblLayout")
     layout.set(qn("w:type"), "fixed")
     grid._tbl.tblPr.append(layout)
