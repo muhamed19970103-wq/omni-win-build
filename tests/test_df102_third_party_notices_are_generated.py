@@ -25,7 +25,11 @@ def test_the_shipped_file_is_exactly_what_the_script_generates() -> None:
 
 def test_every_package_in_the_build_set_has_a_section() -> None:
     committed = notices.OUT.read_text(encoding="utf-8")
-    missing = [f"{name}=={version}" for name, version in notices.pins() if f"{name}=={version}" not in committed]
+    missing = [
+        f"{name}=={version}"
+        for name, version in notices.pins()
+        if f"{name}=={version}" not in committed
+    ]
     assert not missing, f"حزم في مجموعة البناء ومش في الإشعارات: {missing}"
 
 
@@ -41,7 +45,8 @@ def test_the_lgpl_texts_are_shipped_in_full() -> None:
 def test_the_notice_says_how_qt_can_be_replaced() -> None:
     header = notices.HEADER
     assert "تقدر تستبدل" in header, "الإشعار مش بيقول لمحمد إزاي يستبدل Qt"
-    assert "PySide6" in header and "LGPL" in header
+    assert "PySide6" in header
+    assert "LGPL" in header
     assert "python-bidi" in header, "LGPL التانية (python-bidi) مش مذكورة"
 
 

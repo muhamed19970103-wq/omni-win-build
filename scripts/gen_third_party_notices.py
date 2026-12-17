@@ -178,6 +178,8 @@ if __name__ == "__main__":
     if "--write" in sys.argv[1:]:
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(text, encoding="utf-8")
-        print(f"wrote {OUT.relative_to(ROOT)} — {len(text.splitlines())} سطر، {len(text.encode())} بايت")
+        print(
+            f"wrote {OUT.relative_to(ROOT)} — {len(text.splitlines())} سطر، {len(text.encode())} بايت"
+        )
         raise SystemExit(0)
     print(f"{len(text.splitlines())} سطر، {len(text.encode())} بايت")
