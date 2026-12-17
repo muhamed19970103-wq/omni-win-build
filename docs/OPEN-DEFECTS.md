@@ -2100,7 +2100,17 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/storage/budget.py:422` و`:504` · `src/omni/storage/budget.py:301-310` · `src/omni/ui/window.py:226`
 - القياس: `import psutil` جوّه `try` في موضعين، ومش موجودة في `pyproject.toml` (الوحيد `:367` وهو override لـmypy مش اعتمادية) ولا في `requirements-win-build.txt`. البديل `/proc/self/statm` مش موجود على ويندوز، فـ`rss_probe()` بترجّع 0، و`level()` بتعتبر 0 = `ok`. (مقروء من الكود مش متشغّل على ويندوز.)
 - الأثر على محمد: الميزة اللي بيبيعها (ملفات ضخمة على لابتوب عادي) مش شغالة على جهازه، لأن البرنامج مش حاسس بالرام اللي بياخدها.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح جزئيًا** (17 ديسمبر 2026): `psutil>=5.9,<8` بقت اعتمادية معلنة في `pyproject.toml`،
+  ومثبّتة `psutil==7.2.2` في `packaging/requirements-win-build.txt` (نفس النسخة اللي الاختبارات
+  اشتغلت عليها هنا: `psutil 7.2.2`). الحارس: `tests/test_df104_psutil_is_declared.py` = **`4 passed`** —
+  بيرفض الحزمة لو `psutil` اتشالت من `dependencies` (الكونترول السلبي: شيلت السطر → `1 failed`)،
+  وبيتأكد إن `rss_probe()` بترجّع رقم أكبر من صفر، وإن `level()` بتتغيّر مع القراءة
+  (`95/100` ميجا = `hard`، `1/100` = `ok`).
+- **الناقص:** نص التحذير الظاهر لمحمد («الذاكرة ضيقة — افتح على مسؤوليتي»). اتأكدت إن
+  `MemoryBudgetManager` في الرأس الحالي **مش بيرفض فتح ملف** — اللي بيعمله هو تقليل حجم الدفعة
+  (`fetch_share`: 1.0 → 0.5 → 0.25) ووقف التأجيل عند `hard` (`budget.py:372`)، فمفيش رفض
+  اتحوّل لتحذير. التحذير المرئي لسه محتاج موضع في الواجهة.
+- الحالة: جزئي — 17 ديسمبر 2026 (الاعتمادية اتصلحت، نص التحذير لسه)
 
 ## DF-105 [DEP-6 · التبعيات والتراخيص] — خطوط Cairo وTajawal من غير نص OFL
 - الموضع: `src/omni/ui/assets/theme/assets/fonts/` · `packaging/omnianalyzer.spec:40`
