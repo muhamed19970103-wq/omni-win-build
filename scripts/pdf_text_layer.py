@@ -126,8 +126,6 @@ def measure(
     keep_in: Path | None = None, out: Path | None = None, filter_spec: str | None = None
 ) -> dict[str, object]:
     """يصدّر تقرير عربي ويقيس طبقة نصه، ويرجّع القياس كـdict."""
-    import pymupdf
-
     from omni.reporting import pdf as pdf_module
     from omni.reporting import word as word_module
 
@@ -148,22 +146,75 @@ def measure(
     facts["pdf"] = str(pdf_path)
     facts["pdf_bytes"] = pdf_path.stat().st_size
     facts["fonts"] = font_inventory(pdf_path)
-    document = pymupdf.open(pdf_path)
-    text = "".join(page.get_text() for page in document)
-    document.close()
-    plain = unicodedata.normalize("NFKC", text)
+    texts = pdf_text_by_extractor(pdf_path)
+    facts["extractors"] = sorted(texts)
+    primary = "poppler" if "poppler" in texts else "pymupdf"
+    facts["extractor"] = primary
+    text = texts[primary]
+    plain = _plain(text)
     facts["pdf_text"] = text[:800]
+    wanted_words = [
+        token for token in _arabic_words(str(facts.get("docx_text", ""))) if len(token) >= 3
+    ]
+    for name, raw in texts.items():
+        normalized = _plain(raw)
+        facts[f"texts_match_{name}"] = all(_plain(word) in normalized for word in wanted_words)
+        facts[f"words_missing_{name}"] = [
+            word for word in wanted_words if _plain(word) not in normalized
+        ]
     facts["word_present"] = WORD in plain
     facts["word_reversed_present"] = REVERSED in plain
     facts["arabic_present"] = any("\u0600" <= character <= "\u06ff" for character in plain)
-    # شرط القبول: كل كلمة عربية في الـdocx لازم تتلاقى في الـPDF بنفس حروفها.
-    wanted = [token for token in _arabic_words(str(facts.get("docx_text", ""))) if len(token) >= 3]
-    missing = [token for token in wanted if token not in plain]
-    facts["words_checked"] = len(wanted)
+    # شرط القبول: كل كلمة عربية في الـdocx لازم تتلاقى في الـPDF بنفس حروفها،
+    # **بأداة الاستخراج المرجعية** (poppler لو موجودة).
+    missing = facts.get(f"words_missing_{primary}") or []
+    facts["words_checked"] = len(wanted_words)
     facts["words_missing"] = missing
-    facts["texts_match"] = not missing
+    facts["texts_match"] = facts.get(f"texts_match_{primary}")
     facts["spans"] = sum(1 for _ in _spans(pdf_path))
     return facts
+
+
+def _plain(text: str) -> str:
+    """تطبيع للمقارنة: NFKC، وبعدين شيل المسافات ومحارف التوجيه.
+
+    الأدوات المختلفة بتحط مسافات بين الحروف أو تحط محارف اتجاه (`\u2066`)،
+    والمقارنة الحرفية بتفشل بسببها من غير ما يكون فيه عيب في الملف.
+    """
+    text = unicodedata.normalize("NFKC", text)
+    for mark in ("\u200f", "\u200e", "\u2066", "\u2069", "\u202a", "\u202b", "\u202c", "\u00a0"):
+        text = text.replace(mark, "")
+    return "".join(text.split())
+
+
+def pdf_text_by_extractor(pdf_path: Path) -> dict[str, str]:
+    """نص الـPDF من كل أداة استخراج متاحة.
+
+    **poppler (`pdftotext`) هو المرجع**: pymupdf و`mutool` بيطلعوا الحروف
+    مكرّرة على نفس الملف اللي poppler بيقراه صح (١٧ ديسمبر، أرتيفاكت ويندوز:
+    `ةصففح` في pymupdf مقابل `صفحة` في poppler). القياس على أداة واحدة كان
+    بيبلّغ عن عيب في المنتج مكانه في الأداة.
+    """
+    import pymupdf
+
+    texts: dict[str, str] = {}
+    document = pymupdf.open(pdf_path)
+    texts["pymupdf"] = "".join(page.get_text() for page in document)
+    document.close()
+    poppler = shutil.which("pdftotext")
+    if poppler:
+        done = subprocess.run(
+            [poppler, str(pdf_path), "-"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=120,
+        )
+        if done.returncode == 0:
+            texts["poppler"] = done.stdout
+    return texts
 
 
 def _arabic_words(text: str) -> list[str]:
