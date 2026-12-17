@@ -1,0 +1,41 @@
+"""قراءة الـPDF اللي البرنامج بيولّده: عدد الصفحات ونص كل صفحة (DF-100).
+
+البرنامج كان بيقرا ملفاته هو بـPyMuPDF، والـPyMuPDF تحت AGPL-3.0 (أو ترخيص
+Artifex مدفوع)، وده مش متوافق مع منتج مغلق. القارئ ده بديل حر: `pypdf` (BSD)
+بيقرا الصفحات والنص، و`pypdfium2` (Apache/BSD) بيرسم الصفحة لما نحتاج صورة
+(مسار الـOCR).
+
+القارئ بيتعامل مع عمليتين بس، لأن دول اللي التقرير محتاجهم فعلًا:
+`page_count` و`page_texts`. أي حاجة تانية تتحوّل لملف تاني بدل ما تتضاف هنا.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def _reader(pdf: str | Path) -> object:
+    """افتح الملف بـ`pypdf`، وبابلغ برسالة مفهومة لو الملف مش PDF."""
+    from pypdf import PdfReader  # noqa: PLC0415 - قراءة عند الطلب، زي بقية مسارات الـPDF
+
+    try:
+        return PdfReader(str(pdf))
+    except Exception as error:
+        raise ValueError(f"الملف مش PDF مقروء: {pdf} ({error})") from error
+
+
+def page_count(pdf: str | Path) -> int:
+    """عدد صفحات الملف."""
+    return len(_reader(pdf).pages)
+
+
+def page_texts(pdf: str | Path) -> list[str]:
+    """نص كل صفحة، بترتيب الصفحات."""
+    document = _reader(pdf)
+    texts: list[str] = []
+    for page in document.pages:
+        try:
+            texts.append(page.extract_text() or "")
+        except Exception:
+            texts.append("")
+    return texts
