@@ -358,17 +358,20 @@ def build_window(argv: list[str] | None = None) -> tuple[Any, Any, dict[str, Any
     # post-load step and nothing called it on this path. This is the path a
     # Windows shortcut and "open with" take, so it is the first thing a reader
     # sees.
-    if arguments.file is not None or arguments.demo:
-        shell = getattr(window, "shell", None)
-        after_load = getattr(shell, "_after_load", None)
-        if callable(after_load):
-            after_load(
-                {
-                    "dataset": label,
-                    "rows": window.grid.model().rowCount(),
-                    "columns": window.grid.model().columnCount(),
-                }
-            )
+    # DF-156: الشاشات كانت بتتوصل بس لما الملف ييجي من سطر الأوامر أو --demo.
+    # التشغيل العادي (المشروع النموذجي) كان بيملا الجدول ويسيب التحليل والمراجعة
+    # والضمان يقولوا «مفيش جدول مفتوح بعد» على بيانات ظاهرة قدام المستخدم.
+    # النداء بقى على كل المسارات: هو نفسه اللي بينادي عليه أي تحميل في الشل.
+    shell = getattr(window, "shell", None)
+    after_load = getattr(shell, "_after_load", None)
+    if callable(after_load):
+        after_load(
+            {
+                "dataset": label,
+                "rows": window.grid.model().rowCount(),
+                "columns": window.grid.model().columnCount(),
+            }
+        )
     manifest_env = os.environ.get("OMNI_UPDATE_MANIFEST")
     # The office build is not a commercial one: no licence badge, no activation
     # menu, no gate. A build made with OMNI_COMMERCIAL=1 gets all of it.
