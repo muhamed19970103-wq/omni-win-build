@@ -14,9 +14,16 @@
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 
 import pytest
+
+from omni.trust import Confidence
+from omni.ui.app import create_app
+from omni.ui.shell.trust import ConfidenceBadge
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 UI = Path(__file__).resolve().parents[1] / "src" / "omni" / "ui"
 
@@ -73,13 +80,6 @@ def test_no_init_touches_self_before_super() -> None:
 def test_the_badge_still_reads_a_score_and_its_absence() -> None:
     """بعد الإصلاح: الشارة لسه بتقول الدرجة وبتقول «بدون درجة» لما مفيش."""
     pytest.importorskip("PySide6")
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from omni.trust import Confidence
-    from omni.ui.app import create_app
-    from omni.ui.shell.trust import ConfidenceBadge
-
     create_app([])
     empty = ConfidenceBadge(None)
     assert empty.text()
