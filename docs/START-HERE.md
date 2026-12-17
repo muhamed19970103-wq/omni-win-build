@@ -5,15 +5,15 @@
 
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
-| الرأس | `b1808a7` | `git rev-parse --short HEAD` |
+| الرأس | `5d1c0fd` | `git rev-parse --short HEAD` |
 | مسموح بتأخر الرأس | 1 كوميت | `git rev-list --count <الرأس>..HEAD` |
 | الفازنج | 1071 تست · 1069 passed · 2 skipped على المكنة دي (من غير Tesseract/ara) | `pytest tests/fuzz -q` |
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
-| ملفات منسّقة | 1091 | `ruff format --check src tests scripts` |
-| ملفات `tests/` | 594 | `find tests -name '*.py'` |
-| منها فيها اختبارات | 563 | نفس الملفات + `def test_` |
+| ملفات منسّقة | 1092 | `ruff format --check src tests scripts` |
+| ملفات `tests/` | 595 | `find tests -name '*.py'` |
+| منها فيها اختبارات | 564 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.10 (engine 0.1.0)` | `omni --version` |
 | كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
 
