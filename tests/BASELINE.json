@@ -34,8 +34,10 @@
     "tests/golden/viz/sankey.png": "2a24894ceb29fd5a230ff756a86ee135f31f76ac1ecfc065b0c7b6b4000e85ec",
     "tests/golden/viz/sunburst.png": "dd6eecb5630f1cee0da01aa64b017a8d195150e085867bc52a23762cbf7ba7e5",
     "tests/golden/viz/treemap.png": "e9452810f3ac4fdc337454573493481a46ff76b31029304aa4b5a8de70ef125b",
-    "tests/golden/shell/home-light.png": "7b42eddd2d0e0bd81bcffc17acbb98db0ac180f5f86f6a4b77cce53368884843",
-    "tests/golden/shell/home-dark.png": "2209881ea2dd7e5e47f5cc3ff397516c27c70633a9ee063302b8d540dad9cad1"
+    "tests/golden/shell/posix/home-light.png": "7b42eddd2d0e0bd81bcffc17acbb98db0ac180f5f86f6a4b77cce53368884843",
+    "tests/golden/shell/win32/home-light.png": "387c0c32b016930bab8db50dc909777a374ff2c0b5d166c44edff760ddd71f0e",
+    "tests/golden/shell/posix/home-dark.png": "2209881ea2dd7e5e47f5cc3ff397516c27c70633a9ee063302b8d540dad9cad1",
+    "tests/golden/shell/win32/home-dark.png": "ad29ab705a3b3b841edded4c69c974c65799a476597c77467cb1178067970841"
   },
   "benchmarks": {
     "reference_machine": "Owner's Windows laptop",
