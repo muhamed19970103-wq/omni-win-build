@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -223,6 +224,60 @@ FILTERS: tuple[tuple[str, str | None], ...] = (
 )
 
 
+def _measure_odt_route() -> dict[str, object]:
+    """Docx → odt → pdf: مسار تحويل تاني، ساعات بيصلّح الـCMap (DF-269)."""
+    import pymupdf
+
+    from omni.reporting import word as word_module
+
+    workdir = Path(tempfile.mkdtemp(prefix="omni-odt-route-"))
+    docx_path = workdir / "report.docx"
+    word_module.to_docx(_report(), docx_path)  # type: ignore[arg-type]
+    facts: dict[str, object] = {"docx_text": docx_cell_text(docx_path)}
+    from omni.reporting.pdf import find_converter
+
+    converter = find_converter()
+    if converter is None:
+        facts["pdf_error"] = "no converter"
+        return facts
+    odt = workdir / "report.odt"
+    steps = (
+        ["--convert-to", "odt", "--outdir", str(workdir), str(docx_path)],
+        ["--convert-to", "pdf", "--outdir", str(workdir), str(odt)],
+    )
+    for arguments in steps:
+        done = subprocess.run(
+            [converter, "--headless", "--norestore", *arguments],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=240,
+            check=False,
+        )
+        if done.returncode != 0:
+            facts["pdf_error"] = f"{arguments[1]} step failed: {done.stderr[-300:]}"
+            return facts
+    pdf_path = workdir / "report.pdf"
+    if not pdf_path.exists():
+        facts["pdf_error"] = "no pdf produced by the odt route"
+        return facts
+    facts["pdf_bytes"] = pdf_path.stat().st_size
+    facts["fonts"] = font_inventory(pdf_path)
+    document = pymupdf.open(pdf_path)
+    text = "".join(page.get_text() for page in document)
+    document.close()
+    plain = unicodedata.normalize("NFKC", text)
+    facts["pdf_text"] = text[:800]
+    wanted = [token for token in _arabic_words(str(facts.get("docx_text", ""))) if len(token) >= 3]
+    missing = [token for token in wanted if token not in plain]
+    facts["words_checked"] = len(wanted)
+    facts["words_missing"] = missing
+    facts["texts_match"] = not missing
+    facts["spans"] = sum(1 for _ in _spans(pdf_path))
+    return facts
+
+
 def _try_filters(json_out: Path | None) -> int:
     """حوّل نفس التقرير بكل فلتر وقيس طبقة نصه — رقم لكل فلتر، مفيش «بان أحسن»."""
     results: list[dict[str, object]] = []
@@ -238,6 +293,17 @@ def _try_filters(json_out: Path | None) -> int:
         )
         if facts.get("pdf_error"):
             print(f"== FILTER {name} ERROR = {facts['pdf_error']}", flush=True)
+    odt = _measure_odt_route()
+    results.append({"filter": "odt_route", "spec": "docx -> odt -> pdf", **odt})
+    missing = odt.get("words_missing")
+    count = len(missing) if isinstance(missing, list) else "?"
+    print(
+        f"== FILTER odt_route TEXTS MATCH = {odt.get('texts_match')} "
+        f"SPANS = {odt.get('spans')} WORDS MISSING = {count}",
+        flush=True,
+    )
+    if odt.get("pdf_error"):
+        print(f"== FILTER odt_route ERROR = {odt['pdf_error']}", flush=True)
     if json_out is not None:
         json_out.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     passed = [item["filter"] for item in results if item.get("texts_match")]
