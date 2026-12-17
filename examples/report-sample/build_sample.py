@@ -649,8 +649,8 @@ def _trial_balance(out: Path, ref: ProvenanceRef) -> Any:
         stamp="2026-12-10",
         as_of_ar="٣١ ديسمبر ٢٠٢٥",
         as_of_en="31 December 2025",
-        note_ar="الحسابات الدائنة أرصدتها بين قوسين، والمدين موجب.",
-        note_en="Credit balances are in parentheses.",
+        note_ar="كل رصيد في العمود اللي يخصه: المدين في «رصيد مدين» والدائن في «رصيد دائن».",
+        note_en="Each balance sits in its own column: debit balances and credit balances.",
     )
 
 

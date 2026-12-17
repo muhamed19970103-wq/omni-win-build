@@ -74,3 +74,30 @@ def test_an_empty_table_is_refused(tmp_path) -> None:
     with pytest.raises(StatementRouteError) as caught:
         trial_balance_from_table(con, "ledger", tmp_path / "ميزان.docx", moment=MOMENT)
     assert "فاضي" in str(caught.value)
+
+
+def test_a_credit_balance_sits_in_its_own_column_with_no_parentheses(connection, tmp_path) -> None:
+    """الحساب الدائن رصيده في عمود «رصيد دائن»، ومفيش أقواس ولا سالب (قرار محمد).
+
+    الشكل المحاسبي المصري: كل رصيد في العمود اللي يخصه، والمجاميع تحت متساوية.
+    """
+    import docx  # noqa: PLC0415
+
+    target = tmp_path / "ميزان.docx"
+    trial_balance_from_table(connection, "ledger", target, moment=MOMENT)
+    document = docx.Document(str(target))
+    table = document.tables[0]
+    headers = [cell.text for cell in table.rows[0].cells]
+    assert "رصيد مدين" in " ".join(headers)
+    assert "رصيد دائن" in " ".join(headers)
+    assert "جنيه" in " ".join(headers), "العملة في ترويسة العمود"
+    body = "\n".join(cell.text for row in table.rows for cell in row.cells)
+    assert "(12,500" not in body
+    assert "(" not in body.replace("(جنيه)", "")
+    # الحساب الدائن (رأس المال) رصيده في العمود الأخير مش في اللي قبله.
+    capital = next(row for row in table.rows if "رأس المال" in row.cells[1].text)
+    assert "12,500" in capital.cells[-1].text
+    # الخلية الفاضية بتحتوي محارف عزل اتجاه بس، فبنشيلهم قبل المقارنة.
+    bidi = "\u2066\u2067\u2068\u2069\u200e\u200f"
+    zero_cell = capital.cells[-2].text.translate({ord(c): None for c in bidi})
+    assert zero_cell.strip() in {"0", "0.00", ""}

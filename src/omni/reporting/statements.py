@@ -91,12 +91,13 @@ def _money(
     ref: ProvenanceRef,
     currency: str = CURRENCY,
 ) -> Any:
-    """خانة فلوس: القيمة زي ما جت، وعملتها زي ما التقرير اتطلب، ومصدرها معاها.
+    """خانة فلوس: القيمة زي ما جت، ومصدرها معاها، والعملة في ترويسة العمود.
 
-    «جنيه» كانت ثابت في الملف، فأي تقرير لمحاسب برّه مصر كان بيقول جنيه على
-    أرقام مش جنيه. الوحدة بقت باراميتر، والافتراضي هو اللي كان.
+    «جنيه» كانت في كل خلية، وده اللي كان بيكسّر صفوف الميزان على تلات صفحات
+    والقارئ بيقراها خمسين مرة بدل الأرقام. العملة بقت في الترويسة مرة واحدة.
     """
-    return engine.number(label_ar, label_en, lambda: value, unit=currency, ref=ref, places=2)
+    del currency  # العملة بتتكتب في ترويسة العمود
+    return engine.number(label_ar, label_en, lambda: value, unit="", ref=ref, places=2)
 
 
 def _check_trial_balance(
@@ -147,23 +148,41 @@ def trial_balance(
 ) -> Report:
     """ميزان مراجعة جاهز للطبع: حساب لكل صف، والمجاميع تحتهم."""
     _check_trial_balance(accounts, debit_total, credit_total, balance_total, unbalanced_ar)
+    # عمودان للأرصدة بدل عمود واحد بإشارة: ميزان المراجعة المصري بيحط رصيد
+    # كل حساب في العمود اللي يخصه، فمفيش أقواس ولا سالب يتقرا غلط على الورق.
     rows: list[list[Any]] = [
         [
             line.code,
             line.name_ar,
             _money(f"{line.code} مدين", f"{line.code} debit", line.debit, ref, currency),
             _money(f"{line.code} دائن", f"{line.code} credit", line.credit, ref, currency),
-            _money(f"{line.code} رصيد", f"{line.code} balance", line.balance, ref, currency),
+            _money(
+                f"{line.code} رصيد مدين",
+                f"{line.code} debit balance",
+                line.balance if line.balance > 0 else Decimal(0),
+                ref,
+                currency,
+            ),
+            _money(
+                f"{line.code} رصيد دائن",
+                f"{line.code} credit balance",
+                -line.balance if line.balance < 0 else Decimal(0),
+                ref,
+                currency,
+            ),
         ]
         for line in accounts
     ]
+    debit_balances = sum((line.balance for line in accounts if line.balance > 0), Decimal(0))
+    credit_balances = sum((-line.balance for line in accounts if line.balance < 0), Decimal(0))
     rows.append(
         [
             "",
             "الإجمالي",
             _money("إجمالي المدين", "total debit", debit_total, ref, currency),
             _money("إجمالي الدائن", "total credit", credit_total, ref, currency),
-            _money("إجمالي الأرصدة", "total balances", balance_total, ref, currency),
+            _money("إجمالي رصيد مدين", "total debit balances", debit_balances, ref, currency),
+            _money("إجمالي رصيد دائن", "total credit balances", credit_balances, ref, currency),
         ]
     )
     blocks: list[Paragraph | Table] = []
@@ -177,8 +196,22 @@ def trial_balance(
         engine.table(
             "أرصدة الحسابات المدينة والدائنة",
             "Debit and credit balances",
-            ["كود الحساب", "اسم الحساب", "مدين", "دائن", "الرصيد"],
-            ["Account", "Name", "Debit", "Credit", "Balance"],
+            [
+                "كود الحساب",
+                "اسم الحساب",
+                f"مدين ({currency})",
+                f"دائن ({currency})",
+                f"رصيد مدين ({currency})",
+                f"رصيد دائن ({currency})",
+            ],
+            [
+                "Account",
+                "Name",
+                f"Debit ({currency})",
+                f"Credit ({currency})",
+                f"Debit balance ({currency})",
+                f"Credit balance ({currency})",
+            ],
             rows,
         )
     )
@@ -270,8 +303,20 @@ def customer_statement(
                     engine.table(
                         "حركة الحساب",
                         "Account movements",
-                        ["التاريخ", "المستند", "مدين", "دائن", "الرصيد"],
-                        ["Date", "Document", "Debit", "Credit", "Balance"],
+                        [
+                            "التاريخ",
+                            "المستند",
+                            f"مدين ({currency})",
+                            f"دائن ({currency})",
+                            f"الرصيد ({currency})",
+                        ],
+                        [
+                            "Date",
+                            "Document",
+                            f"Debit ({currency})",
+                            f"Credit ({currency})",
+                            f"Balance ({currency})",
+                        ],
                         rows,
                     )
                 ],

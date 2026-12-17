@@ -157,7 +157,7 @@ packages = ["src/omni"]
 # The sign-off records travel too: the screens read them at run time
 # (`omni.assurance.signoff`), so an install with no `docs/` has to carry its own
 # copy or every figure would read as unreviewed for the wrong reason.
-force-include = { "config" = "omni/config", "docs/signoff" = "omni/signoff" }
+force-include = { "config" = "omni/config", "docs/signoff" = "omni/signoff", "examples/sales.csv" = "omni/data/sales.csv" }
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "tests", "schemas", "docs", "examples", "config", "README.md", "pyproject.toml"]
