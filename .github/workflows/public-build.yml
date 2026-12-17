@@ -152,7 +152,9 @@ jobs:
           if (-not $versionLine) { throw "pyproject.toml has no version line" }
           $version = $versionLine.Matches[0].Groups[1].Value
           "expected version from pyproject.toml: $version"
-          if ($versionText -notmatch [regex]::Escape("OmniAnalyzer $version")) { throw "the installed exe does not report $version: $versionText" }
+          # `$version:` كان بيتقري متغيّر بنطاق (`$scope:name`)، فـPowerShell بيرمي
+          # ParserError قبل ما ينفّذ أي سطر. `${...}` بيقفل الاسم.
+          if ($versionText -notmatch [regex]::Escape("OmniAnalyzer $version")) { throw "the installed exe does not report ${version}: ${versionText}" }
 
           # النافذة: تشغيل الملف المثبّت ونتأكد إن العملية عاشت ١٠ ثواني
           # (انهيار فوري بيرجّع كود خروج)، وبعدها بنقفلها.
