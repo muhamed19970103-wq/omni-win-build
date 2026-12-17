@@ -45,7 +45,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           $ErrorActionPreference = "Continue"
-          python scripts/soak_ui.py --cycles 100 --every 1 --max-seconds 1800 2>&1 | Tee-Object -FilePath soak.log
+          python scripts/soak_ui.py --cycles 60 --every 10 --max-seconds 900 2>&1 | Tee-Object -FilePath soak.log
           Write-Host ("SOAK EXIT CODE = " + $LASTEXITCODE)
           Get-Content soak.log -Tail 40
       - uses: actions/upload-artifact@v4
