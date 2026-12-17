@@ -38,9 +38,17 @@
 بس `choco` ما بيضيفش `C:\Program Files\LibreOffice\program` للـ`PATH`، والتستات كلها بتلاقي المحوّل
 بـ`shutil.which("soffice")` — فالأخضر مكانش دليل على أي حاجة.
 
-**الإصلاح والحارس.** خطوة التسطيب بقت تضيف المجلد لـ`GITHUB_PATH` وبتفشل لو `shutil.which("soffice")`
-رجّع فراغ؛ وخطوة التستات بقت تطبع `CONVERTER SKIPS = N` وتفشل لو `N > 0` أو لو كود الخروج مش صفر.
-يعني الحالة دي مستحيل تطلع خضرا تاني.
+**الإصلاح والحارس.** خطوة التسطيب بقت تضيف المجلد للـ`PATH` وبتفشل لو `shutil.which("soffice")` رجّع
+فراغ؛ وخطوة التستات بقت تطبع `CONVERTER SKIPS = N` وتفشل لو `N > 0` أو لو كود الخروج مش صفر. يعني
+الحالة دي مستحيل تطلع خضرا تاني.
+
+**ومحاولة أولى للإصلاح فشلت واتصلحت.** أول ما ضفت المجلد بـ`GITHUB_PATH` (رن `50009560623`) الجوب وقع
+في خطوة التسطيب: الـrunner بيحط مدخلات `GITHUB_PATH` **في الأول**، ومجلد LibreOffice جواه `python.exe`
+بتاعه، فـ`python` بقى بتاع LibreOffice و`pip install -e .[dev]` مات بـ
+`ERROR: Could not install packages due to an OSError: [WinError 5] Access is denied` وهو بيحاول يكتب في
+`C:\Program Files\LibreOffice\program\python-core-3.13.18`. دلوقتي المجلد بيتحط في **آخر** الـ`PATH`
+عن طريق `GITHUB_ENV`، وخطوة التسطيب بتفشل برسالة صريحة لو `(Get-Command python).Source` جواه
+`LibreOffice`.
 
 **الدليل المرجعي.** نفس الأربع ملفات على مكنة فيها المحوّل على الـ`PATH`: `103 passed in 49.47s`
 و**صفر سكيب** — يعني الـ١٩ اللي اتخطوا في الـCI بيعدّوا فعلًا لما المحوّل يتلاقى.
