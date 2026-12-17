@@ -942,5 +942,9 @@
   "ui.tab.pipeline": "Pipeline tab",
   "ui.tab.design": "Design tab",
   "report.tax.status": "Status",
-  "shell.controller.report_filter_pdf": "PDF (*.pdf)"
+  "shell.controller.report_filter_pdf": "PDF (*.pdf)",
+  "shell.ribbon.trial_balance": "Trial balance",
+  "shell.ribbon.trial_balance_tip": "A trial balance from the open table: account code, name, debit, credit",
+  "shell.ribbon.account_statement": "Account statement",
+  "shell.ribbon.account_statement_tip": "An account statement from the open table: debit and credit (plus date and document when present)"
 }
