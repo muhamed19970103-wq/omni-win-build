@@ -13,6 +13,7 @@ written over them and lost both the exact text and the source link.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -69,7 +70,7 @@ def _sheet_name(workbook: Workbook, caption: str, lang: str) -> str:
     raise ReportError(f"too many tables named {caption!r}")
 
 
-def _number_format(cell: NumberCell) -> str:
+def _number_format(unit: str, note_ar: str, value: Decimal) -> str:
     """How Excel should show this figure: the same digits the printed page shows.
 
     الورق هو المرجع. الرقم اللي بيتطبع بخانتين عشريتين لازم يظهر في إكسل بخانتين
@@ -77,20 +78,20 @@ def _number_format(cell: NumberCell) -> str:
     الخانات — 333,374.17 على الورق و333374.2 في الملف، و22.50 مقابل 22.5. رقمين
     لنفس القيمة في نسختين من نفس التقرير مش رقمين، ده غلط.
     """
-    if is_money(cell.unit, cell.note_ar):
+    if is_money(unit, note_ar):
         # خانات العملة نفسها: الين صفر، الدينار الكويتي تلاتة، الجنيه خانتين.
         # ``MONEY_FORMAT`` المحبوس على خانتين كان بيضيّع الخانة التالتة في
         # تقرير الإكسل ويوري الين «1,234.00».
-        places = money_places(cell.unit)
+        places = money_places(unit)
         body = "#,##0" + ("." + "0" * places if places else "")
         # الوحدة في صيغة الخانة، فالرقم يفضل رقم والإكسل يعرضه بعملته: خانة
         # بلا EGP في تقرير بيتسلّم لعميل رقم ناقص، وخانة النسبة بلا % نفس الشي.
-        shown = f'"{cell.unit}"'
+        shown = f'"{unit}"'
         return f"{body} {shown};({body}) {shown}"
-    printed = report_number(cell.value, cell.unit, cell.note_ar).strip("()")
+    printed = report_number(value, unit, note_ar).strip("()")
     decimals = len(printed.partition(".")[2])
     body = f"#,##0.{'0' * decimals}" if decimals else COUNT_FORMAT
-    return f'{body} "{cell.unit}"' if cell.unit else body
+    return f'{body} "{unit}"' if unit else body
 
 
 def _write_number(target: Any, cell: NumberCell) -> None:
@@ -104,7 +105,7 @@ def _write_number(target: Any, cell: NumberCell) -> None:
         target.number_format = _percent_format(cell)
         return
     target.value = float(cell.value)
-    target.number_format = _number_format(cell)
+    target.number_format = _number_format(cell.unit, cell.note_ar, cell.value)
 
 
 def _percent_format(cell: NumberCell) -> str:
@@ -191,6 +192,14 @@ def _write_table(  # noqa: PLR0915 - بيكتب جدول كامل: عناوين�
                     expression = expression.replace("{" + name + "}", addresses[name])
                 target = worksheet.cell(row=row, column=column, value="=" + expression)
                 target.font = Font(italic=True)
+                # خانة المعادلة كان فورماتها `General`، فالإكسل بيعرض ناتجها
+                # بأرقام عشرية كاملة (1500.5) بدل نفس شكل الورق (1,500.50) —
+                # والقاعدة اللي بتقرر الشكل بتقرا الوحدة والملاحظة، مش النوع.
+                target.number_format = _number_format(
+                    cell.unit,
+                    cell.note_ar,
+                    cell.value_from(written),  # type: ignore[arg-type]
+                )
                 printed = report_number(cell.value_from(written), cell.unit, cell.note_ar)  # type: ignore[arg-type]
                 widths[column] = max(widths.get(column, 0), len(printed))
                 worksheet.cell(row=row, column=exact_column, value=cell.expression)
