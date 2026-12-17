@@ -131,6 +131,38 @@ def _refuse_a_lying_archive(path: Path) -> None:
         return  # not a readable container: the workbook reader refuses it on its own
 
 
+#: أقصى ما يُقبل أن يتضخّم عضو واحد داخل المصنف (نفس سقف `omni.readers.bounds`).
+def refuse_an_expanding_archive(path: Path) -> None:
+    """يرفض مصنفًا فيه عضو بيفك لأكبر من اللي أي مستند بيحتاجه.
+
+    القنبلة في xlsx هي نفسها في docx: ملف ١٥٠ كيلوبايت بيعلن عضوًا بيفك لـ١٥٠
+    ميجا (والمقاس على `f3f07ab`: المعاينة قبلته وزادت الذاكرة ٣٢٤ ميجا، والتحميل
+    وصل ١.٢٥ جيجا وفشل بـ`MemoryError`). الحجم إعلان في الـcentral directory،
+    فالرفض هنا بيحصل **قبل** فك أي بايت — نفس حارس `omni.readers.bounds` اللي
+    بيحرس docx وeml، وكان ناقص على مسار المصنفات (D1).
+    """
+    from omni.readers.bounds import expansion_problem
+
+    try:
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                problem = expansion_problem(info)
+                if problem is not None:
+                    raise ReaderError(
+                        f"the workbook is refused: {problem}",
+                        code="OMNI-ING-047",
+                        context={
+                            "entry": info.filename,
+                            "declared_bytes": int(info.file_size),
+                            "stored_bytes": int(info.compress_size),
+                        },
+                    )
+    except (zipfile.BadZipFile, OSError):
+        return  # not a readable container: the workbook reader refuses it on its own
+
+
 def read_workbook(path: Path, *, source: Path | None = None) -> list[RawSheet]:
     """Read every sheet of a workbook container.
 
@@ -140,6 +172,7 @@ def read_workbook(path: Path, *, source: Path | None = None) -> list[RawSheet]:
     module = _calamine_module()
     opened = source or path
     _refuse_a_lying_archive(opened)
+    refuse_an_expanding_archive(opened)
     try:
         workbook = module.CalamineWorkbook.from_path(str(opened))
     except Exception as exc:

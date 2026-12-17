@@ -44,7 +44,7 @@ from omni.imports.quality import check_rows
 from omni.imports.statement import STATEMENT_COLUMNS, read_statement_table
 from omni.ingest import IngestOptions, ingest
 from omni.ingest.encoding import EncodingGuess, detect_encoding
-from omni.ingest.readers import iter_text_rows
+from omni.ingest.readers import iter_text_rows, refuse_an_expanding_archive
 from omni.ingest.streaming import StreamError, stream_text_to_arrow
 from omni.normalization.numbers import read_number
 from omni.plugins import extensions as plugin_extensions
@@ -672,6 +672,11 @@ def _openpyxl_head(
     its handle behind in that case, which on Windows keeps the file locked until
     the garbage collector runs.
     """
+    # نفس حارس الحجم اللي بيحرس docx/eml ومسار calamine: عضو واحد في المصنف
+    # بيفك لأكبر من أي مستند حقيقي (ملف ١٥٠ كيلو ← ١٥٠ ميجا، والمقاس على
+    # `f3f07ab` كان ٣٢٤ ميجا ذاكرة في المعاينة و١.٢٥ جيجا في التحميل). الرفض
+    # قبل فك أي بايت، والإعلان مقروء من الـcentral directory (D1).
+    refuse_an_expanding_archive(path)
     with path.open("rb") as handle:
         workbook = openpyxl.load_workbook(handle, read_only=True, data_only=True)
         try:

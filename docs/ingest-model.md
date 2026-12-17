@@ -115,6 +115,7 @@ measures RSS rather than trusting the design.
 | `OMNI-ING-020..024` | container unidentified, damaged, or binary-but-not-a-workbook |
 | `OMNI-ING-030..034` | protection: unreadable, not encrypted, wrong password, password required |
 | `OMNI-ING-040..044` | workbook or text cannot be read |
+| `OMNI-ING-047` | a workbook member expands past the size or ratio a document part may reach (refused before a byte is decompressed) |
 | `OMNI-ING-050..052` | streaming: empty file, header without rows |
 | `OMNI-ING-060` | safety report cannot be produced from a damaged part |
 | `OMNI-ING-101..107` | report findings: hidden content, macros, links, tables, missing cached values |
