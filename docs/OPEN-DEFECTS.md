@@ -2131,8 +2131,16 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   الربع الأعلى · صورة PNG رمادية بعرض مضاعف عند 144 dpi · صورة مرسومة = صورة واحدة · ملف عادي
   مش نموذج · ملف مش PDF بيرمي رسالة مفهومة. `pypdfium2==5.15.2` و`pdfminer.six==20260107` اتضافوا
   في قايمة البناء، وmypy ليه override للنوعين (مفيش type stubs).
-- **الباقي:** تحويل الـ6 ملفات نفسها لاستخدام الطبقة (`drawings` لسه مش متاح — مسار خطوط الجداول
-  محتاج `page.get_objects()` في pypdfium2 ولسه مش متغطّي).
+- **اتحوّل (18 ديسمبر 2026):** `extract/forms.py` — مبقاش فيه PyMuPDF، بيقرا من `omni.pdf`
+  (`is_form_pdf` + `form_fields`)، والـengine بيمرّر **مسار الملف** بدل كائن المستند. اتضح في الطريق
+  إن `pypdf.get_fields()` مابيرجّعش `/Rect` (الصندوق على تعليق الـwidget مش على قاموس الحقل)،
+  فالصندوق والصفحة بيتقراوا من `/Annots`؛ وإن إحداثيات PDF من تحت لفوق، فاتحوّلت في الطبقة لنظام
+  «من فوق لتحت» زي PyMuPDF مرة واحدة — والاختبار اللي بيسأل عن `bbox.y0 == 40` هو اللي كشف الفرق.
+  الحارس: `test_df100_pdf_layer_matches_pymupdf.py` بقى **`7 passed`** (فيه لستة الملفات المتحوّلة)،
+  و`test_p1_31_coordinates_on_every_path.py` + `test_extract_pipeline.py` = **`24 passed`**.
+- **الباقي:** 5 ملفات (`pdf` · `engine` · `tables` · `ocr` · `signatures`) + عمليتين ناقصتين في الطبقة:
+  `drawings` (خطوط الجداول — محتاج `page.get_objects()` في pypdfium2) و**مواضع الصور** (الـsignatures
+  بيستخدم `image_marks` اللي محتاجة مكان كل صورة على الصفحة، وpypdf بيدّي الصور من غير مواضع).
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
