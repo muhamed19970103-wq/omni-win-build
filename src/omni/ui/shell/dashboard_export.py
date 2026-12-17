@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from omni import __version__
 from omni.branding.catalog import t
 from omni.core.ids import canonical_json, sha256_hex
 from omni.format.numbers import number_text
+from omni.ui.grid import display_value
 from omni.viz.dashboard import Dashboard, LayoutItem, Widget, WidgetKind
 from omni.viz.export import export_dashboard_html
 from omni.viz.models import (
@@ -284,11 +286,17 @@ def _frame(screen: Any, *, limit: int) -> pd.DataFrame | None:
     if not rows or not columns:
         return None
     frame = pd.DataFrame(rows, columns=columns[: len(rows[0])])
-    # نفس شكل الأرقام اللي على الشاشة: فاصلة آلاف ورقمين عشريين. القيمة زي ما
-    # هي، اللي بيتغيّر شكلها بس.
+    # نفس شكل الأرقام اللي على الشاشة بالحرف: القاعدة اللي بتقرر «فلوس ولا لأ»
+    # بتقرا اسم العمود (`display_value`)، مش نوعه. قبل كده كل عمود عشري كان
+    # بيتنسّق كفلوس، فعمود كمية 12.5 كان يطلع 12.50 (DF-136).
     for name in frame.columns:
-        if pd.api.types.is_float_dtype(frame[name]):
-            frame[name] = frame[name].map(lambda value: number_text(value, "money"))
-        elif pd.api.types.is_integer_dtype(frame[name]):
-            frame[name] = frame[name].map(lambda value: number_text(value, "count"))
+        values = [value for value in frame[name].tolist() if value is not None]
+        # Decimal جاي من DuckDB كـobject مش كـfloat، ففحص النوع كان بيسيب
+        # الأعمدة دي خام (12.5 جنب 1500.0) — القرار هنا: كل عمود قيمه أرقام.
+        numeric = bool(values) and all(
+            isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+            for value in values
+        )
+        if numeric:
+            frame[name] = frame[name].map(lambda value, column=name: display_value(value, column))
     return frame
