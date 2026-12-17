@@ -98,7 +98,7 @@ def _fonts_used(pdf_path: Path) -> list[str]:
     document: Any = pymupdf.open(pdf_path)  # type: ignore[no-untyped-call]
     names: list[str] = []
     for page in document:
-        for font in page.get_fonts():  # type: ignore[no-untyped-call]
+        for font in page.get_fonts():
             name = str(font[3])
             if name not in names:
                 names.append(name)
