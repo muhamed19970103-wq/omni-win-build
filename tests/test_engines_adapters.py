@@ -39,9 +39,46 @@ def test_an_unknown_engine_names_what_is_available() -> None:
     assert "pii" in str(raised.value)
 
 
+def test_the_spc_engine_reports_a_point_outside_the_control_limits() -> None:
+    """سلسلة فيها نقطة شاردة: قاعدة الضبط بتلتقطها وبتقول رقم الصف."""
+    values = [10, 10.2, 9.8, 10.1, 9.9, 10.0, 10.3, 9.7, 10.1, 9.9, 16.0]
+    columns = ("القياس",)
+    rows = tuple((value,) for value in values)
+    result = run("spc", columns, rows)
+    assert result.engine == "engineering.spc"
+    assert result.rows, "النقطة الشاردة ما اتلقطتش"
+    assert any(row[2] == "11" for row in result.rows), result.rows
+
+
+def test_the_spc_engine_refuses_a_short_series() -> None:
+    """أقل من ٨ نقاط: سبب واضح، مش نمط مخترع."""
+    with pytest.raises(EngineError) as raised:
+        run("spc", ("القياس",), ((1,), (2,), (3,)))
+    assert "نقاط" in str(raised.value)
+
+
+def test_the_kpi_engine_uses_named_inputs_and_names_what_is_missing() -> None:
+    """Revenue وcogs موجودين: النسبة بتتحسب. وغيرهم بيظهر ناقص بالاسم."""
+    columns = ("revenue", "cogs")
+    rows = ((1000, 600), (2000, 1200))
+    result = run("kpi", columns, rows)
+    gross = next(row for row in result.rows if row[0] == "gross_margin")
+    assert gross[2] == "0.4000", gross
+    missing = next(row for row in result.rows if row[0] == "current_ratio")
+    assert missing[2] == "—", missing
+    assert "ناقص:" in missing[3], missing
+
+
+def test_the_kpi_engine_never_guesses_columns() -> None:
+    """أعمدة بأسماء عربية عادية: المحرك بيقول مش عارف، مش بيخمّن تطابق."""
+    with pytest.raises(EngineError) as raised:
+        run("kpi", ("الإيراد", "التكلفة"), ((1000, 600),))
+    assert "revenue" in str(raised.value)
+
+
 def test_every_adapter_declares_what_it_needs() -> None:
     """كل مُهايئ بيقول محتاجه من الجدول قبل ما يشتغل."""
-    for key in ("pii",):
+    for key in ("pii", "spc", "kpi"):
         entry = adapter(key)
         assert entry.needs.strip(), key
         assert entry.pack.startswith("omni."), key
