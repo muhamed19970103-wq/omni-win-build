@@ -219,9 +219,17 @@ def test_shell_tracks_a_job_through_the_window(window) -> None:
 
 
 def test_a_window_without_a_shell_is_unchanged() -> None:
+    """من غير شل: تاب البيانات زي ما كان، وزيادة تاب «المحرّكات».
+
+    التاب التاني مقصود: الـ٨ محركات كانت مبنية وبلا طريق من الشاشة، والتاب ده
+    هو الطريق (شغل المحرّكات). التست كان بيثبّت تاب واحد من قبل التاب ده.
+    """
     plain = main_window(model(), dataset_label="بدون شل", with_shell=False)
     assert plain.shell is None
-    assert plain.tabs.count() == 1
+    assert [plain.tabs.tabText(index) for index in range(plain.tabs.count())] == [
+        "البيانات",
+        "المحرّكات",
+    ]
     plain.close()
 
 

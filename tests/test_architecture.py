@@ -68,7 +68,9 @@ LAYERS: dict[str, int] = {
     "fiscal": 7,  # fiscal: ledger and tax answers from rules packs
     "reporting": 7,  # reporting: renders computed numbers with their sources
     # layer 8 - imports: read a file, run it through normalization + validation,
-    # hand back a preview.
+    # hand back a preview; and the engine adapters the shell calls, which compose
+    # the packs below into one result shape.
+    "engines": 8,  # engines: one result shape over the domain packs, called by the shell
     "imports": 8,  # imports: reads a file, runs the normalization + validation gate
     # layer 9 - surfaces a script calls: api and cli.
     "api": 9,  # api: the entry points a script calls

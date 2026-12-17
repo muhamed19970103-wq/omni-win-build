@@ -39,12 +39,11 @@ def test_the_project_bar_and_the_status_bar_count_the_same_columns(window) -> No
     assert bar is not None
     chips = [chip.text() for chip in bar.chips]
     status = built.status_text()
-    assert "عمودًا" in status
-
-    status_columns = int(re.search(r"(\d+) عمودًا", status).group(1))
-    # الشريحة بتقول صيغة العدد الصح («5 أعمدة» مش «5 عمود»)، فالمقارنة بالصيغة
-    # اللي الوحدة بتطلعها لنفس الرقم اللي في شريط الحالة، مش بكلمة ثابتة.
+    # عدد الأعمدة اللي في الشريط هو اللي الجدول بيقوله، والاختبار بيقارن الصيغة
+    # اللي وحدة الجمع بتطلعها لنفس الرقم — «5 أعمدة» للعدد ٥، و«36 عمودًا» لـ٣٦.
+    status_columns = _first_number(status.split("•")[-1])
     expected = count_of(status_columns, "shell.project.columns", latin=True)
+    assert expected in status, status
     column_chip = next(text for text in chips if text == expected)
     assert _first_number(column_chip) == status_columns
 
