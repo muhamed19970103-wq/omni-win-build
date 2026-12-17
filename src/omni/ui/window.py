@@ -289,8 +289,8 @@ class MainWindow(QMainWindow):
         DF-101: الـLGPL بتطلب إن الإشعار ونص الترخيص يوصلوا للمستخدم، وإنه يقدر
         يستبدل Qt. الملف بيتحزّم جنب ملف التشغيل، والشاشة دي بتقراه.
         """
-        menu = self.menuBar().addMenu("مساعدة")
-        action = QAction("التراخيص", self)
+        menu = self.menuBar().addMenu(t("shell.help.menu"))
+        action = QAction(t("shell.help.licences"), self)
         action.setObjectName("licencesAction")
         action.triggered.connect(self._show_licences)
         menu.addAction(action)

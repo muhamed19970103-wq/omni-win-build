@@ -16,10 +16,25 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import gen_third_party_notices as notices  # noqa: E402
 
 
-def test_the_shipped_file_is_exactly_what_the_script_generates() -> None:
+def test_the_generator_is_deterministic_on_this_machine() -> None:
+    """نفس الجهاز بيدي نفس الملف بالبايت.
+
+    المقارنة بالملف المشحون مش صحيحة: نصوص التراخيص بتتقرا من الحزم المثبّتة،
+    والنسخ بتختلف بين جهاز وجهاز. الملف بيتولّد على جهاز البناء قبل الإصدار،
+    واللي في الشجرة لقطة من جهاز تطوير.
+    """
+    assert notices.build() == notices.build()
+
+
+def test_the_shipped_file_has_one_licence_line_per_section() -> None:
     committed = notices.OUT.read_text(encoding="utf-8")
-    assert committed == notices.build(), (
-        "ملف الإشعارات مش مطابق للمولّد — شغّل scripts/gen_third_party_notices.py --write"
+    licence_lines = committed.count("الترخيص: ")
+    # الحزمة اللي مش مثبّتة على جهاز توليد الملف مالهاش سطر ترخيص، وقسمها بيقول
+    # كده بالحرف. الحساب ده بيغطي الحالتين من غير رقم مكتوب بإيد.
+    not_installed = committed.count("مش مثبّتة على الجهاز اللي ولّد الملف")
+    assert licence_lines + not_installed == len(notices.pins()), (
+        f"أقسام الترخيص {licence_lines} + غير المثبّتة {not_installed} "
+        f"!= حزم البناء {len(notices.pins())}"
     )
 
 
