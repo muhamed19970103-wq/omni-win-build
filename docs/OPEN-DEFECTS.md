@@ -3291,6 +3291,18 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **القياس الجذري مكتوب ومش متشغّل على ويندوز لسه:** `scripts/pdf_text_layer.py` بيطبع البرنامج المختار، وخطوط الـPDF المتضمّنة (`BaseFont` · `FontFile` · `ToUnicode`)، ونص الـdocx جنب نص الـPDF لنفس الخلية. خطوة `Measure the Arabic text layer of the exported PDF` في نفس الجوب بترفع `text-layer.json`. خط الأساس على لينكس: `BAAAAA+NotoNaskhArabic-Regular` متضمّن (`FontFile2`) وفيه `ToUnicode`، والكلمة موجودة. الفرضية الأولى (مش مؤكدة): ويندوز مالوش `Noto Naskh Arabic` فـLibreOffice بيستبدله بخط تاني.
 - الحالة: مفتوح — 17 ديسمبر 2026. **مش هيتصلح قبل ما `text-layer.json` يقول أي الاحتمالات التلاتة** (خط مش متضمّن · docx مكسور · تحويل).
 
+- **جولة الفلاتر (١٧ ديسمبر، رن `50073679303` ثم `50075497611`، `windows-2022`، شجرة `6a169dd`):** نفس التقرير اتحوّل ست مرات، وكل مرة اتقاست بنفس السكربت:
+  | الفلتر | TEXTS MATCH | SPANS | كلمات ناقصة |
+  | --- | --- | --- | --- |
+  | `baseline` (`--convert-to pdf`) | False | 26 | 4 |
+  | `tagged` (`UseTaggedPDF=true`) | False | 26 | 4 |
+  | `pdfa2` (`SelectPdfVersion=2`) | False | 26 | 4 |
+  | `tagged_pdfa2` | False | 26 | 4 |
+  | `no_embed_standard` (`EmbedStandardFonts=false`) | False | 26 | 4 |
+  | `odt_route` (docx → odt → pdf) | False | 26 | 4 |
+  **كل الفلاتر بتطلع نفس الأرقام بالحرف** — يعني العيب مش في فلتر التصدير، ولا في مسار التحويل. اللي بيفضل: الـdocx نفسه أو استخراج pymupdf للخط المتضمّن. والكلمات الناقصة هي نفسها: `البند` · `القيمة` · `الجالون` · `الأمريكي`، والنص المستخرج بيطلع حروف مكرّرة (`ال بنندة` · `ةصففح`).
+  الحارس: `.github/workflows/pdf-text-windows.yml` (`--filters`) بيقيس الستة في جوب واحد (~٤ دقايق) فأي محاولة جاية بتتقاس بنفس الرقم.
+- **الحل العملي لمحمد لحد ما ده يتصلح:** الـPDF للعرض والطباعة، والنص العربي اللي عايز ينسخه ياخده من نسخة الوورد (`.docx`) أو الإكسل اللي التطبيق بيصدّرهم — الاتنين نصهم سليم.
 ## DF-270 [P12 · التقارير] — المنتج بينده على `soffice.COM` على ويندوز، والتحويل بيهنج لحد الـtimeout
 - الموضع: `src/omni/reporting/pdf.py` (`shutil.which("soffice")`) و`src/omni/ui/shell/controller.py::pdf_export_available`.
 - القياس (نفس الرن `50010839419`): مسار المحوّل اللي اتلقى هو `C:\Program Files\LibreOffice\program\soffice.COM`، وتحويلين ماتوا بـ`subprocess.TimeoutExpired: ... '--convert-to', 'pdf', ... timed out after 180 seconds` (منهم `test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits`).
