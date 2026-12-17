@@ -43,7 +43,7 @@ omni demo --json
 
 ```bash
 make lint      # ruff check + ruff format --check
-make types     # mypy --strict
+make types     # mypy على خط أساس (ci/mypy-baseline.txt): بيفشل لما الدين يزيد
 make schemas   # regenerate JSON Schemas
 make test      # pytest
 make verify    # all of the above

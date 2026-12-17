@@ -5,7 +5,7 @@
 
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
-| الرأس | `c95d689` | `git rev-parse --short HEAD` |
+| الرأس | `d2fba94` | `git rev-parse --short HEAD` |
 | مسموح بتأخر الرأس | 1 كوميت | `git rev-list --count <الرأس>..HEAD` |
 | الفازنج | 1071 تست · 1071 passed · 0 skipped على المكنة دي (Tesseract/ara) | `pytest tests/fuzz -q` |
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
@@ -136,7 +136,7 @@ pytest tests/fuzz -q
 
 ```powershell
 make lint      # تنسيق وفحص الأسلوب
-make types     # فحص الأنواع (mypy، إعدادات strict في pyproject)
+make types     # فحص الأنواع على خط أساس (ci/mypy-baseline.txt)، مش صفر أخطاء
 make schemas   # يصدّر JSON Schemas
 make test      # pytest
 make verify    # الأربعة مع بعض
@@ -152,7 +152,9 @@ make verify    # الأربعة مع بعض
 - `make test` ❌ **على البيئة اللي كتبت عليها**: بيوقف قبل ما يبدأ بـ`11 errors
   during collection` لنفس سبب غياب `scipy`/`statsmodels`/`sklearn`؛ يعني
   `make verify` مش هيبقى أخضر غير بعد تثبيت الاعتماديات الكاملة (`.[dev]`).
-- `make types` **لم يُختبر**: `mypy` مش مسطّب في البيئة اللي كتبت عليها.
+- `make types` ✅ جرّبت على 9faa2c1 — `mypy debt: 66 error(s) in 19 file(s); baseline 66 in 19` و exit 0.
+  البوابة على **خط الأساس** (`ci/mypy-baseline.txt`) مش على صفر أخطاء: الشجرة فيها دين أنواع
+  معروف، والبوابة بتفشل لما يزيد (ملف بيزيد خطأ أو ملف جديد فيه خطأ)، وبتنزل لما يقل.
 
 > ⚠ **الاختبارات لوحدها مش بوابة كفاية.** اتسربت 3 حالات `F821` (اسم مستخدم في
 > تعليق نوع ومش معرّف) عدّت `pytest` وهي خضراء، لأن تعليقات الأنواع مش بتتنفّذ

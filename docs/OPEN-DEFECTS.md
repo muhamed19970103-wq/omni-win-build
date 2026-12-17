@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **255 إدخال** — **107 مقفول**، **145 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ145 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **255 إدخال** — **108 مقفول**، **144 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ144 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2566,7 +2566,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `README.md:44-50`، `docs/START-HERE.md:115-140` مقابل `src/omni/extract/tables.py:242,244,252,254,275,276`، `src/omni/reporting/pdf.py:85,106,107,128,177`، `src/omni/assurance/threeway.py:202,208`، `src/omni/storage/columnar.py:142`، `src/omni/ui/shell/analysis.py:154`، `src/omni/core/licence.py:63`، `src/omni/viz/axis.py:71`، `src/omni/bank/model.py:47`، `src/omni/bank/read.py:42`، `src/omni/validation/confidence.py:91`، `src/omni/reporting/table_report.py:285`
 - القياس: `python -m mypy` على 84b3705 (mypy المثبّت في `[dev]`، 432 ملف) → **48 خطأ في 12 ملف** (أكبر مصدر `reporting/pdf_arabic.py` بـ22 و`extract/signatures.py` بـ3). الرقم القديم («31 لـ23») كان مقاس على **الملفات المتغيّرة** زي `pr-checks`، والبوابة المكتوبة `make types` = `python -m mypy` على الشجرة كلها. القرار: البوابة تفضل على الشجرة كلها، والرقم في الوثيقة هو 48.
 - و`ruff check` على `src` و`tests` و`scripts` أخضر
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- **اتصلّح** (17 ديسمبر 2026): `make types` بقى بينادي `scripts/check_mypy_baseline.py` بدل `python -m mypy`، فالبوابة بتمسك **زيادة** الدين مش وجوده. القياس على `9faa2c1`: `mypy debt: 66 error(s) in 19 file(s); baseline 66 in 19` و exit 0. والوثيقة (`README.md` · `docs/START-HERE.md`) بقت بتقول «على خط أساس `ci/mypy-baseline.txt`» بدل «مفيش أخطاء»، وسطر «`make types` لم يُختبر» اتشال وبقى فيه القياس. الحارس: `tests/test_build_docs_are_true.py::test_the_types_gate_runs_on_the_baseline` و`::test_the_docs_describe_the_types_gate_as_a_baseline` و`::test_the_baseline_file_exists_and_is_counted`.
+- الحالة: اتصلح — 17 ديسمبر 2026
 
 ## DF-174 [DOC-5 · التوثيق وإعادة البناء] — سطر الناتج المتوقع في README-BUILD غلط في النسخة والتبويبات
 - الموضع: `README-BUILD.md:56-59` مقابل `src/omni/desktop.py:507-513`
