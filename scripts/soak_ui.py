@@ -165,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycles", type=int, default=DEFAULT_CYCLES)
     parser.add_argument("--max-seconds", type=float, default=DEFAULT_MAX_SECONDS)
+    #: كل قد إيه نطبع: ١ معناها كل دورة، وده اللي بيحدد الدورة اللي بتعلّق بالظبط.
+    parser.add_argument("--every", type=int, default=REPORT_EVERY)
     arguments = parser.parse_args(argv)
 
     # pytest capture بيشيل fileno؛ الانهيار بيتطبع في التشغيل الحقيقي
@@ -187,7 +189,8 @@ def main(argv: list[str] | None = None) -> int:
     for cycle in range(1, arguments.cycles + 1):
         _build_and_destroy()
         reached = cycle
-        if cycle % REPORT_EVERY == 0 or cycle == 1:
+        every = max(1, arguments.every)
+        if cycle % every == 0 or cycle == 1:
             current = memory_bytes_or_none()
             if current is None:
                 unreadable += 1
