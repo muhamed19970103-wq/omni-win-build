@@ -8,7 +8,6 @@ as the rightmost one. Numbers stay left-to-right inside their cell.
 
 from __future__ import annotations
 
-import contextlib
 import math
 from collections.abc import Sequence
 from decimal import Decimal
@@ -27,6 +26,7 @@ from docx.text.run import Run
 
 from omni.branding.money import is_money
 from omni.reporting import design
+from omni.reporting.fonts import ensure_report_fonts
 from omni.reporting.model import (
     Figure,
     FormulaCell,
@@ -39,7 +39,6 @@ from omni.reporting.model import (
 from omni.reporting.model import Paragraph as TextBlock
 from omni.reporting.numbers import money_column_places, report_number
 from omni.reporting.provenance import ProvenanceRef
-from omni.reporting.report_font import install_report_font
 
 __all__ = ["to_docx"]
 
@@ -505,11 +504,25 @@ def _usable_width(document: DocxDocument) -> float:
     )
 
 
+def _continues_the_header(section: Any) -> None:
+    """القسم الجديد بيكمّل ترويسة وتذييل اللي قبله.
+
+    `add_section` بينسخ `sectPr` اللي قبله، وفيه `titlePg` — يعني «أول صفحة
+    من القسم ده بلا ترويسة». ولأن القسم ده صفحة واحدة (جدول عريض أو ملحق)،
+    كانت آخر ورقة بتوصل للعميل بلا اسمه ولا عنوان التقرير ولا رقم صفحة
+    (DF-127). الترويسة والتذييل بيترثوا من القسم اللي قبله، و`titlePg` بيتشال.
+    """
+    section.different_first_page_header_footer = False
+    section.header.is_linked_to_previous = True
+    section.footer.is_linked_to_previous = True
+
+
 def _wide_page(document: DocxDocument) -> None:
     """صفحة بالعرض لجدول واحد عريض، واللي بعدها بيرجع لطوله."""
     section = document.add_section(WD_SECTION.NEW_PAGE)
     section.orientation = WD_ORIENT.LANDSCAPE
     section.page_width, section.page_height = section.page_height, section.page_width
+    _continues_the_header(section)
 
 
 def _narrow_page(document: DocxDocument) -> None:
@@ -518,6 +531,7 @@ def _narrow_page(document: DocxDocument) -> None:
     section.orientation = WD_ORIENT.PORTRAIT
     if section.page_width > section.page_height:
         section.page_width, section.page_height = section.page_height, section.page_width
+    _continues_the_header(section)
 
 
 class _Prepared(NamedTuple):
@@ -938,9 +952,9 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
     """Write the report to a Word document."""
     # الخط اللي التقرير بيطلبه بيتثبّت على الجهاز الأول، وإلا الورق بيطلع
     # بخط تاني غير اللي التقديرات اتحسبت عليه (DF-130).
-    # مش قاتل: التقرير بيطلع، والمستند بيسجّل اسم الخط اللي طلبه.
-    with contextlib.suppress(OSError):
-        install_report_font()
+    # الخط اللي المستند بيطلبه بيتثبّت على الجهاز الأول، وإلا الورق بيطلع بخط
+    # تاني غير اللي التقديرات اتحسبت عليه (DF-130). الدالة مش بترمي استثناء.
+    ensure_report_fonts()
     if lang not in ("ar", "en"):
         raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
     document = Document()

@@ -21,6 +21,10 @@ from typing import Any
 
 #: خطوط التقرير اللي التطبيق بيشيلها معاه (رخصة OFL في نفس المجلد).
 FONT_DIR = Path(__file__).resolve().parents[1] / "ui" / "fonts"
+#: خط الورق اللي `word.ARABIC_FONT` بيطلبه باسمه. كان بيطلب «Noto Naskh Arabic»
+#: وهو مش متحطوط مع البرنامج ومش على ويندوز أصلًا، فالورق كان بيطلع بخط تاني
+#: غير اللي التقديرات اتحسبت عليه (DF-130). الملف بقى هنا وبيتثبّت زي غيره.
+REPORT_FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
 #: الخط اللي التقرير بيتكتب بيه. الـ`ToUnicode` بتاعه بيرجّع الحروف صح، بخلاف
 #: Noto Naskh اللي كان بيرجّع كل شكل سياقي كحرف زيادة.
@@ -79,7 +83,7 @@ def ensure_report_fonts() -> list[str]:
     if not _IS_WINDOWS:
         return []
     try:
-        files = sorted(FONT_DIR.glob("*.ttf"))
+        files = sorted(FONT_DIR.glob("*.ttf")) + sorted(REPORT_FONT_DIR.glob("*.ttf"))
     except OSError:
         return []
     installed: list[str] = []
