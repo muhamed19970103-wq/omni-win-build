@@ -238,7 +238,30 @@ def export_html(screen: Any, path: str | Path, *, limit: int = 100) -> Path:
     """
     frame = _frame(screen, limit=limit)
     dashboard, frames, table = build_document(screen, frame)
-    return export_dashboard_html(dashboard, frames, path, source_rows=table)
+    # عدد الصفوف الكلي: الملف فيه أول `limit` صف، والجدول لازم يقول كده بدل ما
+    # القارئ يفكر إنه شاف كل البيانات (DF-129).
+    return export_dashboard_html(
+        dashboard, frames, path, source_rows=table, total_rows=_total_rows(screen)
+    )
+
+
+def _total_rows(screen: Any) -> int | None:
+    """عدد الصفوف اللي الفلتر بيسيبه — نفس الفلتر اللي الشاشة بتستخدمه."""
+    model = getattr(screen, "_model", None)
+    if model is None:
+        return None
+    where, params = screen._where()
+    sql = f"SELECT count(*) FROM {model.source}{where}"  # noqa: S608 - الاسم من الموديل
+    try:
+        rows = model.query(sql, params)
+    except Exception:
+        return None
+    if not rows:
+        return None
+    try:
+        return int(rows[0][0])
+    except (TypeError, ValueError, IndexError):
+        return None
 
 
 def _frame(screen: Any, *, limit: int) -> pd.DataFrame | None:
