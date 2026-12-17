@@ -61,7 +61,13 @@ def _register(path: Path) -> None:
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
         winreg.SetValueEx(key, f"{path.stem} (TrueType)", 0, winreg.REG_SZ, str(path))
     ctypes_module: Any = importlib.import_module("ctypes")
-    ctypes_module.windll.gdi32.AddFontResourceW(str(path))
+    # السيجة معلنة قبل النداء: `ctypes` بيفترض `int` لكل حاجة، وعلى win64 ده
+    # بيقصّ المقبض. الحارس `tests/test_windows_ctypes_signatures.py` بيلقط أي
+    # نداء DLL من غير `argtypes`/`restype` (وقع على الكود ده في رن `50057913053`).
+    add_font = ctypes_module.windll.gdi32.AddFontResourceW
+    add_font.argtypes = [ctypes_module.c_wchar_p]
+    add_font.restype = ctypes_module.c_int
+    add_font(str(path))
 
 
 def ensure_report_fonts() -> list[str]:
