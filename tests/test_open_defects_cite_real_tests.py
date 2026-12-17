@@ -77,3 +77,54 @@ def test_the_open_marker_is_the_one_the_file_uses(line: str) -> None:
     """العلامة اللي السكربت بيدوّر عليها هي اللي في الملف فعلًا."""
     text = (REPO / "docs" / "OPEN-DEFECTS.md").read_text(encoding="utf-8")
     assert line in text
+
+
+def _defects_without_tests(tmp_path: Path, count: int) -> Path:
+    """ملف سجل فيه `count` عيب مفتوح من غير أي إشارة تست."""
+    body = "\n".join(f"## DF-{index} — عيب\nالحالة: مفتوح\n" for index in range(count))
+    defects = tmp_path / "OPEN-DEFECTS.md"
+    defects.write_text(body, encoding="utf-8")
+    return defects
+
+
+def test_a_new_open_defect_without_a_test_is_refused(tmp_path, monkeypatch) -> None:
+    """خط الأساس بيمنع عيب مفتوح جديد بلا تست — ده اللي بيمنع الرجوع."""
+    monkeypatch.setattr(MODULE, "DEFECTS", _defects_without_tests(tmp_path, 2))
+    baseline = tmp_path / "baseline"
+    baseline.write_text("1\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE, "BASELINE", baseline)
+    monkeypatch.setattr(MODULE, "REPO", tmp_path)
+    assert MODULE.check() == 1
+
+
+def test_the_same_count_as_the_baseline_passes(tmp_path, monkeypatch) -> None:
+    """نفس العدد المسموح: يعدّي، والعدّاد بيطبع أرقامه."""
+    monkeypatch.setattr(MODULE, "DEFECTS", _defects_without_tests(tmp_path, 2))
+    baseline = tmp_path / "baseline"
+    baseline.write_text("2\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE, "BASELINE", baseline)
+    monkeypatch.setattr(MODULE, "REPO", tmp_path)
+    assert MODULE.check() == 0
+
+
+def test_a_missing_baseline_stops_the_check(tmp_path, monkeypatch) -> None:
+    """مفيش خط أساس: مفيش «كله تمام» — السكربت بيرفض."""
+    monkeypatch.setattr(MODULE, "DEFECTS", _defects_without_tests(tmp_path, 1))
+    monkeypatch.setattr(MODULE, "BASELINE", tmp_path / "missing")
+    monkeypatch.setattr(MODULE, "REPO", tmp_path)
+    assert MODULE.check() == 1
+
+
+def test_the_real_baseline_matches_the_real_register() -> None:
+    """خط الأساس في الريبو = الواقع الحقيقي، مش رقم أقدم."""
+    baseline = REPO / "docs" / "open-defects-without-tests.baseline"
+    real = baseline.read_text(encoding="utf-8").strip()
+    assert real.isdigit()
+    text = (REPO / "docs" / "OPEN-DEFECTS.md").read_text(encoding="utf-8")
+    open_entries = sum(1 for _, body in MODULE.entries(text) if MODULE.OPEN in body)
+    with_test = sum(
+        1
+        for _, body in MODULE.entries(text)
+        if MODULE.OPEN in body and MODULE.TEST_PATH.findall(body)
+    )
+    assert int(real) == open_entries - with_test
