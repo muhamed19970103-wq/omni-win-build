@@ -100,26 +100,38 @@ def test_no_layout_oscillation(width: int, height: int) -> None:
     assert not moving, f"الشاشة بتهتز على {width}x{height}: {moving} من {SAMPLES} عيّنة"
 
 
-#: المقاسات اللي الشاشة الرئيسية بتدخل فيها كاملة. الارتفاع ٧٦٨ مش منها:
-#: كارت المعاينة بياخد الشاشة كلها وتذييله بيتقصّ برّه النافذة على ١٣٦٦×٧٦٨
-#: و١٢٨٠×٧٢٠ — ده عيب مستقل مسجّل في `DF-272`، مش من إصلاح الاهتزاز.
-FITTING_SIZES = ((1356, 847), (1920, 1080))
+@pytest.mark.parametrize(("width", "height"), SIZES)
+def test_the_preview_footer_is_reachable(width: int, height: int) -> None:
+    """التذييل («عرض ١ إلى ٣ من ٣ صفوف») يوصل له المستخدم على أي ارتفاع.
 
-
-@pytest.mark.parametrize(("width", "height"), FITTING_SIZES)
-def test_the_preview_footer_stays_inside_the_window(width: int, height: int) -> None:
-    """التذييل ما يتقصّش برّه الشاشة: «عرض ١ إلى ٣ من ٣ صفوف» لازم يبان.
-
-    ده الشرط اللي حرس القرار: تثبيت ارتفاع الشبكة بعدد صفوف كامل بيوقف
-    الاهتزاز، بس بيكبّر الكارت أكتر من مساحة الشاشة فيقصّ التذييل. الارتفاع
-    الحر أسوأ حالة فيه صف أقل — والتذييل بيبان.
+    الشاشة الرئيسية بقت جوه `QScrollArea`: على ارتفاع ٧٦٨ المحتوى أطول من
+    النافذة، فالتذييل تحت الطيّة — بس النافذة بتتمرّر وبيوصل له. قبل كده كان
+    بيتقصّ برّه النافذة ومفيش طريقة تشوفه (DF-272).
     """
     _, home, window, connection = _home_at(width, height)
     table = home.preview_table
-    bottom = table.footer.mapTo(window, table.footer.rect().bottomLeft()).y()
-    window_height = window.height()
+    scroll = home._scroll
+    scroll.ensureWidgetVisible(table.footer, 0, 0)
+    application = QApplication.instance()
+    application.processEvents()
+    viewport = scroll.viewport()
+    footer_top = table.footer.mapTo(viewport, table.footer.rect().topLeft()).y()
+    footer_bottom = table.footer.mapTo(viewport, table.footer.rect().bottomLeft()).y()
+    visible = footer_top >= 0 and footer_bottom <= viewport.height()
     window.close()
     connection.close()
-    assert bottom <= window_height, (
-        f"{width}x{height}: تذييل المعاينة عند {bottom} والنافذة {window_height} — بيتقصّ"
+    where = f"{footer_top}..{footer_bottom} في {viewport.height()}"
+    assert visible, f"{width}x{height}: التذييل بين {where} — مش بيوصل له"
+
+
+@pytest.mark.parametrize(("width", "height"), SIZES)
+def test_the_preview_shows_three_whole_rows(width: int, height: int) -> None:
+    """٣ صفوف كاملة بلا صف مقطوع: الجدول بياخد ارتفاع محتواه مش المساحة."""
+    _, home, window, connection = _home_at(width, height)
+    table = home.preview_table
+    visible_rows = table.visible_rows()
+    window.close()
+    connection.close()
+    assert visible_rows >= PREVIEW_ROWS, (
+        f"{width}x{height}: المعاينة بتوري {visible_rows} صف كامل من {PREVIEW_ROWS}"
     )
