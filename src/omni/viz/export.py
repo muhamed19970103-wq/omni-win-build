@@ -197,9 +197,7 @@ def export_dashboard_html(
             text = widget.text_ar if direction == "rtl" else widget.text_en
             parts.append(f"<p>{html_module.escape(text or '')}</p>")
         elif widget.kind is WidgetKind.TABLE and source_rows is not None:
-            parts.append(
-                _table_html(source_rows, caption=title_text, total_rows=total_rows)
-            )
+            parts.append(_table_html(source_rows, caption=title_text, total_rows=total_rows))
         if widget.drill_through is not None:
             target_id = html_module.escape(widget.drill_through.target_widget_id)
             drill_label = (
