@@ -149,10 +149,16 @@ def _destroy_shell(window: Any, connection: Any) -> None:
     """يهدم الشل زي ما المستخدم بيقفل البرنامج، ويسيب Qt يخلّص."""
     window.close()
     window.deleteLater()
+    from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
     application = QApplication.instance()
     if application is not None:
+        application.processEvents()
+        # `deleteLater()` بيحجز الحذف في `DeferredDelete`، و`processEvents()` لوحدها
+        # ما بتحرّقهوش. من غير السطر ده النوافذ القديمة بتفضل عايشة، فالبناء بيتبطّأ
+        # والذاكرة بتطلع — وده كان عيب في الهارنس مش في المنتج.
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         application.processEvents()
     connection.close()
 
