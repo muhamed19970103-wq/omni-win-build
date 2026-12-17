@@ -30,7 +30,7 @@ the files themselves so it cannot go stale.
 | `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` · `benchmarks` |
 | `public-build.yml` | `workflow_dispatch` | `suite` · `installer` · `release` |
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
-| `goldens-windows.yml` | `workflow_dispatch` | `goldens` · `skips` |
+| `goldens-windows.yml` | `workflow_dispatch` | `goldens` · `skips` · `crash` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |
