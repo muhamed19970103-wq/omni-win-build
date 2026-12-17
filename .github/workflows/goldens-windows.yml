@@ -95,11 +95,29 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
-          # من غير QT_QPA_PLATFORM: السويت الرسمية (public-build) مابتظبطهوش،
-          # وظبطه هنا غيّر سلوك تست واجهة واحد وفشّل الرن (الرن 49991577478).
-          # الجرد لازم يقيس نفس اللي بيتقاس في السويت الرسمية بالحرف.
-          python -m pytest -q -p no:randomly --tb=line -rf -rs --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath skips.log
+          # نفس أمر السويت الرسمية في `public-build.yml` بالحرف (نفس الـignore
+          # ونفس تشغيل ملفات الواجهة كل واحد في عملية لوحده)، وزيادة `-rs` عشان
+          # كل سكيب يطبع سببه. أي فرق هنا بيخلّي الجرد بيقيس حاجة تانية:
+          # الرن 49994177878 مات عند 85٪ لأنه شغّل ملفات الواجهة في عملية واحدة.
+          $uiFiles = @(
+            "tests/test_ui_access.py",
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
+            "tests/test_ui_windows_do_not_accumulate.py"
+          )
+          $ignore = @()
+          foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
+          python -m pytest -q -p no:randomly --tb=short -rf -rs --timeout=180 --timeout-method=thread @ignore 2>&1 | Tee-Object -FilePath skips.log
           Get-Content skips.log -Tail 5
+          foreach ($file in $uiFiles) {
+            Write-Host ("UI file, one process: " + $file)
+            python -m pytest -q -p no:randomly --tb=short -rs --timeout=180 --timeout-method=thread $file 2>&1 | Tee-Object -FilePath skips.log -Append
+            Get-Content skips.log -Tail 3
+          }
       - name: Pull the skip lines out of the log
         if: always()
         shell: pwsh
