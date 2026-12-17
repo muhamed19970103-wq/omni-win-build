@@ -82,7 +82,10 @@ def test_no_layout_oscillation(width: int, height: int) -> None:
     """مفيش widget بيغيّر مقاسه من غير إدخال — الشاشة ثابتة."""
     application, home, window, connection = _home_at(width, height)
     widgets = _watched(home)
-    start = {name: (w.geometry().x(), w.geometry().y(), w.width(), w.height()) for name, w in widgets.items()}
+    start = {
+        name: (w.geometry().x(), w.geometry().y(), w.width(), w.height())
+        for name, w in widgets.items()
+    }
     changes: dict[str, int] = dict.fromkeys(widgets, 0)
     for _ in range(SAMPLES):
         application.processEvents()
@@ -105,4 +108,6 @@ def test_home_preview_shows_every_row_it_has(width: int, height: int) -> None:
     visible = table.visible_rows()
     window.close()
     connection.close()
-    assert visible >= PREVIEW_ROWS, f"{width}x{height}: المعاينة بتوري {visible} صف بس من {PREVIEW_ROWS}"
+    assert visible >= PREVIEW_ROWS, (
+        f"{width}x{height}: المعاينة بتوري {visible} صف بس من {PREVIEW_ROWS}"
+    )
