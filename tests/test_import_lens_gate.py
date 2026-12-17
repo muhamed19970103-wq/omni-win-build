@@ -229,10 +229,6 @@ def test_a_csv_named_xlsx_is_read_as_csv(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- D1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D1: حارس expansion_problem مش مطبق على مسار المصنفات (ingest/readers.py:131-179)",
-)
 def test_a_workbook_that_expands_past_the_part_limit_is_refused(tmp_path: Path) -> None:
     """ملف 150 كيلوبايت بيفك لـ150 ميجا لازم يترفض قبل أي فك.
 
