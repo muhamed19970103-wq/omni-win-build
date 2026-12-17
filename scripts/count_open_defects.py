@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import re
+import sys
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "OPEN-DEFECTS.md"
@@ -46,6 +48,85 @@ def statuses(text: str) -> list[str | None]:
                 out[-1] = match.group(2).strip()
                 pending = False
     return out
+
+
+def entries(text: str | None = None) -> list[tuple[str, str | None]]:
+    """كود كل عيب وحالته، بترتيب الملف — عشان الفقرة تعدّ وتسمّي في نفس الوقت."""
+    text = DOC.read_text(encoding="utf-8") if text is None else text
+    out: list[tuple[str, str | None]] = []
+    pending = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            title = line[3:].strip()
+            if _DEFECT.match(title):
+                out.append((title.split()[0], None))
+                pending = True
+            else:
+                pending = False
+            continue
+        if pending:
+            match = _STATUS.match(line)
+            if match:
+                out[-1] = (out[-1][0], match.group(2).strip())
+                pending = False
+    return out
+
+
+#: أسماء الشهور بالعربي لسطر العدّ.
+_MONTHS = (
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+)
+
+#: الفقرة اللي بتتولّد. أي تعديل في شكلها لازم يتعدّل معاها الاختبار اللي بيقارنها.
+_PARAGRAPH = re.compile(r"^العدّ على .*$", re.M)
+
+
+def paragraph(text: str | None = None, *, today: date | None = None) -> str:
+    """سطر العدّ كامل، مولّد من الملف نفسه — مفيش رقم مكتوب بإيد."""
+    text = DOC.read_text(encoding="utf-8") if text is None else text
+    numbers = counts(text)
+    rows = entries(text)
+    day = today or datetime.now(tz=UTC).date()
+    partial = [
+        code
+        for code, status in rows
+        if status
+        and classify(status) == "open"
+        and any(word in status or word in status.lower() for word in _PARTIAL)
+    ]
+    neither = [code for code, status in rows if classify(status) == "neither"]
+    line = (
+        f"العدّ على {day.day} {_MONTHS[day.month - 1]} {day.year} "
+        "(مولّد بـ`scripts/count_open_defects.py`): "
+        f"**{numbers['entries']} إدخال** — **{numbers['closed']} مقفول**، "
+        f"**{numbers['open']} مفتوح**، **{numbers['neither']}** بلا حالة"
+    )
+    if neither:
+        line += f" ({'، '.join(neither)})"
+    line += "."
+    if partial:
+        line += f" ومن الـ{numbers['open']} مفتوح، **{len(partial)}** جزئي: {' · '.join(partial)}."
+    return line
+
+
+def write(text: str | None = None, *, today: date | None = None) -> str:
+    """استبدل فقرة العدّ في الملف بسطر مولّد، وارجع النص الجديد."""
+    text = DOC.read_text(encoding="utf-8") if text is None else text
+    fresh = paragraph(text, today=today)
+    if not _PARAGRAPH.search(text):
+        raise SystemExit("فقرة العدّ مش موجودة في docs/OPEN-DEFECTS.md")
+    return _PARAGRAPH.sub(lambda _match: fresh, text, count=1)
 
 
 def classify(status: str | None) -> str:
@@ -91,6 +172,10 @@ def counts(text: str | None = None) -> dict[str, int]:
 
 
 if __name__ == "__main__":
+    if "--write" in sys.argv[1:]:
+        DOC.write_text(write(), encoding="utf-8")
+        print(paragraph())
+        raise SystemExit(0)
     numbers = counts()
     print(
         "entries={entries} closed={closed} open={open} partial={partial} neither={neither}".format(
