@@ -102,3 +102,16 @@ def test_a_file_that_is_not_a_pdf_says_so(tmp_path: Path) -> None:
     broken.write_text("مش PDF", encoding="utf-8")
     with pytest.raises(ValueError, match="مش PDF"):
         page_count(broken)
+
+
+#: الملفات اللي اتحوّلت للطبقة. كل ملف بيتحول بيتضاف هنا، والحارس بيتأكد إن
+#: PyMuPDF مارجعش له تاني بالغلط.
+CONVERTED = ("src/omni/extract/forms.py",)
+
+
+def test_the_converted_modules_do_not_touch_pymupdf() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for relative in CONVERTED:
+        source = (root / relative).read_text(encoding="utf-8")
+        assert "pymupdf" not in source, f"{relative} رجع لـPyMuPDF"
+        assert "import fitz" not in source, f"{relative} رجع لـfitz"

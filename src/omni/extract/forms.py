@@ -2,49 +2,44 @@
 
 A filled form is the cheapest kind of extraction there is: the value is stored as
 data, not as pixels, so it is read at full confidence and never OCR'd.
+
+DF-100: الحقول بتتقرا من طبقة `omni.pdf` (pypdf) بدل PyMuPDF — الطبقة بتاخد
+مسار الملف، فالموديول ده مبقاش مربوط بأي مكتبة PDF.
 """
 
 from __future__ import annotations
 
-import pymupdf
+from pathlib import Path
 
 from omni.extract.models import BBox, FormField
+from omni.pdf import form_fields as read_form_fields
+from omni.pdf import is_form_pdf
 
 
-def form_fields(document: pymupdf.Document) -> list[FormField]:
+def form_fields(document: str | Path) -> list[FormField]:
     """Every widget in the document, with its stored value and box."""
+    source = Path(document) if not isinstance(document, Path) else document
+    if not is_form_pdf(source):
+        return []
     fields: list[FormField] = []
-    if not document.is_form_pdf:
-        return fields
-    for index in range(document.page_count):
-        page = document[index]
-        try:
-            widgets = list(page.widgets())
-        except Exception:
+    for raw in read_form_fields(source):
+        name = str(raw.get("name", "")).strip()
+        if not name:
             continue
-        for widget in widgets:
-            name = str(getattr(widget, "field_name", "") or "").strip()
-            if not name:
-                continue
-            kind = str(getattr(widget, "field_type_string", "") or "unknown")
-            value = getattr(widget, "field_value", "")
-            if isinstance(value, (list, tuple)):
-                rendered = ", ".join(str(item) for item in value)
-            else:
-                rendered = "" if value is None else str(value)
-            rect = getattr(widget, "rect", None)
-            box = BBox.from_seq((rect.x0, rect.y0, rect.x1, rect.y1)) if rect is not None else None
-            options = tuple(str(item) for item in (getattr(widget, "choice_values", None) or ()))
-            fields.append(
-                FormField(
-                    name=name,
-                    kind=kind,
-                    value=rendered.strip(),
-                    page=index,
-                    bbox=box,
-                    options=options,
-                )
+        box = None
+        if raw.get("bbox") is not None:
+            x0, y0, x1, y1 = raw["bbox"]
+            box = BBox.from_seq((x0, y0, x1, y1))
+        fields.append(
+            FormField(
+                name=name,
+                kind=str(raw.get("kind", "unknown")),
+                value=str(raw.get("value", "")).strip(),
+                page=int(raw.get("page", 0)),
+                bbox=box,
+                options=tuple(raw.get("options", ())),
             )
+        )
     return fields
 
 

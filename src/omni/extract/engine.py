@@ -442,7 +442,7 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
             if settings.tables:
                 ocr_layout.tables = tuple(tables_from_words(words, number))
             pages.append(ocr_layout)
-        form_values = form_fields(document)
+        form_values = form_fields(source)
         # Read before the document closes: the marks come from the same file.
         signature_marks = find_marks(document)
     finally:

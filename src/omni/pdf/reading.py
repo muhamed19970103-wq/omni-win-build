@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -78,6 +79,37 @@ def is_form_pdf(path: str | Path) -> bool:
     return "/AcroForm" in root
 
 
+#: صندوق الحقل: (x0, y0, x1, y1) بالنقاط، من فوق لتحت.
+Box = tuple[float, float, float, float]
+
+
+def _annotations(reader: Any) -> tuple[dict[str, int], dict[str, Box]]:
+    """الصفحة والصندوق لكل حقل، مقروءين من تعليقات الـwidget.
+
+    `pypdf.get_fields()` بيرجّع الحقول مدموجة ويسيب `/Rect` برّه، فالمكان الحقيقي
+    للصندوق هو تعليق `/Annots` على الصفحة.
+    """
+    page_of: dict[str, int] = {}
+    rect_of: dict[str, Box] = {}
+    for index, page in enumerate(reader.pages):
+        try:
+            annotations = page.get("/Annots") or []
+        except Exception:  # noqa: S112 - صفحة بلا تعليقات: بنكمّل لللي بعدها
+            continue
+        for annotation in annotations:
+            target = annotation.get_object()
+            name = target.get("/T")
+            if name is None:
+                continue
+            page_of.setdefault(str(name), index)
+            rect = target.get("/Rect")
+            if rect is not None:
+                with contextlib.suppress(TypeError, ValueError):
+                    x0, y0, x1, y1 = (float(item) for item in rect)
+                    rect_of.setdefault(str(name), (x0, y0, x1, y1))
+    return page_of, rect_of
+
+
 def form_fields(path: str | Path) -> list[dict[str, Any]]:
     """حقول النموذج: الاسم والنوع والقيمة والصفحة والصندوق."""
     reader = _reader(path)
@@ -85,17 +117,11 @@ def form_fields(path: str | Path) -> list[dict[str, Any]]:
         raw = reader.get_fields() or {}
     except Exception:
         return []
-    pages = reader.pages
-    page_of: dict[str, int] = {}
-    for index, page in enumerate(pages):
-        try:
-            for annotation in page.get("/Annots") or []:
-                target = annotation.get_object()
-                name = target.get("/T")
-                if name is not None:
-                    page_of.setdefault(str(name), index)
-        except Exception:  # noqa: S112 - صفحة بلا تعليقات: بنكمّل لللي بعدها
-            continue
+    page_of, rect_of = _annotations(reader)
+    # الإحداثيات في الطبقة دي **من فوق لتحت** زي PyMuPDF، مش زي نظام PDF
+    # (من تحت لفوق). الحقل جاي بنظام PDF، فبيتحوّل هنا مرة واحدة، وكل اللي
+    # بعد الطبقة بيتكلم بنفس النظام.
+    heights: dict[int, float] = {}
     fields: list[dict[str, Any]] = []
     for name, field in raw.items():
         value = field.get("/V", "")
@@ -103,20 +129,26 @@ def form_fields(path: str | Path) -> list[dict[str, Any]]:
             rendered = ", ".join(str(item) for item in value)
         else:
             rendered = "" if value is None else str(value)
-        rect = field.get("/Rect")
-        box = None
-        if rect is not None:
-            try:
-                x0, y0, x1, y1 = (float(item) for item in rect)
-                box = (x0, y0, x1, y1)
-            except (TypeError, ValueError):
-                box = None
+        box = rect_of.get(str(name))
+        if box is None:
+            rect = field.get("/Rect")
+            if rect is not None:
+                with contextlib.suppress(TypeError, ValueError):
+                    x0, y0, x1, y1 = (float(item) for item in rect)
+                    box = (x0, y0, x1, y1)
+        page_index = page_of.get(str(name), 0)
+        if box is not None:
+            if page_index not in heights:
+                heights[page_index] = page_size(path, page_index)[1]
+            height = heights[page_index]
+            x0, y0, x1, y1 = box
+            box = (x0, height - y1, x1, height - y0)
         fields.append(
             {
                 "name": str(name),
                 "kind": str(field.get("/FT", "unknown")),
                 "value": rendered.strip(),
-                "page": page_of.get(str(name), 0),
+                "page": page_index,
                 "bbox": box,
                 "options": tuple(str(item) for item in (field.get("/Opt") or ())),
             }
