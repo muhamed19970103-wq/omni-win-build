@@ -17,6 +17,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 #: خطوط التقرير اللي التطبيق بيشيلها معاه (رخصة OFL في نفس المجلد).
 FONT_DIR = Path(__file__).resolve().parents[1] / "ui" / "fonts"
@@ -36,6 +37,11 @@ def report_font() -> str:
     return FALLBACK_FONT
 
 
+#: ثابت مش `sys.platform` مباشرة: مایبي على لينكس بيشوف الشرط دائمًا صح فيقول
+#: إن كود ويندوز اللي بعده «unreachable» — وهو اللي بيتنفّذ عند المستخدم.
+_IS_WINDOWS = sys.platform.startswith("win")
+
+
 def _user_font_dir() -> Path:
     """مجلد خطوط المستخدم على ويندوز."""
     local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
@@ -43,15 +49,19 @@ def _user_font_dir() -> Path:
 
 
 def _register(path: Path) -> None:
-    """سجّل الخط للمستخدم الحالي وخلي العمليات الجديدة تشوفه."""
-    import winreg  # noqa: PLC0415 - ويندوز بس
+    """سجّل الخط للمستخدم الحالي وخلي العمليات الجديدة تشوفه.
 
+    الوحدات بتتستورد بـ`importlib` عشان مایبي على غير ويندوز ما يشوفش
+    `winreg` و`ctypes.windll` اللي مش موجودين هناك.
+    """
+    import importlib  # noqa: PLC0415 - ويندوز بس
+
+    winreg: Any = importlib.import_module("winreg")
     key_path = r"Software\Microsoft\Windows NT\CurrentVersion\Fonts"
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
         winreg.SetValueEx(key, f"{path.stem} (TrueType)", 0, winreg.REG_SZ, str(path))
-    import ctypes  # noqa: PLC0415 - ويندوز بس
-
-    ctypes.windll.gdi32.AddFontResourceW(str(path))  # type: ignore[attr-defined]
+    ctypes_module: Any = importlib.import_module("ctypes")
+    ctypes_module.windll.gdi32.AddFontResourceW(str(path))
 
 
 def ensure_report_fonts() -> list[str]:
@@ -60,7 +70,7 @@ def ensure_report_fonts() -> list[str]:
     بتتنادى قبل التحويل وبترجّع قايمة فاضية على أي منصة تانية. **ما بترميش
     استثناء أبدًا**: تقرير بخط تاني أحسن من تقرير مش بيطلع.
     """
-    if sys.platform != "win32":
+    if not _IS_WINDOWS:
         return []
     try:
         files = sorted(FONT_DIR.glob("*.ttf"))
