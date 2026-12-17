@@ -28,6 +28,7 @@ from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
 from omni.ui.components.numbers import format_amount
 from omni.ui.grid import DuckTableModel
+from omni.ui.shell import cross_source_screen as module
 from omni.ui.shell.cross_source_screen import CrossSourceScreen, _money, _readable
 
 #: أرقام عربية → لاتينية: الاختبار بيقرا الرقم في أي شكل، لأن شكل الرقم
@@ -736,3 +737,29 @@ def test_fitting_the_panes_after_the_widgets_are_gone_returns_quietly() -> None:
         screen._fit_linked_panes()
     finally:
         win.close()
+
+
+def test_a_failed_comparison_says_it_failed_and_shows_no_numbers(window, monkeypatch) -> None:
+    """مقارنة فشلت = «فشل» وسبب، مش جدول فاضي يتقرا «مفيش فروق» (F-51/F-52).
+
+    الفشل الصامت أخطر من رسالة خطأ: الجدول الفاضي بيتبص له كأن المصدرين
+    متطابقين، فمحمد يمضي على مطابقة ما حصلتش.
+    """
+    screen = _open(window)
+
+    def _boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("المحرك وقع")
+
+    monkeypatch.setattr(module, "compare_sources", _boom)
+
+    comparison = screen.compare()
+
+    assert comparison is None
+    assert isinstance(screen.last_error(), RuntimeError)
+    summary = screen._summary.text()
+    # النص الفعلي على الشاشة: «المقارنة ما اشتغلتش: <السبب>» — مش «مفيش فروق».
+    assert summary.startswith("المقارنة ما اشتغلتش")
+    assert "المحرك وقع" in summary
+    assert "مفيش فروق" not in summary
+    assert list(screen._table.rows) == []
+    assert screen._totals.isVisible() is False
