@@ -68,3 +68,14 @@ def test_the_word_it_looks_for_is_the_one_the_tests_assert() -> None:
     module = _load()
     assert module.WORD == "الجالون"
     assert module.REVERSED == "نولاجلا"
+
+
+def test_the_acceptance_words_come_out_of_the_docx_text() -> None:
+    """شرط القبول: كل كلمة عربية في الـdocx لازم تتلاقى في الـPDF بنفس حروفها."""
+    module = _load()
+    words = module._arabic_words("البند | القيمة | الجالون الأمريكي | \u20660.003785 m3\u2069")
+    assert words[:3] == ["البند", "القيمة", "الجالون"], words
+    assert "الأمريكي" in words, words
+    assert all(not word.isdigit() for word in words), words
+    # التشكيل ما بيكسرش الكلمة
+    assert module._arabic_words("مُحَمَّد") == ["محمد"], module._arabic_words("مُحَمَّد")
