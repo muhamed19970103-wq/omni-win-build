@@ -34,6 +34,7 @@ import faulthandler
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 #: عدد الدورات الافتراضي: أكبر بكتير من أي استخدام عادي في جلسة واحدة.
 DEFAULT_CYCLES = 200
@@ -122,8 +123,8 @@ def memory_bytes_or_none() -> int | None:
         return None
 
 
-def _build_and_destroy() -> None:
-    """يفتح الشل بنفس مسار `ui/app.py:120` ويهدمه."""
+def _build_shell() -> tuple[Any, Any]:
+    """يفتح الشل بنفس مسار `ui/app.py:120` ويرجّع النافذة والاتصال."""
     import duckdb
 
     from omni.samples import payloads as sample_payloads
@@ -141,6 +142,11 @@ def _build_and_destroy() -> None:
         samples=sample_payloads(),
     )
     window.resize(1400, 900)
+    return window, connection
+
+
+def _destroy_shell(window: Any, connection: Any) -> None:
+    """يهدم الشل زي ما المستخدم بيقفل البرنامج، ويسيب Qt يخلّص."""
     window.close()
     window.deleteLater()
     from PySide6.QtWidgets import QApplication
@@ -151,13 +157,25 @@ def _build_and_destroy() -> None:
     connection.close()
 
 
-def _reading_line(cycle: int, baseline: int | None, current: int | None) -> str:
-    """سطر القراءة: الرقم والفرق، أو `unavailable` لما المنصة ترفض القراءة."""
+def _build_and_destroy() -> tuple[float, float]:
+    """دورة واحدة، وبترجّع (ثواني البناء، ثواني القفل) — الفتح والقفل مش نفس الحكاية."""
+    started = time.monotonic()
+    window, connection = _build_shell()
+    built = time.monotonic()
+    _destroy_shell(window, connection)
+    return built - started, time.monotonic() - built
+
+
+def _reading_line(
+    cycle: int, baseline: int | None, current: int | None, build_s: float, close_s: float
+) -> str:
+    """سطر القراءة: البناء والقفل والذاكرة، أو `unavailable` لما المنصة ترفض القراءة."""
+    head = f"SOAK cycle={cycle} build={build_s:.1f}s close={close_s:.1f}s"
     if current is None:
-        return f"SOAK cycle={cycle} bytes=unavailable"
+        return f"{head} bytes=unavailable"
     if baseline is None:
-        return f"SOAK cycle={cycle} bytes={current} delta=unavailable"
-    return f"SOAK cycle={cycle} bytes={current} delta={current - baseline}"
+        return f"{head} bytes={current} delta=unavailable"
+    return f"{head} bytes={current} delta={current - baseline}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     reached = 0
     for cycle in range(1, arguments.cycles + 1):
-        _build_and_destroy()
+        build_s, close_s = _build_and_destroy()
         reached = cycle
         every = max(1, arguments.every)
         if cycle % every == 0 or cycle == 1:
@@ -195,7 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             if current is None:
                 unreadable += 1
             print(
-                f"{_reading_line(cycle, baseline, current)} elapsed={time.monotonic() - started:.1f}s",
+                f"{_reading_line(cycle, baseline, current, build_s, close_s)}"
+                f" elapsed={time.monotonic() - started:.1f}s",
                 flush=True,
             )
         if arguments.max_seconds and time.monotonic() - started > arguments.max_seconds:
