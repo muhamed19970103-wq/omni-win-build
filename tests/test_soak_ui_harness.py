@@ -86,7 +86,7 @@ def test_the_cycles_run_even_when_the_memory_is_unreadable(
 ) -> None:
     """`DF-268`: قراءة الذاكرة الفاشلة ما تمنعش ولا دورة — الانهيار هو اللي بنقيسه."""
     builds: list[int] = []
-    monkeypatch.setattr(soak, "_build_and_destroy", lambda: builds.append(1))
+    monkeypatch.setattr(soak, "_build_and_destroy", lambda: (builds.append(1), (0.1, 0.2))[1])
 
     def refuse() -> int:
         raise OSError("GetProcessMemoryInfo failed")
@@ -96,7 +96,7 @@ def test_the_cycles_run_even_when_the_memory_is_unreadable(
     assert len(builds) == 3, len(builds)
     printed = capsys.readouterr().out
     assert "SOAK baseline bytes=unavailable" in printed, printed
-    assert "SOAK cycle=1 bytes=unavailable" in printed, printed
+    assert "SOAK cycle=1 build=" in printed, printed
     assert "SOAK done cycles=3 bytes=unavailable" in printed, printed
     assert "SOAK memory unreadable readings=" in printed, printed
     assert "delta=" not in printed, printed
@@ -110,16 +110,16 @@ def test_every_reading_carries_the_delta_from_the_baseline(
 ) -> None:
     """الفرق بيتحسب من الأساس، والقراءة بتحصل كل ١٠ دورات وزي الدورة الأولى."""
     builds: list[int] = []
-    monkeypatch.setattr(soak, "_build_and_destroy", lambda: builds.append(1))
+    monkeypatch.setattr(soak, "_build_and_destroy", lambda: (builds.append(1), (0.1, 0.2))[1])
     readings = iter([1_000, 1_100, 1_200, 1_300, 1_400, 1_500])
     monkeypatch.setattr(soak, "working_set_bytes", lambda: next(readings))
     assert soak.main(["--cycles", "25"]) == 0
     assert len(builds) == 25, len(builds)
     printed = capsys.readouterr().out
     assert "SOAK baseline bytes=1000" in printed, printed
-    assert "SOAK cycle=1 bytes=1100 delta=100" in printed, printed
-    assert "SOAK cycle=10 bytes=1200 delta=200" in printed, printed
-    assert "SOAK cycle=20 bytes=1300 delta=300" in printed, printed
+    assert "SOAK cycle=1 build=0.1s close=0.2s bytes=1100 delta=100" in printed, printed
+    assert "SOAK cycle=10 build=0.1s close=0.2s bytes=1200 delta=200" in printed, printed
+    assert "SOAK cycle=20 build=0.1s close=0.2s bytes=1300 delta=300" in printed, printed
     assert "SOAK done cycles=25 bytes=1400" in printed, printed
     assert "elapsed=" in printed, printed
     assert "unreadable" not in printed, printed
@@ -127,9 +127,18 @@ def test_every_reading_carries_the_delta_from_the_baseline(
 
 def test_a_reading_without_a_baseline_never_invents_a_delta(soak: Any) -> None:
     """لو الأساس مش مقروء، السطر بيقول `delta=unavailable` مش رقم مخترع."""
-    assert soak._reading_line(10, None, 5_000) == "SOAK cycle=10 bytes=5000 delta=unavailable"
-    assert soak._reading_line(10, 4_000, 5_000) == "SOAK cycle=10 bytes=5000 delta=1000"
-    assert soak._reading_line(10, 4_000, None) == "SOAK cycle=10 bytes=unavailable"
+    assert (
+        soak._reading_line(10, None, 5_000, 1.2, 3.4)
+        == "SOAK cycle=10 build=1.2s close=3.4s bytes=5000 delta=unavailable"
+    )
+    assert (
+        soak._reading_line(10, 4_000, 5_000, 1.2, 3.4)
+        == "SOAK cycle=10 build=1.2s close=3.4s bytes=5000 delta=1000"
+    )
+    assert (
+        soak._reading_line(10, 4_000, None, 1.2, 3.4)
+        == "SOAK cycle=10 build=1.2s close=3.4s bytes=unavailable"
+    )
 
 
 def test_the_workflow_runs_the_two_hundred_cycles_and_prints_the_exit_code() -> None:
@@ -155,7 +164,7 @@ def test_the_time_limit_hands_back_a_log_instead_of_being_killed(
 ) -> None:
     """جوب بيتقتل بالسقف بيضيّع آخر سطر — فالسكربت بيوقف نفسه وبيقو�� وقف فين."""
     builds: list[int] = []
-    monkeypatch.setattr(soak, "_build_and_destroy", lambda: builds.append(1))
+    monkeypatch.setattr(soak, "_build_and_destroy", lambda: (builds.append(1), (0.1, 0.2))[1])
     monkeypatch.setattr(soak, "working_set_bytes", lambda: 1_000)
     clock = iter([0.0, 5.0, 10.0, 99.0, 99.0, 99.0])
     monkeypatch.setattr(soak.time, "monotonic", lambda: next(clock))
@@ -173,9 +182,9 @@ def test_every_one_prints_the_cycle_that_hangs(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """لما الجوب يعلّق، الطباعة كل دورة هي اللي بتقول وقف فين — مش كل عشرة."""
-    monkeypatch.setattr(soak, "_build_and_destroy", lambda: None)
+    monkeypatch.setattr(soak, "_build_and_destroy", lambda: (0.1, 0.2))
     monkeypatch.setattr(soak, "working_set_bytes", lambda: 1_000)
     assert soak.main(["--cycles", "4", "--every", "1", "--max-seconds", "0"]) == 0
     printed = capsys.readouterr().out
     for cycle in (1, 2, 3, 4):
-        assert f"SOAK cycle={cycle} " in printed, printed
+        assert f"SOAK cycle={cycle} build=" in printed, printed
