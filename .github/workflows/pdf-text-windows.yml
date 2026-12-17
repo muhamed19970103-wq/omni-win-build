@@ -1,0 +1,61 @@
+# قياس طبقة النص العربي في الـPDF المصدَّر على ويندوز (DF-269).
+#
+# كل فلتر تصدير من LibreOffice بيتجرّب على نفس التقرير، وكل واحد بيتقاس
+# بـ`texts_match` من `scripts/pdf_text_layer.py` — رقم لكل فلتر، مش «بان أحسن».
+name: pdf-text-windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf-text:
+    name: The Arabic text layer under every PDF export filter
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install LibreOffice, so the PDF export path is real
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install libreoffice-fresh -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "LibreOffice did not install" }
+          $soffice = "C:\Program Files\LibreOffice\program\soffice.exe"
+          if (-not (Test-Path $soffice)) { throw "soffice.exe is not where it should be: $soffice" }
+          $sofficeDir = Split-Path -Parent $soffice
+          Add-Content -Path $env:GITHUB_ENV -Value ("PATH=" + $env:PATH + ";" + $sofficeDir)
+          $env:PATH = "$env:PATH;$sofficeDir"
+          $found = python -c "import shutil; print(shutil.which('soffice') or '')"
+          if (-not $found) { throw "soffice is installed but not on PATH" }
+          Write-Host ("soffice on PATH: " + $found)
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+      - name: Every export filter, measured
+        shell: pwsh
+        run: |
+          $code = 0
+          python scripts/pdf_text_layer.py --filters --json-out pdf-filters.json
+          $code = $LASTEXITCODE
+          Write-Host ("FILTERS EXIT CODE = " + $code)
+          if (Test-Path pdf-filters.json) { Get-Content pdf-filters.json -Raw }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-filters
+          path: |
+            pdf-filters.json
+          if-no-files-found: warn

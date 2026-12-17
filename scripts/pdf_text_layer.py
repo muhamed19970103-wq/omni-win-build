@@ -121,7 +121,9 @@ def docx_cell_text(docx_path: Path) -> str:
     return " | ".join(rows)[:600]
 
 
-def measure(keep_in: Path | None = None, out: Path | None = None) -> dict[str, object]:
+def measure(
+    keep_in: Path | None = None, out: Path | None = None, filter_spec: str | None = None
+) -> dict[str, object]:
     """يصدّر تقرير عربي ويقيس طبقة نصه، ويرجّع القياس كـdict."""
     import pymupdf
 
@@ -138,7 +140,7 @@ def measure(keep_in: Path | None = None, out: Path | None = None) -> dict[str, o
     facts: dict[str, object] = {"converter": converter_facts(), "docx": str(docx_path)}
     facts["docx_text"] = docx_cell_text(docx_path)
     try:
-        pdf_module.to_pdf(_report(), pdf_path)  # type: ignore[arg-type]
+        pdf_module.to_pdf(_report(), pdf_path, filter_spec=filter_spec)  # type: ignore[arg-type]
     except Exception as error:  # the failure itself is the measurement
         facts["pdf_error"] = f"{type(error).__name__}: {error}"
         return facts
@@ -197,6 +199,52 @@ def _spans(pdf_path: Path) -> list[str]:
     return texts
 
 
+#: فلاتر تصدير LibreOffice اللي بنجرّبها لعلاج طبقة النص العربي (DF-269).
+#: الاسم بيظهر في السطر، والقيمة هي اللي بتتمرّر لـ`--convert-to`.
+FILTERS: tuple[tuple[str, str | None], ...] = (
+    ("baseline", None),
+    (
+        "tagged",
+        'pdf:writer_pdf_Export:{"UseTaggedPDF":{"type":"boolean","value":"true"}}',
+    ),
+    (
+        "pdfa2",
+        'pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}',
+    ),
+    (
+        "tagged_pdfa2",
+        'pdf:writer_pdf_Export:{"UseTaggedPDF":{"type":"boolean","value":"true"},'
+        '"SelectPdfVersion":{"type":"long","value":"2"}}',
+    ),
+    (
+        "no_embed_standard",
+        'pdf:writer_pdf_Export:{"EmbedStandardFonts":{"type":"boolean","value":"false"}}',
+    ),
+)
+
+
+def _try_filters(json_out: Path | None) -> int:
+    """حوّل نفس التقرير بكل فلتر وقيس طبقة نصه — رقم لكل فلتر، مفيش «بان أحسن»."""
+    results: list[dict[str, object]] = []
+    for name, spec in FILTERS:
+        facts = measure(filter_spec=spec)
+        results.append({"filter": name, "spec": spec, **facts})
+        missing = facts.get("words_missing")
+        count = len(missing) if isinstance(missing, list) else "?"
+        print(
+            f"== FILTER {name} TEXTS MATCH = {facts.get('texts_match')} "
+            f"SPANS = {facts.get('spans')} WORDS MISSING = {count}",
+            flush=True,
+        )
+        if facts.get("pdf_error"):
+            print(f"== FILTER {name} ERROR = {facts['pdf_error']}", flush=True)
+    if json_out is not None:
+        json_out.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    passed = [item["filter"] for item in results if item.get("texts_match")]
+    print(f"== FILTERS THAT PASS = {passed}", flush=True)
+    return 0 if passed else 1
+
+
 def _utf8_stdout() -> None:
     """الطبع بالعربي ما يوقّعش على ويندوز.
 
@@ -217,7 +265,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json-out", type=Path, default=None)
     #: مجلد يحتفظ بالـdocx والـPDF عشان يترفعوا كأرتيفاكت ويتحللوا بره الـCI.
     parser.add_argument("--keep-in", type=Path, default=None)
+    #: جرّب كل فلاتر التصدير وقارن — للتحقيق في DF-269.
+    parser.add_argument("--filters", action="store_true")
     arguments = parser.parse_args(argv)
+    if arguments.filters:
+        return _try_filters(arguments.json_out)
     facts = measure(arguments.keep_in)
     # الملف الأول: على ويندوز الطرفية بـcp1252 والحروف العربية بتكسر `print`
     # (`UnicodeEncodeError: 'charmap' codec`، رن `50028886251`)، فالملف بيتكتب
