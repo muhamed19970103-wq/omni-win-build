@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **255 إدخال** — **105 مقفول**، **147 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ147 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **255 إدخال** — **107 مقفول**، **145 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ145 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2539,13 +2539,15 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `README-BUILD.md:79`، `packaging/omnianalyzer.spec:74-85`، `packaging/ocr_bundle.py:30`، `packaging/build-win.ps1:68`
 - القياس: `pyinstaller packaging/omnianalyzer.spec` على d1f656f → exit 1: `this build would ship without OCR: vendor/tesseract is missing`. و`ocr_bundle.problems(Path('.'))` → `['vendor/tesseract is missing']`. و`README-BUILD.md` و`packaging/WINDOWS-BUILD-STEPS.md` فيهم صفر إشارة لـ`vendor/tesseract` أو `BUNDLED-OCR.md` أو `OMNI_ALLOW_NO_OCR`
 - الأثر على محمد: أي حد بيبني من المكتوب بيوقف في الخطوة الخامسة ويرجّعله «الملفات ناقصة»، والحل موجود في ملف جوه نفس الزيب ومحدش بيوصله.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- **اتصلّح** (17 ديسمبر 2026): `README-BUILD.md` بقى بيقول قبل خطوة البناء إن الـspec بيرفض يبني بلا `vendor/tesseract`، وبيسمّي `BUNDLED-OCR.md` و`OMNI_ALLOW_NO_OCR` كمسارين. الحارس: `tests/test_build_docs_are_true.py::test_the_build_doc_names_what_the_spec_requires` و`::test_the_spec_really_refuses_without_the_ocr_folder`.
+- الحالة: اتصلح — 17 ديسمبر 2026
 
 ## DF-171 [DOC-2 · التوثيق وإعادة البناء] [مانع] — أمر التسطيب المكتوب بيخلّي الاختبارات تستحيل
 - الموضع: `README.md:29`، `Makefile:6`، `docs/START-HERE.md:77`، `docs/dev/guide.md:56` مقابل `.github/workflows/pr-checks.yml:54` و`.github/workflows/ci.yml:55`
 - القياس: `pip install -e ".[dev]"` ثم `pytest --collect-only -q` على d1f656f → **36 خطأ تجميع** و6312 اختبار؛ كل الأخطاء `No module named 'PySide6'`/`shiboken6`. وبعد `-e ".[dev,ui]"` → **7225 اختبار، صفر أخطاء**
 - الأثر على محمد: اللي بيتبع README أو الـMakefile مش بيقدر يشغّل ولا اختبار، ويفتكر الكود بايظ.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- **اتصلّح** (17 ديسمبر 2026): `README.md` · `Makefile` · `docs/START-HERE.md` · `docs/dev/guide.md` كلهم بقوا `pip install -e ".[dev,ui]"`، والحارس بيمنع رجوع الأمر القديم في أي ملف منهم: `tests/test_build_docs_are_true.py::test_the_install_command_brings_the_ui_with_it` (وبيتأكد إن `ui` لسه في `pyproject.toml`).
+- الحالة: اتصلح — 17 ديسمبر 2026
 
 ## DF-172 [DOC-3 · التوثيق وإعادة البناء] [مانع] — خطوات التحقق من الإصدار مكتوبة على 0.1.0 والفعلي 0.1.7
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)

@@ -3,7 +3,9 @@
 PY ?= python
 
 install:
-	$(PY) -m pip install -e ".[dev]"
+	# الواجهة (`ui`) جزء من التسطيب: بلا PySide6 ملفات tests/test_ui_*
+	# مش بتتجمع أصلًا (36 خطأ تجميع) — الاختبارات مش بايظة، هي مش متسطّبة.
+	$(PY) -m pip install -e ".[dev,ui]"
 
 lint:
 	$(PY) -m ruff check src tests scripts
