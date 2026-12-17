@@ -54,20 +54,33 @@ class KindPill(Badge):
         return self._kind
 
 
+def _score_text(score: Confidence) -> str:
+    """The words for one score, or for its absence — بلا أي ويدجت."""
+    if not score.has_score:
+        return NO_SCORE_TEXT
+    return t("shell.trust.score", score=score.percent)
+
+
 class ConfidenceBadge(Badge):
     """The engine's own score, or an explicit "no score" when there is none."""
 
     def __init__(self, confidence: Confidence | None = None, parent: QWidget | None = None) -> None:
         """Build the badge from a real score or from its absence."""
-        self._confidence = confidence or Confidence()
-        super().__init__(self._text(), tone=self._tone(), parent=parent)
+        # الكلام واللون بيتحسبوا من القيمة **قبل** `super().__init__`: أي وصول
+        # لـ`self` قبل ما الـC++ object يتولد (زي `self.style()` جوه `_refresh`)
+        # بيقرا مؤشر مش متظبّط، وعلى ويندوز ده طلع `access violation` في نص بناء
+        # النافذة (رن 50152814098، جوب «Which UI file kills the interpreter»:
+        # `trust.py:86 _refresh` ← `window.py:519 _build_ribbon` ← `app.py:120`).
+        score = confidence or Confidence()
+        text = _score_text(score)
+        tone = score.tone or "neutral"
+        super().__init__(text, tone=tone, parent=parent)
+        self._confidence = score
         self._refresh()
 
     def _text(self) -> str:
         """The words for the current score."""
-        if not self._confidence.has_score:
-            return NO_SCORE_TEXT
-        return t("shell.trust.score", score=self._confidence.percent)
+        return _score_text(self._confidence)
 
     def _tone(self) -> str:
         """The tone for the current score, neutral when there is none."""
