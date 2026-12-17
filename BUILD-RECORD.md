@@ -1,3 +1,42 @@
+version: 0.1.10
+sha: 4b565f3 (the head the release run built on)
+short: 4b565f3
+packaged_from: 4b565f3
+cut_at: 2026-12-17 (release v0.1.10)
+built_by: .github/workflows/public-build.yml in the public build repo omni-win-build,
+  run 50063487935 on 4b565f3. It installs the pinned Windows set, runs the whole
+  suite on Windows, builds the onedir exe, packages OmniAnalyzer-Setup-0.1.10.exe
+  with Inno Setup, installs that Setup, opens the installed copy, uninstalls it,
+  and publishes the release.
+
+what changed in 0.1.10: the home screen stopped shaking. `DataTable._snap_view_height`
+was measuring the space from the table's own height and then pinning that height, so
+each pin changed the measurement and the widget never settled: 40 geometry changes in
+3 seconds and ~0.22 s of CPU per 3 s idle at 1366x768, 1356x847 and 1280x720, zero at
+1920x1080. The preview table now takes the space it is given. Measured after: zero
+changes on all four sizes, ~0.008 s CPU per 3 s idle.
+
+measured:
+  suite, Windows, run 50063487935 on 4b565f3:
+    7700 passed, 101 skipped, 1 xfailed, 0 failed (19:27).
+    The installer job printed: installed --version: OmniAnalyzer 0.1.10
+    and installed --check: OmniAnalyzer 0.1.10: دفتر أستاذ تجريبي • 36 صفًا •
+    6 عمودًا • 14 تبويبًا • المظهر light commercial=False licence=open
+    installed exe bytes: 30200720; uninstalled cleanly.
+  the release asset:
+    OmniAnalyzer-Setup-0.1.10.exe, 220,928,949 bytes,
+    sha256 85f3c5bcd5340580b513ba54d0fb589fd83b69fe9e6e05639cfc10db3ece409e,
+    md5 83054428abe508333a07afe481493268
+    re-downloaded from Drive (9 parts joined) and hashed again 17 Dec 2026:
+    same size, same sha256, same md5.
+  where it lives: GitHub release v0.1.10, and Drive folder
+    «منصة التحليل الصناعي (OmniAnalyzer)» / «المثبت-0.1.10» (9 parts + the join note).
+  what was NOT measured on 0.1.10: a clean Windows 10/11 machine install (P15-14),
+    the Arabic text layer of the exported PDF (DF-269), and the home-screen scroll
+    fix (DF-272) — that one is in the tree for 0.1.11, not in this build.
+
+# --- history: 0.1.9 ---
+
 version: 0.1.9
 sha: 04ba770 (the head the release run built on; the Drive source package is the
   tree of bb4fed1, one documentation commit later)
