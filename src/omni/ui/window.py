@@ -50,6 +50,7 @@ from omni.ui.components.labels import text as label_text
 from omni.ui.designer import DesignerPanel
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
+from omni.ui.licenses_ui import LicencesDialog
 from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
 from omni.ui.shell import Shell
@@ -169,6 +170,7 @@ class MainWindow(QMainWindow):
             ).install()
             self.tabs.currentChanged.connect(lambda _index: self.shell.refresh_breadcrumbs())
             self.build_project_menu()
+            self.build_help_menu()
         self.statusBar().showMessage(self.status_text())
         self._show_protection_note()
         self.refresh_memory_note()
@@ -280,6 +282,24 @@ class MainWindow(QMainWindow):
         menu.addAction(open_action)
         self._project_menu = menu
         return menu
+
+    def build_help_menu(self) -> QMenu | None:
+        """«مساعدة» ← «التراخيص»: نص تراخيص الحزم اللي بيشحنها البرنامج.
+
+        DF-101: الـLGPL بتطلب إن الإشعار ونص الترخيص يوصلوا للمستخدم، وإنه يقدر
+        يستبدل Qt. الملف بيتحزّم جنب ملف التشغيل، والشاشة دي بتقراه.
+        """
+        menu = self.menuBar().addMenu("مساعدة")
+        action = QAction("التراخيص", self)
+        action.setObjectName("licencesAction")
+        action.triggered.connect(self._show_licences)
+        menu.addAction(action)
+        self._help_menu = menu
+        self.licences_action = action
+        return menu
+
+    def _show_licences(self) -> None:
+        LicencesDialog(self).exec()
 
     def _open_project_dialog(self) -> None:
         """Ask for a project file, then let the shell open it."""
