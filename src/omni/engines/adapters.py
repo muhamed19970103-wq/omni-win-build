@@ -110,6 +110,29 @@ def _pii_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineRe
     )
 
 
+#: أقل عدد صفوف ينفع معاه انحدار أو سلسلة — تحته الرقم مش معناه حاجة.
+REGRESSION_MINIMUM_POINTS = 3
+#: ٧ نقاط: `select_baseline` بيحجز ٢٠٪ للاختبار و٣ طيّات، وأقل من كده بيرفض.
+TIMESERIES_MINIMUM_POINTS = 7
+#: الانحدار محتاج عمودين: واحد يفسّر وواحد بيتفسّر.
+_REGRESSION_COLUMNS = 2
+
+
+#: التاريخ بيتكتب تلات أجزاء، والسنة أربع أرقام (أو آخر جزء لو مكتوب يوم-شهر-سنة).
+_DATE_PARTS = 3
+_LONG_YEAR = 4
+_YEAR_RANGE = (1900, 2200)
+
+
+def _looks_like_date(text: str) -> bool:
+    """نص شكله تاريخ (سنة-شهر-يوم بأي فاصل) — مش تخمين لنوع العمود."""
+    parts = text.strip().replace("/", "-").replace(".", "-").split("-")
+    if len(parts) != _DATE_PARTS or not all(part.isdigit() for part in parts):
+        return False
+    year = int(parts[0]) if len(parts[0]) == _LONG_YEAR else int(parts[2])
+    return _YEAR_RANGE[0] <= year <= _YEAR_RANGE[1]
+
+
 def _numeric_columns(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> list[int]:
     """أعمدة كل قيمها أرقام (أو فاضية) وفيها رقم واحد على الأقل."""
     found: list[int] = []
@@ -293,6 +316,157 @@ def _baseline_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> Eng
     )
 
 
+def _aggregate_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """تجميع: كل قيمة في عمود نصي، وعدد الصفوف ومجموع عمود رقمي معاها.
+
+    الجمع بيتم على Decimal، فالرقم بيطلع مضبوط زي ما هو في الجدول.
+    """
+    text = _text_columns(columns, rows)
+    numeric = _numeric_columns(columns, rows)
+    if not text:
+        raise EngineError("مفيش عمود نصي يتجمّع عليه (زي اسم الفرع أو نوع البند).")
+    if not numeric:
+        raise EngineError("مفيش عمود رقمي يتجمع (المجموع محتاج أرقام).")
+    key, value = text[0], numeric[0]
+    groups: dict[str, list[Decimal]] = {}
+    for row in rows:
+        if key >= len(row) or value >= len(row):
+            continue
+        label = str(row[key]).strip()
+        if not label:
+            continue
+        amount = row[value]
+        if not isinstance(amount, (int, float, Decimal)) or isinstance(amount, bool):
+            continue
+        groups.setdefault(label, []).append(Decimal(str(amount)))
+    if not groups:
+        raise EngineError(f"عمود «{columns[key]}» فاضي — مفيش قيم تتجمّع.")
+    out = [
+        (
+            label,
+            str(len(values)),
+            str(sum(values, Decimal(0)).quantize(Decimal("0.0001"))),
+            str((sum(values, Decimal(0)) / Decimal(len(values))).quantize(Decimal("0.0001"))),
+        )
+        for label, values in sorted(
+            groups.items(), key=lambda item: sum(item[1], Decimal(0)), reverse=True
+        )
+    ]
+    return EngineResult(
+        engine="aggregate",
+        title="تجميع حسب عمود",
+        columns=(f"قيمة «{columns[key]}»", "عدد الصفوف", f"مجموع «{columns[value]}»", "المتوسط"),
+        rows=tuple(out),
+        notes=(
+            f"{len(out)} مجموعة من {len(rows)} صف.",
+            "المجاميع على Decimal — مفيش كسر بيتوه في الطريق.",
+        ),
+    )
+
+
+def _regression_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """انحدار خط مستقيم بين عمودين رقميين، والخطأ بالـ`omni.datasci.baseline`.
+
+    الميل والتقاطع بيتحسبوا هنا بالـDecimal (أقل مربعات)، والخطأ (MAE · RMSE ·
+    R²) بيتحسب بـ`regression_metrics` بتاع الباك نفسه — مش بحساب تاني.
+    """
+    from omni.datasci.baseline import regression_metrics  # noqa: PLC0415
+
+    numeric = _numeric_columns(columns, rows)
+    if len(numeric) < _REGRESSION_COLUMNS:
+        raise EngineError("الانحدار محتاج عمودين رقميين: واحد متوقع وواحد يفسّره.")
+    x_column, y_column = numeric[0], numeric[1]
+    pairs: list[tuple[Decimal, Decimal]] = []
+    for row in rows:
+        if x_column >= len(row) or y_column >= len(row):
+            continue
+        x, y = row[x_column], row[y_column]
+        if all(isinstance(v, (int, float, Decimal)) and not isinstance(v, bool) for v in (x, y)):
+            pairs.append((Decimal(str(x)), Decimal(str(y))))
+    if len(pairs) < REGRESSION_MINIMUM_POINTS:
+        raise EngineError(
+            f"الانحدار محتاج {REGRESSION_MINIMUM_POINTS} صف على الأقل فيه رقمين،"
+            f" والموجود {len(pairs)}."
+        )
+    count = Decimal(len(pairs))
+    mean_x = sum((x for x, _ in pairs), Decimal(0)) / count
+    mean_y = sum((y for _, y in pairs), Decimal(0)) / count
+    spread = sum(((x - mean_x) ** 2 for x, _ in pairs), Decimal(0))
+    if spread == 0:
+        raise EngineError(f"عمود «{columns[x_column]}» قيمه كلها زي بعض — مفيش ميل يتحسب.")
+    slope = sum(((x - mean_x) * (y - mean_y) for x, y in pairs), Decimal(0)) / spread
+    intercept = mean_y - slope * mean_x
+    predicted = [slope * x + intercept for x, _ in pairs]
+    metrics = regression_metrics([y for _, y in pairs], predicted)
+    rows_out = (
+        ("الميل (slope)", str(slope.quantize(Decimal("0.0001")))),
+        ("التقاطع (intercept)", str(intercept.quantize(Decimal("0.0001")))),
+        ("عدد الصفوف", str(metrics.n)),
+        ("متوسط الخطأ المطلق (MAE)", str(metrics.mae)),
+        ("جذر متوسط مربع الخطأ (RMSE)", str(metrics.rmse)),
+        ("R²", "—" if metrics.r2 is None else str(metrics.r2)),
+    )
+    return EngineResult(
+        engine="regression",
+        title="انحدار خطي",
+        columns=("المقياس", "القيمة"),
+        rows=rows_out,
+        notes=(
+            f"يفسّر «{columns[y_column]}» من «{columns[x_column]}».",
+            "R² فاضي لما كل القيم زي بعض — مفيش تباين يتفسّر.",
+        ),
+    )
+
+
+def _timeseries_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """سلسلة زمنية: الترتيب بالتاريخ، والتنبؤ بخط الأساس اللي بيختاره `omni.datasci.automl`."""
+    from omni.datasci.automl import AutoMlError, select_baseline  # noqa: PLC0415
+
+    numeric = _numeric_columns(columns, rows)
+    if not numeric:
+        raise EngineError("السلسلة الزمنية محتاجة عمود رقمي للقيمة.")
+    value_column = numeric[0]
+    dated: list[tuple[str, Decimal]] = []
+    for row in rows:
+        when = ""
+        for cell in row:
+            if isinstance(cell, str) and _looks_like_date(cell):
+                when = cell.strip()
+                break
+        amount = row[value_column] if value_column < len(row) else None
+        if not when or not isinstance(amount, (int, float, Decimal)) or isinstance(amount, bool):
+            continue
+        dated.append((when, Decimal(str(amount))))
+    if len(dated) < TIMESERIES_MINIMUM_POINTS:
+        raise EngineError(
+            f"السلسلة محتاجة {TIMESERIES_MINIMUM_POINTS} صف بتاريخ وقيمة، والموجود {len(dated)}."
+        )
+    dated.sort(key=lambda item: item[0])
+    series = [{"ts": when, "value": value} for when, value in dated]
+    try:
+        report = select_baseline(series)
+    except AutoMlError as error:
+        raise EngineError(f"السلسلة مش كفاية لخط أساس: {error}") from error
+    return EngineResult(
+        engine="timeseries",
+        title="سلسلة زمنية",
+        columns=("المقياس", "القيمة"),
+        rows=(
+            ("عدد النقاط", str(len(dated))),
+            ("أول تاريخ", dated[0][0]),
+            ("آخر تاريخ", dated[-1][0]),
+            ("خط الأساس المختار", report.winner),
+            ("خطأ الاختيار (MAE)", str(report.holdout_mae)),
+            ("صفوف الاختيار", str(report.selection_rows)),
+            ("صفوف المحجوز", str(report.holdout_rows)),
+        ),
+        notes=(
+            "الاختيار من مرشحي `omni.datasci.automl` (المتوسط · آخر قيمة · الاتجاه) بمشي أمامي.",
+            "الرقم ده خط أساس — أي موديل لازم يغلبه.",
+        ),
+    )
+
+
 def _public_callables(module: Any) -> tuple[str, ...]:
     """أسماء الدوال والأصناف العامة في باك مش معلن `__all__`.
 
@@ -371,6 +545,27 @@ ADAPTERS: Final[dict[str, Adapter]] = {
             title="مؤشرات الأداء",
             needs="أعمدة بأسماء مدخلات معروفة (revenue · cogs · …)",
             run=_kpi_report,
+        ),
+        Adapter(
+            key="aggregate",
+            pack="omni.analysis",
+            title="تجميع حسب عمود",
+            needs="عمود نصي + عمود رقمي (عدد الصفوف والمجموع)",
+            run=_aggregate_scan,
+        ),
+        Adapter(
+            key="regression",
+            pack="omni.datasci",
+            title="انحدار خطي",
+            needs="عمودين رقميين (٣ صفوف على الأقل)",
+            run=_regression_scan,
+        ),
+        Adapter(
+            key="timeseries",
+            pack="omni.datasci",
+            title="سلسلة زمنية",
+            needs="عمود تاريخ + عمود رقمي (٦ صفوف على الأقل)",
+            run=_timeseries_scan,
         ),
         Adapter(
             key="baseline",
