@@ -403,7 +403,7 @@ def sniff_delimiter(path: Path, encoding: str | None = None) -> str:
         return "\t" if "\t" in sample else ","
 
 
-def _decimal_hint(values: Iterable[Any]) -> str | None:
+def _decimal_hint(values: Iterable[Any]) -> str | None:  # noqa: PLR0912 - one branch per separator shape
     """الفاصل العشري للعمود كله، مرة واحدة، بنفس قاعدة الجدول.
 
     القرار على العمود مش على الخلية: عمود فيه «48,5678» و«50,1234» كان المعاينة
@@ -418,6 +418,7 @@ def _decimal_hint(values: Iterable[Any]) -> str | None:
     comma_tails: set[int] = set()
     point_tails: set[int] = set()
     both = False
+    grouped_point = False
     for value in values:
         if not isinstance(value, str):
             continue
@@ -438,8 +439,20 @@ def _decimal_hint(values: Iterable[Any]) -> str | None:
             comma_tails.add(len(text) - text.rfind(",") - 1)
         elif has_point:
             point_tails.add(len(text) - text.rfind(".") - 1)
+            # «1.234.567»: نقطتين وبينهم تلات منازل = مجموعتا آلاف، مش كسر.
+            if re.search(r"\.[0-9]{3}\.", text):
+                grouped_point = True
+    if grouped_point:
+        # النقطة آلاف في العمود كله، فالفاصلة هي العشرية (ومفيش فاصلة في القيمة
+        # اللي فيها مجموعتين: «1.234.567» رقم صحيح).
+        return ","
+    if comma_tails and point_tails and not comma_tails - {_THOUSANDS_TAIL}:
+        # الفاصلة آلاف في العمود كله والنقطة عشرية: الاتنين صح مع بعض.
+        return "."
     if both or (comma_tails and point_tails):
-        return None
+        # قيمة فيها الفاصلتين محكومة بقاعدتها، والعمود بيتحكم في اللي فيه فاصل
+        # واحد: القاعدة اللي بتخلّي كل قيم العمود صالحة.
+        pass
     if comma_tails:
         # تلاتة بالظبط هي الحالة الوحيدة اللي الفاصلة فيها آلاف (1,234). أقل من
         # كده أو أكتر من كده مش مجموعة آلاف صحيحة، فالفاصلة عشرية: «48,5678»
@@ -498,10 +511,10 @@ def _coerce(value: Any, decimal_hint: str | None = None) -> Any:
         # and it is most of what a wide file holds: 400,000 such cells cost 3.3 s
         # through the reader and 0.2 s here, on a preview the user waits for.
         return Decimal(text)
-    # القاعدة بتتاخد من القيمة نفسها، مش من العمود: الجدول بيقرا كل خلية بقاعدة
-    # `_unformatted`، فأي قاعدة على مستوى العمود بتخالفها في عمود مختلط (DF-140).
-    del decimal_hint
-    reading = read_number(text, decimal_hint=_value_hint(text))
+    # قاعدة العمود الأول، والقيمة لوحدها لما العمود ميبقاش حاسم: الجدول بياخد
+    # نفس القاعدة مرة واحدة للعمود (`storage/columnar.py:_column_rules`)، فالاتنين
+    # بيقروا الخلية الواحدة بنفس القراءة (DF-140).
+    reading = read_number(text, decimal_hint=decimal_hint or _value_hint(text))
     if reading.value is None or reading.percent:
         return value
     return reading.value

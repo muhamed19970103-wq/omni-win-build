@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -139,17 +139,19 @@ def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str)
     names = [str(row[0]) for row in described]
     if not names:
         return {}
+    rules = _column_rules(connection, probe, names, (delimiter, encoding))
     measures: list[str] = []
     for index, name in enumerate(names):
         column = _quote(name)
+        rule = rules.get(name)
         measures.extend(
             (
                 f"count({column}) AS c{index}",
-                f"max({_decimals(name)}) AS s{index}",
+                f"max({_decimals(name, rule=rule)}) AS s{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"{_numeric_text(name)} IS NULL) AS n{index}",
+                f"{_numeric_text(name, rule=rule)} IS NULL) AS n{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"{column} <> {_unformatted(name)}) AS x{index}",
+                f"{column} <> {_unformatted(name, rule)}) AS x{index}",
             )
         )
     row = connection.execute(
@@ -177,7 +179,8 @@ def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str)
         return {}
     guards = [
         f"count(*) FILTER (WHERE {_quote(name)} IS NOT NULL AND "
-        f"try_cast({_unformatted(name)} AS DECIMAL(38,{decimals})) IS NULL) AS g{index}"
+        f"try_cast({_unformatted(name, rules.get(name))} AS DECIMAL(38,{decimals})) IS NULL) "
+        f"AS g{index}"
         for index, (name, decimals) in enumerate(candidates.items())
     ]
     checked = connection.execute(
@@ -285,7 +288,12 @@ _ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹"
 _ASCII_DIGITS = "01234567890123456789"
 
 
-def _unformatted(name: str) -> str:
+#: قواعد العمود: الفاصلة عشرية، أو الفاصلة آلاف. القاعدة تتقرر مرة للعمود كله.
+COMMA_DECIMAL = "comma_decimal"
+COMMA_THOUSANDS = "comma_thousands"
+
+
+def _unformatted(name: str, rule: str | None = None) -> str:
     """One text value as a plain number, whatever decoration the file wrote it with.
 
     «1,234», «1.234,50», «١٢٣٤» and «(1,234)» are the same four numbers written
@@ -302,6 +310,22 @@ def _unformatted(name: str) -> str:
     bare = f"replace(replace(trim({column}), ' ', ''), chr(160), '')"
     digits = f"replace(translate({bare}, '{_ARABIC_DIGITS}', '{_ASCII_DIGITS}'), '٬', '')"
     digits = f"replace({digits}, '٫', '.')"
+    if rule in (COMMA_DECIMAL, COMMA_THOUSANDS):
+        # الفاصلتين في قيمة واحدة قرارها واضح دائمًا: الأخير هو العشري، والقاعدة
+        # بتاعة العمود بتحكم الباقي (اللي فيه فاصل واحد بس).
+        european = f"replace(replace({digits}, '.', ''), ',', '.')"
+        if rule == COMMA_DECIMAL:
+            # العمود بيكتب العشري بفاصلة: النقطة آلاف فبتتشال.
+            single = f"replace(replace({digits}, '.', ''), ',', '.')"
+        else:
+            # العمود بيكتب الآلاف بفاصلة: بتتشال، والنقطة عشرية.
+            single = f"replace({digits}, ',', '')"
+        chosen = (
+            f"CASE WHEN {digits} LIKE '%,%' AND {digits} LIKE '%.%' "
+            f"AND position(',' IN {digits}) > position('.' IN {digits}) "
+            f"THEN {european} ELSE {single} END"
+        )
+        return f"replace(replace({chosen}, '(', '-'), ')', '')"
     cleaned = (
         f"CASE WHEN {digits} LIKE '%,%' AND {digits} LIKE '%.%' "
         f"AND position(',' IN {digits}) > position('.' IN {digits}) "
@@ -314,21 +338,65 @@ def _unformatted(name: str) -> str:
     return f"replace(replace({cleaned}, '(', '-'), ')', '')"
 
 
-def _numeric_text(name: str, kind: str = "DOUBLE", cleaned: str | None = None) -> str:
+def _column_rules(
+    connection: Any, source: str, names: Sequence[str], params: Sequence[Any] = ()
+) -> dict[str, str]:
+    """قاعدة الفاصل لكل عمود، مرة واحدة، بنفس قرار المعاينة.
+
+    عمود فيه «12,500» (فاصلة آلاف) و«900,00» (فاصلة عشرية) مبقاش ليه قراءة لكل
+    قيمة: القراءة اللي بتخلّي كل قيمة صالحة هي إن الفاصلة عشرية في العمود كله.
+    القاعدة بتتحسب هنا مرة، وكل تعبير تحويل في الملف ده بياخدها — فالجدول
+    والمعاينة بيقروا العمود بنفس القاعدة (DF-140).
+    """
+    if not names:
+        return {}
+    measures: list[str] = []
+    for index, name in enumerate(names):
+        column = _quote(name)
+        comma = f"{column} LIKE '%,%' AND {column} NOT LIKE '%.%'"
+        measures.extend(
+            (
+                f"count(*) FILTER (WHERE {comma} "
+                f"AND regexp_matches({column}, ',[0-9]{{3}}[)]?$')) AS k{index}",
+                f"count(*) FILTER (WHERE {comma} "
+                f"AND NOT regexp_matches({column}, ',[0-9]{{3}}[)]?$')) AS o{index}",
+                # «1.234.567»: مجموعتا آلاف بالنقطة. النقطة آلاف في العمود كله.
+                f"count(*) FILTER (WHERE regexp_matches({column}, '\\.[0-9]{{3}}\\.')) AS g{index}",
+            )
+        )
+    row = connection.execute(f"SELECT {', '.join(measures)} FROM {source}", list(params)).fetchone()
+    if row is None:
+        return {}
+    rules: dict[str, str] = {}
+    for index, name in enumerate(names):
+        thousands, other, grouped = row[index * 3 : index * 3 + 3]
+        if other or grouped:
+            # «900,00» أو «1.234.567»: الفاصلة عشرية والنقطة آلاف.
+            rules[name] = COMMA_DECIMAL
+        elif thousands:
+            rules[name] = COMMA_THOUSANDS
+    return rules
+
+
+def _numeric_text(
+    name: str, kind: str = "DOUBLE", cleaned: str | None = None, rule: str | None = None
+) -> str:
     """One text column read as a number: thousands separators, (900) as minus.
 
     ``cleaned`` is the column of already-cleaned text when the caller computed it
     once per row in a subquery; without it the expression is rebuilt in place.
     """
-    return f"try_cast({cleaned or _unformatted(name)} AS {kind})"
+    return f"try_cast({cleaned or _unformatted(name, rule)} AS {kind})"
 
 
-def _money_text(name: str, kind: str) -> str:
+def _money_text(name: str, kind: str, rule: str | None = None) -> str:
     """One text column read as exact decimal money, not as a binary float."""
-    return _numeric_text(name, kind)
+    return _numeric_text(name, kind, rule=rule)
 
 
-def _cleaned_source(source: str, names: Sequence[str]) -> tuple[str, list[str]]:
+def _cleaned_source(
+    source: str, names: Sequence[str], rules: Mapping[str, str] | None = None
+) -> tuple[str, list[str]]:
     """The source with the cleaned text of each column computed once per row.
 
     The cleaning expression is a chain of translate/replace/LIKE, and it used to
@@ -337,24 +405,31 @@ def _cleaned_source(source: str, names: Sequence[str]) -> tuple[str, list[str]]:
     measurement reads the result.
     """
     aliases = [f"__c{index}" for index in range(len(names))]
+    rules = rules or {}
     projection = ", ".join(
-        f"{_unformatted(name)} AS {alias}" for name, alias in zip(names, aliases, strict=True)
+        f"{_unformatted(name, rules.get(name))} AS {alias}"
+        for name, alias in zip(names, aliases, strict=True)
     )
     return f"(SELECT *, {projection} FROM {source})", aliases
 
 
-def _probe_expressions(names: Sequence[str], cleaned: Sequence[str] | None = None) -> list[str]:
+def _probe_expressions(
+    names: Sequence[str],
+    cleaned: Sequence[str] | None = None,
+    rules: Mapping[str, str] | None = None,
+) -> list[str]:
     """The per-column measurements a retype needs, in one pass."""
     expressions: list[str] = []
     for index, name in enumerate(names):
         column = _quote(name)
         value = cleaned[index] if cleaned is not None else None
+        rule = (rules or {}).get(name)
         expressions.extend(
             (
                 f"count({column}) AS c{index}",
-                f"max({_decimals(name, value)}) AS s{index}",
+                f"max({_decimals(name, value, rule)}) AS s{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"{_numeric_text(name, cleaned=value)} IS NULL) AS n{index}",
+                f"{_numeric_text(name, cleaned=value, rule=rule)} IS NULL) AS n{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
                 f"try_cast(trim({column}) AS DATE) IS NULL) AS d{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
@@ -364,16 +439,16 @@ def _probe_expressions(names: Sequence[str], cleaned: Sequence[str] | None = Non
     return expressions
 
 
-def _decimals(name: str, cleaned: str | None = None) -> str:
+def _decimals(name: str, cleaned: str | None = None, rule: str | None = None) -> str:
     """The decimal places a cleaned text value carries, as a number."""
-    cleaned = cleaned or _unformatted(name)
+    cleaned = cleaned or _unformatted(name, rule)
     return (
         f"CASE WHEN position('.' IN {cleaned}) > 0 "
         f"THEN length({cleaned}) - position('.' IN {cleaned}) ELSE 0 END"
     )
 
 
-def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it finds
+def retype_parquet(  # noqa: PLR0912, PLR0915 - one branch and one counter per type it finds
     connection: Any, path: Path, *, compression: str = "zstd"
 ) -> dict[str, str]:
     """Type the text columns of a Parquet file that only hold numbers, dates or times.
@@ -396,16 +471,18 @@ def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it fi
     texts = [name for name, kind in columns if kind.upper() == "VARCHAR"]
     if not texts:
         return {}
-    wrapped, cleaned = _cleaned_source(source, texts)
+    rules = _column_rules(connection, source, texts)
+    wrapped, cleaned = _cleaned_source(source, texts, rules)
     row = connection.execute(
-        f"SELECT {', '.join(_probe_expressions(texts, cleaned))} FROM {wrapped}"
+        f"SELECT {', '.join(_probe_expressions(texts, cleaned, rules))} FROM {wrapped}"
     ).fetchone()
     if row is None:
         return {}
     chosen: dict[str, str] = {}
     money: dict[str, int] = {}
     for index, name in enumerate(texts):
-        filled, scale, failed_number, failed_date, failed_time = row[index * 5 : index * 5 + 5]
+        start = index * 5
+        filled, scale, failed_number, failed_date, failed_time = row[start : start + 5]
         if not filled:
             continue
         if not failed_number:
@@ -445,14 +522,16 @@ def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it fi
         if name not in chosen:
             select.append(f"{column} AS {column}")
         elif chosen[name].startswith("DECIMAL"):
-            select.append(f"{_money_text(name, chosen[name])} AS {column}")
+            select.append(f"{_money_text(name, chosen[name], rules.get(name))} AS {column}")
         elif chosen[name] == "DOUBLE":
-            select.append(f"{_numeric_text(name)} AS {column}")
+            select.append(f"{_numeric_text(name, rule=rules.get(name))} AS {column}")
         else:
             # The cleaned text, not the raw one: a column of whole amounts written
             # «1,234» was cast as BIGINT from the raw text and every row became
             # NULL, while the preview on the same file showed 1234.
-            select.append(f"try_cast({_unformatted(name)} AS {chosen[name]}) AS {column}")
+            select.append(
+                f"try_cast({_unformatted(name, rules.get(name))} AS {chosen[name]}) AS {column}"
+            )
     staging = path.with_name(f"{path.stem}__typed{path.suffix}")
     # Every identifier is quoted by identifier(); the casts are chosen above.
     connection.execute(
