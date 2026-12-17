@@ -310,5 +310,15 @@ def test_the_trusted_keys_are_read_from_the_folder_the_install_carries(
     assert result.ok is True
 
 
-def test_a_build_with_no_key_folder_trusts_nothing(tmp_path: Path) -> None:
+def test_a_build_with_no_key_folder_trusts_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """بناء مبيشيلش مجلد مفاتيح مبياخدش مفتاح من جهاز المستخدم.
+
+    البناء الحقيقي بقى بيشيل مفتاح (DF-61)، فالاختبار ده بيمثّل بناء مفيهوش
+    مجلد مفاتيح أصلًا — وإلا كان بيقيس المفتاح المشحون مش الحالة اللي بيسأل عنها.
+    """
+    from omni.commercial import activation  # noqa: PLC0415 - patching the shipped folder
+
+    monkeypatch.setattr(activation, "BUILTIN_KEYS", tmp_path / "no-keys-here")
     assert load_trusted_keys(_root(tmp_path)).key_ids() == ()
