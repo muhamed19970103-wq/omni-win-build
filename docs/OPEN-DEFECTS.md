@@ -2123,7 +2123,17 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   | `.get_text("dict")` | 1 | `pdfminer.six` (تخطيط) |
   الخطوة الأولى للمرحلة دي: طبقة `src/omni/pdf/` بتوفّر نفس الـ12 عملية، وبعدها تحويل ملف ملف
   مع حارس لكل واحد. **مفيش ملف extract اتحوّل لحد الآن.**
-- الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر**
+- **الطبقة الجديدة (18 ديسمبر 2026):** `src/omni/pdf/` — الحد الوحيد اللي بيعرف مكتبة PDF، وكل
+  دالة بتاخد **مسار ملف** مش كائن صفحة. المتاح دلوقتي: `page_count` · `page_size` · `page_rotation`
+  · `is_form_pdf` · `form_fields` · `metadata` · `image_count` · `words` (كلمة + صندوقها بالنقاط)
+  · `render_gray` (PNG رمادي بدقة الـdpi). الحارس: `tests/test_df100_pdf_layer_matches_pymupdf.py`
+  = **`6 passed`** على PDF حقيقي: مقاس A4 بالنقاط (`595.28×841.89`) · كلمة `invoice` بصندوقها في
+  الربع الأعلى · صورة PNG رمادية بعرض مضاعف عند 144 dpi · صورة مرسومة = صورة واحدة · ملف عادي
+  مش نموذج · ملف مش PDF بيرمي رسالة مفهومة. `pypdfium2==5.15.2` و`pdfminer.six==20260107` اتضافوا
+  في قايمة البناء، وmypy ليه override للنوعين (مفيش type stubs).
+- **الباقي:** تحويل الـ6 ملفات نفسها لاستخدام الطبقة (`drawings` لسه مش متاح — مسار خطوط الجداول
+  محتاج `page.get_objects()` في pypdfium2 ولسه مش متغطّي).
+- الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
 - الموضع: `packaging/requirements-win-build.txt:48` · `packaging/installer.nsi:25-28` · `packaging/omnianalyzer.spec` (قايمة `datas`)
