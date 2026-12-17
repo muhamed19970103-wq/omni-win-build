@@ -197,8 +197,22 @@ def _spans(pdf_path: Path) -> list[str]:
     return texts
 
 
+def _utf8_stdout() -> None:
+    """الطبع بالعربي ما يوقّعش على ويندوز.
+
+    الـstdout على ويندوز بيبقى cp1252، وطباعة قايمة كلمات عربية بترمي
+    `UnicodeEncodeError: 'charmap' codec can't encode characters` (رن
+    `50048612445`: السكربت قاس صح وبعدين مات وهو بيطبع `WORDS MISSING`).
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Measure the Arabic text layer of the exported PDF and print it."""
+    _utf8_stdout()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json-out", type=Path, default=None)
     #: مجلد يحتفظ بالـdocx والـPDF عشان يترفعوا كأرتيفاكت ويتحللوا بره الـCI.
