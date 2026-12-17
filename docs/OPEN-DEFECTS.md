@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **135 مقفول**، **118 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ118 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **257 إدخال** — **136 مقفول**، **118 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ118 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2509,6 +2509,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   اتصال حقيقي. الحارس: `tests/test_df156_plain_run_wires_the_screens.py` = **`2 passed`** —
   وفيه تجربة عكسية بشيل النداء، فالشاشات بترجع فاضية زي البند بالظبط.
 - الحالة: اتصلح — 17 ديسمبر 2026
+
+## DF-274 [UI-4 · الواجهة] — بناء النافذة بيكسر العملية على ويندوز (`access violation`) [مانع]
+- الموضع: `src/omni/ui/shell/trust.py:62-64` (`ConfidenceBadge.__init__`) مع `src/omni/ui/window.py:519`.
+- القياس: رن `50152814098` على `windows-2022`، جوب «Which UI file kills the interpreter» (السويت كلها في عملية واحدة): **`Windows fatal exception: access violation`**، والمكدس `trust.py:86 _refresh` ← `trust.py:64 __init__` ← `window.py:519 _build_ribbon` ← `window.py:155 __init__` ← `app.py:120 main_window`. العملية بتقف، فباقي الملفات مابشتغلش خالص (`2 skipped, 1 error`).
+- الأثر على محمد: البرنامج بيقفل من غير رسالة في نص فتح النافذة — على ويندوز، ومع التستات في عملية واحدة.
+- السبب: `__init__` كان بيكتب `self._confidence` وبينادي `self._text()`/`self._tone()` **قبل** `super().__init__()`، فأول `self.style()` جوه `_refresh` بيقرا كائن Qt لسه مش متولّد.
+- **اتصلّح** (17 ديسمبر 2026): الكلام واللون بقوا بيتحسبوا من القيمة في دالة مستقلة (`_score_text`) قبل `super().__init__()`، و`self` مابيتلمسش غير بعد ما الكائن يتولّد. القياس محليًا: `ConfidenceBadge(None)` = «بدون درجة ثقة»/`neutral`، و`ConfidenceBadge(Confidence(score=0.87, source="المحرك"))` = «درجة الثقة 87%»/`success`. الحارس: `tests/test_no_self_access_before_super_init.py` = **`2 passed`** — بيمسح كل `__init__` في `src/omni/ui` ويرفض أي إسناد لـ`self.<attr>` قبل `super().__init__()`، والتجربة العكسية على نسخة `HEAD` من نفس الملف: بيرصد السطر **62** قبل **63**.
+- الحالة: اتصلح — 17 ديسمبر 2026 (**التحقق النهائي**: جوب «Which UI file kills the interpreter» على ويندوز لازم يبقى أخضر)
 
 ## DF-157 [UX-2 · الواجهة] — صف الإجمالي بيركب فوق سطر التذييل في جداول الشاشات [مانع]
 - الموضع: src/omni/ui/components/data_table.py:1310-1338 (`_snap_view_height`) مع 1029-1031 (ترتيب الشبكة وصف الإجمالي والتذييل في التخطيط)
