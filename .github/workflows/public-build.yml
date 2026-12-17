@@ -186,6 +186,9 @@ jobs:
     needs: installer
     timeout-minutes: 20
     steps:
+      # الشجرة محتاجة عشان سكربت سجل البناء (`scripts/build_record.py`) — السجل
+      # بيتولّد من أرقام البناء نفسها، مش مكتوب بالإيد في أي مكان.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: omnianalyzer-windows-setup
@@ -219,7 +222,15 @@ jobs:
             echo
             echo "الملف: $(basename "$setup") | ${bytes} بايت | sha256 ${hash}"
           } > "$notes"
-          gh release create "v${version}" "$setup" \
+          python3 scripts/build_record.py \
+            --version "$version" \
+            --sha "${GITHUB_SHA}" \
+            --run "${GITHUB_RUN_ID}" \
+            --asset "$(basename "$setup")" \
+            --asset-path "$setup" \
+            --sha256 "$hash" \
+            --out BUILD-RECORD.md
+          gh release create "v${version}" "$setup" BUILD-RECORD.md \
             --title "OmniAnalyzer v${version}" \
             --notes-file "$notes" \
             --repo "${GITHUB_REPOSITORY}"
