@@ -17,6 +17,7 @@ import pytest
 from omni.core.exceptions import OmniError
 from omni.imports.service import ImportRequest, preview
 from omni.ingest.readers import read_workbook
+from omni.readers import bounds
 
 #: عضو واحد بيفك لـ١٦ ميجا من نص صفري: بضغطه بيبقى كام كيلوبايت، والنسبة
 #: (أكبر من ١٠٠ ضعف وفوق أرضية الـ٨ ميجا) هي شكل القنبلة بالظبط.
@@ -63,8 +64,6 @@ def test_without_the_guard_the_same_file_is_refused_for_something_else(
     لو شيلنا `expansion_problem` (الحارس)، نفس الملف بيرجع يترفض لسبب تاني
     (`OMNI-ING-041`: مش مصنف مقروء) — يعني الكود اللي فوق فعلاً بيقيس الحارس.
     """
-    from omni.readers import bounds
-
     monkeypatch.setattr(bounds, "expansion_problem", lambda _info: None)
     path = _bomb(tmp_path / "bomb.xlsx")
     with pytest.raises(OmniError) as caught:
