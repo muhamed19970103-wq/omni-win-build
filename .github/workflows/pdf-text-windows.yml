@@ -36,6 +36,18 @@ jobs:
           $found = python -c "import shutil; print(shutil.which('soffice') or '')"
           if (-not $found) { throw "soffice is installed but not on PATH" }
           Write-Host ("soffice on PATH: " + $found)
+      - name: Install poppler, the reference text extractor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # poppler (`pdftotext`) هو المرجع: pymupdf و`mutool` بيطلعوا حروف
+          # مكرّرة على نفس ملف الـPDF اللي poppler بيقراه صح (DF-269).
+          choco install poppler -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "poppler did not install" }
+          $pdftotext = Get-ChildItem "C:\ProgramData\chocolatey\bin\pdftotext.exe" -ErrorAction SilentlyContinue
+          if (-not $pdftotext) { throw "pdftotext.exe is not on the chocolatey bin path" }
+          Add-Content -Path $env:GITHUB_ENV -Value ("PATH=" + $env:PATH + ";" + $pdftotext.DirectoryName)
+          Write-Host ("pdftotext: " + $pdftotext.FullName)
       - name: Install the pinned Windows build set and the dev extra
         shell: pwsh
         run: |
