@@ -32,12 +32,15 @@ import contextlib
 import ctypes
 import faulthandler
 import sys
+import time
 from pathlib import Path
 
 #: عدد الدورات الافتراضي: أكبر بكتير من أي استخدام عادي في جلسة واحدة.
 DEFAULT_CYCLES = 200
 #: كل قد إيه نطبع قراءة الذاكرة.
 REPORT_EVERY = 10
+#: سقف زمني افتراضي: أقل من مهلة الجوب، فالسكربت بيسلّم لوج بنفسه بدل ما الجوب يتقتل.
+DEFAULT_MAX_SECONDS = 2400
 #: مقاسات `PROCESS_MEMORY_COUNTERS` اللي النظام بيقبلها: مقاسان صغيران وبعدهم ٨ مقاسات.
 _COUNTER_DWORD_FIELDS = 2
 _COUNTER_SIZE_FIELDS = 8
@@ -161,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     """Build and destroy the shell, reporting memory, until the cycles run out."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycles", type=int, default=DEFAULT_CYCLES)
+    parser.add_argument("--max-seconds", type=float, default=DEFAULT_MAX_SECONDS)
     arguments = parser.parse_args(argv)
 
     # pytest capture بيشيل fileno؛ الانهيار بيتطبع في التشغيل الحقيقي
@@ -178,20 +182,35 @@ def main(argv: list[str] | None = None) -> int:
         else "SOAK baseline bytes=unavailable",
         flush=True,
     )
+    started = time.monotonic()
+    reached = 0
     for cycle in range(1, arguments.cycles + 1):
         _build_and_destroy()
+        reached = cycle
         if cycle % REPORT_EVERY == 0 or cycle == 1:
             current = memory_bytes_or_none()
             if current is None:
                 unreadable += 1
-            print(_reading_line(cycle, baseline, current), flush=True)
+            print(
+                f"{_reading_line(cycle, baseline, current)} elapsed={time.monotonic() - started:.1f}s",
+                flush=True,
+            )
+        if arguments.max_seconds and time.monotonic() - started > arguments.max_seconds:
+            # السقف الزمني بيسلّم اللوج بنفسه: جوب بيتقتل بالسقف بيضيّع آخر سطر.
+            print(
+                f"SOAK stopped cycles={reached} of {arguments.cycles} elapsed={time.monotonic() - started:.1f}s"
+                f" limit={arguments.max_seconds:.0f}s",
+                flush=True,
+            )
+            return 0
     final = memory_bytes_or_none()
     if final is None:
         unreadable += 1
+    elapsed = time.monotonic() - started
     print(
-        f"SOAK done cycles={arguments.cycles} bytes={final}"
+        f"SOAK done cycles={arguments.cycles} bytes={final} elapsed={elapsed:.1f}s"
         if final is not None
-        else f"SOAK done cycles={arguments.cycles} bytes=unavailable",
+        else f"SOAK done cycles={arguments.cycles} bytes=unavailable elapsed={elapsed:.1f}s",
         flush=True,
     )
     if unreadable:
