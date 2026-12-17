@@ -67,3 +67,22 @@ def test_the_export_path_asks_the_one_helper() -> None:
     )
     assert "return find_converter() is not None" in controller
     assert 'return shutil.which("soffice")' not in controller
+
+
+def test_no_test_picks_the_converter_for_itself() -> None:
+    """التست بيجرّب قرار المنتج، مش قرار تاني.
+
+    `shutil.which("soffice")` على ويندوز بيرجّع `soffice.COM`، فالتست اللي بيختار
+    المحوّل بنفسه بيعلّق ١٨٠ ثانية بينما المنتج ماشي على `.exe` — والفرق ده هو
+    نفسه اللي خلّانا نلاقي المشكلة (رن `50028886251`).
+    """
+    # الأنماط مبنية بالتقسيط عشان الحارس ما يمسكش سطره هو.
+    shim_call = "which(" + '"soffice") or'
+    module_level = "SOFFICE = " + "shutil.which"
+    offenders: list[str] = []
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            stripped = line.strip()
+            if shim_call in stripped or stripped.startswith(module_level):
+                offenders.append(f"{path.name}:{number}: {stripped}")
+    assert not offenders, offenders

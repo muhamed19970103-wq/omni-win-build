@@ -45,6 +45,7 @@ from omni.reporting import (
     xlsx,
 )
 from omni.reporting.model import ReportError
+from omni.reporting.pdf import find_converter
 from omni.reporting.project_report import build_from_version
 from omni.reporting.provenance import ProvenanceRef, file_sha256
 from omni.reporting.table_report import build_from_table, write_report
@@ -1608,7 +1609,9 @@ def test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits(
     # بنحوّل الـdocx بنفسه مش عن طريق `pdf.to_pdf`: الاختبار ده عن تقسيم
     # الصفحات، وفهرس المحتويات مش جزء من السؤال.
     docx = word.to_docx(report, tmp_path / "wide.docx", lang="ar")
-    soffice = shutil.which("soffice") or "soffice"
+    # نفس قرار المنتج: `find_converter()` بيفضّل `soffice.exe` على شيم `.COM`
+    # على ويندوز، والشيم ده اللي كان بيعلّق التحويل لحد الـtimeout.
+    soffice = find_converter() or "soffice"
     subprocess.run(  # noqa: S603 - fixed argument list, no shell
         [
             soffice,

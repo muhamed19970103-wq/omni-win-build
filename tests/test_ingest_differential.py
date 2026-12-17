@@ -8,7 +8,6 @@ numeric cell with the value the ingestion engine produced from the same file.
 from __future__ import annotations
 
 import csv
-import shutil
 import subprocess
 import sys
 from decimal import Decimal
@@ -20,8 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from corpus_builder import build_corpus
 from omni.ingest import ingest
+from omni.reporting.pdf import find_converter
 
-SOFFICE = shutil.which("soffice")
+#: نفس قرار المنتج، مش قرار تاني: على ويندوز `shutil.which("soffice")` بيرجّع
+#: `soffice.COM` (شيم بيفتح العملية ويستنى عليها) فبيعلّق التحويل لحد الـtimeout.
+SOFFICE = find_converter()
 
 
 @pytest.mark.skipif(SOFFICE is None, reason="LibreOffice is not installed")
