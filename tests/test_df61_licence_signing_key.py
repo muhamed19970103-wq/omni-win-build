@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -78,6 +79,10 @@ def test_the_generator_writes_the_public_half_and_keeps_the_private_out(tmp_path
         keygen.PUBLIC_DIR = original
     assert (public_dir / "test-key.pub").is_file()
     assert private_out.is_file()
-    assert oct(private_out.stat().st_mode)[-3:] == "600"
+    # صلاحية 600 معناها على لينكس/ماك. على ويندوز مفيش صلاحيات POSIX، فالملف
+    # بيطلع 666 مهما عملنا — الحماية هناك هي إنه مبيتحطش في الريبو ولا بيتشحن،
+    # وده اللي الحارس اللي في test_licensing_key_hygiene.py بيقيسه.
+    if os.name != "nt":
+        assert oct(private_out.stat().st_mode)[-3:] == "600"
     assert len(result["fingerprint"]) == 64
     assert "PRIVATE KEY" in private_out.read_text(encoding="utf-8")
