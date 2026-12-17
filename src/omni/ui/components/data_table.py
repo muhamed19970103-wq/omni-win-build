@@ -1014,6 +1014,11 @@ class DataTable(ThemedWidget):
         self._sort_column = -1
         self._descending = False
         self._fitting = False
+        # آخر ارتفاع حر اتقاس للجدول قبل ما الشبكة تتثبّت. التثبيت بيغيّر
+        # ارتفاع الجدول نفسه، فالقياس على الارتفاع الحالي بعد التثبيت بيقيس
+        # أثر التثبيت مش المساحة المتاحة، والحلقة بتلف على نفسها.
+        self._free_height = 0
+        self._last_width = 0
         self.model = TableModel(columns, self)
         self._build_view()
         # شبكة من غير اسم: قارئ الشاشة بيقف على «جدول» وبس، ومش عارف بيانات إيه
@@ -1399,6 +1404,10 @@ class DataTable(ThemedWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - the name Qt calls
         """Re-share the columns, so a wider window gives the numbers their room."""
         super().resizeEvent(event)
+        if self.width() != self._last_width:
+            # عرض جديد = نافذة اتغيّرت فعلًا: المساحة المرجعية بتتحسب من جديد.
+            self._last_width = self.width()
+            self._free_height = 0
         self._fit_columns()
         QTimer.singleShot(0, self._fit_columns)
         self._sync_widths()
@@ -1420,21 +1429,19 @@ class DataTable(ThemedWidget):
         rows = self.view.verticalHeader()
         row_h = rows.defaultSectionSize()
         header_h = self.view.horizontalHeader().height()
-        chrome = self.footer.height()
-        if self.total.isVisible():
-            chrome += self.total.height()
-        room = self.height() - chrome
-        if row_h <= 0 or room <= header_h + row_h:
-            self._free_view_height()
-            return
-        content = header_h + len(self.model.rows) * row_h
-        if content <= room:
-            # الصفوف بتدخل كلها: مفيش داعي لتثبيت الارتفاع، والشبكة تاخد الباقي.
-            self._free_view_height()
-            return
-        target = header_h + ((room - header_h) // row_h) * row_h
-        if self.view.height() != target:
-            self.view.setFixedHeight(target)
+        # ارتفاع أدنى بعدد صفوف كامل: قيمة ثابتة بتتحسب من المحتوى، مش من
+        # المساحة اللي الجدول واخدها دلوقتي. القياس على المساحة كان بيلف في
+        # حلقة مقفولة — setFixedHeight بيغيّر ارتفاع الجدول، والارتفاع الجديد
+        # بيغيّر المساحة، والمساحة بتغيّر التثبيت — فالشاشة الرئيسية كانت بتهتز
+        # بلا توقف (٤٠ تغيير مقاس في ٣ ثواني، ٧٪ من الكور محروق على الفاضي).
+        # المساحة الأكبر من كده بتيجي من الـstretch، والصفوف الزيادة بياخدها
+        # شريط التمرير.
+        if row_h > 0:
+            wanted = header_h + len(self.model.rows) * row_h
+            if self.view.minimumHeight() != wanted:
+                self.view.setMinimumHeight(wanted)
+        if self.view.maximumHeight() != _UNBOUNDED:
+            self.view.setMaximumHeight(_UNBOUNDED)
         self._refresh_range()
 
     def _refresh_range(self) -> None:

@@ -146,7 +146,7 @@ jobs:
           if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw "the installed exe never answered --version" }
           $versionText = ((((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+', ' ').Trim())
           "installed --version: $versionText"
-          if ($versionText -notmatch 'OmniAnalyzer 0\.1\.9') { throw "the installed exe does not report 0.1.9: $versionText" }
+          if ($versionText -notmatch 'OmniAnalyzer 0\.1\.10') { throw "the installed exe does not report 0.1.10: $versionText" }
 
           # النافذة: تشغيل الملف المثبّت ونتأكد إن العملية عاشت ١٠ ثواني
           # (انهيار فوري بيرجّع كود خروج)، وبعدها بنقفلها.
