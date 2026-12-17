@@ -153,7 +153,48 @@ def measure(keep_in: Path | None = None, out: Path | None = None) -> dict[str, o
     facts["word_present"] = WORD in plain
     facts["word_reversed_present"] = REVERSED in plain
     facts["arabic_present"] = any("\u0600" <= character <= "\u06ff" for character in plain)
+    # شرط القبول: كل كلمة عربية في الـdocx لازم تتلاقى في الـPDF بنفس حروفها.
+    wanted = [token for token in _arabic_words(str(facts.get("docx_text", ""))) if len(token) >= 3]
+    missing = [token for token in wanted if token not in plain]
+    facts["words_checked"] = len(wanted)
+    facts["words_missing"] = missing
+    facts["texts_match"] = not missing
+    facts["spans"] = sum(1 for _ in _spans(pdf_path))
     return facts
+
+
+def _arabic_words(text: str) -> list[str]:
+    """الكلمات العربية في نص، بلا علامات ولا مسافات زيادة."""
+    cleaned = unicodedata.normalize("NFKC", text)
+    words: list[str] = []
+    current = ""
+    for character in cleaned:
+        if "\u0600" <= character <= "\u06ff":
+            # التشكيل جزء من الكلمة، مش فاصل بين كلمتين.
+            if not unicodedata.combining(character):
+                current += character
+        elif current:
+            words.append(current)
+            current = ""
+    if current:
+        words.append(current)
+    return words
+
+
+def _spans(pdf_path: Path) -> list[str]:
+    """كل span نصي في الـPDF — العدد نفسه بيقول لو النص اتقسّم أكتر من اللازم."""
+    import pymupdf
+
+    document = pymupdf.open(pdf_path)
+    texts = [
+        span["text"]
+        for page in document
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in line.get("spans", [])
+    ]
+    document.close()
+    return texts
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -175,6 +216,9 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(facts, ensure_ascii=True, indent=2), flush=True)
     print(f"== WORD PRESENT = {facts.get('word_present')} ==", flush=True)
     print(f"== WORD REVERSED PRESENT = {facts.get('word_reversed_present')} ==", flush=True)
+    print(f"== TEXTS MATCH = {facts.get('texts_match')} ==", flush=True)
+    print(f"== SPANS = {facts.get('spans')} ==", flush=True)
+    print(f"== WORDS MISSING = {facts.get('words_missing')} ==", flush=True)
     return 0
 
 
