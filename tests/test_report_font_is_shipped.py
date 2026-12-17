@@ -53,6 +53,25 @@ def test_the_font_the_report_asks_for_is_the_font_we_ship() -> None:
     assert word.ARABIC_FONT in families, families
 
 
+def _table_tags(data: bytes) -> set[str]:
+    """أسماء الجداول جوه ملف خط."""
+    num_tables = struct.unpack(">H", data[4:6])[0]
+    return {data[12 + i * 16 : 16 + i * 16].decode("latin-1") for i in range(num_tables)}
+
+
+def test_the_shipped_font_is_a_static_build_not_a_variable_one() -> None:
+    """الملف الثابت هو اللي بيطلع طبقة نص سليمة.
+
+    أول نسخة كانت مبنية من الملف المتغيّر (لها جدول `fvar`)، ولما اتثبّتت على
+    الجهاز طلعت طبقة نص الـPDF بحروف مكرّرة: «شش ركةة النن يل» بدل «شركة
+    النيل» — ٥ تستات وقعت في `tests/test_reporting_export_defects.py`، ولما
+    اتحطّ الملف الثابت الرسمي عدّت الـ٧٠ كلهم.
+    """
+    for path in sorted(fonts.REPORT_FONT_DIR.glob("*.ttf")):
+        tags = _table_tags(path.read_bytes())
+        assert "fvar" not in tags, f"{path.name} ملف متغيّر مش ثابت: {sorted(tags)}"
+
+
 def test_the_installer_build_carries_the_report_font() -> None:
     """المجلد داخل في بيانات البناء، وإلا النسخة المثبّتة تطلبه ومتلاقيهوش."""
     spec = Path("packaging/omnianalyzer.spec").read_text(encoding="utf-8")
