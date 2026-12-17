@@ -8,6 +8,7 @@ as the rightmost one. Numbers stay left-to-right inside their cell.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from collections.abc import Sequence
 from decimal import Decimal
@@ -38,6 +39,7 @@ from omni.reporting.model import (
 from omni.reporting.model import Paragraph as TextBlock
 from omni.reporting.numbers import money_column_places, report_number
 from omni.reporting.provenance import ProvenanceRef
+from omni.reporting.report_font import install_report_font
 
 __all__ = ["to_docx"]
 
@@ -934,6 +936,11 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
     toc: Sequence[tuple[str, int]] = (),
 ) -> Path:
     """Write the report to a Word document."""
+    # الخط اللي التقرير بيطلبه بيتثبّت على الجهاز الأول، وإلا الورق بيطلع
+    # بخط تاني غير اللي التقديرات اتحسبت عليه (DF-130).
+    # مش قاتل: التقرير بيطلع، والمستند بيسجّل اسم الخط اللي طلبه.
+    with contextlib.suppress(OSError):
+        install_report_font()
     if lang not in ("ar", "en"):
         raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
     document = Document()

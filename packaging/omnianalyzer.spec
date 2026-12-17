@@ -67,6 +67,9 @@ datas = [
     (str(_QT_TRANSLATIONS / "qtbase_ar.qm"), "PySide6/Qt/translations"),
     (str(PKG / "ui" / "tokens"), "omni/ui/tokens"),
     (str(PKG / "ui" / "fonts"), "omni/ui/fonts"),
+    # خط التقرير اللي word.py بيطلبه باسمه: من غير الملف ده الورق بيطلع على
+    # جهاز المستخدم بخط تاني غير اللي التقديرات اتحسبت عليه (DF-130).
+    (str(PKG / "reporting" / "fonts"), "omni/reporting/fonts"),
     (str(PKG / "ui" / "assets" / "theme"), "omni/ui/assets/theme"),
     (str(PKG / "ui" / "assets" / "domains"), "omni/ui/assets/domains"),
     (str(PKG / "ui" / "assets" / "theme" / "screens"), "omni/ui/assets/theme/screens"),
