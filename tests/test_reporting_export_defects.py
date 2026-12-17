@@ -1229,6 +1229,16 @@ def test_rp36_the_statement_reports_take_the_currency_they_are_given(ref: Proven
         unbalanced_ar="فرق مفتوح من الشهر اللي فات",
         currency="SAR",
     )
+    # العملة بقت في ترويسة العمود مرة واحدة بدل كل خلية (قرار محمد ١٧/١٢):
+    # التقرير لازم يقول العملة اللي اتبعته، وميقولش «جنيه» الثابتة.
+    headers = " ".join(
+        header
+        for section in report.sections
+        for block in section.blocks
+        for header in getattr(block, "headers_ar", ())
+    )
+    assert "SAR" in headers, headers
+    assert "جنيه" not in headers, headers
     units = {
         getattr(cell, "unit", "")
         for section in report.sections
@@ -1236,8 +1246,7 @@ def test_rp36_the_statement_reports_take_the_currency_they_are_given(ref: Proven
         for row in getattr(block, "rows", ())
         for cell in row
     }
-    assert "SAR" in units, units
-    assert "جنيه" not in units, units
+    assert units == {""}, units
 
 
 def test_rp36_a_trial_balance_that_does_not_balance_is_refused(ref: ProvenanceRef) -> None:

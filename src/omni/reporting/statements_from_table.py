@@ -28,6 +28,8 @@ from omni.reporting.table_report import (
 CODE_NAMES = ("كود الحساب", "رقم الحساب", "الحساب", "code", "account", "account_code")
 NAME_NAMES = ("اسم الحساب", "الحساب", "name", "account_name")
 DEBIT_NAMES = ("مدين", "debit", "debits")
+#: عمود العملة اختياري: لو موجود، كل صف بياخد عملته والتقرير بيفصل الإجماليات.
+CURRENCY_NAMES = ("العملة", "currency", "cur", "ccy")
 CREDIT_NAMES = ("دائن", "credit", "credits")
 
 
@@ -93,9 +95,14 @@ def trial_balance_from_table(
     debit_column = _pick(columns, DEBIT_NAMES, "مدين")
     credit_column = _pick(columns, CREDIT_NAMES, "دائن")
     selected = ", ".join(quote_name(column) for column in (code, name, debit_column, credit_column))
+    currency_column = next((name for name in CURRENCY_NAMES if name in columns), "")
+    if currency_column:
+        selected = f"{selected}, {quote_name(currency_column)}"
     query = f"SELECT {selected} FROM {quote_name(_plain(view))}"  # noqa: S608 - أسماء من الجدول
     lines: list[statements.AccountLine] = []
-    for row_code, row_name, row_debit, row_credit in connection.execute(query).fetchall():
+    for row in connection.execute(query).fetchall():
+        row_code, row_name, row_debit, row_credit = row[:4]
+        row_currency = str(row[4] or "") if currency_column else ""
         debit = _amount(row_debit)
         credit = _amount(row_credit)
         lines.append(
@@ -106,6 +113,7 @@ def trial_balance_from_table(
                 debit=debit,
                 credit=credit,
                 balance=debit - credit,
+                currency=row_currency,
             )
         )
     if not lines:

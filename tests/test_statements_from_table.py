@@ -101,3 +101,32 @@ def test_a_credit_balance_sits_in_its_own_column_with_no_parentheses(connection,
     bidi = "\u2066\u2067\u2068\u2069\u200e\u200f"
     zero_cell = capital.cells[-2].text.translate({ord(c): None for c in bidi})
     assert zero_cell.strip() in {"0", "0.00", ""}
+
+
+def test_two_currencies_get_a_currency_column_and_separate_totals(tmp_path) -> None:
+    """جدول بعملتين: عمود «العملة» بيظهر، وكل عملة ليها إجماليها (قرار محمد).
+
+    جمع جنيه مع دولار في سطر إجمالي واحد رقم غلط في تقرير بيتقدم لعميل.
+    """
+    import docx  # noqa: PLC0415
+
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE ledger AS SELECT * FROM (VALUES "
+        "('1000', 'الصندوق', 5000.0, 0.0, 'جنيه'), "
+        "('3000', 'رأس المال', 0.0, 5000.0, 'جنيه'), "
+        "('1000', 'صندوق الدولار', 900.0, 0.0, 'دولار'), "
+        "('3000', 'رأس المال الدولاري', 0.0, 900.0, 'دولار')) "
+        'AS t("كود الحساب", "اسم الحساب", مدين, دائن, العملة)'
+    )
+    target = tmp_path / "ميزان.docx"
+    trial_balance_from_table(con, "ledger", target, moment=MOMENT)
+    table = docx.Document(str(target)).tables[0]
+    headers = " ".join(cell.text for cell in table.rows[0].cells)
+    assert "العملة" in headers
+    body = "\n".join(cell.text for row in table.rows for cell in row.cells)
+    assert "الإجمالي (جنيه)" in body
+    assert "الإجمالي (دولار)" in body
+    # مفيش سطر إجمالي بيجمع العملتين: 5,000 + 900 = 5,900 مش موجود كإجمالي.
+    assert "5,900" not in body
+    assert "دولار" in body
