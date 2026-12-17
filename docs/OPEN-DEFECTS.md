@@ -2082,7 +2082,18 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `pyproject.toml:50` · `packaging/requirements-win-build.txt:38` · `src/omni/reporting/pdf.py:83` · `packaging/omnianalyzer.spec:220-225`
 - القياس: صفحة الحزمة على PyPI (قُرئت 2026-12-11) بتعلن `Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License`. والمكتبة مستوردة في 6 ملفات بتشحن (`extract/pdf.py:14`، `extract/tables.py:16`، `extract/engine.py:17`، `extract/forms.py:9`، `extract/ocr.py:31`، `reporting/pdf.py:83`)، وقايمة `excludes` في الـspec مفيهاش `pymupdf`. (مقروء من الكود والـspec، مش متشغّل.)
 - الأثر على محمد: أول نسخة يبيعها، المشتري من حقه يطلب كود البرنامج كله، أو يدفع ترخيص Artifex. لازم قراره: شراء ترخيص أو استبدال المكتبة.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **القرار: (ب) استبدال** (محمد، 17 ديسمبر 2026): `pypdfium2` للعرض/التوليد، و`pypdf`+`pdfminer.six`
+  للاستخراج، على مرحلتين، بشرط إن كل تستات الـPDF تعدّي ومفيش ميزة تتشال.
+- **جرد التنفيذ (18 ديسمبر 2026، مقروء من الشجرة):** `fitz`/`pymupdf` مستوردة في **54 موضعًا** داخل
+  **8 ملفات** بتشحن: `reporting/pdf_arabic.py` · `reporting/pdf.py` · `extract/tables.py` ·
+  `extract/signatures.py` · `extract/pdf.py` · `extract/engine.py` · `extract/forms.py` · `extract/ocr.py`،
+  وفي **28 ملف تست**. المكتبات البديلة **اتأكد إنها موجودة وتشتغل**: `pypdfium2 5.15.2` · `pypdf 7.4.1` ·
+  `pdfminer.six 20260107` (اتسطّبت في `/tmp/deps_pdf` مش في بيئة البوابة، عشان مفيش خطر على البيئة الحالية).
+- **خطة المرحلتين:** (١) التوليد/العرض في `reporting/pdf.py` و`reporting/pdf_arabic.py` على `pypdfium2`
+  (رسم صفحة → صورة/تدفق، وقياس عرض النص العربي من الخط)؛ (٢) الاستخراج في `extract/*` على
+  `pypdf` للنص والبنية و`pdfminer.six` للتخطيط والجداول، و`extract/ocr.py` بيرسم بـ`pypdfium2` ويسلّم
+  لنفس محرك Tesseract (مفيش OCR جديد). كل مرحلة: تعديل + حارس + تشغيل تستات الـPDF + قياس أي فرق شكلي.
+- الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · التنفيذ لسه مبتدأش**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
 - الموضع: `packaging/requirements-win-build.txt:48` · `packaging/installer.nsi:25-28` · `packaging/omnianalyzer.spec` (قايمة `datas`)
