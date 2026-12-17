@@ -50,7 +50,7 @@ jobs:
           $ErrorActionPreference = "Continue"
           python -m pytest -q -p no:randomly --tb=short -rA tests/test_ui_shell_golden.py 2>&1 | Tee-Object -FilePath goldens.log
           Get-Content goldens.log -Tail 20
-          Get-ChildItem tests/golden/shell | Select-Object Name, Length | Format-Table
+          Get-ChildItem tests/golden/shell/win32 | Select-Object Name, Length | Format-Table
       - name: Compare the fresh capture against the regenerated goldens
         shell: pwsh
         env:
@@ -64,7 +64,7 @@ jobs:
         with:
           name: golden-windows
           path: |
-            tests/golden/shell/*.png
+            tests/golden/shell/win32/*.png
             goldens.log
             compare.log
           if-no-files-found: warn

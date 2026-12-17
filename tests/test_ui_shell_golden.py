@@ -26,13 +26,16 @@ from PIL import Image
 from scripts.capture_shell import THEMES, capture_report
 
 #: Where the reference pictures live, and how far a capture may drift from them.
-SHELL_GOLDEN_DIR = Path(__file__).parent / "golden" / "shell"
-
-#: الـgoldens اتسجلوا على لينكس. رندر الخطوط على ويندوز مش نفس البكسلات: المقيس
-#: على `windows-2022` كان **3.06** للفاتح و**2.42** للغامق، فالحد على ويندوز
-#: 4.0 بدل 2.0. الحد لسه بيمسك أي تغيير حقيقي (شريط اتحرك، لون اتغيّر)، بس مش
-#: بيعدّي فرق الخطوط بين المنصتين.
-SHELL_TOLERANCE = 4.0 if sys.platform == "win32" else 2.0
+#:
+#: مرجع كل منصة في مجلده: رندر الخطوط على ويندوز مش نفس البكسلات على لينكس
+#: (ClearType ضد FreeType)، والفرق المقيس كان **3.06** للفاتح و**2.42** للغامق
+#: على متوسط ٠–٢٥٥ — مش تغيير تصميم. فبدل ما نوسّع الحد ونخفف الحارس، لقطات
+#: ويندوز اتولّدت على `windows-2022` (جوب `goldens-windows`) واتراجعت بالعين،
+#: وبقت المرجع بتاعها، والحد رجع 2.0 على المنصتين (DF-265 مقفول).
+SHELL_GOLDEN_DIR = (
+    Path(__file__).parent / "golden" / "shell" / ("win32" if sys.platform == "win32" else "posix")
+)
+SHELL_TOLERANCE = 2.0
 
 #: A change that is small on the average but local moves a band of pixels a lot.
 STRONG_DELTA = 48
@@ -41,10 +44,9 @@ STRONG_DELTA = 48
 #: ونفس الألوان، والفرق كله من رَسترة الخطوط (ClearType ضد FreeType). الرقم ده
 #: **مؤقت**: بند مسجّل في `docs/OPEN-DEFECTS.md` (DF-265) إن المرجع يبقى لقطات
 #: ويندوز أصلية، ووقتها الحد يرجع 0.001.
-STRONG_LIMIT_FRACTION = 0.035 if sys.platform == "win32" else 0.001
-#: إزاحة الضابط السالب: لازم تتعدّى الحد على المنصة اللي بتشتغل عليها، وإلا الحارس
-#: بيبقى شكله شغال وهو بيعدّي أي حركة.
-CONTROL_SHIFT_PX = 24 if sys.platform == "win32" else 6
+STRONG_LIMIT_FRACTION = 0.001
+#: إزاحة الضابط السالب: ٦ بكسل بتعدّي الحد على المنصتين بعد ما بقى لكل منصة مرجعها.
+CONTROL_SHIFT_PX = 6
 
 
 def _difference(one: Path, other: Path) -> float:
