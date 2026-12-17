@@ -18,22 +18,27 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from omni.engines import ADAPTERS, EngineError, EngineResult, run
+from omni.branding.catalog import t
+from omni.engines import ADAPTERS, EngineError, EngineResult, run_engine
 from omni.engines.adapters import status_cards
-from omni.engines.bank_route import read_statement_file, reconcile
+from omni.engines.bank_route import read_statement_transactions, reconcile_statement
 from omni.ui.components.cards import Card
+from omni.ui.components.numbers import format_amount, format_number
 from omni.ui.tokens import load_tokens
 
 #: علامات اتجاه ومسافات بتتكتب في نص الجدول للعرض بس. المحرك لازم يشوف الرقم
 #: نضيف: «‎1,500.00» مش float، فأي محرك كان هيرفض جدول فيه أرقام معروضة.
+#: بالنقط الرقمية مش كنص: النص كان بيحط محارف عربية-الشكل في ملف شاشة،
+#: وقاعدة i18n بتمنع أي نص عربي بره الكتالوج.
 _INVISIBLE = dict.fromkeys(
-    map(ord, "\u200e\u200f\u061c\u202a\u202b\u202c\u2066\u2067\u2068\u2069"), None
+    (0x200E, 0x200F, 0x061C, 0x202A, 0x202B, 0x202C, 0x2066, 0x2067, 0x2068, 0x2069), None
 )
 
 
@@ -57,8 +62,8 @@ def shown(value: Any) -> str:
     except (InvalidOperation, ValueError):
         return str(value)
     if number == number.to_integral_value():
-        return f"{number:,.0f}"
-    return f"{number:,.2f}"
+        return format_number(number)
+    return format_amount(number)
 
 
 #: كام صف نقراه من الجدول المفتوح للمحرك. المحرك بيشتغل على عيّنة مقروءة،
@@ -67,6 +72,10 @@ SAMPLE_ROWS = 500
 
 #: أقل ارتفاع لجدول النتيجة — أقل من كده آخر صف بيتقص.
 RESULT_MINIMUM_HEIGHT = 264
+
+#: أقل ارتفاع مرئي لجدول النتيجة. الجدول جوّه منطقة تمرير، فآخر صف بيوصل له
+#: المستخدم بالتمرير، والتاب مش بيفرض ٢٦٤ بكسل على ارتفاع النافذة كلها.
+RESULT_VISIBLE_HEIGHT = 132
 
 
 class EnginesPanel(QWidget):
@@ -91,11 +100,11 @@ class EnginesPanel(QWidget):
         )
         outer.setSpacing(self._tokens.space["md"])
 
-        heading = QLabel("المحرّكات", self)
+        heading = QLabel(t("shell.engines.title"), self)
         heading.setObjectName("type-headline")
         outer.addWidget(heading)
 
-        self.card = Card("محرك على الجدول المفتوح", theme_name, header=True, stretch=True)
+        self.card = Card(t("shell.engines.card"), theme_name, header=True, stretch=True)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(self._tokens.space["sm"])
@@ -104,11 +113,11 @@ class EnginesPanel(QWidget):
             self.picker.addItem(f"{entry.title} — {entry.pack}", key)
         self.picker.currentIndexChanged.connect(self._show_needs)
         row.addWidget(self.picker, 1)
-        self.run_button = QPushButton("شغّل", self.card)
+        self.run_button = QPushButton(t("shell.engines.run"), self.card)
         self.run_button.setObjectName("runEngine")
         self.run_button.clicked.connect(self.run_selected)
         row.addWidget(self.run_button)
-        self.export_button = QPushButton("صدّر النتيجة", self.card)
+        self.export_button = QPushButton(t("shell.engines.export"), self.card)
         self.export_button.setObjectName("exportEngineResult")
         self.export_button.setEnabled(False)
         self.export_button.clicked.connect(self.export_result)
@@ -119,10 +128,18 @@ class EnginesPanel(QWidget):
 
         self.needs = QLabel("", self.card)
         self.needs.setObjectName("muted")
+        # الرقم اللي في السطر ده («٨ نقاط على الأقل») جزء من وصف المحرك لنفسه،
+        # مش رقم محسوب من الجدول: التصريح ده بيقول لمفتش الأرقام مصدره.
+        self.needs.setProperty(
+            "numberSource", "the chosen engine's own needs line, written by its adapter"
+        )
         self.card.add(self.needs)
         self.notes = QLabel("", self.card)
         self.notes.setObjectName("muted")
         self.notes.setWordWrap(True)
+        self.notes.setProperty(
+            "numberSource", "the engine's own result note or its refusal, from the engine"
+        )
         self.card.add(self.notes)
         self.table = QTableWidget(0, 0, self.card)
         self.table.setObjectName("engineResults")
@@ -130,31 +147,43 @@ class EnginesPanel(QWidget):
         self.table.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         # نتيجة من ٦ صفوف كانت بتتقص عند آخر صف في نافذة 1366×768: الجدول
         # بياخد ارتفاعه من الكارت، والكارت بياخده من المساحة الفاضلة.
-        self.table.setMinimumHeight(RESULT_MINIMUM_HEIGHT)
-        self.card.add(self.table)
+        # الجدول جوّه منطقة تمرير: التاب ده أطول تاب في النافذة، ولما الجدول
+        # نفسه كان بيفرض ٢٦٤ بكسل على التخطيط كان التاب بيرفع أدنى ارتفاع للنافذة
+        # فوق الـ١٠٨٠ (٨٨ بكسل سكرول رأسي على شاشة 1920×1080). جوّه منطقة تمرير،
+        # آخر صف لسه بيوصل له المستخدم بالتمرير، والنافذة مش بتكبر عشانه.
+        self.table_scroll = QScrollArea(self.card)
+        self.table_scroll.setWidgetResizable(True)
+        self.table_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.table_scroll.setMinimumHeight(RESULT_VISIBLE_HEIGHT)
+        self.table_scroll.setWidget(self.table)
+        self.card.add(self.table_scroll)
         outer.addWidget(self.card, 1)
 
-        self.bank_card = Card("كشف بنك", theme_name, header=True, stretch=False)
+        self.bank_card = Card(t("shell.engines.bank_card"), theme_name, header=True, stretch=False)
         bank_row = QHBoxLayout()
         bank_row.setContentsMargins(0, 0, 0, 0)
         bank_row.setSpacing(self._tokens.space["sm"])
-        self.bank_button = QPushButton("حمّل كشف", self.bank_card)
+        self.bank_button = QPushButton(t("shell.engines.load_statement"), self.bank_card)
         self.bank_button.setObjectName("loadStatement")
         self.bank_button.clicked.connect(self.load_statement)
         bank_row.addWidget(self.bank_button)
         self.bank_notes = QLabel(
-            "MT940 · CAMT.053 · OFX — بيطابق حركات الكشف على الجدول المفتوح بالمبلغ والتاريخ.",
+            t("shell.engines.bank_note"),
             self.bank_card,
         )
         self.bank_notes.setObjectName("muted")
         self.bank_notes.setWordWrap(True)
+        # أسماء صيغ الكشف (MT940 · CAMT.053 · OFX) من قارئ الكشوف، مش أرقام بيانات.
+        self.bank_notes.setProperty(
+            "numberSource", "the statement formats the bank reader accepts, from the reader"
+        )
         bank_row.addWidget(self.bank_notes, 1)
         bank_holder = QWidget(self.bank_card)
         bank_holder.setLayout(bank_row)
         self.bank_card.add(bank_holder)
         outer.addWidget(self.bank_card, 0)
 
-        self.cards_card = Card("مش موصول للواجهة", theme_name, header=True, stretch=False)
+        self.cards_card = Card(t("shell.engines.not_wired"), theme_name, header=True, stretch=False)
         self.cards_label = QLabel("", self.cards_card)
         self.cards_label.setObjectName("muted")
         self.cards_label.setWordWrap(True)
@@ -196,7 +225,7 @@ class EnginesPanel(QWidget):
     def _show_needs(self) -> None:
         key = self.picker.currentData()
         entry = ADAPTERS.get(str(key))
-        self.needs.setText(f"محتاجه: {entry.needs}" if entry is not None else "")
+        self.needs.setText(t("shell.engines.needs", needs=entry.needs) if entry is not None else "")
         self.notes.setText("")
 
     def _show_cards(self) -> None:
@@ -210,13 +239,13 @@ class EnginesPanel(QWidget):
         key = str(self.picker.currentData())
         self.notes.setText("")
         try:
-            result = run(key, self._columns(), self._rows())
+            result = run_engine(key, self._columns(), self._rows())
         except EngineError as error:
             self._result = None
             self.export_button.setEnabled(False)
             self.table.setRowCount(0)
             self.table.setColumnCount(0)
-            self.notes.setText(f"مش قادر يشتغل: {error}")
+            self.notes.setText(t("shell.engines.failed", error=error))
             return None
         self._result = result
         self.export_button.setEnabled(True)
@@ -228,16 +257,16 @@ class EnginesPanel(QWidget):
         target = path
         if target is None:
             chosen, _ = QFileDialog.getOpenFileName(
-                self, "اختار كشف البنك", "", "كشوف (*.sta *.txt *.xml *.ofx);;كل الملفات (*)"
+                self, t("shell.engines.choose_statement"), "", t("shell.engines.statement_filter")
             )
             if not chosen:
                 return None
             target = chosen
         try:
-            transactions = read_statement_file(target)
-            result = reconcile(self._rows(), transactions)
+            transactions = read_statement_transactions(target)
+            result = reconcile_statement(self._rows(), transactions)
         except EngineError as error:
-            self.notes.setText(f"مش قادر يشتغل: {error}")
+            self.notes.setText(t("shell.engines.failed", error=error))
             self.bank_notes.setText(str(error))
             return None
         self._result = result
@@ -264,7 +293,7 @@ class EnginesPanel(QWidget):
         target = path
         if target is None:
             chosen, _ = QFileDialog.getSaveFileName(
-                self, "صدّر النتيجة", "نتيجة-المحرك.csv", "CSV (*.csv)"
+                self, t("shell.engines.export"), t("shell.engines.export_name"), "CSV (*.csv)"
             )
             if not chosen:
                 return None

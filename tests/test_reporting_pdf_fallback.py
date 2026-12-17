@@ -66,7 +66,14 @@ def test_a_machine_with_libreoffice_keeps_the_old_path(
     """The fallback must not run when a converter exists: it is a fallback."""
     called: list[str] = []
 
-    def fake_convert(_converter: str, docx: Path, profile: Path) -> Path:
+    filters: list[str | None] = []
+
+    def fake_convert(
+        _converter: str, docx: Path, profile: Path, filter_spec: str | None = None
+    ) -> Path:
+        # `_convert` بقى بياخد فلتر التحويل رابعًا (pdf عادي أو pdf/a)، والمسار
+        # القديم لازم يوصّله زي ما هو — مش بس يتنادي.
+        filters.append(filter_spec)
         produced = profile / (docx.stem + ".pdf")
         document = pymupdf.open()
         document.new_page()
@@ -83,6 +90,7 @@ def test_a_machine_with_libreoffice_keeps_the_old_path(
     )
     target = tmp_path / "old-path.pdf"
     assert pdf_module.to_pdf(_report(), target) == target
+    assert filters == [None], filters
     assert target.exists()
     assert called == [], "the fallback ran on a machine that has LibreOffice"
 

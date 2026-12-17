@@ -594,6 +594,6 @@ def adapter(key: str) -> Adapter:
         raise EngineError(f"مفيش محرك اسمه «{key}». المتاح: {available}") from error
 
 
-def run(key: str, columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+def run_engine(key: str, columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
     """شغّل محرك على جدول."""
     return adapter(key).run(columns, rows)

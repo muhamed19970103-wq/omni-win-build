@@ -40,9 +40,24 @@ def test_installing_is_a_no_op_off_windows() -> None:
 def test_installing_never_raises_when_the_font_dir_is_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """مجلد خطوط ضايع مش سبب يسقّط تصدير تقرير."""
+    """مفيش أي خط في أي مجلد: التثبيت بيرجّع قايمة فاضية ومبيرميش.
+
+    الاتنين بيتظبّطوا: من DF-130 الخط بيتشحن جوّه الحزمة (`REPORT_FONT_DIR`)،
+    فمجلد واحد ضايع مبقاش معناه «مفيش خط» — كان التست بيظبّط `FONT_DIR` بس
+    ويفشل على ويندوز لأن الخط المشحون بيتسطّب فعلًا.
+    """
     monkeypatch.setattr(fonts, "FONT_DIR", tmp_path / "nope")
+    monkeypatch.setattr(fonts, "REPORT_FONT_DIR", tmp_path / "nope-either")
     assert fonts.ensure_report_fonts() == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="التثبيت بيحصل على ويندوز بس")
+def test_the_bundled_font_is_installed_even_when_the_legacy_dir_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """الخط المشحون جوّه الحزمة بيتسطّب لوحده، من غير مجلد الخطوط القديم."""
+    monkeypatch.setattr(fonts, "FONT_DIR", tmp_path / "nope")
+    assert fonts.ensure_report_fonts() == ["NotoNaskhArabic-Regular"]
 
 
 def test_the_export_installs_the_fonts_before_it_converts() -> None:

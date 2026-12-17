@@ -12,7 +12,7 @@ from omni.engines.adapters import (
     EngineError,
     EngineResult,
     adapter,
-    run,
+    run_engine,
 )
 
-__all__ = ["ADAPTERS", "EngineError", "EngineResult", "adapter", "run"]
+__all__ = ["ADAPTERS", "EngineError", "EngineResult", "adapter", "run_engine"]

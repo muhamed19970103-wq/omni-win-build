@@ -946,5 +946,18 @@
   "shell.ribbon.trial_balance": "Trial balance",
   "shell.ribbon.trial_balance_tip": "A trial balance from the open table: account code, name, debit, credit",
   "shell.ribbon.account_statement": "Account statement",
-  "shell.ribbon.account_statement_tip": "An account statement from the open table: debit and credit (plus date and document when present)"
+  "shell.ribbon.account_statement_tip": "An account statement from the open table: debit and credit (plus date and document when present)",
+  "shell.engines.title": "Engines",
+  "shell.engines.card": "An engine over the open table",
+  "shell.engines.run": "Run",
+  "shell.engines.export": "Export the result",
+  "shell.engines.bank_card": "Bank statement",
+  "shell.engines.load_statement": "Load a statement",
+  "shell.engines.bank_note": "MT940 · CAMT.053 · OFX — matches the statement's movements against the open table by amount and date.",
+  "shell.engines.not_wired": "Not wired to the window",
+  "shell.engines.choose_statement": "Choose the bank statement",
+  "shell.engines.statement_filter": "Statements (*.sta *.txt *.xml *.ofx);;All files (*)",
+  "shell.engines.export_name": "engine-result.csv",
+  "shell.engines.needs": "Needs: {needs}",
+  "shell.engines.failed": "Cannot run: {error}"
 }
