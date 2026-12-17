@@ -170,6 +170,24 @@ jobs:
           $ErrorActionPreference = "Continue"
           python -v -m pytest -v -p no:randomly --tb=no -rf --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath crash.log
           Write-Host ("SUITE EXIT CODE = " + $LASTEXITCODE)
+      - name: The same suite, with deferred deletes pumped after every test
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: scripts
+        run: |
+          $ErrorActionPreference = "Continue"
+          # A/B: نفس السويت في عملية واحدة، والفرق الوحيد إن الحذف المؤجّل بيتحرّق
+          # بعد كل تست. لو الانهيار اختفى، التراكم كان ويدجت مستنية حذف ما اتنفذش.
+          python -m pytest -q -p no:randomly -p pytest_pump_deferred --tb=no -rf --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath crash-pumped.log
+          Write-Host ("PUMPED EXIT CODE = " + $LASTEXITCODE)
+          Get-Content crash-pumped.log -Tail 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-pumped-log
+          path: crash-pumped.log
+          if-no-files-found: warn
           Get-Content crash.log -Tail 40
       - name: Every isolated UI file alone, with its exit code
         if: always()
