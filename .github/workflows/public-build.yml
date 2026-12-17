@@ -129,9 +129,26 @@ jobs:
           if (-not $setup) { throw "setup exe not built" }
           "setup: $($setup.FullName) $($setup.Length) bytes"
           "setup sha256: " + (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
-          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          # المثبّت بيشتغل صامت (/S) والكود اللي بيرجع منه هو الدليل الأول: صفر
+          # يعني خلّص، وأي حاجة تانية معناها إنه وقف. قبل كده الخطوة دي ماكانتش
+          # بتقرا الكود، وكان الفشل بيقول «مش مثبّت» من غير ما تقول ليه.
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          "setup exit code: $($install.ExitCode)"
           $installed = "$env:ProgramFiles\OmniAnalyzer\OmniAnalyzer.exe"
-          if (-not (Test-Path $installed)) { throw "not installed at $installed" }
+          if (-not (Test-Path $installed)) {
+            # وين راح؟ بنقول مكان كل حاجة اتولدت بدل ما نقول «مش موجود».
+            "ProgramFiles = $env:ProgramFiles"
+            "ProgramFiles(x86) = ${env:ProgramFiles(x86)}"
+            foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+              if (-not $root) { continue }
+              Get-ChildItem $root -Directory -Filter 'OmniAnalyzer*' -ErrorAction SilentlyContinue |
+                ForEach-Object { "found dir: $($_.FullName)" }
+            }
+            $uninstallKey = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer' -ErrorAction SilentlyContinue
+            if ($uninstallKey) { "registry InstallLocation: $($uninstallKey.InstallLocation)" }
+            else { "registry: no OmniAnalyzer uninstall entry" }
+            throw "not installed at $installed"
+          }
           "installed exe bytes: " + (Get-Item $installed).Length
           $menuLnk = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\OmniAnalyzer\OmniAnalyzer.lnk"
           "start menu shortcut: " + (Test-Path $menuLnk)
