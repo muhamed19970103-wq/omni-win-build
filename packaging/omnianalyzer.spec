@@ -99,6 +99,11 @@ datas = [
     # The month-end sign-off screen reads its records from docs/signoff. Without
     # them a built application says "not reviewed" about packs that were reviewed.
     (str(ROOT / "docs" / "signoff"), "docs/signoff"),
+    # DF-101 + DF-102: كل حزمة بيشحنها البرنامج بتطلب إن نص ترخيصها يسافر معاه،
+    # والـLGPL بتطلب نصها كامل + إمكانية استبدال Qt. الملف ده بيتولّد بسكربت
+    # (`scripts/gen_third_party_notices.py`) وبيتحط جنب ملف التشغيل في مجلد
+    # التثبيت، وشاشة «التراخيص» جوه البرنامج بتقراه من هناك.
+    (str(ROOT / "docs" / "legal" / "THIRD-PARTY-NOTICES.txt"), "."),
 ]
 # The public keys this installation trusts for a licence or an update. The folder
 # is a vendor input: when the owner has placed his key there, it must travel with
