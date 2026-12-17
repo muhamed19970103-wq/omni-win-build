@@ -19,8 +19,8 @@ from omni.engines.bank_route import (
     MATCHED,
     STATEMENT_ONLY,
     TABLE_ONLY,
-    read_statement_file,
-    reconcile,
+    read_statement_transactions,
+    reconcile_statement,
 )
 from omni.ui.app import create_app
 from omni.ui.grid import DuckTableModel
@@ -64,7 +64,7 @@ def model() -> DuckTableModel:
 
 def test_the_statement_is_read_from_a_file(statement) -> None:
     """الملف بيتقرا ككشف MT940، والحركات بتطلع بإشارتها."""
-    transactions = read_statement_file(statement)
+    transactions = read_statement_transactions(statement)
     assert len(transactions) == 3
     assert transactions[0].reference == "INV-1041"
 
@@ -74,19 +74,19 @@ def test_a_file_that_is_not_a_statement_says_so(tmp_path) -> None:
     path = tmp_path / "notes.txt"
     path.write_text("ده ملف ملاحظات عادي", encoding="utf-8")
     with pytest.raises(EngineError) as caught:
-        read_statement_file(path)
+        read_statement_transactions(path)
     assert "MT940" in str(caught.value)
 
 
 def test_reconcile_matches_both_sides_and_shows_the_leftovers(statement) -> None:
     """كل حركة بتتصنّف: مطابق · في الكشف بس · في الجدول بس."""
-    transactions = read_statement_file(statement)
+    transactions = read_statement_transactions(statement)
     rows = [
         ["2026-12-02", "دفعة مقاولة المرحلة الأولى", Decimal("185000.0"), "INV-1041"],
         ["2026-12-09", "توريد حديد تسليح", Decimal("-92000.0"), "PO-2210"],
         ["2026-12-14", "شراء أسمنت", Decimal("-64400.0"), "PO-2255"],
     ]
-    result = reconcile(rows, transactions)
+    result = reconcile_statement(rows, transactions)
     kinds = [row[0] for row in result.rows]
     assert kinds.count(MATCHED) == 2
     assert kinds.count(STATEMENT_ONLY) == 1

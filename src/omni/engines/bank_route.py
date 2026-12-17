@@ -15,6 +15,7 @@ from typing import Any
 
 from omni.bank import BankTransaction, StatementError, read_statement
 from omni.engines.adapters import EngineError, EngineResult
+from omni.format.numbers import number_text
 
 #: أعمدة النتيجة زي ما بتظهر للمستخدم.
 COLUMNS = ("الحالة", "التاريخ", "المبلغ", "المرجع", "الوصف")
@@ -61,7 +62,7 @@ def _table_amounts(rows: Sequence[Sequence[Any]]) -> list[tuple[int, int, Decima
     return found
 
 
-def read_statement_file(path: str | Path) -> tuple[BankTransaction, ...]:
+def read_statement_transactions(path: str | Path) -> tuple[BankTransaction, ...]:
     """حركات الكشف من ملف، أو خطأ بالعربي بيقول الملف إيه."""
     try:
         statement = read_statement(Path(path))
@@ -72,7 +73,7 @@ def read_statement_file(path: str | Path) -> tuple[BankTransaction, ...]:
     return tuple(statement.transactions)
 
 
-def reconcile(
+def reconcile_statement(
     rows: Sequence[Sequence[Any]], transactions: Sequence[BankTransaction]
 ) -> EngineResult:
     """طابِق حركات الكشف على صفوف الجدول بالمبلغ والتاريخ."""
@@ -103,7 +104,7 @@ def reconcile(
             (
                 MATCHED if hit is not None else STATEMENT_ONLY,
                 when.isoformat() if when is not None else "",
-                f"{amount:,.2f}",
+                number_text(amount, "money", places=2),
                 transaction.reference,
                 transaction.description,
             )

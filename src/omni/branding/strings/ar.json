@@ -946,5 +946,18 @@
   "shell.ribbon.trial_balance": "ميزان مراجعة",
   "shell.ribbon.trial_balance_tip": "ميزان من الجدول المفتوح: كود الحساب · اسم الحساب · مدين · دائن",
   "shell.ribbon.account_statement": "كشف حساب",
-  "shell.ribbon.account_statement_tip": "كشف حساب من الجدول المفتوح: مدين · دائن (والتاريخ والمستند لو موجودين)"
+  "shell.ribbon.account_statement_tip": "كشف حساب من الجدول المفتوح: مدين · دائن (والتاريخ والمستند لو موجودين)",
+  "shell.engines.title": "المحرّكات",
+  "shell.engines.card": "محرك على الجدول المفتوح",
+  "shell.engines.run": "شغّل",
+  "shell.engines.export": "صدّر النتيجة",
+  "shell.engines.bank_card": "كشف بنك",
+  "shell.engines.load_statement": "حمّل كشف",
+  "shell.engines.bank_note": "MT940 · CAMT.053 · OFX — بيطابق حركات الكشف على الجدول المفتوح بالمبلغ والتاريخ.",
+  "shell.engines.not_wired": "مش موصول للواجهة",
+  "shell.engines.choose_statement": "اختار كشف البنك",
+  "shell.engines.statement_filter": "كشوف (*.sta *.txt *.xml *.ofx);;كل الملفات (*)",
+  "shell.engines.export_name": "نتيجة-المحرك.csv",
+  "shell.engines.needs": "محتاجه: {needs}",
+  "shell.engines.failed": "مش قادر يشتغل: {error}"
 }
