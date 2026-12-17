@@ -313,6 +313,16 @@ def _write_footer(foot: Any, report: Report, lang: str) -> None:
     _isolated_field(number_line, "NUMPAGES")
 
 
+def _line_points(size: Pt) -> float:
+    """ارتفاع السطر بالنقط، مقرّب **لفوق** لأقرب عشرين جزء النقطة.
+
+    التقريب العادي بينزل بالرقم جزء من الألف، والـdocx بيخزّن أعشار النقطة
+    (twips)، فسطر ١٢.٧٧٢٥ بيتخزن ١٢.٧٥ — أقصر من الخط بـ٠.٠٢٢٥ نقطة، والحرف
+    اللي نازل تحت السطر بيتقصّ برضه (DF-273). التقريب لفوق يقفل الفرق.
+    """
+    return float(math.ceil(size.pt * LINE_FACTOR * 20)) / 20.0
+
+
 def _set_line_spacing(paragraph: Paragraph, size: Pt) -> None:
     """ارتفاع السطر بالنقط، بنفس الرقم اللي التقدير بيحسب بيه.
 
@@ -320,7 +330,7 @@ def _set_line_spacing(paragraph: Paragraph, size: Pt) -> None:
     أعلى من تقديرنا بنحو ٤٥٪، فتقسيم الصفحات بيتصرف على أرقام مش صحيحة: عنوان
     بيدخل آخر صفحة ومحتواه بينزل اللي بعدها.
     """
-    paragraph.paragraph_format.line_spacing = Pt(size.pt * LINE_FACTOR)
+    paragraph.paragraph_format.line_spacing = Pt(_line_points(size))
 
 
 def _set_bold(run: Run, bold: bool) -> None:
@@ -408,8 +418,31 @@ def _text_points(text: str, size: Pt) -> float:
     return total * float(size.pt)
 
 
-#: سطر النص العربي أطول من حجم الخط: ١.٤٢× الحجم بيغطي Noto Naskh.
-LINE_FACTOR = 1.42
+def _font_line_factor() -> float:
+    """ارتفاع سطر خط التقرير من مقاييس الخط نفسه: (ascent − descent + lineGap) ÷ unitsPerEm.
+
+    الرقم اللي كان ثابت هنا (١.٤٢) أصغر من ارتفاع سطر Noto Naskh الحقيقي
+    (١.٧٠٣)، فالـdocx كان بيطلب سطر **أقصر من الخط** (`lineRule="exact"`) والحروف
+    اللي نازلة تحت السطر بتتقصّ على ويندوز (DF-273).
+    """
+    try:
+        from omni.reporting.fonts import bundled_report_font  # noqa: PLC0415 - قراءة وقت الحاجة
+
+        metrics = bundled_report_font()
+    except (ImportError, OSError):
+        return FALLBACK_LINE_FACTOR
+    if metrics is None:
+        return FALLBACK_LINE_FACTOR
+    ascent, descent, line_gap, units = metrics
+    if not units:
+        return FALLBACK_LINE_FACTOR
+    return (ascent - descent + line_gap) / units
+
+
+#: لو مقاييس الخط مش مقروءة، نرجع للرقم القديم بدل ما نكسر التقرير.
+FALLBACK_LINE_FACTOR = 1.42
+#: ارتفاع السطر الفعلي لخط التقرير (مقروء من الملف المتحطوط مع البرنامج).
+LINE_FACTOR = _font_line_factor()
 #: حشوة الصف فوق وتحت النص.
 CELL_MARGIN = 5.0
 
@@ -437,7 +470,7 @@ def _paragraph_height(text: str, size: Pt, usable_width: float) -> float:
     """ارتفاع فقرة: عدد سطورها في العرض المتاح × ارتفاع السطر."""
     width = _text_points(text, size)
     lines = max(1, math.ceil(width / max(usable_width, 1.0)))
-    return lines * float(size.pt) * LINE_FACTOR + 6.0
+    return lines * _line_points(size) + 6.0
 
 
 def _table_height(prepared: _Prepared, widths: Sequence[float], size: Pt) -> float:
@@ -448,7 +481,7 @@ def _table_height(prepared: _Prepared, widths: Sequence[float], size: Pt) -> flo
         for column, text in enumerate(row):
             room = max(widths[column] - CELL_PADDING, 1.0)
             lines = max(lines, math.ceil(_text_points(text, size) / room))
-        total += lines * size.pt * LINE_FACTOR + CELL_MARGIN
+        total += lines * _line_points(size) + CELL_MARGIN
     return total + 22.0
 
 

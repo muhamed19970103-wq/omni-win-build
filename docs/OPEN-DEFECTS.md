@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **118 مقفول**، **135 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ135 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **119 مقفول**، **134 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ134 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3353,7 +3353,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/reporting/word.py — `_set_line_spacing` (بتحط `w:line` بـ`lineRule="exact"`)، ومقابلها حساب ارتفاع الصف في `_table_height`/`_paragraph_height`.
 - القياس (17 ديسمبر 2026): خط التقرير Noto Naskh Arabic عنده `ascent 1069` و`descent 634` على `unitsPerEm 1000` — ارتفاع سطره **1.703 × الحجم**؛ على حجم 7.5 نقطة = **12.77 نقطة**. والـdocx بيحط `w:line="213"` = **10.65 نقطة**. في صورة ويندوز من رن `50126516297` (`trial-balance-page-1.png`): «الإجمالي» في صف المجموع مقطوعة من تحت، و«الصندوق» و«المخزون» لامسين الحد. على لينكس نفس المستند بيطلع سليم (الفرق في محرّك الرندر).
 - الأثر على محمد: ميزان مطبوع بيوصل للعميل بكلام مقطوع في أول عمودين — يبان كأنه عطل طباعة.
-- الحالة: مفتوح — مسجّل 2026-12-17 · الحارس `tests/test_report_rows_fit_the_font.py::test_every_table_line_fits_the_font_it_is_written_in` معلّم `xfail(strict=True)`: لما يتصلّح بيرجع أحمر ويقول نقلبه لتست عادي.
+- **اتصلّح** (17 ديسمبر 2026): `LINE_FACTOR` بقى مقروء من مقاييس خط التقرير المتحطوط (`_font_line_factor` في `src/omni/reporting/word.py` → `fonts.bundled_report_font()`: `ascent − descent + lineGap` ÷ `unitsPerEm` = **1.703** بدل ١.٤٢ المكتوب بإيد)، و`_line_points` بتقرّب لفوق لأقرب عشرين جزء النقطة عشان التخزين (twips) ماينزلش بالرقم تحت المطلوب. القياس: `w:line` في الـdocx بقى **12.80 نقطة** لخط 7.5 (كان **10.65**)، والمطلوب من الخط 12.7725 → الفرق اتقفل. الحارس `tests/test_report_rows_fit_the_font.py::test_every_table_line_fits_the_font_it_is_written_in` بقى تست عادي (**`1 passed`**، وكان `xfail(strict)`)، و`tests/test_reporting_export_defects.py` + `test_ui_statement_reports.py` + `test_saved_report_keeps_its_warnings.py` = **`77 passed`**.
+- الحالة: اتصلح — 17 ديسمبر 2026 (الدليل النهائي: صورة ويندوز من الجوب بعد الدفع)
 
 ## DF-272 [UI-1 · الواجهة] — الشاشة الرئيسية مش بتدخل في ارتفاع ٧٦٨: تذييل المعاينة بيتقصّ
 - الموضع: `src/omni/ui/shell/home.py` (كارت المعاينة) مع `DataTable` في `src/omni/ui/components/data_table.py`.
