@@ -3291,7 +3291,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **القياس الجذري مكتوب ومش متشغّل على ويندوز لسه:** `scripts/pdf_text_layer.py` بيطبع البرنامج المختار، وخطوط الـPDF المتضمّنة (`BaseFont` · `FontFile` · `ToUnicode`)، ونص الـdocx جنب نص الـPDF لنفس الخلية. خطوة `Measure the Arabic text layer of the exported PDF` في نفس الجوب بترفع `text-layer.json`. خط الأساس على لينكس: `BAAAAA+NotoNaskhArabic-Regular` متضمّن (`FontFile2`) وفيه `ToUnicode`، والكلمة موجودة. الفرضية الأولى (مش مؤكدة): ويندوز مالوش `Noto Naskh Arabic` فـLibreOffice بيستبدله بخط تاني.
 - الحالة: مفتوح — 17 ديسمبر 2026. **مش هيتصلح قبل ما `text-layer.json` يقول أي الاحتمالات التلاتة** (خط مش متضمّن · docx مكسور · تحويل).
 
-- **جولة الفلاتر (١٧ ديسمبر، رن `50073679303` ثم `50075497611`، `windows-2022`، شجرة `6a169dd`):** نفس التقرير اتحوّل ست مرات، وكل مرة اتقاست بنفس السكربت:
+- **جولة الفلاتر (١٧ ديسمبر، رن `50073679303` ثم `50075497611`، `windows-2022`):** نفس التقرير اتحوّل ست مرات، وكل مرة اتقاست بنفس السكربت:
   | الفلتر | TEXTS MATCH | SPANS | كلمات ناقصة |
   | --- | --- | --- | --- |
   | `baseline` (`--convert-to pdf`) | False | 26 | 4 |
