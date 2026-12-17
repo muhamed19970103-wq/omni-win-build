@@ -3267,5 +3267,15 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **نقطة الانهيار مش ثابتة:** بالـ`-q` مات عند **٨٥٪** (الرن `49994177845`، ٢٤ دقيقة)، وبالـ`-v` مات عند **٢٧٪** (٦ دقايق). يعني مش تست واحد بيقتله — ده تراكم في العملية.
 - **الضابط:** الثمانية ملفات واجهة المعزولة كل واحد لوحده = **`exit 0`** لكل واحد (`test_ui_access` · `test_ui_review_screen` · `test_ui_b_theme` · `test_ui_theme_repaint` · `test_dashboards_states` · `test_ui_design` · `test_theme_switch_is_cheap_and_fonts_are_shipped` · `test_ui_windows_do_not_accumulate`). فالانهيار محتاج تراكم العملية، ومش بيحصل في الاستخدام العادي اللي بيفتح الشل مرة واحدة.
 - **الأثر المحتمل على محمد:** تطبيق سطح مكتب بيفضل مفتوح ساعات. لو نفس التراكم بيحصل في الاستخدام الطويل، البرنامج بيقفل بلا رسالة. **مش مقيس على جلسة استخدام حقيقية** — ده اللي محتاج قياس قبل أي إصلاح.
+- المحاولة الأولى للقياس (رن `50006368411`، جوب `154144769650`) وقعت في **هارنس القياس** قبل أول دورة (صفر سطر `SOAK cycle=`، `SOAK EXIT CODE = 1`، والسبب `DF-268`) — يعني **مفيش قياس للانهيار لسه**، والجوب اتصلح وأعيد تشغيله.
 - الحالة: مفتوح — 17 ديسمبر 2026. **مش هيتصلح قبل ما يتقاس على جلسة استخدام حقيقية** (فتح/قفل الشل مئات المرات في عملية واحدة).
 
+
+## DF-268 [UI-4 · الواجهة] — هارنس قياس الانهيار وقع قبل أول دورة: قراءة الذاكرة على ويندوز كانت بتفشل
+- الموضع: `scripts/soak_ui.py` (`working_set_bytes`) في الشجرة اللي دُفعت كمستودع بناء `2093006`.
+- القياس (رن `50006368411`، جوب `154144769650`، `windows-2022`): الخطوة «Two hundred cycles, memory every ten, faulthandler on» فشلت بعد ٣ دقايق و٣٩ ثانية بـ`SOAK EXIT CODE = 1`، و**صفر سطر `SOAK cycle=`** في اللوج — ولا دورة اشتغلت. الأرتيفاكت `soak-log` (٣٥١ بايت) جواه الـtraceback: `OSError: GetProcessMemoryInfo failed` عند `main():107 baseline = working_set_bytes()`.
+- السبب: `kernel32.GetCurrentProcess()` بيرجّع مقبض ٦٤ بت و`ctypes` بيرجّعه `c_int` افتراضيًا فبيتقص لـ٣٢ بت، و`GetProcessMemoryInfo` مكنش عليها `argtypes` — فالمقبض وصل بايظ والنداء رجّع ٠.
+- الإصلاح: `restype = ctypes.c_void_p` على `GetCurrentProcess`، و`argtypes = [c_void_p, POINTER(ProcessMemoryCounters), c_uint32]`، ومحاولة تانية بـ`K32GetProcessMemoryInfo`، وتعريف الـstruct على مستوى الموديول مع طباعة `SOAK counters cb=72` في اللوج. وقراءة الذاكرة بقت **مش قاتلة**: `memory_bytes_or_none()` بترجّع `None` والسطر بيقول `bytes=unavailable` والدورات تكمّل — الانهيار هو اللي بنقيسه مش الرقم.
+- حارس: `tests/test_soak_ui_harness.py` — ٧ تستات: مقاس الـstruct ٧٢ بايت على x64، والقراءة على المنصة الحالية > ٠، وفشل القراءة بيرجّع `None` مش استثناء، و`--cycles 3` بتعمل ٣ بناءات وسطورها `unavailable`، والفرق بيتحسب من الأساس، ومفيش `delta` مخترع من غير أساس، والـworkflow لسه بينده `--cycles 200` وبيسجّل كود الخروج وسكيب المحوّل.
+- الضابط المحلي: `python scripts/soak_ui.py --cycles 5` على لينكس → `SOAK counters cb=72` · `SOAK baseline bytes=424243200` · `SOAK cycle=1 bytes=470159360 delta=45916160` · `SOAK done cycles=5 bytes=584863744` · `SOAK EXIT CODE = 0`.
+- الحالة: اتصلح — 17 ديسمبر 2026.

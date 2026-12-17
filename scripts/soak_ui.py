@@ -10,6 +10,14 @@
 البناء والتهديم المتكرر لوحده (يعني المستخدم اللي بيفتح ويقفل الشل كتير هيشوفه)،
 ولا محتاج تراكم أوسع من كل السويت؟
 
+`DF-268`: أول تشغيل للجوب ده (`50006368411`، جوب `154144769650`) وقع **قبل الدورة
+الأولى** لأن قراءة الذاكرة على ويندوز رمت `OSError: GetProcessMemoryInfo failed`.
+العيب كان في الهارنس نفسه: `GetCurrentProcess()` بيرجّع مقبض ٦٤ بت و`ctypes` بيرجّعه
+`c_int` افتراضيًا فبيتقص لـ٣٢ بت، و`GetProcessMemoryInfo` مكنش عليها `argtypes`.
+دلوقتي: `restype = c_void_p` و`argtypes` صريحة، وقراءة الذاكرة **مش قاتلة** —
+لو فشلت السطر بيقول `bytes=unavailable` والدورات تكمّل، لأن المطلوب الحقيقي هو
+كشف الانهيار مش الرقم.
+
 التشغيل::
 
     python scripts/soak_ui.py --cycles 200
@@ -20,6 +28,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import ctypes
 import faulthandler
 import sys
 from pathlib import Path
@@ -28,41 +38,85 @@ from pathlib import Path
 DEFAULT_CYCLES = 200
 #: كل قد إيه نطبع قراءة الذاكرة.
 REPORT_EVERY = 10
+#: مقاسات `PROCESS_MEMORY_COUNTERS` اللي النظام بيقبلها: مقاسان صغيران وبعدهم ٨ مقاسات.
+_COUNTER_DWORD_FIELDS = 2
+_COUNTER_SIZE_FIELDS = 8
+
+
+class ProcessMemoryCounters(ctypes.Structure):
+    """`PROCESS_MEMORY_COUNTERS` بتاع ويندوز، معرّف هنا عشان الـlayout يتست على أي منصة.
+
+    الترتيب والمقاسات لازم يطابقوا تعريف النظام بالحرف، وأي غلط فيهم بيخلّي
+    `GetProcessMemoryInfo` ترجّع ٠ (ده نص `DF-268`). ٧٢ بايت على x64.
+    """
+
+    _fields_ = [
+        ("cb", ctypes.c_uint32),
+        ("PageFaultCount", ctypes.c_uint32),
+        ("PeakWorkingSetSize", ctypes.c_size_t),
+        ("WorkingSetSize", ctypes.c_size_t),
+        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+        ("PagefileUsage", ctypes.c_size_t),
+        ("PeakPagefileUsage", ctypes.c_size_t),
+    ]
+
+
+def counters_size() -> int:
+    """مقاس الـstruct اللي بيتبعت للنظام في `cb`، بالبايت."""
+    return ctypes.sizeof(ProcessMemoryCounters)
+
+
+def _windows_working_set_bytes() -> int:  # pragma: no cover - Windows only
+    """الذاكرة المقيمة من `GetProcessMemoryInfo`، بالمقبض الصح وبالـargtypes الصح."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    current = kernel32.GetCurrentProcess
+    current.restype = ctypes.c_void_p  # من غير السطر ده المقبض بيتقص لـ٣٢ بت
+    current.argtypes = []
+
+    failures: list[str] = []
+    candidates = (
+        (psapi, "GetProcessMemoryInfo"),
+        (kernel32, "K32GetProcessMemoryInfo"),
+    )
+    for library, name in candidates:
+        function = getattr(library, name, None)
+        if function is None:
+            continue
+        function.restype = ctypes.c_int
+        function.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ProcessMemoryCounters),
+            ctypes.c_uint32,
+        ]
+        counters = ProcessMemoryCounters()
+        counters.cb = counters_size()
+        if function(current(), ctypes.byref(counters), counters.cb):
+            return int(counters.WorkingSetSize)
+        failures.append(f"{name} error={ctypes.get_last_error()}")
+    raise OSError("GetProcessMemoryInfo failed: " + (", ".join(failures) or "no entry point"))
 
 
 def working_set_bytes() -> int:
     """الذاكرة المقيمة للعملية دلوقتي، بالبايت، على المنصتين."""
-    if sys.platform == "win32":  # pragma: no cover - Windows only
-        import ctypes
-        from ctypes import wintypes
-
-        class _Counters(ctypes.Structure):
-            _fields_ = [
-                ("cb", wintypes.DWORD),
-                ("PageFaultCount", wintypes.DWORD),
-                ("PeakWorkingSetSize", ctypes.c_size_t),
-                ("WorkingSetSize", ctypes.c_size_t),
-                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                ("PagefileUsage", ctypes.c_size_t),
-                ("PeakPagefileUsage", ctypes.c_size_t),
-            ]
-
-        counters = _Counters()
-        counters.cb = ctypes.sizeof(counters)
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        psapi = ctypes.WinDLL("psapi", use_last_error=True)
-        handle = kernel32.GetCurrentProcess()
-        if not psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
-            raise OSError("GetProcessMemoryInfo failed")
-        return int(counters.WorkingSetSize)
+    if sys.platform == "win32":
+        return _windows_working_set_bytes()
     statm = Path("/proc/self/statm")
-    if not statm.is_file():  # pragma: no cover - depends on the machine
-        return 0
+    if not statm.is_file():
+        raise OSError("no /proc/self/statm to read the working set from")
     pages = int(statm.read_text(encoding="utf-8").split()[1])
     return pages * 4096
+
+
+def memory_bytes_or_none() -> int | None:
+    """قراءة الذاكرة، أو `None` لو المنصة رفضت — القياس ما يوقفش الدورات."""
+    try:
+        return working_set_bytes()
+    except OSError:
+        return None
 
 
 def _build_and_destroy() -> None:
@@ -94,27 +148,54 @@ def _build_and_destroy() -> None:
     connection.close()
 
 
+def _reading_line(cycle: int, baseline: int | None, current: int | None) -> str:
+    """سطر القراءة: الرقم والفرق، أو `unavailable` لما المنصة ترفض القراءة."""
+    if current is None:
+        return f"SOAK cycle={cycle} bytes=unavailable"
+    if baseline is None:
+        return f"SOAK cycle={cycle} bytes={current} delta=unavailable"
+    return f"SOAK cycle={cycle} bytes={current} delta={current - baseline}"
+
+
 def main(argv: list[str] | None = None) -> int:
     """Build and destroy the shell, reporting memory, until the cycles run out."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycles", type=int, default=DEFAULT_CYCLES)
     arguments = parser.parse_args(argv)
 
-    faulthandler.enable()
+    # pytest capture بيشيل fileno؛ الانهيار بيتطبع في التشغيل الحقيقي
+    with contextlib.suppress(OSError, ValueError):
+        faulthandler.enable()
     from omni.ui.app import create_app
 
     create_app([])
-    baseline = working_set_bytes()
-    print(f"SOAK baseline bytes={baseline}", flush=True)
+    print(f"SOAK counters cb={counters_size()}", flush=True)
+    baseline = memory_bytes_or_none()
+    unreadable = 1 if baseline is None else 0
+    print(
+        f"SOAK baseline bytes={baseline}"
+        if baseline is not None
+        else "SOAK baseline bytes=unavailable",
+        flush=True,
+    )
     for cycle in range(1, arguments.cycles + 1):
         _build_and_destroy()
         if cycle % REPORT_EVERY == 0 or cycle == 1:
-            current = working_set_bytes()
-            print(
-                f"SOAK cycle={cycle} bytes={current} delta={current - baseline}",
-                flush=True,
-            )
-    print(f"SOAK done cycles={arguments.cycles} bytes={working_set_bytes()}", flush=True)
+            current = memory_bytes_or_none()
+            if current is None:
+                unreadable += 1
+            print(_reading_line(cycle, baseline, current), flush=True)
+    final = memory_bytes_or_none()
+    if final is None:
+        unreadable += 1
+    print(
+        f"SOAK done cycles={arguments.cycles} bytes={final}"
+        if final is not None
+        else f"SOAK done cycles={arguments.cycles} bytes=unavailable",
+        flush=True,
+    )
+    if unreadable:
+        print(f"SOAK memory unreadable readings={unreadable}", flush=True)
     return 0
 
 

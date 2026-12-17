@@ -74,7 +74,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "LibreOffice did not install" }
           $soffice = "C:\Program Files\LibreOffice\program\soffice.exe"
           if (-not (Test-Path $soffice)) { throw "soffice.exe is not where it should be: $soffice" }
-          Write-Host ("soffice: " + $soffice)
+          # choco ما بيضيفش المجلد للـPATH، والتستات كلها بتلاقي المحوّل بـ`shutil.which("soffice")`
+          # — فمن غير السطرين دول الجوب بيطلع أخضر و١٩ تست بتتخطى بـ"LibreOffice is not installed"
+          # (رن `50006368411`: ٨٤ عدّت و١٩ اتخطت والمحوّل متسطّب).
+          $sofficeDir = Split-Path -Parent $soffice
+          Add-Content -Path $env:GITHUB_PATH -Value $sofficeDir
+          $env:PATH = "$env:PATH;$sofficeDir"
+          $found = python -c "import shutil; print(shutil.which('soffice') or '')"
+          if (-not $found) { throw "soffice is installed but not on PATH, so every export test would skip" }
+          Write-Host ("soffice on PATH: " + $found)
       - name: Install the pinned Windows build set and the dev extra
         shell: pwsh
         run: |
@@ -93,8 +101,14 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           python -m pytest -q -p no:randomly --tb=short -rf -rs --timeout=300 --timeout-method=thread tests/test_reporting_export.py tests/test_reporting_export_defects.py tests/test_ingest_corpus.py tests/test_ingest_differential.py 2>&1 | Tee-Object -FilePath libreoffice.log
-          Write-Host ("REPORTING EXIT CODE = " + $LASTEXITCODE)
+          $code = $LASTEXITCODE
+          Write-Host ("REPORTING EXIT CODE = " + $code)
           Get-Content libreoffice.log -Tail 30
+          # حارس: محوّل متسطّب وسكيب "المحوّل مش موجود" = جوب أخضر كداب. الفشل هنا مقصود.
+          $missing = (Select-String -Path libreoffice.log -Pattern "LibreOffice is not installed|LibreOffice recalculation unavailable|legacy conversion unavailable" -AllMatches | Measure-Object).Count
+          Write-Host ("CONVERTER SKIPS = " + $missing)
+          if ($missing -gt 0) { throw ("the converter is installed but " + $missing + " tests still skipped for a missing converter") }
+          if ($code -ne 0) { throw ("the reporting tests failed with exit code " + $code) }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

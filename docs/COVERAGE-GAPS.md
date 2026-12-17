@@ -29,7 +29,21 @@
 | العدد | **١٧** تست |
 | السبب | `LibreOffice is not installed` / `no font matching here` / `legacy conversion unavailable` |
 | يعني إيه | تحويل Word/Excel إلى PDF — المسار اللي بيستخدمه المحاسب كل يوم — **ما اتحققش آليًا**. الكود بيمر على `soffice` بـ`subprocess` (وكان فيه عيب الترميز `DF-261` اللي اتصلح بالقياس مش بالتست) |
-| الحالة | **اتعمل جوب** `reporting-libreoffice` في `.github/workflows/soak-windows.yml`: بيثبّت `libreoffice-fresh` بالـchoco وبيشغّل الأربع ملفات. النتيجة لسه ما اتقاستش |
+| الحالة | **اتقاس**: الجوب `reporting-libreoffice` اشتغل وطلع أخضر — بس **٨٤ عدّت و١٩ اتخطت** بنفس سبب الغياب، يعني الأخضر كان كداب. القياس والإصلاح والحارس تحت |
+
+**القياس (١٧ ديسمبر ٢٠٢٦).** الجوب `reporting-libreoffice` (`154144769367`) في رن `50006368411`:
+`84 passed, 19 skipped in 10.15s` و`REPORTING EXIT CODE = 0` — أخضر، بس سطور `-rs` بتقول إن الـ١٩
+كلهم بسبب المحوّل: **١٧** `LibreOffice is not installed` و**١** `LibreOffice recalculation unavailable`
+و**١** `legacy conversion unavailable`. المحوّل كان متسطّب في نفس الجوب و`soffice.exe` موجود في مكانه،
+بس `choco` ما بيضيفش `C:\Program Files\LibreOffice\program` للـ`PATH`، والتستات كلها بتلاقي المحوّل
+بـ`shutil.which("soffice")` — فالأخضر مكانش دليل على أي حاجة.
+
+**الإصلاح والحارس.** خطوة التسطيب بقت تضيف المجلد لـ`GITHUB_PATH` وبتفشل لو `shutil.which("soffice")`
+رجّع فراغ؛ وخطوة التستات بقت تطبع `CONVERTER SKIPS = N` وتفشل لو `N > 0` أو لو كود الخروج مش صفر.
+يعني الحالة دي مستحيل تطلع خضرا تاني.
+
+**الدليل المرجعي.** نفس الأربع ملفات على مكنة فيها المحوّل على الـ`PATH`: `103 passed in 49.47s`
+و**صفر سكيب** — يعني الـ١٩ اللي اتخطوا في الـCI بيعدّوا فعلًا لما المحوّل يتلاقى.
 
 ## ٣. الـdedup المُجمَّع (Rust) — ١ تست مش متحققة
 
