@@ -139,3 +139,62 @@ jobs:
             skip-lines.txt
             failures.txt
           if-no-files-found: warn
+
+  crash:
+    name: Which UI file kills the interpreter
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+      - uses: ./.github/actions/vendor-ocr
+      # السويت كلها في عملية واحدة، بـ`-v` عشان آخر سطر قبل الموت يسمّي التست،
+      # وكود الخروج يتطبع بالحرف (3221225477 = access violation).
+      - name: The whole suite in one process, verbose
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -v -m pytest -v -p no:randomly --tb=no -rf --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath crash.log
+          Write-Host ("SUITE EXIT CODE = " + $LASTEXITCODE)
+          Get-Content crash.log -Tail 40
+      - name: Every isolated UI file alone, with its exit code
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $files = @(
+            "tests/test_ui_access.py",
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
+            "tests/test_ui_windows_do_not_accumulate.py"
+          )
+          foreach ($file in $files) {
+            python -m pytest -q -p no:randomly --tb=line --timeout=180 --timeout-method=thread $file 2>&1 | Tee-Object -FilePath alone.log -Append
+            Write-Host ("ALONE EXITCODE " + $file + " = " + $LASTEXITCODE)
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-log
+          path: |
+            crash.log
+            alone.log
+          if-no-files-found: warn
