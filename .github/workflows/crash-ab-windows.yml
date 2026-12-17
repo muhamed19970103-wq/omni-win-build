@@ -1,0 +1,97 @@
+name: crash-ab-windows
+
+# `DF-267`: السويت كلها في عملية واحدة على ويندوز كانت بتموت بـ`0xC0000005`.
+#
+# الفرضية: التستات ما بتشغّلش event loop، و`deleteLater()` بيحجز الحذف في
+# `DeferredDelete` — فالويدجت اللي التستات بتحجزها للحذف بتفضل عايشة لآخر العملية،
+# والتراكم هو اللي بيقتل العملية. الجوب ده بيعمل A/B على نفس الشجرة:
+#   crash-plain  : السويت زي ما هي
+#   crash-pumped : نفس السويت + بلجن بيحرّق الحذف المؤجّل بعد كل تست
+# لو الـpumped عدّى والـplain وقع، التراكم هو السبب. لو الاتنين وقعوا، العيب في
+# المنتج نفسه.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  crash-plain:
+    name: The whole suite in one process, as it is
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+      - uses: ./.github/actions/vendor-ocr
+      - name: The whole suite, one process
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -m pytest -q -p no:randomly --tb=no -rf --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath crash-plain.log
+          Write-Host ("PLAIN EXIT CODE = " + $LASTEXITCODE)
+          Get-Content crash-plain.log -Tail 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-plain-log
+          path: crash-plain.log
+          if-no-files-found: warn
+
+  crash-pumped:
+    name: The same suite, deferred deletes pumped after every test
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+      - uses: ./.github/actions/vendor-ocr
+      - name: The same suite, with the deferred-delete plugin
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: scripts
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -m pytest -q -p no:randomly -p pytest_pump_deferred --tb=no -rf --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath crash-pumped.log
+          Write-Host ("PUMPED EXIT CODE = " + $LASTEXITCODE)
+          Get-Content crash-pumped.log -Tail 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-pumped-log
+          path: crash-pumped.log
+          if-no-files-found: warn
