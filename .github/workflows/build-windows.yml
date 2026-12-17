@@ -91,7 +91,7 @@ jobs:
             Get-Process -Id $proc.Id -ErrorAction SilentlyContinue | Format-List Id, ProcessName, CPU, WorkingSet, Responding, MainWindowTitle | Out-String
             $printed = ((Get-Content $out -Raw) + (Get-Content $err -Raw))
             $proc.Kill()
-            if ($printed -match 'OmniAnalyzer 0\.1\.0') {
+            if ($printed -match 'OmniAnalyzer \d+\.\d+\.\d+') {
               throw "the exe printed its version and then did not exit: the answer is right, the process stays alive"
             }
             throw "OmniAnalyzer.exe --version printed nothing and did not exit within 90 seconds"
@@ -99,7 +99,12 @@ jobs:
           "exit code: $($proc.ExitCode)"
           $ver = (((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+', ' ').Trim()
           "version output: $ver"
-          if ($ver -notmatch 'OmniAnalyzer 0\.1\.0') { throw "unexpected --version output: $ver" }
+          # الرقم من pyproject.toml بدل بادئة مكتوبة بالإيد.
+          $versionLine = Select-String -Path pyproject.toml -Pattern '^version = "([^"]+)"'
+          if (-not $versionLine) { throw "pyproject.toml has no version line" }
+          $version = $versionLine.Matches[0].Groups[1].Value
+          "expected version from pyproject.toml: $version"
+          if ($ver -notmatch [regex]::Escape("OmniAnalyzer $version")) { throw "unexpected --version output: $ver" }
       - name: The app opens, names its window and stays responsive for 30 seconds
         shell: pwsh
         run: |
