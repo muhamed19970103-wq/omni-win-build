@@ -48,6 +48,8 @@ class AccountLine:
     debit: Decimal
     credit: Decimal
     balance: Decimal
+    #: عملة الحساب لو مختلفة عن عملة التقرير. فاضية = عملة التقرير.
+    currency: str = ""
 
 
 @dataclass(frozen=True)
@@ -148,70 +150,132 @@ def trial_balance(
 ) -> Report:
     """ميزان مراجعة جاهز للطبع: حساب لكل صف، والمجاميع تحتهم."""
     _check_trial_balance(accounts, debit_total, credit_total, balance_total, unbalanced_ar)
-    # عمودان للأرصدة بدل عمود واحد بإشارة: ميزان المراجعة المصري بيحط رصيد
-    # كل حساب في العمود اللي يخصه، فمفيش أقواس ولا سالب يتقرا غلط على الورق.
-    rows: list[list[Any]] = [
-        [
-            line.code,
-            line.name_ar,
-            _money(f"{line.code} مدين", f"{line.code} debit", line.debit, ref, currency),
-            _money(f"{line.code} دائن", f"{line.code} credit", line.credit, ref, currency),
-            _money(
-                f"{line.code} رصيد مدين",
-                f"{line.code} debit balance",
-                line.balance if line.balance > 0 else Decimal(0),
-                ref,
-                currency,
-            ),
-            _money(
-                f"{line.code} رصيد دائن",
-                f"{line.code} credit balance",
-                -line.balance if line.balance < 0 else Decimal(0),
-                ref,
-                currency,
-            ),
-        ]
-        for line in accounts
-    ]
-    debit_balances = sum((line.balance for line in accounts if line.balance > 0), Decimal(0))
-    credit_balances = sum((-line.balance for line in accounts if line.balance < 0), Decimal(0))
-    rows.append(
-        [
-            "",
-            "الإجمالي",
-            _money("إجمالي المدين", "total debit", debit_total, ref, currency),
-            _money("إجمالي الدائن", "total credit", credit_total, ref, currency),
-            _money("إجمالي رصيد مدين", "total debit balances", debit_balances, ref, currency),
-            _money("إجمالي رصيد دائن", "total credit balances", credit_balances, ref, currency),
-        ]
-    )
+    # عملات مختلطة: عمود «العملة» بيظهر، وكل عملة ليها إجماليها. الجمع بين
+    # جنيه ودولار في رقم واحد رقم غلط في تقرير بيتقدم لعميل، فمفيش جمع كلي.
+    currencies = [line.currency or currency for line in accounts]
+    mixed = len(set(currencies)) > 1
+    suffix = "" if mixed else f" ({currency})"
+
+    def _row(line: AccountLine, label: str) -> list[Any]:
+        """صف حساب واحد، أو صف إجمالي لما `label` تتبعت."""
+        cells: list[Any] = [line.code, line.name_ar]
+        if mixed:
+            cells.append(line.currency or currency)
+        cells.extend(
+            (
+                _money(f"{label} مدين", f"{label} debit", line.debit, ref, currency),
+                _money(f"{label} دائن", f"{label} credit", line.credit, ref, currency),
+                _money(
+                    f"{label} رصيد مدين",
+                    f"{label} debit balance",
+                    line.balance if line.balance > 0 else Decimal(0),
+                    ref,
+                    currency,
+                ),
+                _money(
+                    f"{label} رصيد دائن",
+                    f"{label} credit balance",
+                    -line.balance if line.balance < 0 else Decimal(0),
+                    ref,
+                    currency,
+                ),
+            )
+        )
+        return cells
+
+    rows: list[list[Any]] = [_row(line, line.code) for line in accounts]
+    if mixed:
+        # سطر إجمالي لكل عملة على حدة — مفيش سطر بيجمع عملتين.
+        for name in sorted(set(currencies)):
+            group = [line for line in accounts if (line.currency or currency) == name]
+            rows.append(
+                [
+                    "",
+                    f"الإجمالي ({name})",
+                    name,
+                    _money(
+                        f"إجمالي المدين {name}",
+                        f"total debit {name}",
+                        sum((line.debit for line in group), Decimal(0)),
+                        ref,
+                        currency,
+                    ),
+                    _money(
+                        f"إجمالي الدائن {name}",
+                        f"total credit {name}",
+                        sum((line.credit for line in group), Decimal(0)),
+                        ref,
+                        currency,
+                    ),
+                    _money(
+                        f"إجمالي رصيد مدين {name}",
+                        f"total debit balance {name}",
+                        sum((line.balance for line in group if line.balance > 0), Decimal(0)),
+                        ref,
+                        currency,
+                    ),
+                    _money(
+                        f"إجمالي رصيد دائن {name}",
+                        f"total credit balance {name}",
+                        sum((-line.balance for line in group if line.balance < 0), Decimal(0)),
+                        ref,
+                        currency,
+                    ),
+                ]
+            )
+    else:
+        debit_balances = sum((line.balance for line in accounts if line.balance > 0), Decimal(0))
+        credit_balances = sum((-line.balance for line in accounts if line.balance < 0), Decimal(0))
+        rows.append(
+            [
+                "",
+                "الإجمالي",
+                _money("إجمالي المدين", "total debit", debit_total, ref, currency),
+                _money("إجمالي الدائن", "total credit", credit_total, ref, currency),
+                _money("إجمالي رصيد مدين", "total debit balances", debit_balances, ref, currency),
+                _money("إجمالي رصيد دائن", "total credit balances", credit_balances, ref, currency),
+            ]
+        )
     blocks: list[Paragraph | Table] = []
+    if mixed:
+        mixed_note = "الجدول فيه أكتر من عملة: كل عملة ليها إجماليها، ومفيش جمع بين عملتين."
+        mixed_en = (
+            "More than one currency: each one has its own totals, and no total adds two currencies."
+        )
+        blocks.append(engine.paragraph(mixed_note, mixed_en))
     if note_ar or note_en:
         blocks.append(engine.paragraph(note_ar, note_en))
     # العنوان في ترويسة كل صفحة، فالقسم مش بيكرر نفس الكلمة: بيقول التاريخ،
     # والجدول بيقول اللي جواه.
     heading_ar = "أرصدة الحسابات" + (f" كما في {as_of_ar}" if as_of_ar else "")
     heading_en = "Account balances" + (f" as at {as_of_en}" if as_of_en else "")
+    headers_ar = ["كود الحساب", "اسم الحساب"]
+    headers_en = ["Account", "Name"]
+    if mixed:
+        headers_ar.append("العملة")
+        headers_en.append("Currency")
+    headers_ar.extend(
+        [
+            f"مدين{suffix}",
+            f"دائن{suffix}",
+            f"رصيد مدين{suffix}",
+            f"رصيد دائن{suffix}",
+        ]
+    )
+    headers_en.extend(
+        [
+            f"Debit{suffix}",
+            f"Credit{suffix}",
+            f"Debit balance{suffix}",
+            f"Credit balance{suffix}",
+        ]
+    )
     blocks.append(
         engine.table(
             "أرصدة الحسابات المدينة والدائنة",
             "Debit and credit balances",
-            [
-                "كود الحساب",
-                "اسم الحساب",
-                f"مدين ({currency})",
-                f"دائن ({currency})",
-                f"رصيد مدين ({currency})",
-                f"رصيد دائن ({currency})",
-            ],
-            [
-                "Account",
-                "Name",
-                f"Debit ({currency})",
-                f"Credit ({currency})",
-                f"Debit balance ({currency})",
-                f"Credit balance ({currency})",
-            ],
+            headers_ar,
+            headers_en,
             rows,
         )
     )
