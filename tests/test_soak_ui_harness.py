@@ -140,4 +140,5 @@ def test_the_workflow_runs_the_two_hundred_cycles_and_prints_the_exit_code() -> 
     assert "  reporting-libreoffice:" in text
     assert "REPORTING EXIT CODE = " in text
     assert "CONVERTER SKIPS = " in text
-    assert "Add-Content -Path $env:GITHUB_PATH -Value $sofficeDir" in text
+    assert "Add-Content -Path $env:GITHUB_ENV" in text
+    assert "shadowing the setup-python interpreter" in text

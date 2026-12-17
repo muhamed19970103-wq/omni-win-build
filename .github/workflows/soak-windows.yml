@@ -75,10 +75,16 @@ jobs:
           $soffice = "C:\Program Files\LibreOffice\program\soffice.exe"
           if (-not (Test-Path $soffice)) { throw "soffice.exe is not where it should be: $soffice" }
           # choco ما بيضيفش المجلد للـPATH، والتستات كلها بتلاقي المحوّل بـ`shutil.which("soffice")`
-          # — فمن غير السطرين دول الجوب بيطلع أخضر و١٩ تست بتتخطى بـ"LibreOffice is not installed"
+          # — فمن غير ده الجوب بيطلع أخضر و١٩ تست بتتخطى بـ"LibreOffice is not installed"
           # (رن `50006368411`: ٨٤ عدّت و١٩ اتخطت والمحوّل متسطّب).
+          #
+          # والـPATH لازم يتكتب في GITHUB_ENV **مش** GITHUB_PATH: الـrunner بيحط مدخلات
+          # GITHUB_PATH **في الأول**، ومجلد LibreOffice فيه `python.exe` بتاعه، فـ`python`
+          # بقى بتاع LibreOffice و`pip install -e .[dev]` مات بـ`[WinError 5] Access is denied`
+          # وهو بيحاول يكتب في `C:\Program Files` (رن `50009560623`). الكتابة في GITHUB_ENV
+          # بتحط المجلد في **آخر** الـPATH، فـpython بتاع setup-python بيفضل الأول.
           $sofficeDir = Split-Path -Parent $soffice
-          Add-Content -Path $env:GITHUB_PATH -Value $sofficeDir
+          Add-Content -Path $env:GITHUB_ENV -Value ("PATH=" + $env:PATH + ";" + $sofficeDir)
           $env:PATH = "$env:PATH;$sofficeDir"
           $found = python -c "import shutil; print(shutil.which('soffice') or '')"
           if (-not $found) { throw "soffice is installed but not on PATH, so every export test would skip" }
@@ -87,6 +93,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $python = (Get-Command python).Source
+          Write-Host ("python on PATH: " + $python)
+          if ($python -like "*LibreOffice*") { throw "LibreOffice's bundled python is shadowing the setup-python interpreter" }
           python -m pip install --upgrade pip
           python -m pip install -r packaging/requirements-win-build.txt
           if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
