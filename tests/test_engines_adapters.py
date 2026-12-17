@@ -95,7 +95,8 @@ def test_the_baseline_engine_refuses_two_values() -> None:
 def test_status_cards_say_a_pack_is_not_wired_and_list_its_real_functions() -> None:
     """كروت الحالة بتقول الحقيقة: الباك مش موصول، ووظايفه موجودة في الكود."""
     cards = {card.engine: card for card in status_cards()}
-    assert set(cards) == {"bank", "batch", "service", "notebook"}
+    # `bank` خرج من الكروت بعد ما بقى له مسار «حمّل كشف» شغال.
+    assert set(cards) == {"batch", "service", "notebook"}
     for key, card in cards.items():
         assert "مش موصول" in card.title, key
         assert card.rows, key

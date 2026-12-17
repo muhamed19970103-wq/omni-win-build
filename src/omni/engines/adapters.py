@@ -96,7 +96,8 @@ def _pii_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineRe
                 )
     notes: tuple[str, ...] = (
         "الأرقام مخفية في المعاينة — الفحص بيقول نوع البيان ومكانه مش قيمته.",
-        f"أعمدة اتفحصت: {len(text_positions)} من {len(columns)}.",
+        f"أعمدة نصية اتفحصت: {len(text_positions)} من {len(columns)} "
+        f"(الأعمدة الرقمية مش نص — عمود رقم الصف مش محسوب).",
     )
     if not found:
         notes = ("مفيش بيانات شخصية في الأعمدة النصية.", *notes)
@@ -330,7 +331,6 @@ def status_cards() -> tuple[EngineResult, ...]:
 
     cards: list[EngineResult] = []
     for key, pack, why in (
-        ("bank", "omni.bank", "بيقرا كشوف بنك (MT940 · CAMT.053 · OFX) من ملف، مش من جدول."),
         ("batch", "omni.batch", "تشغيل دفعات ومهام مجدولة — مفيش واجهة تشغيل ليها لسه."),
         ("service", "omni.service", "خدمة HTTP ومصادقة — بتشتغل من سطر الأوامر مش من الشاشة."),
         ("notebook", "omni.notebook", "عروض نوتبوك — مفيش محرك تنفيذ متوصل."),

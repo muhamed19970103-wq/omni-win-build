@@ -197,6 +197,8 @@ class DuckTableModel(QAbstractTableModel):
         self._columns = columns or self._discover_columns()
         self._row_numbers = row_numbers
         self._offset = 1 if row_numbers else 0
+        #: كام عمود في أول الصف مش بيانات: عمود رقم الصف. المحركات بتقرا من بعده.
+        self.data_offset = self._offset
         self._page_size = page_size
         self._pages = PageCache(cache_pages)
         self._cancellation = cancellation
