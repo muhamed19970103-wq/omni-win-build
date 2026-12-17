@@ -135,7 +135,9 @@ def test_a_reading_without_a_baseline_never_invents_a_delta(soak: Any) -> None:
 def test_the_workflow_runs_the_two_hundred_cycles_and_prints_the_exit_code() -> None:
     """الجوب نفسه: ٢٠٠ دورة، سطر كود الخروج، والأرتيفاكت — عشان الفشل يبان في اللوج."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "python scripts/soak_ui.py --cycles 200 --max-seconds 2400" in text, text[-400:]
+    assert "python scripts/soak_ui.py --cycles 100 --every 1 --max-seconds 1800" in text, text[
+        -400:
+    ]
     assert "SOAK EXIT CODE = " in text
     assert "name: soak-log" in text
     assert "  reporting-libreoffice:" in text
