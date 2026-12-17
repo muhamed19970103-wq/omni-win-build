@@ -127,7 +127,7 @@ jobs:
           $ErrorActionPreference = "Continue"
           # الفشل العربي مش هيتصلح بالتخمين: السكربت بيطبع الخط المتضمّن، وهل فيه
           # ToUnicode، ونص الـdocx جنب نص الـPDF لنفس الخلية (رن `50010839419`).
-          python scripts/pdf_text_layer.py --json-out text-layer.json 2>&1 | Tee-Object -FilePath text-layer.log
+          python scripts/pdf_text_layer.py --json-out text-layer.json --keep-in text-layer-files 2>&1 | Tee-Object -FilePath text-layer.log
           Write-Host ("TEXT LAYER EXIT CODE = " + $LASTEXITCODE)
       - uses: actions/upload-artifact@v4
         if: always()
@@ -136,6 +136,7 @@ jobs:
           path: |
             text-layer.json
             text-layer.log
+            text-layer-files
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
