@@ -38,7 +38,7 @@ def test_the_probe_reads_real_memory() -> None:
     assert reading > 0, "القراءة رجعت صفر — يعني الحماية مش حاسة بحاجة"
 
 
-def test_the_level_follows_the_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_level_follows_the_reading() -> None:
     """مستوى الضغط بيتحرك مع القراءة، مش ثابت على `ok`."""
     manager = MemoryBudgetManager(limit_bytes=100 * 1024 * 1024, probe=lambda: 95 * 1024 * 1024)
     assert manager.level() == "hard"
