@@ -87,6 +87,42 @@ def _money_edges(pdf_path: Path) -> dict[str, object]:
     return {"cells": cells, "distinct_lefts": lefts, "distinct_rights": rights}
 
 
+def _fonts_used(pdf_path: Path) -> list[str]:
+    """الخطوط اللي الـPDF بيستخدمها فعلًا — مش اللي المستند طلبها.
+
+    لو «NotoNaskhArabic» مش في القايمة على ويندوز، يبقى الخط مش متثبّت هناك
+    وLibreOffice استبدله، والنص بيطلع أكبر من الصف فيتقصّ (DF-273).
+    """
+    import pymupdf
+
+    document: Any = pymupdf.open(pdf_path)  # type: ignore[no-untyped-call]
+    names: list[str] = []
+    for page in document:
+        for font in page.get_fonts():  # type: ignore[no-untyped-call]
+            name = str(font[3])
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def _installed_fonts() -> dict[str, object]:
+    """خطوط التقرير على الجهاز: اللي جوه الحزمة واللي اتثبّت للمستخدم."""
+    from omni.reporting import fonts
+
+    bundled = sorted(path.name for path in fonts.REPORT_FONT_DIR.glob("*.ttf"))
+    installed: list[str] = []
+    try:
+        target = fonts._user_font_dir()
+        installed = sorted(path.name for path in target.glob("*.ttf"))
+    except OSError:
+        pass
+    return {
+        "bundled": bundled,
+        "user_font_dir": str(fonts._user_font_dir()),
+        "installed": installed,
+    }
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     report = _report(OUT)
@@ -108,6 +144,8 @@ def main() -> int:
     images = sorted(OUT.glob("trial-balance-page*.png"))
     for image in images:
         print(f"PNG: {image} ({image.stat().st_size} bytes)")
+    print("FONTS IN THE PDF: " + json.dumps(_fonts_used(target), ensure_ascii=False))
+    print("REPORT FONTS: " + json.dumps(_installed_fonts(), ensure_ascii=False))
     measured = _money_edges(target)
     print(json.dumps(measured, ensure_ascii=False, indent=2))
     (OUT / "money-edges.json").write_text(
