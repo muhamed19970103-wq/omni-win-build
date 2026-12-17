@@ -3298,3 +3298,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الإصلاح المكتوب: `pdf.find_converter()` — على ويندوز بيجرّب `soffice.exe` و`libreoffice.exe` الأول، وبعده الأسماء العادية؛ و`to_pdf` والواجهة بينادوا عليه، فمكان واحد بيقرر.
 - حارس: `tests/test_pdf_converter_is_the_exe_on_windows.py` — ٥ تستات (`.exe` الأول على ويندوز · الرجوع لاسم تاني لو `.exe` مش موجود · الاسم العادي على لينكس · مفيش محوّل = `None` · مكان قرار واحد في الكود). والمسارات المتأثرة محليًا: **١١٣ passed**.
 - الحالة: مفتوح — 17 ديسمبر 2026. الكود والتست جاهزين، و**الدليل على ويندوز لسه مش موجود**: لازم رن جديد يقول `soffice on PATH: ...soffice.EXE` والتحويلين ما يهنجوش.
+
+## DF-271 [الاختبارات · محلي] — `test_the_outlier_in_the_table_is_named_on_the_screen` بيعلّق على لينكس
+- الموضع: `tests/test_ui_analysis_screen.py::test_the_outlier_in_the_table_is_named_on_the_screen`.
+- القياس (١٧ ديسمبر، محليًا، `QT_QPA_PLATFORM=offscreen`، شجرة `next` عند `0d2f77e` + إصلاح `data_table.py`): تشغيل `pytest tests -k "table or preview or home or grid"` بيوصل للتست ده و**ما بيخلصش**: بعد ١٠٠ ثانية العملية كانت لسه شغالة فقتلها الـtimeout (`exit=124`)، وآخر سطر في اللوج هو اسم التست ده بلا نتيجة. نفس التحديد على **الملف الأصلي** (`git show HEAD:src/omni/ui/components/data_table.py`) بيسلك نفس المسار، فالتعليق **مش من إصلاح الاهتزاز**.
+- اللي مش معروف: مفيش stack لحد الآن (مفيش `faulthandler.dump_traceback_later` في التشغيل ده)، ومفيش ربط بـ`DF-267` (انهيار `0xC0000005` على ويندوز) — **الربط محتاج دليل**.
+- الحالة: مفتوح — 17 ديسمبر 2026. البوابة المحلية بتتخطى التست (`--no-tests`) والسويت الكاملة على ويندوز عدّت ٧٦٥٦ تست، فالتحقيق مش حاجز للنسخة.
