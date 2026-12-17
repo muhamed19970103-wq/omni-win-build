@@ -26,8 +26,10 @@ __all__ = [
     "UNVERIFIED",
     "WithholdingError",
     "WithholdingRule",
+    "both_bases",
     "check",
     "compute",
+    "format_money",
     "load_rates",
     "load_rules",
 ]
@@ -247,6 +249,90 @@ def compute(
     if rule.threshold is not None and value <= rule.threshold:
         return Decimal("0")
     return round_by_law(value * rule.rate, chosen_law, places=chosen_places)
+
+
+#: نص السطر اللي بيقوله للمستخدم لما المادة فيها «يزيد عن» والقراءتين مختلفين.
+ARTICLE_70_NOTE_AR = (
+    "المادة {article} — الفرق بين الحسابين {difference} على {amount}. "
+    "القيمة المعروضة على أساس ({basis}). تحتاج تأكيد المحاسب."
+)
+#: اسم القراءة المطبَّقة، بالعربي، للعرض في نفس السطر.
+BASIS_AR = {
+    "whole": "النسبة على المبلغ كله",
+    "excess": "النسبة على المبلغ اللي يزيد عن الحد",
+}
+
+
+@dataclass(frozen=True)
+class BothBases:
+    """الرقمين اللي بيطلعوا من نفس النص لما المادة تقول «يزيد عن».
+
+    المادة ٧٠ بتقول «٥٪ من كل مبلغ يزيد عن ١٠٠ جنيه». النص بيحتمل قراءتين،
+    والاتنين مستخدمين في السوق المصري:
+
+    * ``whole`` — النسبة على المبلغ كله بعد ما يعدّي الحد: ١٠٠٠ × ٥٪ = ٥٠٫٠٠؛
+    * ``excess`` — النسبة على الجزء اللي يزيد عن الحد: (١٠٠٠ − ١٠٠) × ٥٪ = ٤٥٫٠٠.
+
+    البرنامج بيحسب الاتنين وبيعرض المطبَّق **باسمه**، والفرق مكتوب جنبه. الاختيار
+    قرار محاسب، ومحمد لسه ما أكّدوش، فمفيش قراءة بتتخفى.
+    """
+
+    amount: Decimal
+    threshold: Decimal | None
+    whole: Decimal
+    excess: Decimal | None
+
+    @property
+    def applied(self) -> str:
+        """القراءة اللي البرنامج بيطبقها فعلًا دلوقتي."""
+        return "whole"
+
+    @property
+    def difference(self) -> Decimal | None:
+        """الفرق بين القراءتين، أو ``None`` لما مفيش حد فمفيش قراءتين."""
+        if self.excess is None:
+            return None
+        return self.whole - self.excess
+
+    def note_ar(self, article: str = "70") -> str:
+        """السطر اللي بيتكتب في الشاشة وفي التقرير مع الأرقام."""
+        if self.excess is None or self.difference is None or self.difference == ZERO:
+            return ""
+        return ARTICLE_70_NOTE_AR.format(
+            article=article,
+            difference=format_money(self.difference),
+            amount=format_money(self.amount),
+            basis=BASIS_AR[self.applied],
+        )
+
+
+def format_money(value: Decimal) -> str:
+    """رقم بمنزلتين وبفاصلة، زي ما بيتطبع في الشاشة والتقرير."""
+    return f"{value:.2f}"
+
+
+def both_bases(
+    amount: str | Decimal,
+    rule: WithholdingRule,
+    *,
+    places: int | None = None,
+    law: str | None = None,
+    settings: MoneySettings | None = None,
+) -> BothBases:
+    """يحسب القراءتين لنفس المبلغ والقاعدة، بنفس التقريب اللي بيحسب بيه ``compute``."""
+    cfg = settings or MoneySettings()
+    chosen_law = law if law is not None else cfg.law
+    chosen_places = places if places is not None else cfg.places
+    value = as_decimal(amount, field="amount")
+    if rule.threshold is not None and value <= rule.threshold:
+        # نفس حكم `compute`: المبلغ المساوي للحد مفيش عليه خصم، فالقراءتين صفر.
+        return BothBases(amount=value, threshold=rule.threshold, whole=ZERO, excess=ZERO)
+    whole = round_by_law(value * rule.rate, chosen_law, places=chosen_places)
+    if rule.threshold is None:
+        return BothBases(amount=value, threshold=None, whole=whole, excess=None)
+    above = max(value - rule.threshold, ZERO)
+    excess = round_by_law(above * rule.rate, chosen_law, places=chosen_places)
+    return BothBases(amount=value, threshold=rule.threshold, whole=whole, excess=excess)
 
 
 def check(
