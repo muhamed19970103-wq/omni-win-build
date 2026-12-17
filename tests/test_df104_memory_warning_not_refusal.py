@@ -53,7 +53,7 @@ def test_hard_pressure_slows_the_work_and_does_not_stop_it() -> None:
     assert manager.fetch_share == 0.25, "لازم يقلّل الدفعة، مش يوقف الشغل"
 
 
-def test_the_window_shows_the_line_and_keeps_working(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_window_shows_the_line_and_keeps_working() -> None:
     """نافذة حقيقية في أقصى ضغط: السطر ظاهر، والجدول لسه فيه صفوفه."""
     frame = pd.DataFrame({"قيمة": [float(row) for row in range(12)]})
     connection = duckdb.connect()

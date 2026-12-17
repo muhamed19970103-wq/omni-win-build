@@ -224,8 +224,6 @@ class MainWindow(QMainWindow):
         """اقرا ضغط الذاكرة الحالي وحدّث السطر — بيتنادى من مؤقّت، مش عند الفتح بس."""
         manager = getattr(self, "_memory_budget", None)
         if manager is None:
-            from omni.storage.budget import manager_for
-
             manager = self._memory_budget = manager_for()
         self.set_memory_note(pressure_note(manager.level()))
 
