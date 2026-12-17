@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from omni.bank import BankTransaction, StatementError, read_statement
-from omni.format.numbers import number_text
 from omni.engines.adapters import EngineError, EngineResult
+from omni.format.numbers import number_text
 
 #: أعمدة النتيجة زي ما بتظهر للمستخدم.
 COLUMNS = ("الحالة", "التاريخ", "المبلغ", "المرجع", "الوصف")
