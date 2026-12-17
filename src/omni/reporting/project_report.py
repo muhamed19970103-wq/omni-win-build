@@ -299,6 +299,9 @@ def load_report(path: str | Path) -> Report:
             heading_ar=str(raw["heading_ar"]),
             heading_en=str(raw["heading_en"]),
             blocks=tuple(_block(block, refs) for block in raw["blocks"]),
+            # فاصل الصفحة اللي اتكتب وقت البناء بيرجع مع التقرير: كشف كل عميل
+            # بيبدأ صفحة، وده اللي بيتخزن ملف ويترجع بعد شهور (DF-133).
+            break_before=bool(raw.get("break_before", False)),
         )
         for raw in payload.get("sections", [])
     )
@@ -311,4 +314,8 @@ def load_report(path: str | Path) -> Report:
         client_ar=str(payload.get("client_ar", "")),
         client_en=str(payload.get("client_en", "")),
         stamp=str(payload.get("stamp", "")),
+        # تحذير «أرقام غير معتمدة» جزء من التقرير نفسه، مش زينة وقت التصدير:
+        # تقرير مؤرشف يترجع من غير التحذير بيقول إن أرقامه معتمدة وهي مش كده.
+        approval_flag=str(payload.get("approval_flag", "")),
+        cited=tuple(str(item) for item in payload.get("cited", ())),
     )
