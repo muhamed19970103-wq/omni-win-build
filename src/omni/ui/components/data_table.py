@@ -1436,6 +1436,18 @@ class DataTable(ThemedWidget):
             wanted = header_h + len(self.model.rows) * row_h
             if row_h > 0 and self.view.height() != wanted:
                 self.view.setFixedHeight(wanted)
+            # والجدول كمان بارتفاع محتواه: الكارت كان بيدّيه مساحة زيادة،
+            # والتخطيط كان بيحط الشبكة تحت الفراغ — ٧٦ بكسل فاضي فوق رأس
+            # الجدول (١٩ بكسل في لقطة ويندوز) أول حاجة العين تشوفها في
+            # الرئيسية. الرقم ده مش بيتقاس من ارتفاع الجدول، فمفيش حلقة.
+            chrome = self.footer.height()
+            if self.total.isVisible():
+                chrome += self.total.height()
+            if self.empty.isVisible():
+                chrome += self.empty.height()
+            wanted_total = wanted + chrome
+            if row_h > 0 and self.height() != wanted_total:
+                self.setFixedHeight(wanted_total)
             self._refresh_range()
             return
         # الشبكة بتاخد المساحة اللي الأب مدّيها، ومفيش ارتفاع بيتحسب من ارتفاع

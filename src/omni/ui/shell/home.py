@@ -196,7 +196,10 @@ class HomeScreen(QWidget):
         )
         self.preview_card.add(self.preview_table)
         self.preview_card.setVisible(False)
-        grid.addWidget(self.preview_card, 6, 0, 1, 2)
+        # الكارت بيقف على ارتفاع محتواه زي كارت المشروع: الكارت كان بياخد
+        # المساحة الباقية، والجدول اللي بياخد ارتفاع محتواه (fit_content)
+        # كان بيسيب فراغ جوّه الكارت تحت الجدول.
+        grid.addWidget(self.preview_card, 6, 0, 1, 2, Qt.AlignmentFlag.AlignTop)
         grid.setRowStretch(3, 0)
         grid.setRowStretch(4, 0)
         # المساحة الزيادة بتروح لصف واحد بس: الحالة الفاضية لو مفيش مشروع،
