@@ -2105,6 +2105,24 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **الباقي (المرحلة ٢):** `extract/pdf.py` · `extract/tables.py` · `extract/engine.py` · `extract/forms.py`
   · `extract/ocr.py` · `extract/signatures.py` — دول بيحتاجوا كمان **رسم** الصفحة لصورة، وده
   `pypdfium2` (Apache/BSD). لسه على PyMuPDF.
+- **مواصفة التحويل (جرد دقيق، 18 ديسمبر 2026):** الـ6 ملفات بيستخدموا من PyMuPDF **12 عملية بس**،
+  والبديل لكل واحدة:
+  | العملية | العدد | البديل الحر |
+  |---|---|---|
+  | `.rect` (مقاس الصفحة) | 11 | `pypdfium2` (`page.get_size()`) |
+  | `.page_count` | 6 | `pypdf` / `pypdfium2` |
+  | `.get_text("words")` (كلمة + صندوقها) | 4 | `pdfminer.six` (`LTChar` → صندوق) |
+  | `.get_pixmap(dpi, csGRAY)` (صورة الصفحة) | 4 | `pypdfium2` (`page.render(scale=…)`) |
+  | `.widgets()` (حقول النماذج) | 3 | `pypdf` (`get_fields()` + `/Rect`) |
+  | `.rotation` | 3 | `pypdfium2` (`get_rotation()`) |
+  | `is_form_pdf` | 2 | `pypdf` (`/AcroForm` موجود؟) |
+  | `.xref` (لكشف التوقيع) | 2 | `pypdf` (كائنات `/Sig` في الـtrailer) |
+  | `.get_drawings()` (خطوط الجداول) | 2 | `pypdfium2` (`page.get_objects()` → المسارات) |
+  | `.get_images(full=True)` | 2 | `pypdf` (`page.images`) |
+  | `.metadata` | 1 | `pypdf` (`reader.metadata`) |
+  | `.get_text("dict")` | 1 | `pdfminer.six` (تخطيط) |
+  الخطوة الأولى للمرحلة دي: طبقة `src/omni/pdf/` بتوفّر نفس الـ12 عملية، وبعدها تحويل ملف ملف
+  مع حارس لكل واحد. **مفيش ملف extract اتحوّل لحد الآن.**
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
