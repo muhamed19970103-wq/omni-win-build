@@ -14,6 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 DEFECTS = REPO / "docs" / "OPEN-DEFECTS.md"
+#: خط الأساس: أعلى عدد مسموح من العيوب المفتوحة اللي من غير تست. الرقم ده
+#: بينزل بس — عيب مفتوح جديد بلا تست بيرفعه، والبوابة بترفض.
+BASELINE = REPO / "docs" / "open-defects-without-tests.baseline"
 OPEN = "الحالة: مفتوح"
 ENTRY = re.compile(r"^## (DF-[0-9A-Za-z]+)", re.MULTILINE)
 TEST_PATH = re.compile(r"(tests/[\w./-]+\.py)")
@@ -53,12 +56,35 @@ def check() -> int:
                 continue  # اتقال فوق
             if f"def {test}(" not in target.read_text(encoding="utf-8"):
                 problems.append(f"{name}: يقول {path}::{test} والاسم مش موجود في الملف")
-    print(
-        f"open entries: {open_entries} · citing a test: {with_test} · without: {open_entries - with_test}"
-    )
+    without = open_entries - with_test
+    print(f"open entries: {open_entries} · citing a test: {with_test} · without: {without}")
     for problem in problems:
         print(f"  {problem}", file=sys.stderr)
+    allowed = _baseline()
+    if allowed is None:
+        print(f"خط الأساس مش موجود: {BASELINE.name} — لازم رقم مكتوب", file=sys.stderr)
+        return 1
+    if without > allowed:
+        print(
+            f"عيب مفتوح جديد بلا تست: كان {allowed} وبقى {without}."
+            " اكتب التست اللي بيفتح على العيب، أو اقفل العيب — مفيش رفع لخط الأساس.",
+            file=sys.stderr,
+        )
+        return 1
+    if without < allowed:
+        print(
+            f"خط الأساس {allowed} والواقع {without} — نزّل الرقم في {BASELINE.name} عشان ما يترجعش.",
+            file=sys.stderr,
+        )
     return 1 if problems else 0
+
+
+def _baseline() -> int | None:
+    """أعلى عدد مسموح من العيوب المفتوحة بلا تست، أو None لو الملف مش رقم."""
+    if not BASELINE.is_file():
+        return None
+    text = BASELINE.read_text(encoding="utf-8").strip()
+    return int(text) if text.isdigit() else None
 
 
 if __name__ == "__main__":
