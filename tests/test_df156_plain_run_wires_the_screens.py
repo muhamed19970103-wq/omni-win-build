@@ -19,12 +19,13 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.desktop import build_window
+from omni.ui.shell import controller
 
 #: مشروع نموذجي حقيقي، ومسار التشغيل الافتراضي (من غير `--file` ولا `--demo`).
 SAMPLE = "ledger-sample"
 
 
-def _window(argv: list[str]):
+def _window(argv: list[str]) -> tuple[object, object, dict]:
     app, window, facts = build_window(argv)
     return app, window, facts
 
@@ -51,9 +52,7 @@ def test_without_the_wiring_call_the_screens_stay_empty(monkeypatch: pytest.Monk
 
     ده نفس السلوك اللي كان في البند: الشبكة مليانة والشاشات فاضية.
     """
-    from omni.ui.shell import controller
-
-    monkeypatch.setattr(controller.Shell, "_after_load", lambda self, facts: None)
+    monkeypatch.setattr(controller.Shell, "_after_load", lambda *_args: None)
     app, window, facts = _window(["--sample", SAMPLE])
     shell = window.shell
     assert facts["rows"] > 0
