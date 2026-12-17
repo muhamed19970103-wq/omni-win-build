@@ -33,6 +33,7 @@ the files themselves so it cannot go stale.
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
 | `goldens-windows.yml` | `workflow_dispatch` | `goldens` · `skips` · `crash` |
 | `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
+| `pdf-text-windows.yml` | `workflow_dispatch` | `pdf-text` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |

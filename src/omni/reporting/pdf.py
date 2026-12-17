@@ -67,7 +67,12 @@ def find_converter(platform: str | None = None) -> str | None:
     return None
 
 
-def _convert(converter: str, docx: Path, profile: Path) -> Path:
+#: فلتر التصدير الافتراضي. الفلاتر التانية (tagged PDF و PDF/A) بتتجرب في
+#: `scripts/pdf_text_layer.py` لعلاج طبقة النص العربي (DF-269)، وبتتمرّر من هنا.
+DEFAULT_FILTER = "pdf"
+
+
+def _convert(converter: str, docx: Path, profile: Path, filter_spec: str | None = None) -> Path:
     """Run LibreOffice over one document and hand back the PDF it wrote."""
     command = [
         converter,
@@ -75,7 +80,7 @@ def _convert(converter: str, docx: Path, profile: Path) -> Path:
         "--headless",
         "--norestore",
         "--convert-to",
-        "pdf",
+        filter_spec or DEFAULT_FILTER,
         "--outdir",
         str(profile),
         str(docx),
@@ -158,7 +163,9 @@ def _toc_pages(pdf: Path, lang: str) -> int:
     return count or 1
 
 
-def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
+def to_pdf(
+    report: Report, path: str | Path, *, lang: str = "ar", filter_spec: str | None = None
+) -> Path:
     """Write the report to a PDF, or refuse with the reason."""
     # خطوط التقرير لازم تكون متثبّتة قبل التحويل: LibreOffice بيقرا خطوط النظام،
     # ومن غيرها طبقة النص العربية بتطلع حروف مكرّرة (DF-269).
@@ -187,7 +194,9 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         # PDF: a reader who asked for report.pdf should not find report.docx there
         # too, and the copy that was converted is the copy that is removed.
         stem = target.stem
-        first = _convert(converter, to_docx(report, profile / f"{stem}.docx", lang=lang), profile)
+        first = _convert(
+            converter, to_docx(report, profile / f"{stem}.docx", lang=lang), profile, filter_spec
+        )
         if _page_count(first) < TOC_MINIMUM_PAGES:
             shutil.move(str(first), str(target))
             return target
@@ -199,7 +208,7 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         entries = [(heading, 0) for heading in headings]
         for _ in range(4):
             docx = to_docx(report, profile / f"{stem}-toc.docx", lang=lang, toc=entries)
-            produced = _convert(converter, docx, profile)
+            produced = _convert(converter, docx, profile, filter_spec)
             measured = _heading_pages(produced, headings, skip=_toc_pages(produced, lang))
             if len(measured) == len(headings) and all(
                 measured.get(heading) == page for heading, page in entries
