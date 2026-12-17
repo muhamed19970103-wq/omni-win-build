@@ -93,14 +93,25 @@ jobs:
       - uses: ./.github/actions/vendor-ocr
       - name: The whole suite with -rs, so every skip prints its reason
         shell: pwsh
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: |
           $ErrorActionPreference = "Continue"
+          # من غير QT_QPA_PLATFORM: السويت الرسمية (public-build) مابتظبطهوش،
+          # وظبطه هنا غيّر سلوك تست واجهة واحد وفشّل الرن (الرن 49991577478).
+          # الجرد لازم يقيس نفس اللي بيتقاس في السويت الرسمية بالحرف.
           python -m pytest -q -p no:randomly --tb=line -rf -rs --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath skips.log
           Get-Content skips.log -Tail 5
-          Select-String -Path skips.log -Pattern "^SKIPPED" | ForEach-Object { $_.Line } | Set-Content skip-lines.txt
-          Write-Host ("skipped lines: " + (Get-Content skip-lines.txt | Measure-Object -Line).Lines)
+      - name: Pull the skip lines out of the log
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          if (Test-Path skips.log) {
+            Select-String -Path skips.log -Pattern "^SKIPPED" | ForEach-Object { $_.Line } | Set-Content skip-lines.txt
+            Write-Host ("skipped lines: " + (Get-Content skip-lines.txt | Measure-Object -Line).Lines)
+            Select-String -Path skips.log -Pattern "^FAILED|^[0-9]+ (passed|failed)" | ForEach-Object { $_.Line } | Set-Content failures.txt
+          } else {
+            Write-Host "no skips.log: the suite never started"
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -108,4 +119,5 @@ jobs:
           path: |
             skips.log
             skip-lines.txt
+            failures.txt
           if-no-files-found: warn
