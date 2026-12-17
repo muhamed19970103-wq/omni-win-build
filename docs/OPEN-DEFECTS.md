@@ -1784,7 +1784,20 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/commercial/activation.py:206` (`BUILTIN_KEYS` = `src/omni/commercial/trusted_keys`) و`:218-224` (الرجوع لمجلد العميل أو متغير البيئة)؛ `packaging/omnianalyzer.spec:61-67` بيضم المجلد لو موجود.
 - القياس: مقروء من الكود مش متشغّل — فحصت الشجرة (1489 ملف): مفيش مجلد `trusted_keys` ومفيش أي `*.pub`، فـ`load_trusted_keys` بيروح على `%LOCALAPPDATA%\OmniAnalyzer\keys` (مكتوب في `packaging/COMMERCIAL-INTEGRATION.md:135`) وده مجلد العميل يقدر يستبدله بمفتاحه.
 - الأثر على محمد: العميل اللي دفع يتقفل بعد التجربة لأن ترخيصه مرفوض (untrusted_key)؛ ولو المفتاح اتحط في مجلد العميل، العميل يقدر يصدر لنفسه تراخيص مفتوحة.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلح** (18 ديسمبر 2026، قرار محمد (أ)): اتولّد زوج Ed25519 مرة واحدة بـ`scripts/new_licence_key.py`
+  (سكربت جديد). المفتاح **العام** `src/omni/commercial/trusted_keys/omni-licence-2026.pub`
+  (113 بايت PEM · بصمة SHA-256 `63137c734e94a9e1b4c7daeaa315d72a6650473354f29ec9dfcc71d1ca82c508`)،
+  والـspec بيحزّمه أصلًا (`_trusted` في `packaging/omnianalyzer.spec`). المفتاح **الخاص** اتكتب
+  في مسار برّه الشجرة (صلاحية 600) واترفع على درايف محمد في فولدر Omni باسم
+  «مفتاح توقيع التراخيص - سري - متشاركش.txt» (960 بايت، مش متشارك)، واتضاف قسم «المفاتيح»
+  في «اقرأني - الاستعادة» (87 → 112 سطر) فيه البصمة وطريقة توليد مفتاح جديد.
+  السكربت **بيرفض** أي مسار جوه الشجرة (اختبار)، والفحص القائم `test_licensing_key_hygiene.py`
+  بيتأكد إن مفيش مادة خاصة في مجلد المفاتيح. الحارس: `tests/test_df61_licence_signing_key.py`
+  = **`5 passed`** — المفتاح موجود، طوله 32 بايت، ترخيص موقّع بمفتاح تاني بيترفض بالمفتاح المشحون،
+  والسكربت بيرفض الكتابة جوه الشجرة. كونترول سلبي: شيلت `.pub` من الشجرة → **`3 failed`**.
+- **الترخيص القديم يفضل مقبول**: `TrustedKeys.from_directory` بيقرا **كل** ملف `*.pub` في المجلد
+  ويثق فيهم كلهم، فإضافة مفتاح جديد مش بتشيل القديم — اللي بيتشال هو اللي بيبطّل ترخيصه.
+- الحالة: اتصلح — 18 ديسمبر 2026
 
 ## DF-62 [S4 · الأمان] — قارئ CAMT.053 بيستخدم محلل XML غير محصّن
 - الموضع: `src/omni/bank/camt053.py:11` و`:55` (`xml.etree.ElementTree` مع `# noqa: S314`)، بينما `src/omni/readers/bank.py:16` و`src/omni/ingest/reports.py:19-29` بيستخدموا defusedxml. مش موصول بالشباك: الواجهة بتمر على `src/omni/imports/statement.py:17`، والموديول مكشوف كـAPI عام (`bank/__init__.py:14`) ومستخدم في `tests/fuzz/readers.py:14`.
