@@ -140,7 +140,7 @@ def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str)
     if not names:
         return {}
     rules = _column_rules(connection, probe, names, (delimiter, encoding))
-    measures = []
+    measures: list[str] = []
     for index, name in enumerate(names):
         column = _quote(name)
         rule = rules.get(name)
@@ -361,8 +361,7 @@ def _column_rules(
                 f"count(*) FILTER (WHERE {comma} "
                 f"AND NOT regexp_matches({column}, ',[0-9]{{3}}[)]?$')) AS o{index}",
                 # «1.234.567»: مجموعتا آلاف بالنقطة. النقطة آلاف في العمود كله.
-                f"count(*) FILTER (WHERE regexp_matches({column}, '\\.[0-9]{{3}}\\.')) "
-                f"AS g{index}",
+                f"count(*) FILTER (WHERE regexp_matches({column}, '\\.[0-9]{{3}}\\.')) AS g{index}",
             )
         )
     row = connection.execute(f"SELECT {', '.join(measures)} FROM {source}", list(params)).fetchone()
@@ -449,7 +448,7 @@ def _decimals(name: str, cleaned: str | None = None, rule: str | None = None) ->
     )
 
 
-def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it finds
+def retype_parquet(  # noqa: PLR0912, PLR0915 - one branch and one counter per type it finds
     connection: Any, path: Path, *, compression: str = "zstd"
 ) -> dict[str, str]:
     """Type the text columns of a Parquet file that only hold numbers, dates or times.

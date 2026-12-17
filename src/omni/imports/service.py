@@ -403,7 +403,7 @@ def sniff_delimiter(path: Path, encoding: str | None = None) -> str:
         return "\t" if "\t" in sample else ","
 
 
-def _decimal_hint(values: Iterable[Any]) -> str | None:
+def _decimal_hint(values: Iterable[Any]) -> str | None:  # noqa: PLR0912 - one branch per separator shape
     """الفاصل العشري للعمود كله، مرة واحدة، بنفس قاعدة الجدول.
 
     القرار على العمود مش على الخلية: عمود فيه «48,5678» و«50,1234» كان المعاينة
