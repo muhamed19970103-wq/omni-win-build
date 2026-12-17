@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from omni.reporting import engine, statements, word
+from omni.reporting import engine, pdf, statements, word
 from omni.reporting.model import Section
 from omni.reporting.provenance import ProvenanceRef
 
@@ -91,31 +91,13 @@ def test_only_the_title_page_is_allowed_to_drop_the_header(report, tmp_path: Pat
 
 def test_every_page_after_the_first_carries_the_client_and_title(report, tmp_path: Path) -> None:
     """القياس على PDF: اسم العميل وعنوان التقرير في ترويسة كل صفحة بعد الأولى."""
-    if shutil.which("soffice") is None and shutil.which("libreoffice") is None:
+    if pdf.find_converter() is None:
         pytest.skip("مفيش محوّل PDF على الجهاز")
-    written = word.to_docx(report, tmp_path / "report.docx")
-    out = tmp_path / "pdf"
-    out.mkdir()
-    subprocess.run(  # noqa: S603 - أمر ثابت على ملف التست
-        [
-            shutil.which("soffice") or "soffice",
-            "--headless",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(out),
-            str(written),
-        ],
-        check=False,
-        capture_output=True,
-        timeout=180,
-    )
-    pdf = out / "report.pdf"
-    assert pdf.is_file(), "التحويل مطلّعش PDF"
     if shutil.which("pdftotext") is None:
         pytest.skip("مفيش pdftotext")
+    target = pdf.to_pdf(report, tmp_path / "report.pdf", lang="ar")
     pages = subprocess.run(  # noqa: S603 - أداة ثابتة على ملف التست
-        [shutil.which("pdftotext") or "pdftotext", str(pdf), "-"],
+        [shutil.which("pdftotext") or "pdftotext", str(target), "-"],
         check=False,
         capture_output=True,
         text=True,
