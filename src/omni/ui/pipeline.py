@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.branding.counts import count_of
 from omni.lineage.graph import LineageGraph
 from omni.lineage.models import EdgeRole, LineageEdge, LineageNode, NodeKind
 from omni.ui.theme import Theme
@@ -103,7 +104,11 @@ class CardItem(QGraphicsRectItem):
             KIND_LABELS.get(self.node.kind, self.node.kind.value),
         )
         rows = self.node.attributes.get("rows", "")
-        detail = f"{int(rows):,} صفًا" if rows.isdigit() else self.node.attributes.get("sql", "")
+        detail = (
+            count_of(int(rows), "shell.project.rows", latin=True, group=True)
+            if rows.isdigit()
+            else self.node.attributes.get("sql", "")
+        )
         painter.setPen(QPen(QColor(self._theme.accent)))
         painter.drawText(
             rect.adjusted(12, 62, -12, -12),

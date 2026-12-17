@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.branding.counts import count_of
 from omni.ui.theme import highlight_colour
 from omni.viz.aggregate import identifier
 
@@ -122,8 +123,12 @@ class SourceInspector(QWidget):
                     row_index, column_index, QTableWidgetItem("" if cell is None else str(cell))
                 )
         self.last_count = total
+        # الصيغة من العدّاد: «3 صفوف» مش «3 صفًا» (DF-192).
         self.summary.setText(
-            f"{self._category_name} = {match}: {total:,} صفًا في المصدر، يُعرض منها {len(rows):,}"
+            f"{self._category_name} = {match}: "
+            + count_of(total, "shell.project.rows", latin=True, group=True)
+            + " في المصدر، ويُعرض منها "
+            + count_of(len(rows), "shell.project.rows", latin=True, group=True)
         )
         return total
 

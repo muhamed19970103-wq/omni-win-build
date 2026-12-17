@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.commercial.state import state_root
 from omni.imports import (
     WORKBOOK_KINDS,
@@ -417,7 +418,14 @@ class MainWindow(QMainWindow):
         rows, columns = self.dataset_counts()
         # وقت الجلب مللي ثانية كان بيقعد جنب عدد الصفوف، فالقارئ المحاسب بيقرأ رقم
         # مش بتاعه. التشخيص مكانه السجل، والشريط بيقول اللي القارئ بيسأل عنه بس.
-        return f"{rows:,} صفًا{filtered} • {columns} عمودًا"
+        # الصيغة من العدّاد نفسه: «3 صفوف» و«5 أعمدة» و«11 صفًا»، مش «3 صفًا»
+        # اللي هي صيغة 11-99 محطوطة على كل عدد (DF-192).
+        return (
+            count_of(rows, "shell.project.rows", latin=True, group=True)
+            + filtered
+            + " • "
+            + count_of(columns, "shell.project.columns", latin=True)
+        )
 
     def _build_catalog(self, dataset_label: str) -> None:
         """The project and catalog browser."""
