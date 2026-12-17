@@ -753,6 +753,13 @@ def _refusal(
     )
 
 
+def _article_of(rule: Any) -> str:
+    """رقم المادة من الاستشهاد نفسه («Article (70)» ← «70»)."""
+    text = str(getattr(rule, "citation", "") or "")
+    digits = "".join(character for character in text if character.isdigit())
+    return digits or "70"
+
+
 def _withholding(definition: TaxCase, inputs: Mapping[str, Any], root: Path | None) -> TaxOutcome:
     """One withholding payment type, at or above its article's threshold."""
     pack = load_pack((root or _root()) / WHT_PACK)
@@ -765,10 +772,15 @@ def _withholding(definition: TaxCase, inputs: Mapping[str, Any], root: Path | No
         rules = withholding.load_rules(pack.raw.get("withholding_rules") or ())
     rule = rules[name]
     due = withholding.compute(amount, rule, on=day)
+    # المادة اللي نصها «يزيد عن» بتحتمل قراءتين (على المبلغ كله، ولا على الزيادة
+    # بس)، ومحمد لسه ما أكّدش. الرقم المطبَّق بيتعرض باسمه، والفرق مكتوب جنبه في
+    # نفس المخرَج — شاشة وتقرير — مش في هامش.
+    bases = withholding.both_bases(amount, rule)
     status = COMPUTED if rule.verified else PROVISIONAL
     source = source_ref(WHT_PACK, pack, rule.source_id, root=root)
     notes = [
         withholding.THRESHOLD_NOTE_AR if rule.threshold is not None else "",
+        bases.note_ar(_article_of(rule)),
         f"حالة القاعدة: {rule.status_ar}.",
     ]
     if rule.threshold is not None and amount <= rule.threshold:
@@ -789,6 +801,16 @@ def _withholding(definition: TaxCase, inputs: Mapping[str, Any], root: Path | No
             threshold_source = str(entry["threshold_citation"])
     if threshold_source:
         notes.append(f"الحد من نص المادة: {threshold_source}")
+    detail: dict[str, Any] = {}
+    if bases.excess is not None and bases.difference:
+        # الرقمين موجودين في التفاصيل، مش في النص بس: أي مخرَج عايز يعرضهم
+        # مايحسبهمش تاني، ومايخترعش قراءة تالتة.
+        detail["other_reading"] = {
+            "basis": "excess",
+            "tax": str(bases.excess),
+            "difference": str(bases.difference),
+            "applied_basis": bases.applied,
+        }
     return TaxOutcome(
         case_id=definition.case_id,
         title_ar=definition.title_ar,
@@ -807,6 +829,7 @@ def _withholding(definition: TaxCase, inputs: Mapping[str, Any], root: Path | No
             "threshold": None if rule.threshold is None else str(rule.threshold),
             "rule_status_ar": rule.status_ar,
             "status": status,
+            **detail,
         },
     )
 
