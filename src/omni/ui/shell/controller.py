@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -120,7 +119,9 @@ def pdf_export_available() -> bool:
     The conversion is LibreOffice's; a machine without it cannot make a PDF, and the
     interface must not offer one there.
     """
-    return shutil.which("soffice") is not None
+    from omni.reporting.pdf import find_converter  # noqa: PLC0415 - one place decides
+
+    return find_converter() is not None
 
 
 def ask_dashboard_format(parent: Any) -> str | None:

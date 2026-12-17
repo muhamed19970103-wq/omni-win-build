@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -21,7 +22,7 @@ from pathlib import Path
 from omni.reporting.model import Report, ReportError
 from omni.reporting.word import APPENDIX_HEADING, to_docx
 
-__all__ = ["to_pdf"]
+__all__ = ["find_converter", "to_pdf"]
 
 PROFILE_PREFIX = "omni-libreoffice-"
 
@@ -43,6 +44,26 @@ def _user_installation(profile: Path) -> str:
     برسالة مالهاش علاقة بالسبب.
     """
     return f"-env:UserInstallation={profile.as_uri()}"
+
+
+def find_converter(platform: str | None = None) -> str | None:
+    """البرنامج اللي بيحوّل الـWord لـPDF، أو `None` لو مش متسطّب.
+
+    على ويندوز `shutil.which("soffice")` بيرجّع `soffice.COM` قبل `soffice.EXE`،
+    لأن `.COM` قبل `.EXE` في `PATHEXT`. والـ`.COM` شيم بيفتح العملية الحقيقية
+    ويستنى عليها، وده اللي خلّى التحويل يهنج لحد الـtimeout في الـCI (رن
+    `50010839419`: `subprocess.TimeoutExpired ... soffice.COM ... after 180
+    seconds`). فالـ`.EXE` الصريح بيتفضّل الأول على ويندوز، والباقي زي ما كان.
+    """
+    chosen = sys.platform if platform is None else platform
+    names = ["soffice", "libreoffice"]
+    if chosen == "win32":
+        names = ["soffice.exe", "libreoffice.exe", *names]
+    for name in names:
+        found = shutil.which(name)
+        if found is not None:
+            return found
+    return None
 
 
 def _convert(converter: str, docx: Path, profile: Path) -> Path:
@@ -138,7 +159,7 @@ def _toc_pages(pdf: Path, lang: str) -> int:
 
 def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     """Write the report to a PDF, or refuse with the reason."""
-    converter = shutil.which("soffice") or shutil.which("libreoffice")
+    converter = find_converter()
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     if converter is None:
