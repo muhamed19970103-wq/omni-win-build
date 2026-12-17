@@ -81,7 +81,7 @@ def test_a_platform_that_refuses_the_reading_gives_none_instead_of_raising(
 def test_the_cycles_run_even_when_the_memory_is_unreadable(
     soak: Any,
     monkeypatch: pytest.MonkeyPatch,
-    stub_application: None,  # noqa: ARG001 - a fixture, not an argument the test reads
+    stub_application: None,  # noqa: ARG001 - a fixture, not an argument the test reads  # noqa: ARG001 - a fixture, not an argument the test reads
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """`DF-268`: قراءة الذاكرة الفاشلة ما تمنعش ولا دورة — الانهيار هو اللي بنقيسه."""
@@ -105,7 +105,7 @@ def test_the_cycles_run_even_when_the_memory_is_unreadable(
 def test_every_reading_carries_the_delta_from_the_baseline(
     soak: Any,
     monkeypatch: pytest.MonkeyPatch,
-    stub_application: None,  # noqa: ARG001 - a fixture, not an argument the test reads
+    stub_application: None,  # noqa: ARG001 - a fixture, not an argument the test reads  # noqa: ARG001 - a fixture, not an argument the test reads
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """الفرق بيتحسب من الأساس، والقراءة بتحصل كل ١٠ دورات وزي الدورة الأولى."""
@@ -121,6 +121,7 @@ def test_every_reading_carries_the_delta_from_the_baseline(
     assert "SOAK cycle=10 bytes=1200 delta=200" in printed, printed
     assert "SOAK cycle=20 bytes=1300 delta=300" in printed, printed
     assert "SOAK done cycles=25 bytes=1400" in printed, printed
+    assert "elapsed=" in printed, printed
     assert "unreadable" not in printed, printed
 
 
@@ -134,7 +135,7 @@ def test_a_reading_without_a_baseline_never_invents_a_delta(soak: Any) -> None:
 def test_the_workflow_runs_the_two_hundred_cycles_and_prints_the_exit_code() -> None:
     """الجوب نفسه: ٢٠٠ دورة، سطر كود الخروج، والأرتيفاكت — عشان الفشل يبان في اللوج."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "python scripts/soak_ui.py --cycles 200" in text, text[-400:]
+    assert "python scripts/soak_ui.py --cycles 200 --max-seconds 2400" in text, text[-400:]
     assert "SOAK EXIT CODE = " in text
     assert "name: soak-log" in text
     assert "  reporting-libreoffice:" in text
@@ -142,3 +143,22 @@ def test_the_workflow_runs_the_two_hundred_cycles_and_prints_the_exit_code() -> 
     assert "CONVERTER SKIPS = " in text
     assert "Add-Content -Path $env:GITHUB_ENV" in text
     assert "shadowing the setup-python interpreter" in text
+
+
+def test_the_time_limit_hands_back_a_log_instead_of_being_killed(
+    soak: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    stub_application: None,  # noqa: ARG001 - a fixture, not an argument the test reads
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """جوب بيتقتل بالسقف بيضيّع آخر سطر — فالسكربت بيوقف نفسه وبيقو�� وقف فين."""
+    builds: list[int] = []
+    monkeypatch.setattr(soak, "_build_and_destroy", lambda: builds.append(1))
+    monkeypatch.setattr(soak, "working_set_bytes", lambda: 1_000)
+    clock = iter([0.0, 5.0, 10.0, 99.0, 99.0, 99.0])
+    monkeypatch.setattr(soak.time, "monotonic", lambda: next(clock))
+    assert soak.main(["--cycles", "200", "--max-seconds", "60"]) == 0
+    printed = capsys.readouterr().out
+    assert "SOAK stopped cycles=" in printed, printed
+    assert len(builds) < 200, len(builds)
+    assert "limit=60s" in printed, printed
