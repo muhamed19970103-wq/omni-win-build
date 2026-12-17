@@ -32,8 +32,10 @@ def app():
 def _screen(rows: int) -> AnalysisScreen:
     """شاشة التحليل على جدول حقيقي: ٣٦ صفًا (أكتر من صفحة) أو ٣ صفوف."""
     connection = duckdb.connect()
+    # العدد جاي من التست نفسه (36 أو 3)، مش من أي إدخال خارجي.
     connection.execute(
-        f"CREATE TABLE src AS SELECT i AS amount, i * 2 AS qty FROM range({rows}) t(i)"
+        "CREATE TABLE src AS SELECT i AS amount, i * 2 AS qty FROM range(?) t(i)",
+        [rows],
     )
     screen = AnalysisScreen(None, "light")
     screen.set_source(connection, "src")
@@ -44,7 +46,7 @@ def _screen(rows: int) -> AnalysisScreen:
     return screen
 
 
-@pytest.mark.parametrize("rows", (36, 3))
+@pytest.mark.parametrize("rows", [36, 3])
 def test_the_total_row_sits_between_the_grid_and_the_footer(rows: int) -> None:
     screen = _screen(rows)
     table = screen._table
