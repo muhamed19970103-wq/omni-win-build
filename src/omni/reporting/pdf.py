@@ -19,6 +19,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from omni.reporting.fonts import ensure_report_fonts
 from omni.reporting.model import Report, ReportError
 from omni.reporting.word import APPENDIX_HEADING, to_docx
 
@@ -159,6 +160,9 @@ def _toc_pages(pdf: Path, lang: str) -> int:
 
 def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     """Write the report to a PDF, or refuse with the reason."""
+    # خطوط التقرير لازم تكون متثبّتة قبل التحويل: LibreOffice بيقرا خطوط النظام،
+    # ومن غيرها طبقة النص العربية بتطلع حروف مكرّرة (DF-269).
+    ensure_report_fonts()
     converter = find_converter()
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)

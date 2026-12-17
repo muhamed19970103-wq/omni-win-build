@@ -29,9 +29,10 @@ the files themselves so it cannot go stale.
 | `connectors-db.yml` | `workflow_dispatch` | `real-servers` |
 | `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` · `benchmarks` |
 | `public-build.yml` | `workflow_dispatch` | `suite` · `installer` · `release` |
+| `crash-ab-windows.yml` | `workflow_dispatch` | `crash-plain` · `crash-pumped` |
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
 | `goldens-windows.yml` | `workflow_dispatch` | `goldens` · `skips` · `crash` |
-| `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` |
+| `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |

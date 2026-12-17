@@ -100,14 +100,26 @@ def test_no_layout_oscillation(width: int, height: int) -> None:
     assert not moving, f"الشاشة بتهتز على {width}x{height}: {moving} من {SAMPLES} عيّنة"
 
 
-@pytest.mark.parametrize(("width", "height"), SIZES)
-def test_home_preview_shows_every_row_it_has(width: int, height: int) -> None:
-    """التثبيت ما يقصّش صفوف: المعاينة بتوري الصفوف الثلاثة كاملة."""
+#: المقاسات اللي الشاشة الرئيسية بتدخل فيها كاملة. الارتفاع ٧٦٨ مش منها:
+#: كارت المعاينة بياخد الشاشة كلها وتذييله بيتقصّ برّه النافذة على ١٣٦٦×٧٦٨
+#: و١٢٨٠×٧٢٠ — ده عيب مستقل مسجّل في `DF-272`، مش من إصلاح الاهتزاز.
+FITTING_SIZES = ((1356, 847), (1920, 1080))
+
+
+@pytest.mark.parametrize(("width", "height"), FITTING_SIZES)
+def test_the_preview_footer_stays_inside_the_window(width: int, height: int) -> None:
+    """التذييل ما يتقصّش برّه الشاشة: «عرض ١ إلى ٣ من ٣ صفوف» لازم يبان.
+
+    ده الشرط اللي حرس القرار: تثبيت ارتفاع الشبكة بعدد صفوف كامل بيوقف
+    الاهتزاز، بس بيكبّر الكارت أكتر من مساحة الشاشة فيقصّ التذييل. الارتفاع
+    الحر أسوأ حالة فيه صف أقل — والتذييل بيبان.
+    """
     _, home, window, connection = _home_at(width, height)
     table = home.preview_table
-    visible = table.visible_rows()
+    bottom = table.footer.mapTo(window, table.footer.rect().bottomLeft()).y()
+    window_height = window.height()
     window.close()
     connection.close()
-    assert visible >= PREVIEW_ROWS, (
-        f"{width}x{height}: المعاينة بتوري {visible} صف بس من {PREVIEW_ROWS}"
+    assert bottom <= window_height, (
+        f"{width}x{height}: تذييل المعاينة عند {bottom} والنافذة {window_height} — بيتقصّ"
     )

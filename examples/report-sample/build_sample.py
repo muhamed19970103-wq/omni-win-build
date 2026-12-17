@@ -15,6 +15,7 @@ see what the report actually looks like on paper.
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -602,10 +603,14 @@ def build(out: Path) -> dict[str, Path]:
     written["html"].write_text(html.to_html(report, lang="ar"), encoding="utf-8")
     for page in out.glob("page-*.png"):
         page.unlink()
-    subprocess.run(  # noqa: S603 - fixed argument list, no shell
-        ["pdftoppm", "-png", "-r", "110", str(written["pdf"]), str(out / "page")],
-        check=True,
-    )
+    # معاينات PNG للصفحات: `pdftoppm` من poppler، مش منتَج ولا جزء من التقرير.
+    # على ويندوز مش مثبّت، و`WinError 2` كان بيسقّط العيّنة كلها (رن
+    # `50048612445`، `test_rp39`) وهو بيسقط تقرير سليم. لو الأداة موجودة بنعملها.
+    if shutil.which("pdftoppm") is not None:
+        subprocess.run(  # noqa: S603 - fixed argument list, no shell
+            ["pdftoppm", "-png", "-r", "110", str(written["pdf"]), str(out / "page")],
+            check=True,
+        )
     written.update(_accounting(out, balance_ref, statement_ref, ledger_ref))
     return written
 
