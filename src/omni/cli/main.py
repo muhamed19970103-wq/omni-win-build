@@ -59,7 +59,22 @@ def _licence_gate(ctx: typer.Context) -> None:
 schema_app = typer.Typer(help="JSON Schema export and drift check")
 app.add_typer(schema_app, name="schema")
 
-DEFAULT_CSV = Path("examples/sales.csv")
+
+def default_csv() -> Path:
+    """ملف البيانات التجريبي: من الحزمة لو البرنامج متسطّب، ومن الشجرة لو من السورس.
+
+    كان `Path("examples/sales.csv")` نسبةً لمجلد التشغيل، فـ`omni demo` كان
+    بيفشل في أي مجلد تاني — والملف موجود جوه الحزمة أصلًا وقت التسطيب.
+    """
+    from importlib.resources import files  # noqa: PLC0415 - بيتحمّل عند الطلب
+
+    packaged = files("omni") / "data" / "sales.csv"
+    if packaged.is_file():
+        return Path(str(packaged))
+    return Path(__file__).resolve().parents[3] / "examples" / "sales.csv"
+
+
+DEFAULT_CSV = default_csv()
 
 
 def _demo_pipeline() -> Pipeline:
