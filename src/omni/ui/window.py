@@ -52,6 +52,7 @@ from omni.ui.inspector import highlight_pixmap
 from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
 from omni.ui.shell import Shell
+from omni.ui.shell.engines_panel import EnginesPanel
 from omni.ui.shell.trust import ConfidenceBadge
 from omni.ui.theme import dark_theme, light_theme
 
@@ -133,6 +134,10 @@ class MainWindow(QMainWindow):
             self.designer_scroll.setWidgetResizable(True)
             self.designer_scroll.setWidget(self.designer)
             self.tabs.addTab(self.designer_scroll, "التصميم")
+        # تبويب إضافي: محركات كانت مبنية وبلا طريق من الشاشة (business ·
+        # engineering · datasci · security …). مش بيلمس أي تبويب موجود.
+        self.engines = EnginesPanel(self._model, theme_name, self)
+        self.tabs.addTab(self.engines, "المحرّكات")
         # التخطيط جوّه التبويبات بيفرض حدًا أدنى ~1396×820 على النافذة، وQt
         # بيطبّقه عند `show()`، فالنافذة كانت بتفتح أكبر من شاشة 1366×768.
         # تصغير الحد الأدنى للعناصر نزّل النافذة لكنه ضغط اللوحة اللي تحت لحد ما

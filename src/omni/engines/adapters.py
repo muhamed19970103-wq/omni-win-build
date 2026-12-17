@@ -114,10 +114,12 @@ def _numeric_columns(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> l
     found: list[int] = []
     for position in range(len(columns)):
         values = [row[position] for row in rows if position < len(row)]
+        # Decimal كمان: الجدول المعروض بيوصل بالـDecimal، ولو المحرك ماعدّهوش
+        # رقم كان هيقول «مفيش عمود رقمي» على جدول كله أرقام.
         numbers = [
             value
             for value in values
-            if isinstance(value, (int, float)) and not isinstance(value, bool)
+            if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
         ]
         others = [
             value for value in values if value is not None and value != "" and value not in numbers
@@ -143,7 +145,7 @@ def _spc_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineRe
             Decimal(str(row[position]))
             for row in rows
             if position < len(row)
-            and isinstance(row[position], (int, float))
+            and isinstance(row[position], (int, float, Decimal))
             and not isinstance(row[position], bool)
         ]
         if len(points) < SPC_MINIMUM_POINTS:
@@ -206,7 +208,7 @@ def _kpi_report(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> Engine
             Decimal(str(row[position]))
             for row in rows
             if position < len(row)
-            and isinstance(row[position], (int, float))
+            and isinstance(row[position], (int, float, Decimal))
             and not isinstance(row[position], bool)
         ]
         if not numbers:
@@ -256,7 +258,7 @@ def _baseline_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> Eng
             row[position]
             for row in rows
             if position < len(row)
-            and isinstance(row[position], (int, float))
+            and isinstance(row[position], (int, float, Decimal))
             and not isinstance(row[position], bool)
         ]
         if len(values) < BASELINE_MINIMUM_VALUES:
