@@ -706,10 +706,6 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
     for position, column in enumerate(columns):
         cell = header.cells[position]
         cell.width = Emu(int(widths[position] * 12700))
-        # عنوان العمود ما يتكسّرش على سطرين: الخلية الواسعة المتكسّرة بتطلع نصها
-        # مبعتر في الـPDF المستخرج (DF-269: «الجالون الأمريكي» بقت «مريك · ال ·
-        # الو · الجنأ · ي»)، والقارئ اللي بينسخ من التقرير بياخد حروف مقلوبة.
-        _no_wrap(cell)
         paragraph = cell.paragraphs[0]
         _set_bidi(paragraph)
         _set_line_spacing(paragraph, size)
