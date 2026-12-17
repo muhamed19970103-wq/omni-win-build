@@ -1002,6 +1002,7 @@ class DataTable(ThemedWidget):
         parent: QWidget | None = None,
         *,
         label: str = "",
+        fit_content: bool = False,
     ) -> None:
         """Build the grid, its total row and its footer."""
         super().__init__(mode, parent)
@@ -1019,6 +1020,11 @@ class DataTable(ThemedWidget):
         # أثر التثبيت مش المساحة المتاحة، والحلقة بتلف على نفسها.
         self._free_height = 0
         self._last_width = 0
+        # جدول بياكل ارتفاع محتواه بالظبط (صفوف كاملة + التذييل) بدل ما ياخد
+        # المساحة المتاحة. الشاشة الرئيسية بتستخدمه جوه `QScrollArea`، فالنافذة
+        # هي اللي بتتمرّر لما المحتوى أكبر منها، والجدول ما بيقيسش مساحة أصلاً
+        # → مفيش حلقة تغذية راجعة من الأساس.
+        self._fit_content = fit_content
         self.model = TableModel(columns, self)
         self._build_view()
         # شبكة من غير اسم: قارئ الشاشة بيقف على «جدول» وبس، ومش عارف بيانات إيه
@@ -1422,6 +1428,16 @@ class DataTable(ThemedWidget):
 
         والصفوف اللي أكتر من المساحة بياخدها شريط التمرير.
         """
+        if self._fit_content:
+            # ارتفاع المحتوى وحده: صفوف الصفحة كاملة + رأس الجدول. مفيش أي
+            # قياس للمساحة، فالرقم ثابت وما بيتغيّرش بالرسم.
+            row_h = self.view.verticalHeader().defaultSectionSize()
+            header_h = self.view.horizontalHeader().height()
+            wanted = header_h + len(self.model.rows) * row_h
+            if row_h > 0 and self.view.height() != wanted:
+                self.view.setFixedHeight(wanted)
+            self._refresh_range()
+            return
         # الشبكة بتاخد المساحة اللي الأب مدّيها، ومفيش ارتفاع بيتحسب من ارتفاع
         # الجدول نفسه: setFixedHeight بيغيّر الارتفاع اللي بيتقاس عليه، فالجدول
         # بيتنقل بين حالتين للأبد بدل ما يستقر — الشاشة الرئيسية كانت بتهتز بلا

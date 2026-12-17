@@ -6,11 +6,14 @@ from typing import Any
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QLabel,
     QLineEdit,
     QMenu,
+    QScrollArea,
     QSizePolicy,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -69,7 +72,19 @@ class HomeScreen(QWidget):
         self.subtitle = QLabel(t("shell.home.tagline"), self)
         self.subtitle.setObjectName("muted")
 
-        grid = QGridLayout(self)
+        # المحتوى كله جوه منطقة بتمرّر: على ارتفاع ٧٦٨ الكروت + المعاينة أطول من
+        # الشاشة، وكان تذييل المعاينة بيتقصّ برّه النافذة (DF-272). دلوقتي
+        # النافذة بتتمرّر، والجدول بياخد ارتفاع محتواه بالظبط.
+        self._body = QWidget(self)
+        self._scroll = QScrollArea(self)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setWidget(self._body)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self._scroll)
+        grid = QGridLayout(self._body)
         grid.setContentsMargins(
             self._tokens.space["lg"],
             self._tokens.space["lg"],
@@ -177,6 +192,7 @@ class HomeScreen(QWidget):
             mode=theme_name,
             page_size=PREVIEW_ROWS,
             parent=self.preview_card,
+            fit_content=True,
         )
         self.preview_card.add(self.preview_table)
         self.preview_card.setVisible(False)
