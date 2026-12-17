@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **125 مقفول**، **128 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ128 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **126 مقفول**، **127 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ127 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2744,7 +2744,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: packaging/build-win.ps1:84-95 و packaging/installer.nsi
 - القياس: بحث: installer.nsi فيه صفر سطر لغة (لا LangString ولا MUI_LANGUAGE)، وbuild-win.ps1 بينادي `makensis packaging\installer.nsi`. المثبّت العربي الوحيد هو MSI في packaging/wix، ومش هو اللي بيتبنى.
 - الأثر على محمد: العميل بيعدي على صفحات إنجليزي (Next/Install/Cancel) قبل ما يفتح برنامج عربي.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (17 ديسمبر 2026): `packaging/installer.nsi` بقى MUI2 مع `!insertmacro MUI_LANGUAGE "Arabic"`، والصفحات بقت `MUI_PAGE_DIRECTORY` و`MUI_PAGE_INSTFILES` و`MUI_UNPAGE_CONFIRM` و`MUI_UNPAGE_INSTFILES` بدل `Page directory`/`Page instfiles` الخام. أقسام التثبيت والإزالة بقت نصوص عربية (`$(INSTALL_SECTION)` · `$(UNINSTALL_SECTION)`)، و«البرامج والمميزات» بقى فيه وصف عربي (`Comments`). الحارس: `tests/test_installer_speaks_arabic.py` = **`4 passed`** — تجربة عكسية على الملف القديم: **`3 failed`**؛ و`tests/test_packaging_completeness.py` = `8 passed`.
+- الحالة: اتصلح — 17 ديسمبر 2026 (**غير متحقّق بالتشغيل**: مفيش makensis على جهازي؛ التحقق الحقيقي هو جوب بناء المثبّت على ويندوز، واللي هيقول لو `MUI2` أو ملف اللغة العربية ناقص)
 
 ## DF-195 [AR-04 · العربي] — حصيلة شاشة المراجعة بجمع مكسور
 - الموضع: src/omni/branding/strings/ar.json:496 و src/omni/ui/shell/review_screen.py:340

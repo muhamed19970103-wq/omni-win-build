@@ -1,0 +1,44 @@
+"""المثبّت اللي بيتبنى فعلاً بيتكلم عربي (DF-194).
+
+`build-win.ps1` بينادي `packaging/installer.nsi`، والملف ده كان بيستخدم
+`Page directory` و`Page instfiles` الخام — نصوص NSIS الافتراضية إنجليزي،
+فالعميل بيعدي على «Next / Install / Cancel» قبل ما يفتح برنامج عربي.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+PACKAGING = Path(__file__).resolve().parents[1] / "packaging"
+
+
+def _installer() -> str:
+    return (PACKAGING / "installer.nsi").read_text(encoding="utf-8")
+
+
+def test_the_installer_loads_the_arabic_language() -> None:
+    text = _installer()
+    assert '!insertmacro MUI_LANGUAGE "Arabic"' in text, "المثبّت مابيحمّلش اللغة العربية"
+
+
+def test_the_pages_are_the_localised_mui_pages() -> None:
+    text = _installer()
+    for page in ("MUI_PAGE_DIRECTORY", "MUI_PAGE_INSTFILES", "MUI_UNPAGE_CONFIRM"):
+        assert f"!insertmacro {page}" in text, page
+    # الصفحات الخام بتكتب نصوصها إنجليزي دايمًا.
+    for raw in ("\nPage directory", "\nPage instfiles", "\nUninstPage "):
+        assert raw not in text, raw
+
+
+def test_the_sections_and_the_add_remove_entry_are_arabic() -> None:
+    text = _installer()
+    assert "$(INSTALL_SECTION)" in text
+    assert "$(UNINSTALL_SECTION)" in text
+    assert "${LANG_ARABIC}" in text
+    assert '"Comments" "$(APP_DESCRIPTION)"' in text
+
+
+def test_the_build_script_still_builds_this_installer() -> None:
+    script = (PACKAGING / "build-win.ps1").read_text(encoding="utf-8")
+    assert "packaging\\installer.nsi" in script
+    assert "makensis" in script

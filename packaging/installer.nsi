@@ -15,6 +15,11 @@ Unicode true
 !define PUBLISHER "Muhamed Shedeed"
 !define EXENAME "OmniAnalyzer.exe"
 
+; نصوص بتظهر في «البرامج والمميزات» وفي عنوان المثبّت.
+LangString INSTALL_SECTION ${LANG_ARABIC} "تثبيت OmniAnalyzer"
+LangString UNINSTALL_SECTION ${LANG_ARABIC} "إزالة OmniAnalyzer"
+LangString APP_DESCRIPTION ${LANG_ARABIC} "منصة تحليل بيانات للمحاسبين والمحللين"
+
 Name "${APPNAME} ${VERSION}"
 OutFile "..\dist\OmniAnalyzer-Setup-${VERSION}.exe"
 InstallDir "$PROGRAMFILES64\${APPNAME}"
@@ -22,12 +27,18 @@ InstallDirRegKey HKLM "Software\${APPNAME}" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-Page directory
-Page instfiles
-UninstPage uninstConfirm
-UninstPage instfiles
+; الصفحات بلغة العميل: النسخة دي كانت بتفتح «Next / Install / Cancel» إنجليزي
+; على برنامج عربي (DF-194). MUI2 مع ملف لغة NSIS العربي، والاتجاه من اليمين
+; لليسار بيجي مع اللغة نفسها.
+!include "MUI2.nsh"
+!define MUI_ABORTWARNING
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Arabic"
 
-Section "Install"
+Section "$(INSTALL_SECTION)"
   ; The install is machine-wide, so the Start menu entry and the uninstaller
   ; go to the all-users locations rather than the installing user's profile.
   SetShellVarContext all
@@ -52,6 +63,7 @@ Section "Install"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayName" "${APPNAME}"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "Comments" "$(APP_DESCRIPTION)"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayIcon" "$INSTDIR\${EXENAME}"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "UninstallString" "$INSTDIR\Uninstall.exe"
@@ -59,7 +71,7 @@ Section "Install"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "NoRepair" 1
 SectionEnd
 
-Section "Uninstall"
+Section "$(UNINSTALL_SECTION)"
   SetShellVarContext all
   Delete "$DESKTOP\${APPNAME}.lnk"
   RMDir /r "$SMPROGRAMS\${APPNAME}"
