@@ -8,8 +8,11 @@ reading it as a zero would put a wrong number in front of an accountant.
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from datetime import date as _date
+from xml.etree.ElementTree import Element
+
+from defusedxml import ElementTree as SafeET
+from defusedxml.common import DefusedXmlException
 
 from omni.bank.model import BankTransaction, StatementError, StatementRead, money
 
@@ -21,9 +24,9 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _find(element: ET.Element, path: str) -> ET.Element | None:
+def _find(element: Element, path: str) -> Element | None:
     """Find by local name along a slash separated path, ignoring namespaces."""
-    current: ET.Element | None = element
+    current: Element | None = element
     for step in path.split("/"):
         if current is None:
             return None
@@ -31,7 +34,7 @@ def _find(element: ET.Element, path: str) -> ET.Element | None:
     return current
 
 
-def _text(element: ET.Element, path: str) -> str:
+def _text(element: Element, path: str) -> str:
     found = _find(element, path)
     return (found.text or "").strip() if found is not None else ""
 
@@ -50,10 +53,10 @@ def _parse_date(raw: str, *, index: int) -> _date:
 def read_camt053(text: str) -> StatementRead:
     """Read a CAMT.053 statement into the shared shape."""
     try:
-        # A statement file is untrusted input; the parse is bounded to this string and
-        # nothing is resolved from it: no external entities, no network.
-        root = ET.fromstring(text)  # noqa: S314
-    except ET.ParseError as exc:
+        # كشف الحساب مدخل غير موثوق: defusedxml بيمنع تضخّم الكيانات
+        # وقنابل XML بدل `xml.etree` الخام اللي كان هنا (DF-62).
+        root = SafeET.fromstring(text)
+    except (SafeET.ParseError, DefusedXmlException) as exc:
         raise StatementError(
             "the CAMT.053 file is not well-formed XML",
             code="OMNI-BNK-002",
