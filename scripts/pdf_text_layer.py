@@ -1,0 +1,174 @@
+"""طبقة النص العربي في الـPDF المصدَّر: قياس، مش تخمين.
+
+الفشل اللي الملف ده بيقيسه (رن `50010839419`، جوب `reporting-libreoffice`): على
+ويندوز، خمس تستات بتصدّر تقرير عربي وتقراه رجوع، والنص اللي بيرجع حروف مفصولة
+ومبعثرة (`'م ل ا ة ي ق'` بدل `'الجالون'`). على لينكس نفس التستات بتعدّي.
+
+السؤال: العيب في الخط اللي متضمّن في الـPDF (مفيش `ToUnicode`)، ولا الـdocx
+نفسه، ولا التحويل؟ الملف ده بيطبع الأربع حقائق اللي بتفرّق:
+
+1. البرنامج اللي بيحوّل، ومساره بالحرف.
+2. خطوط الـPDF المتضمّنة: `BaseFont` و`FontFile` و`ToUnicode` لكل خط.
+3. نص الـdocx لنفس الخلية (لو ده مكسور، المشكلة قبل التحويل).
+4. نص الـPDF لنفس الخلية، وهل فيه عربي أصلًا.
+
+التشغيل::
+
+    python scripts/pdf_text_layer.py --json-out text-layer.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+import unicodedata
+from decimal import Decimal
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "docs" / "sources" / "nist-sp811-2008.pdf"
+#: الكلمة اللي بنقيس عليها: من التقرير اللي التستات بتستعمله.
+WORD = "الجالون"
+REVERSED = WORD[::-1]
+
+
+def _report() -> object:
+    from omni.reporting import engine
+    from omni.reporting.provenance import ProvenanceRef, file_sha256
+
+    ref = ProvenanceRef(
+        source_id="nist-sp811",
+        path=str(SOURCE),
+        sha256=file_sha256(SOURCE),
+        page=62,
+        quote="1 gallon (US liquid) = 3.785 412 E-03 m3",
+    )
+    first = engine.number(
+        "الجالون الأمريكي", "US gallon", lambda: Decimal("0.003785412"), unit="m3", ref=ref
+    )
+    table = engine.table(
+        "تحويلات",
+        "conversions",
+        ["البند", "القيمة"],
+        ["Item", "Value"],
+        [["الجالون الأمريكي", first]],
+    )
+    return engine.build(
+        "تقرير المليون",
+        "million report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=str(ROOT),
+    )
+
+
+def converter_facts() -> dict[str, object]:
+    """كل اسم بيدوّر بيه المنتج، ومسار كل واحد منهم على المكنة دي."""
+    from omni.reporting.pdf import find_converter
+
+    names = ["soffice", "soffice.exe", "soffice.COM", "libreoffice", "libreoffice.exe"]
+    return {
+        "platform": sys.platform,
+        "chosen": find_converter(),
+        "which": {name: shutil.which(name) for name in names},
+    }
+
+
+def font_inventory(pdf_path: Path) -> list[dict[str, object]]:
+    """الخطوط المتضمّنة في الـPDF: الاسم، ونوع الملف، وهل فيه `ToUnicode`."""
+    import pymupdf
+
+    document = pymupdf.open(pdf_path)
+    seen: dict[int, dict[str, object]] = {}
+    for page in document:
+        for entry in page.get_fonts(full=True):
+            xref = entry[0]
+            if xref in seen:
+                continue
+            to_unicode = document.xref_get_key(xref, "ToUnicode")
+            # ملف الخط بيتسجّل في `FontDescriptor`، مش على كائن الخط نفسه.
+            descriptor = document.xref_get_key(xref, "FontDescriptor")
+            descriptor_xref = 0
+            if descriptor[0] == "xref":
+                descriptor_xref = int(descriptor[1].split()[0])
+            embedded = [
+                key
+                for key in ("FontFile", "FontFile2", "FontFile3")
+                if descriptor_xref and document.xref_get_key(descriptor_xref, key)[0] != "null"
+            ]
+            seen[xref] = {
+                "xref": xref,
+                "basefont": entry[3],
+                "type": entry[2],
+                "encoding": entry[5],
+                "embedded": embedded,
+                "to_unicode": to_unicode[1] if to_unicode[0] != "null" else "",
+            }
+    document.close()
+    return list(seen.values())
+
+
+def docx_cell_text(docx_path: Path) -> str:
+    """نص أول جدول في الـdocx — لو ده مكسور، العيب قبل التحويل."""
+    from docx import Document
+
+    document = Document(str(docx_path))
+    rows = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    return " | ".join(rows)[:600]
+
+
+def measure(out: Path | None = None) -> dict[str, object]:
+    """يصدّر تقرير عربي ويقيس طبقة نصه، ويرجّع القياس كـdict."""
+    import pymupdf
+
+    from omni.reporting import pdf as pdf_module
+    from omni.reporting import word as word_module
+
+    workdir = Path(tempfile.mkdtemp(prefix="omni-text-layer-"))
+    docx_path = workdir / "report.docx"
+    pdf_path = out or workdir / "report.pdf"
+    word_module.to_docx(_report(), docx_path)  # type: ignore[arg-type]
+    facts: dict[str, object] = {"converter": converter_facts(), "docx": str(docx_path)}
+    facts["docx_text"] = docx_cell_text(docx_path)
+    try:
+        pdf_module.to_pdf(_report(), pdf_path)  # type: ignore[arg-type]
+    except Exception as error:  # the failure itself is the measurement
+        facts["pdf_error"] = f"{type(error).__name__}: {error}"
+        return facts
+    facts["pdf"] = str(pdf_path)
+    facts["pdf_bytes"] = pdf_path.stat().st_size
+    facts["fonts"] = font_inventory(pdf_path)
+    document = pymupdf.open(pdf_path)
+    text = "".join(page.get_text() for page in document)
+    document.close()
+    plain = unicodedata.normalize("NFKC", text)
+    facts["pdf_text"] = text[:800]
+    facts["word_present"] = WORD in plain
+    facts["word_reversed_present"] = REVERSED in plain
+    facts["arabic_present"] = any("\u0600" <= character <= "\u06ff" for character in plain)
+    return facts
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Measure the Arabic text layer of the exported PDF and print it."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json-out", type=Path, default=None)
+    arguments = parser.parse_args(argv)
+    facts = measure()
+    print("== PDF TEXT LAYER ==", flush=True)
+    print(json.dumps(facts, ensure_ascii=False, indent=2), flush=True)
+    if arguments.json_out is not None:
+        arguments.json_out.write_text(
+            json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    print(f"== WORD PRESENT = {facts.get('word_present')} ==", flush=True)
+    print(f"== WORD REVERSED PRESENT = {facts.get('word_reversed_present')} ==", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

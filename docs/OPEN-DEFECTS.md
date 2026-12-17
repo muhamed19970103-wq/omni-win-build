@@ -3279,3 +3279,19 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - حارس: `tests/test_soak_ui_harness.py` — ٧ تستات: مقاس الـstruct ٧٢ بايت على x64، والقراءة على المنصة الحالية > ٠، وفشل القراءة بيرجّع `None` مش استثناء، و`--cycles 3` بتعمل ٣ بناءات وسطورها `unavailable`، والفرق بيتحسب من الأساس، ومفيش `delta` مخترع من غير أساس، والـworkflow لسه بينده `--cycles 200` وبيسجّل كود الخروج وسكيب المحوّل.
 - الضابط المحلي: `python scripts/soak_ui.py --cycles 5` على لينكس → `SOAK counters cb=72` · `SOAK baseline bytes=424243200` · `SOAK cycle=1 bytes=470159360 delta=45916160` · `SOAK done cycles=5 bytes=584863744` · `SOAK EXIT CODE = 0`.
 - الحالة: اتصلح — 17 ديسمبر 2026.
+
+## DF-269 [P12 · التقارير] — الـPDF المصدَّر على ويندوز: النص العربي مش بيتقرا رجوع
+- الموضع: `src/omni/reporting/pdf.py::to_pdf` — التحويل بـLibreOffice على ويندوز.
+- القياس (رن `50010839419`، جوب `reporting-libreoffice`، `windows-2022`، بعد ما المحوّل بقى حقيقي): **`8 failed, 94 passed, 1 skipped in 233.89s`** و`CONVERTER SKIPS = 0`. خمسة من الـ٨ هي دي: `test_the_exported_pdf_reads_back_with_its_arabic` · `test_rp18_the_pdf_shows_the_header_and_the_date` · `test_rp31_the_footer_reads_page_n_of_m_in_arabic_order` · `test_rp33_the_sources_appendix_is_listed_in_the_table_of_contents` · `test_rp37b_each_customer_starts_on_a_new_page`.
+- الشكل: النص المستخرج بيرجع حروف مفصولة ومبعثرة بدل الكلمة — `'الجالون' in 'م ل ا ة ي ق ...'` بيفشل، و`'صفحة' in 'ة ص ف ف ح د ١ ٦ ٥'` بيفشل. يعني الـPDF بيتعرض لكن **مش بيتقرا ولا يتنسخ عربي**، وده بيلمس محمد مباشرة (تقرير بيتسلّم لعميل).
+- نفس التستات على لينكس: **عدّت** (١١٣ تست في مسار التقارير والتصدير، صفر فشل). يعني العيب في تحويل ويندوز مش في التست.
+- **القياس الجذري مكتوب ومش متشغّل على ويندوز لسه:** `scripts/pdf_text_layer.py` بيطبع البرنامج المختار، وخطوط الـPDF المتضمّنة (`BaseFont` · `FontFile` · `ToUnicode`)، ونص الـdocx جنب نص الـPDF لنفس الخلية. خطوة `Measure the Arabic text layer of the exported PDF` في نفس الجوب بترفع `text-layer.json`. خط الأساس على لينكس: `BAAAAA+NotoNaskhArabic-Regular` متضمّن (`FontFile2`) وفيه `ToUnicode`، والكلمة موجودة. الفرضية الأولى (مش مؤكدة): ويندوز مالوش `Noto Naskh Arabic` فـLibreOffice بيستبدله بخط تاني.
+- الحالة: مفتوح — 17 ديسمبر 2026. **مش هيتصلح قبل ما `text-layer.json` يقول أي الاحتمالات التلاتة** (خط مش متضمّن · docx مكسور · تحويل).
+
+## DF-270 [P12 · التقارير] — المنتج بينده على `soffice.COM` على ويندوز، والتحويل بيهنج لحد الـtimeout
+- الموضع: `src/omni/reporting/pdf.py` (`shutil.which("soffice")`) و`src/omni/ui/shell/controller.py::pdf_export_available`.
+- القياس (نفس الرن `50010839419`): مسار المحوّل اللي اتلقى هو `C:\Program Files\LibreOffice\program\soffice.COM`، وتحويلين ماتوا بـ`subprocess.TimeoutExpired: ... '--convert-to', 'pdf', ... timed out after 180 seconds` (منهم `test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits`).
+- السبب: `.COM` قبل `.EXE` في `PATHEXT`، فـ`shutil.which("soffice")` بيرجّع الشيم اللي بيفتح العملية الحقيقية ويستنى عليها.
+- الإصلاح المكتوب: `pdf.find_converter()` — على ويندوز بيجرّب `soffice.exe` و`libreoffice.exe` الأول، وبعده الأسماء العادية؛ و`to_pdf` والواجهة بينادوا عليه، فمكان واحد بيقرر.
+- حارس: `tests/test_pdf_converter_is_the_exe_on_windows.py` — ٥ تستات (`.exe` الأول على ويندوز · الرجوع لاسم تاني لو `.exe` مش موجود · الاسم العادي على لينكس · مفيش محوّل = `None` · مكان قرار واحد في الكود). والمسارات المتأثرة محليًا: **١١٣ passed**.
+- الحالة: مفتوح — 17 ديسمبر 2026. الكود والتست جاهزين، و**الدليل على ويندوز لسه مش موجود**: لازم رن جديد يقول `soffice on PATH: ...soffice.EXE` والتحويلين ما يهنجوش.
