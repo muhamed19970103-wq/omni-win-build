@@ -17,13 +17,14 @@ import zipfile
 from decimal import Decimal
 from pathlib import Path
 
-import pytest
-
 from omni.reporting import fonts, statements, word
 from omni.reporting.provenance import ProvenanceRef
 
-#: ارتفاع سطر خط التقرير = (ascent − descent + lineGap) ÷ unitsPerEm.
-LINE_HEIGHT_RATIO = (1069 + 634) / 1000
+#: ارتفاع سطر خط التقرير = (ascent − descent + lineGap) ÷ unitsPerEm، مقروء من
+#: الملف المتحطوط نفسه — مش رقم مكتوب بإيد.
+_METRICS = fonts.bundled_report_font()
+assert _METRICS is not None, "مفيش خط تقرير متحطوط"
+LINE_HEIGHT_RATIO = (_METRICS[0] - _METRICS[1] + _METRICS[2]) / _METRICS[3]
 
 
 def _reported_line_heights(document_xml: str) -> list[tuple[float, float]]:
@@ -42,10 +43,6 @@ def _first(text: str, pattern: str) -> str | None:
     return found.group(1) if found else None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="DF-273: ارتفاع سطر الخلية أصغر من ارتفاع سطر خط التقرير، فالنص بيتقصّ",
-)
 def test_every_table_line_fits_the_font_it_is_written_in(tmp_path: Path) -> None:
     source = tmp_path / "tb.xlsx"
     source.write_bytes(b"trial balance source")

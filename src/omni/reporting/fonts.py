@@ -100,3 +100,33 @@ def ensure_report_fonts() -> list[str]:
             continue
         installed.append(source.stem)
     return installed
+
+
+def bundled_report_font() -> tuple[int, int, int, int] | None:
+    """مقاييس سطر خط التقرير: (ascent, descent, lineGap, unitsPerEm).
+
+    `descent` سالب في ملف الخط، وبنرجّعه زي ما هو عشان الحساب
+    `ascent − descent + lineGap` يطلع ارتفاع السطر.
+    """
+    import struct  # noqa: PLC0415 - قراءة ملف الخط مرة واحدة
+
+    for path in sorted(REPORT_FONT_DIR.glob("*.ttf")):
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if data[:4] not in (b"\x00\x01\x00\x00", b"true", b"OTTO"):
+            continue
+        num_tables = struct.unpack(">H", data[4:6])[0]
+        offsets: dict[str, int] = {}
+        for index in range(num_tables):
+            start = 12 + index * 16
+            tag = data[start : start + 4].decode("latin-1")
+            offsets[tag] = struct.unpack(">I", data[start + 8 : start + 12])[0]
+        if "head" not in offsets or "hhea" not in offsets:
+            continue
+        units = struct.unpack(">H", data[offsets["head"] + 18 : offsets["head"] + 20])[0]
+        hhea = offsets["hhea"]
+        ascent, descent, line_gap = struct.unpack(">hhh", data[hhea + 4 : hhea + 10])
+        return ascent, descent, line_gap, units
+    return None
