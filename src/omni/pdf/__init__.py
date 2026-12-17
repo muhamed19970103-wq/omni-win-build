@@ -14,7 +14,10 @@
 from __future__ import annotations
 
 from omni.pdf.reading import (
+    Drawing,
+    drawings,
     form_fields,
+    image_boxes,
     image_count,
     is_form_pdf,
     metadata,
@@ -26,7 +29,10 @@ from omni.pdf.reading import (
 from omni.pdf.render import render_gray
 
 __all__ = [
+    "Drawing",
+    "drawings",
     "form_fields",
+    "image_boxes",
     "image_count",
     "is_form_pdf",
     "metadata",

@@ -15,7 +15,9 @@ from pathlib import Path
 import pytest
 
 from omni.pdf import (
+    drawings,
     form_fields,
+    image_boxes,
     image_count,
     is_form_pdf,
     metadata,
@@ -89,6 +91,39 @@ def test_metadata_and_images_are_read(tmp_path: Path) -> None:
     document = _pdf(tmp_path / "meta.pdf", pages=1, with_image=True)
     assert image_count(document, 0) == 1
     assert isinstance(metadata(document), dict)
+
+
+def test_the_drawn_rules_and_the_image_are_found(tmp_path: Path) -> None:
+    """جداول الفواتير بترسم بخطوط: لازم الخطوط ومواضع الصور تطلع من الطبقة."""
+    from PIL import Image  # noqa: PLC0415
+    from reportlab.lib.pagesizes import A4  # noqa: PLC0415
+    from reportlab.pdfgen import canvas  # noqa: PLC0415
+
+    target = tmp_path / "rules.pdf"
+    sheet = canvas.Canvas(str(target), pagesize=A4)
+    sheet.line(72, 700, 500, 700)
+    sheet.line(72, 650, 500, 650)
+    sheet.line(72, 650, 72, 700)
+    picture = Image.new("RGB", (20, 20), (10, 200, 10))
+    picture.save(tmp_path / "tiny.png")
+    sheet.drawImage(str(tmp_path / "tiny.png"), 300, 500, width=40, height=40)
+    sheet.showPage()
+    sheet.save()
+
+    rules = drawings(target, 0)
+    assert len(rules) == 3, f"عدد الخطوط المرسومة {len(rules)}"
+    # كل خط بيرجّع صندوقه ونقطته، وارتفاعه صفر (خط أفقي).
+    horizontal = [rule for rule in rules if rule.rect[3] - rule.rect[1] < 1]
+    assert len(horizontal) == 2
+    assert horizontal[0].items[0][0] == "l"
+
+    boxes = image_boxes(target, 0)
+    assert len(boxes) == 1
+    x0, y0, x1, y1 = boxes[0]
+    assert 295 <= x0 <= 305
+    assert 335 <= x1 <= 345
+    assert 295 <= y0 <= 310
+    assert 335 <= y1 <= 350
 
 
 def test_a_plain_pdf_is_not_a_form(tmp_path: Path) -> None:
