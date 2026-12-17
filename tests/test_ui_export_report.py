@@ -129,3 +129,19 @@ def test_the_source_workbook_lands_beside_the_report(window, monkeypatch, tmp_pa
     assert written is not None
     assert len(sources) == 1
     assert sources[0].stat().st_size > 0
+
+
+def test_the_export_passes_the_project_name_as_the_client(window, monkeypatch, tmp_path) -> None:
+    """اسم المشروع بيتمرّر كاسم عميل للتقرير — كان بيتمرّر فاضي (DF-128)."""
+    captured: dict[str, object] = {}
+    real = controller.build_from_table
+
+    def _capture(connection: object, view: str, **kwargs: object) -> object:
+        captured.update(kwargs)
+        return real(connection, view, **kwargs)
+
+    _choose(monkeypatch, 0, tmp_path / "تقرير.docx")
+    monkeypatch.setattr(controller, "build_from_table", _capture)
+
+    assert window.shell.export_report() is not None
+    assert captured.get("client") == "مبيعات"

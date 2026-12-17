@@ -903,6 +903,9 @@ class Shell(QObject):
                 out=target,
                 findings=self._report_findings(),
                 vat=self._report_vat(),
+                # اسم المشروع/العميل على الورق: كان بيتبعت فاضي، فالتقرير
+                # بيوصل للعميل من غير اسمه (DF-128).
+                client=str(getattr(window, "_dataset_label", "") or ""),
             )
             written = write_report(built.report, target)
         except Exception as error:
