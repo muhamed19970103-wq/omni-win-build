@@ -161,7 +161,9 @@ def test_the_window_has_one_file_menu_with_save_and_open() -> None:
     """The menu the reader was missing: save, open, and Ctrl+S on save."""
     window = _window()
     menus = window.menuBar().actions()
-    assert [action.text() for action in menus] == ["الملف"]
+    # «مساعدة» اتضافت بقرار محمد (DF-101): شاشة التراخيص لازم تكون في متناول
+    # الإيد، مش في مجلد التثبيت. القايمة الأولانية لسه «الملف» وبعدها بس.
+    assert [action.text() for action in menus] == ["الملف", "مساعدة"]
     items = window._project_menu.actions()
     assert [action.text() for action in items] == ["حفظ المشروع", "فتح مشروع"]
     assert items[0].shortcut().toString() == "Ctrl+S"

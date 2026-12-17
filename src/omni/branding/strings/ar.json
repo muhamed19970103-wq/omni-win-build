@@ -959,5 +959,10 @@
   "shell.engines.statement_filter": "كشوف (*.sta *.txt *.xml *.ofx);;كل الملفات (*)",
   "shell.engines.export_name": "نتيجة-المحرك.csv",
   "shell.engines.needs": "محتاجه: {needs}",
-  "shell.engines.failed": "مش قادر يشتغل: {error}"
+  "shell.engines.failed": "مش قادر يشتغل: {error}",
+  "shell.help.menu": "مساعدة",
+  "shell.help.licences": "التراخيص",
+  "licences.title": "التراخيص",
+  "licences.close": "إغلاق",
+  "licences.replace_hint": "مكتبات Qt موجودة في مجلد اسمه PySide6 جنب ملف التشغيل. لو حبيت تستبدلها بنسخة Qt من عندك، استبدل الملفات هناك وافتح البرنامج تاني — مفيش إعادة بناء ومفيش مفتاح."
 }

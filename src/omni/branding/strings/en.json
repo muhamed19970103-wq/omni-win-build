@@ -959,5 +959,10 @@
   "shell.engines.statement_filter": "Statements (*.sta *.txt *.xml *.ofx);;All files (*)",
   "shell.engines.export_name": "engine-result.csv",
   "shell.engines.needs": "Needs: {needs}",
-  "shell.engines.failed": "Cannot run: {error}"
+  "shell.engines.failed": "Cannot run: {error}",
+  "shell.help.menu": "Help",
+  "shell.help.licences": "Licences",
+  "licences.title": "Licences",
+  "licences.close": "Close",
+  "licences.replace_hint": "Qt's libraries live in a folder called PySide6 next to the program file. To replace them with your own Qt build, swap the files there and start the program again: no rebuild and no key needed."
 }

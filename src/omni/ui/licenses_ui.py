@@ -21,14 +21,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.branding.catalog import t
+
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
-#: جملة الاستبدال: نفس اللي في أول ملف الإشعارات، عشان الشاشة والورق مايختلفوش.
-REPLACE_HINT = (
-    "مكتبات Qt موجودة في مجلد اسمه PySide6 جنب ملف التشغيل. لو حبيت تستبدلها "
-    "بنسخة Qt من عندك، استبدل الملفات هناك وافتح البرنامج تاني — مفيش إعادة بناء "
-    "ومفيش مفتاح."
-)
+#: جملة الاستبدال: من الكتالوج، ونفسها في أول ملف الإشعارات، عشان الشاشة والورق مايختلفوش.
+REPLACE_HINT = t("licences.replace_hint")
 
 
 def notices_path() -> Path | None:
@@ -63,7 +61,7 @@ class LicencesDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, *, text: str | None = None) -> None:
         """اعرض النص (أو نص بديل للاختبار) مع سطر الاستبدال وزرار إغلاق."""
         super().__init__(parent)
-        self.setWindowTitle("التراخيص")
+        self.setWindowTitle(t("licences.title"))
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setMinimumSize(760, 520)
         layout = QVBoxLayout(self)
@@ -75,7 +73,7 @@ class LicencesDialog(QDialog):
         body.setReadOnly(True)
         body.setObjectName("licencesBody")
         layout.addWidget(body)
-        close = QPushButton("إغلاق", self)
+        close = QPushButton(t("licences.close"), self)
         close.setObjectName("licencesClose")
         close.clicked.connect(self.accept)
         layout.addWidget(close)
