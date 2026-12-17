@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -103,6 +104,29 @@ def test_the_product_has_one_name() -> None:
     assert t("shell.onboarding.welcome_title").endswith("OmniAnalyzer")
     assert SECOND_NAME not in "\n".join(load_catalog("ar").values())
     assert SECOND_NAME not in "\n".join(load_catalog("en").values())
+
+
+def test_no_source_file_still_carries_the_second_name() -> None:
+    """الاسم التاني مابقاش في الكود ولا في عناوين الوثائق (DF-187)."""
+    root = Path(__file__).resolve().parents[1]
+    checked = [root / "src", root / "README-BUILD.md", root / "docs" / "feature-sheet.md"]
+    offenders = []
+    for target in checked:
+        paths = target.rglob("*") if target.is_dir() else [target]
+        for path in paths:
+            if path.is_dir() or "__pycache__" in path.parts:
+                continue
+            if path.suffix not in {".py", ".md", ".json", ".txt", ".nsi", ".ps1"}:
+                continue
+            if path.name == "OPEN-DEFECTS.md":
+                continue  # السجل بيسمّي العيب نفسه
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if SECOND_NAME in text:
+                offenders.append(str(path.relative_to(root)))
+    assert not offenders, offenders
 
 
 def test_the_home_screen_title_is_the_product_name() -> None:
