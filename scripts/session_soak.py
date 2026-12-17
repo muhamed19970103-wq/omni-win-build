@@ -55,6 +55,20 @@ def build_shell() -> tuple[Any, Any]:
     return window, connection
 
 
+def pump(application: Any) -> None:
+    """يعالج الأحداث **و**الحذف المؤجّل، زي ما الـevent loop الحقيقي بيعمل.
+
+    من غير `sendPostedEvents(DeferredDelete)` كل `deleteLater()` في المنتج بيتحوّل
+    لتسريب في القياس: الويدجت بتتحجز للحذف وما بتتحذفش، فالذاكرة بتطلع والبناء
+    بيبطأ. ده كان عيب في الهارنس مش في المنتج.
+    """
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    application.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    application.processEvents()
+
+
 def interact(window: Any, application: Any, *, toggle_theme: bool = False) -> int:
     """دورة تنقّل واحدة: كل تاب مرة، وبعدها تبديل ثيم لو اتطلب. بترجّع عدد التابات."""
     from omni.ui import b_theme
@@ -65,14 +79,14 @@ def interact(window: Any, application: Any, *, toggle_theme: bool = False) -> in
         count = int(tabs.count())
         for index in range(count):
             tabs.setCurrentIndex(index)
-            application.processEvents()
+            pump(application)
             time.sleep(0.05)
     if toggle_theme:
         mode = getattr(window, "theme_name", "light")
         b_theme.set_mode(application, "dark" if mode == "light" else "light")
         with contextlib.suppress(AttributeError):
             window.theme_name = "dark" if mode == "light" else "light"
-    application.processEvents()
+    pump(application)
     return count
 
 
