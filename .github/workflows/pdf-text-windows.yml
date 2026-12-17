@@ -64,10 +64,25 @@ jobs:
           Write-Host ("FILTERS EXIT CODE = " + $code)
           if (Test-Path pdf-filters.json) { Get-Content pdf-filters.json -Raw }
           exit 0
+      # صفحة الميزان كصورة على ويندوز: محاذاة أرقام الفلوس (DF-135) بتتقاس
+      # على ورق حقيقي من الجهاز اللي التقرير بيتطبع عليه، مش على تخمين.
+      - name: The trial balance page, as an image, with its money edges
+        shell: pwsh
+        run: |
+          python scripts/trial_balance_png.py
+          Write-Host ("PNG EXIT CODE = " + $LASTEXITCODE)
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pdf-filters
           path: |
             pdf-filters.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-balance-page
+          path: |
+            trial-balance-page/
           if-no-files-found: warn
