@@ -86,16 +86,30 @@ def form_fields(path: str | Path) -> list[dict[str, Any]]:
     except Exception:
         return []
     pages = reader.pages
+    # الصندوق والصفحة بيقعدوا على **widget** (تعليق) مش على قاموس الحقل، فبنقراهم
+    # من `/Annots`؛ `get_fields()` بيرجّع الحقول مدموجة وبيسيب `/Rect` برّه.
     page_of: dict[str, int] = {}
+    rect_of: dict[str, tuple[float, float, float, float]] = {}
     for index, page in enumerate(pages):
         try:
             for annotation in page.get("/Annots") or []:
                 target = annotation.get_object()
                 name = target.get("/T")
-                if name is not None:
-                    page_of.setdefault(str(name), index)
+                if name is None:
+                    continue
+                page_of.setdefault(str(name), index)
+                rect = target.get("/Rect")
+                if rect is not None:
+                    try:
+                        rect_of.setdefault(str(name), tuple(float(item) for item in rect))
+                    except (TypeError, ValueError):
+                        pass
         except Exception:  # noqa: S112 - صفحة بلا تعليقات: بنكمّل لللي بعدها
             continue
+    # الإحداثيات في الطبقة دي **من فوق لتحت** زي PyMuPDF، مش زي نظام PDF
+    # (من تحت لفوق). الحقل جاي بنظام PDF، فبيتحوّل هنا مرة واحدة، وكل اللي
+    # بعد الطبقة بيتكلم بنفس النظام.
+    heights: dict[int, float] = {}
     fields: list[dict[str, Any]] = []
     for name, field in raw.items():
         value = field.get("/V", "")
@@ -103,20 +117,27 @@ def form_fields(path: str | Path) -> list[dict[str, Any]]:
             rendered = ", ".join(str(item) for item in value)
         else:
             rendered = "" if value is None else str(value)
-        rect = field.get("/Rect")
-        box = None
-        if rect is not None:
-            try:
-                x0, y0, x1, y1 = (float(item) for item in rect)
-                box = (x0, y0, x1, y1)
-            except (TypeError, ValueError):
-                box = None
+        box = rect_of.get(str(name))
+        if box is None:
+            rect = field.get("/Rect")
+            if rect is not None:
+                try:
+                    box = tuple(float(item) for item in rect)
+                except (TypeError, ValueError):
+                    box = None
+        page_index = page_of.get(str(name), 0)
+        if box is not None:
+            if page_index not in heights:
+                heights[page_index] = page_size(path, page_index)[1]
+            height = heights[page_index]
+            x0, y0, x1, y1 = box
+            box = (x0, height - y1, x1, height - y0)
         fields.append(
             {
                 "name": str(name),
                 "kind": str(field.get("/FT", "unknown")),
                 "value": rendered.strip(),
-                "page": page_of.get(str(name), 0),
+                "page": page_index,
                 "bbox": box,
                 "options": tuple(str(item) for item in (field.get("/Opt") or ())),
             }
