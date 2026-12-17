@@ -11,8 +11,10 @@ lint:
 	$(PY) -m ruff check src tests scripts
 	$(PY) -m ruff format --check src tests scripts
 
+# البوابة على خط الأساس مش على «صفر أخطاء»: الشجرة فيها دين أنواع معروف
+# (`ci/mypy-baseline.txt`)، والبوابة بتفشل لما الدين يزيد مش لما يفضل زي ما هو.
 types:
-	$(PY) -m mypy
+	$(PY) scripts/check_mypy_baseline.py
 
 # test and cov install first on purpose. The suite compares our numbers against
 # scipy, statsmodels and scikit-learn, and it draws its own PDF fixtures with

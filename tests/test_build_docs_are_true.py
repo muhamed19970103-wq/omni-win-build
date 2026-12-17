@@ -47,3 +47,30 @@ def test_the_ui_extra_exists_in_pyproject() -> None:
     """لو `ui` اتشال من extras، أمر التسطيب في الوثائق يبقى غلط."""
     text = _text("pyproject.toml")
     assert re.search(r"^ui = \[", text, re.MULTILINE)
+
+
+def test_the_types_gate_runs_on_the_baseline() -> None:
+    """`make types` بيمشي على خط الأساس، مش على `mypy` عريان (DF-173)."""
+    makefile = _text("Makefile")
+    target = re.search(r"^types:\n((?:\t.*\n)+)", makefile, re.MULTILINE)
+    assert target is not None, "the types target is gone"
+    body = target.group(1)
+    assert "check_mypy_baseline.py" in body, body
+    assert not re.search(r"^\t.*-m mypy\s*$", body, re.MULTILINE), "mypy عريان بيرجّع الدين كله"
+
+
+def test_the_docs_describe_the_types_gate_as_a_baseline() -> None:
+    """الوثيقة بتقول خط أساس — مش «مفيش أخطاء» ولا «لم يُختبر»."""
+    readme = _text("README.md")
+    start = _text("docs/START-HERE.md")
+    assert "ci/mypy-baseline.txt" in readme
+    assert "ci/mypy-baseline.txt" in start
+    assert "`make types` **لم يُختبر**" not in start
+
+
+def test_the_baseline_file_exists_and_is_counted() -> None:
+    """ملف خط الأساس موجود وفيه أرقام، والسكربت بيقارن بيه."""
+    baseline = REPO / "ci" / "mypy-baseline.txt"
+    assert baseline.is_file()
+    assert baseline.read_text(encoding="utf-8").strip()
+    assert "baseline" in _text("scripts/check_mypy_baseline.py")
