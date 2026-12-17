@@ -63,6 +63,9 @@ a.src {{ font-size: {design.size_px("xs")}px;
         margin-inline-start: {design.space("0_5")}px;
         color: {design.colour("--blue")}; }}
 h2.new-page {{ break-before: page; }}
+p.report-meta {{ margin: 0 0 {design.space("4")}px;
+                 font-size: {design.size_px("xs")}px;
+                 color: {design.colour("--muted")}; }}
 p.approval-flag {{ margin: {design.space("2")}px 0 {design.space("3")}px;
                     padding: {design.space("1_5")}px {design.space("2")}px;
                     border: {design.space("px")}px solid {design.colour("--warn")};
@@ -343,6 +346,13 @@ def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
         "<body>",
         f"<h1>{escape(title)}</h1>",
     ]
+    # ترويسة التقرير: اسم العميل والتاريخ. كانوا بيتكتبوا في الوورد وبس، فالتقرير
+    # اللي بيتبعت HTML بيوصل من غير اسم صاحبه ومن غير تاريخ (DF-128).
+    client = report.client_ar if lang == "ar" else report.client_en
+    stamp = report.stamp
+    if client or stamp:
+        line = " · ".join(part for part in (client, stamp) if part)
+        parts.append(f'<p class="report-meta">{escape(line)}</p>')
     if report.approval_flag:
         # فوق أي رقم: اللي بيقرأ التقرير لازم يعرف قبل ما يبدأ إن الأرقام مش معتمدة.
         parts.append(f'<p class="approval-flag" role="note">{escape(report.approval_flag)}</p>')
