@@ -17,9 +17,9 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 321 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 322 |
 | جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 9 |
-| ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 1 |
+| ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 0 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026 | 2 |
@@ -578,7 +578,7 @@
 | P21-43 | Document what the isolation protects against and what it does not. If a plugin runs with the app's own privileges, call it "trusted" and do not claim isolation. | Document what isolation protects against and what not; a plugin with app privileges is called "trusted" | خلص | `docs/adr/0007-plugin-isolation-and-keys.md:12,31,35` — بيقول اللي **مش** محمي (مفيش سقف ذاكرة/ملفات، بيئة كاملة، `limits.NOT_ENFORCED`) وكل نتيجة نداء بتقول الحدود القائمة |
 | P21-44 | Keys: no signing or license keys in the repository. | No signing or license keys in the repository | قاعدة | grep على `BEGIN ... PRIVATE KEY` في الشجرة = 0 |
 | P21-45 | Signing happens in CI through secrets/OIDC. | Signing happens in CI via secrets/OIDC | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | مفيش خطوة توقيع في `.github/workflows/` (بحث signtool/osslsigncode/cosign/sigstore = صفر)، و`packaging/build-win.ps1:16` بيقول التوقيع اتشال من الخطة — · **قرار المستخدم ٢٠٢٦-١٢-١١: مرفوض** · `docs/adr/0007` اتصحح ليطابق القرار |
-| P21-46 | The app embeds only a public key for verification, with a rotation and revocation mechanism | App embeds only a public key, with rotation and revocation | ناقص | `src/omni/licensing/revocation.py` + `src/omni/licensing/verify.py` + `tests/test_licensing_key_hygiene.py` + `tests/test_licensing_revocation.py` + `tests/test_cli_licence_revocation.py` · **التدوير والإلغاء موجودين، والمفتاح العام المشحون مش موجود**: `src/omni/commercial/trusted_keys` مش في الشجرة و`find . -name '*.pub'` بيرجّع صفر ملف، و`commercial/activation.py:206` بيشاور على المجلد ده — ده DF-61 المفتوح [مانع]. حالتها كانت «خلص» على دليل تست بيلف على صفر ملف (13 ديسمبر 2026). خط الأنابيب بقى مقيس: `tests/test_licensing_key_pipeline.py` (6 تستات: شحن · تدوير · إلغاء · باب مقفول · باب تطوير · بناء بلا مفتاح) وباب التفعيل الذاتي اتقفل — **والمفتاح نفسه لسه مش موجود** |
+| P21-46 | The app embeds only a public key for verification, with a rotation and revocation mechanism | App embeds only a public key, with rotation and revocation | خلص | `src/omni/commercial/trusted_keys/omni-licence-2026.pub` + `scripts/new_licence_key.py` + `tests/test_df61_licence_signing_key.py` + `tests/test_licensing_key_pipeline.py` + `tests/test_licensing_key_hygiene.py` + `tests/test_licensing_revocation.py` + `tests/test_cli_licence_revocation.py` · **المفتاح العام المشحون بقى موجود** (DF-61 اتقفل 18 ديسمبر 2026): زوج Ed25519 واحد، معرّفه `omni-licence-2026`، بصمة SHA-256 `63137c734e94a9e1b4c7daeaa315d72a6650473354f29ec9dfcc71d1ca82c508`، والـspec بيحزّمه، والمفتاح الخاص برّه الشجرة على درايف محمد. الحارس `tests/test_df61_licence_signing_key.py` = 5 passed (منها: ترخيص موقّع بمفتاح تاني بيترفض بالمفتاح المشحون)، وخط الأنابيب `tests/test_licensing_key_pipeline.py` = 6 passed (شحن · تدوير · إلغاء · باب مقفول · باب تطوير · بناء بلا مفتاح) |
 | P21-47 | plus tests that reject expired, tampered, and wrongly-signed files. | Tests reject expired, tampered and wrongly-signed files | خلص | `src/omni/commercial/updates.py` `expires` (0eb8ab4) · اختياري؛ بلا تاريخ = نفس البايتات |
 | P21-48 | RBAC in a local app: write an ADR stating who enforces it and what it actually protects. | ADR on RBAC in a local app: who enforces it, what it protects | خلص | `docs/adr/0008-rbac-local-app.md` — ADR مخصوص للـRBAC في تطبيق محلي |
 | P21-49 | If it cannot be enforced locally, call it "workflow organization", not "security". | If RBAC cannot be enforced locally, call it "workflow organization" | قاعدة | — |
@@ -743,9 +743,9 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 321 |
+| خلص | 322 |
 | جزئي | 9 |
-| ناقص | 1 |
+| ناقص | 0 |
 | لم يُختبر | 5 |
 | مؤجّل | 2 |
 | قاعدة | 30 |
