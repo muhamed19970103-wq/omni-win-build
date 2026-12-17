@@ -1,0 +1,103 @@
+name: soak-windows
+
+# قياس `DF-267`: بناء الشل وتهديمه ٢٠٠ مرة في عملية واحدة على ويندوز.
+#
+# الانهيار المقيس: كود خروج `-1073741819` (`0xC0000005`) ومكدّس المنتج
+# `ui/app.py:120 → ui/window.py:149 → :506 → ui/shell/trust.py:64`. المطلوب هنا
+# الإجابة على سؤال واحد: هل بيحصل من البناء والتهديم المتكرر لوحده، وعند أي دورة،
+# وهل الذاكرة بتطلع باستمرار؟
+#
+# وجوب تاني في نفس الملف: مسار تصدير PDF (LibreOffice) اللي ١٧ تست محتاجاه.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  soak-ui:
+    name: Build and destroy the shell 200 times in one process
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+      - uses: ./.github/actions/vendor-ocr
+      - name: Two hundred cycles, memory every ten, faulthandler on
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $ErrorActionPreference = "Continue"
+          python scripts/soak_ui.py --cycles 200 2>&1 | Tee-Object -FilePath soak.log
+          Write-Host ("SOAK EXIT CODE = " + $LASTEXITCODE)
+          Get-Content soak.log -Tail 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-log
+          path: soak.log
+          if-no-files-found: warn
+
+  reporting-libreoffice:
+    name: The reporting tests with LibreOffice installed
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install LibreOffice, so the PDF export path is real
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install libreoffice-fresh -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "LibreOffice did not install" }
+          $soffice = "C:\Program Files\LibreOffice\program\soffice.exe"
+          if (-not (Test-Path $soffice)) { throw "soffice.exe is not where it should be: $soffice" }
+          Write-Host ("soffice: " + $soffice)
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+      - uses: ./.github/actions/vendor-ocr
+      - name: The reporting and export tests, now that the converter exists
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -m pytest -q -p no:randomly --tb=short -rf -rs --timeout=300 --timeout-method=thread tests/test_reporting_export.py tests/test_reporting_export_defects.py tests/test_ingest_corpus.py tests/test_ingest_differential.py 2>&1 | Tee-Object -FilePath libreoffice.log
+          Write-Host ("REPORTING EXIT CODE = " + $LASTEXITCODE)
+          Get-Content libreoffice.log -Tail 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libreoffice-log
+          path: libreoffice.log
+          if-no-files-found: warn
