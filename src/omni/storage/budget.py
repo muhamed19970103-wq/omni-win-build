@@ -230,6 +230,28 @@ LEVEL_SOFT: Final[str] = "soft"
 LEVEL_HARD: Final[str] = "hard"
 
 
+#: What the status bar says at each level. الضغط **بيتبلّغ**، ومش بيمنع فتح حاجة:
+#: الملف اللي كان بيفتح قبل كده لازم يفضل بيفتح. النص بيقول الكلفة، وصاحب
+#: الملف هو اللي يقرر (DF-104، قرار محمد: «تحذير واضح مع اختيار افتح على
+#: مسؤوليتي» — مش رفض).
+PRESSURE_NOTES: Final[dict[str, str]] = {
+    LEVEL_OK: "",
+    LEVEL_SOFT: (
+        "الذاكرة ضيقة: البرنامج بيبطّأ التحميل عشان ميزنقش الجهاز. "
+        "كل حاجة شغالة عادي — لو حسّيت إنه تقيل، اقفل ملف كبير تاني."
+    ),
+    LEVEL_HARD: (
+        "الذاكرة على الآخر: الملف ده ممكن يخلّي الجهاز يتلخبط. "
+        "تقدر تفتحه على مسؤوليتك — مفيش حاجة مقفولة — أو تقفل ملف تاني الأول."
+    ),
+}
+
+
+def pressure_note(level: str) -> str:
+    """The sentence the status bar shows for ``level`` (empty when it is fine)."""
+    return PRESSURE_NOTES.get(level, "")
+
+
 @dataclass(frozen=True, slots=True)
 class Admission:
     """The manager's answer to "may I take this many bytes?"."""

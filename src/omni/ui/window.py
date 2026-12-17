@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -41,7 +41,7 @@ from omni.imports import (
 )
 from omni.lineage.graph import LineageGraph
 from omni.storage import columnar
-from omni.storage.budget import manager_for
+from omni.storage.budget import manager_for, pressure_note
 from omni.trust import Confidence
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
@@ -98,6 +98,8 @@ class MainWindow(QMainWindow):
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._theme_name = theme_name
         self._protection_note = ""
+        self._memory_note = ""
+        self._memory_budget: Any = None
         self._project_menu: QMenu | None = None
         self._model = model
         self._dataset_label = dataset_label
@@ -169,6 +171,12 @@ class MainWindow(QMainWindow):
             self.build_project_menu()
         self.statusBar().showMessage(self.status_text())
         self._show_protection_note()
+        self.refresh_memory_note()
+        timer = QTimer(self)
+        timer.setInterval(5000)
+        timer.timeout.connect(self.refresh_memory_note)
+        timer.start()
+        self._memory_timer = timer
         self._scroll_the_content()
 
     def _show_protection_note(self) -> None:
@@ -184,6 +192,42 @@ class MainWindow(QMainWindow):
         self.protection_label.setObjectName("protectionNote")
         self.protection_label.setToolTip(self._protection_note)
         self.statusBar().addPermanentWidget(self.protection_label)
+
+    def _show_memory_note(self) -> None:
+        """سطر ضغط الذاكرة في الشريط. بيقول الكلفة، ومش بيمنع حاجة (DF-104).
+
+        محمد قال بالحرف: تحذير واضح مع اختيار «افتح على مسؤوليتي» — مش رفض.
+        فالسطر بيظهر لما الذاكرة تضيق، وكل زرار في البرنامج بيفضل شغال.
+        """
+        if not self._memory_note:
+            return
+        self.memory_label = QLabel(self._memory_note, self)
+        self.memory_label.setObjectName("memoryNote")
+        self.memory_label.setToolTip(self._memory_note)
+        self.statusBar().addPermanentWidget(self.memory_label)
+
+    def set_memory_note(self, note: str) -> None:
+        """حدّث سطر ضغط الذاكرة (نص فاضي = الذاكرة تمام، والسطر بيختفي)."""
+        self._memory_note = note
+        label = getattr(self, "memory_label", None)
+        if not note:
+            if label is not None:
+                label.deleteLater()
+                self.memory_label = None
+            return
+        if label is None:
+            self._show_memory_note()
+            return
+        label.setText(note)
+
+    def refresh_memory_note(self) -> None:
+        """اقرا ضغط الذاكرة الحالي وحدّث السطر — بيتنادى من مؤقّت، مش عند الفتح بس."""
+        manager = getattr(self, "_memory_budget", None)
+        if manager is None:
+            from omni.storage.budget import manager_for
+
+            manager = self._memory_budget = manager_for()
+        self.set_memory_note(pressure_note(manager.level()))
 
     def set_protection_note(self, note: str) -> None:
         """حدّث سطر الحماية بعد فتح مشروع (أو إغلاقه، بنص فاضي)."""
