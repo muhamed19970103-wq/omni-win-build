@@ -34,6 +34,10 @@ from omni.imports.service import (
     preview_measurement,
     supported_file_patterns,
 )
+from omni.reporting.statements_from_table import (
+    customer_statement_from_table,
+    trial_balance_from_table,
+)
 from omni.reporting.table_report import VatEvidence, build_from_table, write_report
 from omni.reporting.templates import PROFESSIONS
 from omni.samples import materialise
@@ -465,6 +469,18 @@ class Shell(QObject):
             t("shell.ribbon.export_report"),
             t("shell.ribbon.export_report_tip"),
         )
+        # تقريرين محاسبين من نفس الجدول المفتوح: `reporting/statements.py` كان
+        # بيسيب الأرقام جاهزة على الرف ومحمد مش قادر يوصله من الشاشة.
+        table.add_button(
+            "trial_balance",
+            t("shell.ribbon.trial_balance"),
+            t("shell.ribbon.trial_balance_tip"),
+        )
+        table.add_button(
+            "account_statement",
+            t("shell.ribbon.account_statement"),
+            t("shell.ribbon.account_statement_tip"),
+        )
         table.add_button(
             "cross_source",
             t("shell.ribbon.cross_source"),
@@ -700,6 +716,8 @@ class Shell(QObject):
             "notices": self._show_left_column,
             "export": self.export_table,
             "export_report": self.export_report,
+            "trial_balance": self.export_trial_balance,
+            "account_statement": self.export_account_statement,
             "dashboard_export": self.export_dashboard,
             "cross_source": self.open_cross_source,
             "home_screen": lambda: self.show_tab(self.home),
@@ -893,6 +911,73 @@ class Shell(QObject):
         window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
         return written
+
+    def _statement_target(self, title: str) -> Path | None:
+        """مكان الملف اللي التقرير المحاسبي هيتكتب فيه، أو None لو اتلغى."""
+        window = cast(Any, self.window)
+        label = str(getattr(window, "_dataset_label", "") or t("shell.controller.dataset_fallback"))
+        stamp = datetime.now().astimezone().strftime("%Y-%m-%d")
+        suggested = str(Path.home() / f"{label} - {title} - {stamp}.docx")
+        chosen_path, _selected = QFileDialog.getSaveFileName(
+            self.window,
+            t("shell.controller.report_save"),
+            suggested,
+            self.report_filters(),
+        )
+        if not chosen_path:
+            return None
+        target = Path(chosen_path)
+        if target.suffix.lower() not in self.report_suffixes():
+            target = target.with_suffix(".docx")
+        return target
+
+    def _write_statement(self, target: Path, writer: Any) -> Path | None:
+        """اكتب التقرير، وقول السبب لو فشل بدل ما الزرار يبان ميت."""
+        window = cast(Any, self.window)
+        try:
+            written: Path = Path(writer(target))
+        except Exception as error:
+            self.notify(t("shell.controller.report_failed", reason=arabic_reason(error)), "danger")
+            return None
+        window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
+        self.notify(t("shell.controller.report_exported", name=written.name), "success")
+        return written
+
+    def export_trial_balance(self) -> Path | None:
+        """ميزان مراجعة من الجدول المفتوح: كود الحساب · الاسم · مدين · دائن."""
+        window = cast(Any, self.window)
+        grid = getattr(window, "grid", None)
+        if grid is None:
+            return None
+        model = grid.model()
+        target = self._statement_target(t("shell.ribbon.trial_balance"))
+        if target is None:
+            return None
+        label = str(getattr(window, "_dataset_label", "") or "")
+        return self._write_statement(
+            target,
+            lambda path: trial_balance_from_table(
+                model.connection, model.source, path, client_ar=label
+            ),
+        )
+
+    def export_account_statement(self) -> Path | None:
+        """كشف حساب من الجدول المفتوح: الحركات برصيد جاري."""
+        window = cast(Any, self.window)
+        grid = getattr(window, "grid", None)
+        if grid is None:
+            return None
+        model = grid.model()
+        target = self._statement_target(t("shell.ribbon.account_statement"))
+        if target is None:
+            return None
+        label = str(getattr(window, "_dataset_label", "") or "")
+        return self._write_statement(
+            target,
+            lambda path: customer_statement_from_table(
+                model.connection, model.source, path, customer_ar=label
+            ),
+        )
 
     def export_tax(self) -> Path | None:
         """صدّر آخر حساب ضريبي كتقرير وورد، من نفس الشاشة اللي عرضته.

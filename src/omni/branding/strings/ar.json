@@ -942,5 +942,9 @@
   "ui.tab.pipeline": "تبويب المسار",
   "ui.tab.design": "تبويب التصميم",
   "report.tax.status": "الحالة",
-  "shell.controller.report_filter_pdf": "PDF (*.pdf)"
+  "shell.controller.report_filter_pdf": "PDF (*.pdf)",
+  "shell.ribbon.trial_balance": "ميزان مراجعة",
+  "shell.ribbon.trial_balance_tip": "ميزان من الجدول المفتوح: كود الحساب · اسم الحساب · مدين · دائن",
+  "shell.ribbon.account_statement": "كشف حساب",
+  "shell.ribbon.account_statement_tip": "كشف حساب من الجدول المفتوح: مدين · دائن (والتاريخ والمستند لو موجودين)"
 }
