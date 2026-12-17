@@ -53,7 +53,7 @@ git clone https://github.com/muhamed19970103-wq/omnianalyzer-platform
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -U pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,ui]"
 ```
 
 - لو ظهر خطأ أحمر عن `running scripts is disabled`، نفّذ مرة واحدة:
@@ -192,7 +192,7 @@ make verify    # الأربعة مع بعض
 | الأعراض | السبب الغالب | الحل |
 | --- | --- | --- |
 | `No module named omni` | البيئة مش منشّطة | `.\.venv\Scripts\Activate.ps1` |
-| `ModuleNotFoundError: scipy` وقت التجميع | اتعمل `pip install -e .` من غير `[dev]` | `python -m pip install -e ".[dev]"` |
+| `ModuleNotFoundError: scipy` وقت التجميع | اتعمل `pip install -e .` من غير `[dev]` | `python -m pip install -e ".[dev,ui]"` |
 | اختبارين OCR فاشلين | بيانات لغة `ara` مش موجودة | نصّب حزمة OCR العربية أو اقبل الفشل ده كبيئي |
 | النافذة مش بتفتح على سيرفر لينكس | مفيش شاشة | `QT_QPA_PLATFORM=offscreen` |
 | `running scripts is disabled` | سياسة PowerShell | `Set-ExecutionPolicy -Scope Process Bypass` |

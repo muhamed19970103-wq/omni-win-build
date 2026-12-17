@@ -78,6 +78,11 @@ omni-desktop --file "C:\data\ledger.xlsx" --sheet "الدفتر"
 
 ## 5) بناء ملف exe
 
+**قبل البناء — OCR:** الـspec بيرفض يبني لو مجلد `vendor/tesseract` مش موجود
+(`this build would ship without OCR: vendor/tesseract is missing`). جهّز المجلد
+زي ما `BUNDLED-OCR.md` بيقول، أو ابني نسخة بلا OCR **بقصد** بـ
+`$env:OMNI_ALLOW_NO_OCR = "1"`. البناء العادي بلا واحد من الاتنين بيقف عند الخطوة دي.
+
 ```powershell
 pip install "pyinstaller==6.22.3"
 pyinstaller packaging\omnianalyzer.spec
