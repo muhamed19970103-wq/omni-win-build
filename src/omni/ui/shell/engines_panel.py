@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from omni.engines import ADAPTERS, EngineError, EngineResult, run
 from omni.engines.adapters import status_cards
+from omni.engines.bank_route import read_statement_file, reconcile
 from omni.ui.components.cards import Card
 from omni.ui.tokens import load_tokens
 
@@ -44,6 +45,20 @@ def as_number(text: str) -> Any:
         return Decimal(cleaned)
     except InvalidOperation:
         return text
+
+
+def shown(value: Any) -> str:
+    """الرقم كما يتعرض: خانتين للكسور، والعدد الصحيح بلا كسور.
+
+    العرض بس — التصدير بيحتفظ بالدقة الكاملة اللي المحرك طلعها.
+    """
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return str(value)
+    if number == number.to_integral_value():
+        return f"{number:,.0f}"
+    return f"{number:,.2f}"
 
 
 #: كام صف نقراه من الجدول المفتوح للمحرك. المحرك بيشتغل على عيّنة مقروءة،
@@ -113,6 +128,26 @@ class EnginesPanel(QWidget):
         self.card.add(self.table)
         outer.addWidget(self.card, 1)
 
+        self.bank_card = Card("كشف بنك", theme_name, header=True, stretch=False)
+        bank_row = QHBoxLayout()
+        bank_row.setContentsMargins(0, 0, 0, 0)
+        bank_row.setSpacing(self._tokens.space["sm"])
+        self.bank_button = QPushButton("حمّل كشف", self.bank_card)
+        self.bank_button.setObjectName("loadStatement")
+        self.bank_button.clicked.connect(self.load_statement)
+        bank_row.addWidget(self.bank_button)
+        self.bank_notes = QLabel(
+            "MT940 · CAMT.053 · OFX — بيطابق حركات الكشف على الجدول المفتوح بالمبلغ والتاريخ.",
+            self.bank_card,
+        )
+        self.bank_notes.setObjectName("muted")
+        self.bank_notes.setWordWrap(True)
+        bank_row.addWidget(self.bank_notes, 1)
+        bank_holder = QWidget(self.bank_card)
+        bank_holder.setLayout(bank_row)
+        self.bank_card.add(bank_holder)
+        outer.addWidget(self.bank_card, 0)
+
         self.cards_card = Card("مش موصول للواجهة", theme_name, header=True, stretch=False)
         self.cards_label = QLabel("", self.cards_card)
         self.cards_label.setObjectName("muted")
@@ -125,11 +160,10 @@ class EnginesPanel(QWidget):
 
     # --- القراءة من الجدول المفتوح -------------------------------------
     def _positions(self) -> list[int]:
-        """أعمدة البيانات الحقيقية — عمود رقم الصف «#» مش بيانات."""
+        """أعمدة البيانات الحقيقية — عمود رقم الصف مش بيانات."""
         model = self._model
-        positions = list(range(model.columnCount()))
-        first = str(model.headerData(0, Qt.Orientation.Horizontal))
-        return positions[1:] if first == "#" else positions
+        offset = int(getattr(model, "data_offset", 0))
+        return list(range(offset, model.columnCount()))
 
     def _columns(self) -> list[str]:
         model = self._model
@@ -183,13 +217,36 @@ class EnginesPanel(QWidget):
         self._fill(result)
         return result
 
+    def load_statement(self, path: str | None = None) -> EngineResult | None:
+        """اقرا كشف بنك وطابقه على الجدول المفتوح."""
+        target = path
+        if target is None:
+            chosen, _ = QFileDialog.getOpenFileName(
+                self, "اختار كشف البنك", "", "كشوف (*.sta *.txt *.xml *.ofx);;كل الملفات (*)"
+            )
+            if not chosen:
+                return None
+            target = chosen
+        try:
+            transactions = read_statement_file(target)
+            result = reconcile(self._rows(), transactions)
+        except EngineError as error:
+            self.notes.setText(f"مش قادر يشتغل: {error}")
+            self.bank_notes.setText(str(error))
+            return None
+        self._result = result
+        self.export_button.setEnabled(True)
+        self._fill(result)
+        self.bank_notes.setText(result.notes[0])
+        return result
+
     def _fill(self, result: EngineResult) -> None:
         self.table.setColumnCount(len(result.columns))
         self.table.setHorizontalHeaderLabels(list(result.columns))
         self.table.setRowCount(len(result.rows))
         for row_index, values in enumerate(result.rows):
             for column_index, value in enumerate(values):
-                self.table.setItem(row_index, column_index, QTableWidgetItem(str(value)))
+                self.table.setItem(row_index, column_index, QTableWidgetItem(shown(value)))
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.notes.setText(" · ".join(result.notes))
