@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +102,60 @@ def _money(
     return engine.number(label_ar, label_en, lambda: value, unit="", ref=ref, places=2)
 
 
+_CENT = Decimal("0.01")
+
+
+def _q(value: Decimal) -> Decimal:
+    """القيمة اللي بتتطبع فعلًا: قرشين، نص القرش لفوق.
+
+    التقريب بيحصل **مرة واحدة قبل** الجمع والطباعة، عشان مجموع الصفوف اللي
+    القارئ بيشوفها يساوي الإجمالي اللي بيشوفه (DF-131). من غير كده 0.005 +
+    0.005 بتتطبع 0.01 + 0.01 = 0.02 وإجماليها المطبوع 0.01.
+    """
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def _rounded_line(line: AccountLine) -> AccountLine:
+    """صف الميزان بأرقام القرشين، والرصيد متحسوب من المدين والدائن المقرّبين."""
+    debit = _q(line.debit)
+    credit = _q(line.credit)
+    return AccountLine(
+        code=line.code,
+        name_ar=line.name_ar,
+        name_en=line.name_en,
+        currency=line.currency,
+        debit=debit,
+        credit=credit,
+        balance=debit - credit,
+    )
+
+
+def _rounded_customer(customer: CustomerStatement) -> CustomerStatement:
+    """كشف العميل بأرقام القرشين، والرصيد التراكمي متحسوب من الحركات المقرّبة."""
+    running = _q(customer.opening)
+    lines: list[StatementLine] = []
+    for line in customer.lines:
+        debit = _q(line.debit)
+        credit = _q(line.credit)
+        running = running + debit - credit
+        lines.append(
+            StatementLine(
+                date=line.date,
+                document=line.document,
+                debit=debit,
+                credit=credit,
+                balance=running,
+            )
+        )
+    return CustomerStatement(
+        customer_ar=customer.customer_ar,
+        customer_en=customer.customer_en,
+        opening=_q(customer.opening),
+        closing=running,
+        lines=tuple(lines),
+    )
+
+
 def _check_trial_balance(
     accounts: Sequence[AccountLine],
     debit_total: Decimal,
@@ -149,6 +203,12 @@ def trial_balance(
     unbalanced_en: str = "",
 ) -> Report:
     """ميزان مراجعة جاهز للطبع: حساب لكل صف، والمجاميع تحتهم."""
+    _check_trial_balance(accounts, debit_total, credit_total, balance_total, unbalanced_ar)
+    # التقريب مرة واحدة قبل الطباعة والجمع: المطبوع لازم يجمع للمطبوع (DF-131).
+    accounts = tuple(_rounded_line(line) for line in accounts)
+    debit_total = sum((line.debit for line in accounts), Decimal(0))
+    credit_total = sum((line.credit for line in accounts), Decimal(0))
+    balance_total = sum((line.balance for line in accounts), Decimal(0))
     _check_trial_balance(accounts, debit_total, credit_total, balance_total, unbalanced_ar)
     # عملات مختلطة: عمود «العملة» بيظهر، وكل عملة ليها إجماليها. الجمع بين
     # جنيه ودولار في رقم واحد رقم غلط في تقرير بيتقدم لعميل، فمفيش جمع كلي.
@@ -328,19 +388,19 @@ def customer_statement(
     sections: list[Section] = []
     for index, customer in enumerate(customers):
         _check_statement(customer)
+        # نفس القاعدة: التقريب قبل الجمع، فالحركات المطبوعة تجمع للرصيد المطبوع.
+        shown = _rounded_customer(customer)
         rows: list[list[Any]] = [
             [
                 "",
                 "رصيد افتتاحي",
                 "",
                 "",
-                _money(
-                    f"{customer.customer_ar} افتتاحي", "opening", customer.opening, ref, currency
-                ),
+                _money(f"{shown.customer_ar} افتتاحي", "opening", shown.opening, ref, currency),
             ]
         ]
-        for line in customer.lines:
-            label = f"{customer.customer_ar} {line.date} {line.document}"
+        for line in shown.lines:
+            label = f"{shown.customer_ar} {line.date} {line.document}"
             rows.append(
                 [
                     line.date,
@@ -356,7 +416,7 @@ def customer_statement(
                 "الرصيد الختامي",
                 "",
                 "",
-                _money(f"{customer.customer_ar} ختامي", "closing", customer.closing, ref, currency),
+                _money(f"{shown.customer_ar} ختامي", "closing", shown.closing, ref, currency),
             ]
         )
         sections.append(
