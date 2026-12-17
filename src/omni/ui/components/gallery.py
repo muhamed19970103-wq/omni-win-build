@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
+from omni.branding.catalog import t
 from omni.ui.components.alerts import Alert
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
@@ -72,7 +73,7 @@ class StyleGallery(QWidget):
 
         typography = Card("الطباعة", theme_name)
         for key in ("headline", "title", "body", "caption"):
-            label = QLabel(f"{key}: المحلل الاحترافي 1,234.56", typography)
+            label = QLabel(f"{key}: {t('shell.home.product_name')} 1,234.56", typography)
             label.setObjectName(f"type-{key}")
             typography.add(label)
         grid.addWidget(typography, 1, 2)
