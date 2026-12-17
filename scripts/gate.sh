@@ -55,6 +55,16 @@ step "ruff check" "$PYTHON" -m ruff check src tests scripts
 step "ruff format --check" "$PYTHON" -m ruff format --check src tests scripts
 step "mypy baseline" "$PYTHON" scripts/check_mypy_baseline.py
 step "schema export" "$PYTHON" -m omni.schema_export --check
+# التستات الرخيصة اللي بتقارن الوثائق بالشجرة بتشتغل **دايمًا**، حتى مع
+# `--no-tests`: `CI.md` وعدّاد سجل الأعطال وأرقام النسخة بتقع عليهم، ومرة
+# فاتوا على بوابة محلية بلا تستات ووقّعوا السويت على ويندوز — الرن
+# `50052147252` فشل بـ٣ تستات كلها من النوع ده. ثواني، ومكسبها كبير.
+step "documentation and numbers match the tree" "$PYTHON" -m pytest -q -p no:randomly \
+  tests/test_ci_doc_matches_the_tree.py \
+  tests/test_open_defects_count_is_true.py \
+  tests/test_packaging_completeness.py \
+  tests/test_start_here_head_check.py
+
 if [ "$run_tests" -eq 1 ]; then
   step "pytest" "$PYTHON" -m pytest -q -p no:randomly
 fi

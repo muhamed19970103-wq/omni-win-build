@@ -184,6 +184,12 @@ hiddenimports = [
     "omni.ui.views",
     "omni.ui.widgets",
     "omni.validation",
+    # `omni.reporting.fonts` بيسجّل خطوط التقرير على ويندوز بـ
+    # `importlib.import_module("winreg")` و`("ctypes")` — أسماء مش imports عادية،
+    # فPyInstaller مش شايفها، والحزمة بتطلع من غيرها (رن `50052147252` كشفها لما
+    # البوابة بقت بتشغّل تست `test_every_module_imported_by_name_is_in_the_spec`).
+    "winreg",
+    "ctypes",
     "cv2",
     "duckdb",
     "pyarrow",
