@@ -12,7 +12,6 @@ import re
 from pathlib import Path
 
 import psutil
-import pytest
 
 from omni.storage.budget import MemoryBudgetManager, rss_probe
 
