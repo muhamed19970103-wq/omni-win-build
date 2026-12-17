@@ -30,6 +30,9 @@ dependencies = [
   # DF-100: قارئ الـPDF الحر. مسار التقارير بقى بيقرا بـpypdf (BSD) بدل PyMuPDF
   # (AGPL-3.0)، والباقي (extract/*) بيتحوّل في المرحلة التانية.
   "pypdf>=5.0,<8",
+  # DF-100: رسم الصفحة لصورة (OCR) وقراءة الكلمات بصناديقها.
+  "pypdfium2>=4.30,<6",
+  "pdfminer.six>=20240706",
   "duckdb>=1.2,<2",
   "orjson>=3.10,<4",
   "python-dateutil>=2.9,<3",
@@ -388,7 +391,15 @@ warn_return_any = false
 [[tool.mypy.overrides]]
 # openpyxl and python-docx ship no type information; their objects stay untyped
 # at the edges of the exporters, which are covered by their own tests instead.
-module = ["openpyxl.*", "docx.*", "xlsxwriter.*", "psutil.*"]
+module = [
+  "openpyxl.*",
+  "docx.*",
+  "xlsxwriter.*",
+  "psutil.*",
+  # DF-100: pypdfium2 ملفوف على PDFium ومبيشحنش type stubs.
+  "pypdfium2.*",
+  "pdfminer.*",
+]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

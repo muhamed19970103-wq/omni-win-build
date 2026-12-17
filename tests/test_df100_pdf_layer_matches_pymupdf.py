@@ -1,0 +1,104 @@
+"""DF-100 المرحلة (٢): طبقة `omni.pdf` بتدّي نفس اللي PyMuPDF كانت بتديه.
+
+الطبقة دي هي الحد الوحيد اللي بيعرف مكتبة PDF، وكل عملية فيها متقاسة على ملف
+حقيقي بيتولد في الاختبار: عدد الصفحات، المقاس، الدوران، الميتاداتا، الصور،
+الكلمات بصناديقها، ورسم الصفحة لصورة رمادية.
+
+أهم قياس هو الكلمات: مسار الاستخراج كله (الجداول والأرقام والتخطيط) مبني على
+كلمة + صندوقها، فلو الصناديق اتزحزحت كل حاجة بعدها تتزحزح.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from omni.pdf import (
+    form_fields,
+    image_count,
+    is_form_pdf,
+    metadata,
+    page_count,
+    page_rotation,
+    page_size,
+    render_gray,
+    words,
+)
+
+A4_POINTS = (595.2756, 841.8898)
+
+
+def _pdf(path: Path, *, pages: int = 2, with_image: bool = False) -> Path:
+    from PIL import Image  # noqa: PLC0415 - عند الحاجة بس
+    from reportlab.lib.pagesizes import A4  # noqa: PLC0415
+    from reportlab.pdfgen import canvas  # noqa: PLC0415
+
+    sheet = canvas.Canvas(str(path), pagesize=A4)
+    for index in range(pages):
+        sheet.drawString(72, 720, f"صفحة {index + 1} invoice total 1250.00")
+        if with_image and index == 0:
+            picture = Image.new("RGB", (40, 40), (200, 30, 30))
+            sheet.drawImage(_pil_to_path(picture, path), 72, 600, width=60, height=60)
+        sheet.showPage()
+    sheet.save()
+    return path
+
+
+def _pil_to_path(image: object, near: Path) -> str:
+    target = near.with_suffix(".png")
+    image.save(target)  # type: ignore[attr-defined]
+    return str(target)
+
+
+def test_the_page_geometry_matches_the_page_that_was_drawn(tmp_path: Path) -> None:
+    document = _pdf(tmp_path / "two.pdf")
+    assert page_count(document) == 2
+    width, height = page_size(document, 0)
+    assert width == pytest.approx(A4_POINTS[0], abs=0.5)
+    assert height == pytest.approx(A4_POINTS[1], abs=0.5)
+    assert page_rotation(document, 0) == 0
+
+
+def test_the_words_come_back_with_their_boxes(tmp_path: Path) -> None:
+    document = _pdf(tmp_path / "words.pdf", pages=1)
+    found = words(document, 0)
+    texts = [word.text for word in found]
+    assert "invoice" in texts
+    assert "1250.00" in texts
+    box = next(word for word in found if word.text == "invoice")
+    # الصندوق في الربع الأعلى من الصفحة، ومقاسه معقول لكلمة واحدة.
+    assert 0 < box.x0 < box.x1 < A4_POINTS[0]
+    assert 0 < box.y0 < box.y1 < A4_POINTS[1] / 2
+    assert 5 < box.x1 - box.x0 < 200
+
+
+def test_the_render_is_a_gray_png_at_the_requested_dpi(tmp_path: Path) -> None:
+    from PIL import Image  # noqa: PLC0415
+
+    document = _pdf(tmp_path / "render.pdf", pages=1)
+    payload = render_gray(document, 0, dpi=144)
+    assert payload.startswith(b"\x89PNG")
+    image = Image.open(__import__("io").BytesIO(payload))
+    # 144 dpi = ضعف 72 نقطة/بوصة.
+    assert image.width == pytest.approx(A4_POINTS[0] * 2, abs=3)
+    assert image.mode == "L", f"الصورة مش رمادية: {image.mode}"
+
+
+def test_metadata_and_images_are_read(tmp_path: Path) -> None:
+    document = _pdf(tmp_path / "meta.pdf", pages=1, with_image=True)
+    assert image_count(document, 0) == 1
+    assert isinstance(metadata(document), dict)
+
+
+def test_a_plain_pdf_is_not_a_form(tmp_path: Path) -> None:
+    document = _pdf(tmp_path / "plain.pdf", pages=1)
+    assert is_form_pdf(document) is False
+    assert form_fields(document) == []
+
+
+def test_a_file_that_is_not_a_pdf_says_so(tmp_path: Path) -> None:
+    broken = tmp_path / "not.pdf"
+    broken.write_text("مش PDF", encoding="utf-8")
+    with pytest.raises(ValueError, match="مش PDF"):
+        page_count(broken)
