@@ -2093,7 +2093,19 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   (رسم صفحة → صورة/تدفق، وقياس عرض النص العربي من الخط)؛ (٢) الاستخراج في `extract/*` على
   `pypdf` للنص والبنية و`pdfminer.six` للتخطيط والجداول، و`extract/ocr.py` بيرسم بـ`pypdfium2` ويسلّم
   لنفس محرك Tesseract (مفيش OCR جديد). كل مرحلة: تعديل + حارس + تشغيل تستات الـPDF + قياس أي فرق شكلي.
-- الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · التنفيذ لسه مبتدأش**
+- **المرحلة (١) خلصت** (18 ديسمبر 2026): مسار التقارير (`reporting/pdf.py` و`reporting/pdf_arabic.py`)
+  مبقاش فيهم أي استيراد لـPyMuPDF — بيقروا بـ`src/omni/reporting/pdf_reader.py` (جديد) على
+  **`pypdf` 7.4.1** (BSD): `page_count` و`page_texts`. `pypdf` اتضاف في `pyproject.toml`
+  و`packaging/requirements-win-build.txt`. الحارس: `tests/test_df100_reporting_reads_without_pymupdf.py`
+  = **`4 passed`** (مفيش `pymupdf` في الملفين · قارئ بيقرا PDF من صفحتين ويرجّع نصهم · ملف مش PDF
+  بيرمي رسالة مفهومة). تستات التقارير كلها عدّت على القارئ الجديد: `test_reporting_export` +
+  `test_reporting_core` + `test_pdf_index_pages_are_distinct` + `test_pdf_text_layer_measurement` +
+  `test_reporting_approval_flag` = **`61 passed`** (فهرس التقرير وترتيب العناوين بيتحسبوا من نص
+  `pypdf` بنفس النتايج).
+- **الباقي (المرحلة ٢):** `extract/pdf.py` · `extract/tables.py` · `extract/engine.py` · `extract/forms.py`
+  · `extract/ocr.py` · `extract/signatures.py` — دول بيحتاجوا كمان **رسم** الصفحة لصورة، وده
+  `pypdfium2` (Apache/BSD). لسه على PyMuPDF.
+- الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
 - الموضع: `packaging/requirements-win-build.txt:48` · `packaging/installer.nsi:25-28` · `packaging/omnianalyzer.spec` (قايمة `datas`)

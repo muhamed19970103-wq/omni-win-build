@@ -50,6 +50,7 @@ from reportlab.platypus import (
 
 from omni.branding.money import is_money
 from omni.reporting.numbers import money_column_places, report_number
+from omni.reporting.pdf_reader import page_texts
 
 __all__ = [
     "PdfReportResult",
@@ -335,17 +336,13 @@ def _toc_pages(path: Path) -> int:
     each heading there and reports page 1 for all of them. The index is skipped
     for that reason, and its own page count is what is skipped.
     """
-    import pymupdf  # noqa: PLC0415 - a reading dependency, like the Word path
-
     needle = "".join(_joined("الفهرس").split())
-    document = pymupdf.open(str(path))
     count = 0
-    for page in document:
-        if needle and needle in "".join(page.get_text().split()):
+    for text in page_texts(path):
+        if needle and needle in "".join(text.split()):
             count += 1
         else:
             break
-    document.close()
     return count
 
 
@@ -357,11 +354,7 @@ def _heading_pages(path: Path, headings: Sequence[str], skip: int) -> dict[str, 
     from the previous heading: two headings that share a first word still land
     on their own pages.
     """
-    import pymupdf  # noqa: PLC0415 - a reading dependency, like the Word path
-
-    document = pymupdf.open(str(path))
-    pages = ["".join(page.get_text().split()) for page in document]
-    document.close()
+    pages = ["".join(text.split()) for text in page_texts(path)]
     found: dict[str, int] = {}
     cursor = max(skip, 0)
     for heading in headings:

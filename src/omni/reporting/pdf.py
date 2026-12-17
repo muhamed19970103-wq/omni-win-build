@@ -21,6 +21,7 @@ from pathlib import Path
 
 from omni.reporting.fonts import ensure_report_fonts
 from omni.reporting.model import Report, ReportError
+from omni.reporting.pdf_reader import page_count, page_texts
 from omni.reporting.word import APPENDIX_HEADING, to_docx
 
 __all__ = ["find_converter", "to_pdf"]
@@ -110,9 +111,7 @@ def _squash(text: str) -> str:
 
 def _page_count(pdf: Path) -> int:
     """عدد صفحات الملف اللي اتولد، عشان الفهرس يتقرر على الورق مش على التوقع."""
-    import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
-
-    return pymupdf.open(pdf).page_count
+    return page_count(pdf)
 
 
 def _headings(report: Report, lang: str) -> list[str]:
@@ -138,10 +137,7 @@ def _heading_pages(pdf: Path, headings: Sequence[str], skip: int) -> dict[str, i
     الأول كان بيرجّع صفحة العنوان الأول لكلهم (DF-132). الموضع اللي وقفنا عنده
     بيفرّق بينهم من غير ما نعتمد على ترتيب الأرقام في السطر.
     """
-    import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
-
-    document = pymupdf.open(pdf)
-    texts = [_squash(page.get_text()) for page in document]
+    texts = [_squash(text) for text in page_texts(pdf)]
     found: dict[str, int] = {}
     page_index = min(skip, len(texts))
     offset = 0
@@ -172,12 +168,10 @@ def _toc_pages(pdf: Path, lang: str) -> int:
     الفهرس نفسه فيه كل العناوين، فمن غير ما نتخطاه أول عنوان بيتلاقى في صفحة
     الفهرس ورقمه يطلع غلط.
     """
-    import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
-
     needle = _squash("الفهرس" if lang == "ar" else "Contents")
     count = 0
-    for page in pymupdf.open(pdf):
-        if needle and needle in _squash(page.get_text()):
+    for text in page_texts(pdf):
+        if needle and needle in _squash(text):
             count += 1
         else:
             break
