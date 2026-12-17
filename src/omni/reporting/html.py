@@ -242,8 +242,11 @@ def _table(block: Table, lang: str) -> str:
                 cells.append(f"<td>{escape(str(cell))}</td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
     prefix = "المعادلة: " if lang == "ar" else "Formula: "
+    # اتجاه الحاشية زي اتجاه لغتها: كانت مثبّتة `ltr`، فجملة عربية زي
+    # «المعادلة: أ + ب» كانت بتتقرا من الشمال في تقرير عربي (DF-138).
+    direction = "rtl" if lang == "ar" else "ltr"
     footnote = "".join(
-        f'<p class="formula-note" dir="ltr">{escape(prefix + note)}</p>' for note in notes
+        f'<p class="formula-note" dir="{direction}">{escape(prefix + note)}</p>' for note in notes
     )
     return (
         f"<table><caption>{escape(caption)}</caption><thead><tr>{head}</tr></thead>"
