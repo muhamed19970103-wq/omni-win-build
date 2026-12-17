@@ -65,6 +65,9 @@ def shown(value: Any) -> str:
 #: والصفوف اللي بعد كده مش محتاجة تتحمّل عشان رقم يطلع.
 SAMPLE_ROWS = 500
 
+#: أقل ارتفاع لجدول النتيجة — أقل من كده آخر صف بيتقص.
+RESULT_MINIMUM_HEIGHT = 264
+
 
 class EnginesPanel(QWidget):
     """محركات تحليلية على الجدول المفتوح، وكروت حالة للباقي."""
@@ -125,6 +128,9 @@ class EnginesPanel(QWidget):
         self.table.setObjectName("engineResults")
         self.table.verticalHeader().setVisible(False)
         self.table.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        # نتيجة من ٦ صفوف كانت بتتقص عند آخر صف في نافذة 1366×768: الجدول
+        # بياخد ارتفاعه من الكارت، والكارت بياخده من المساحة الفاضلة.
+        self.table.setMinimumHeight(RESULT_MINIMUM_HEIGHT)
         self.card.add(self.table)
         outer.addWidget(self.card, 1)
 
