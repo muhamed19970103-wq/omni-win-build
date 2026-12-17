@@ -143,3 +143,42 @@ jobs:
           name: libreoffice-log
           path: libreoffice.log
           if-no-files-found: warn
+
+  session-windows:
+    name: One shell, thirty minutes of navigation
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+      - uses: ./.github/actions/vendor-ocr
+      - name: One shell, then thirty minutes of real navigation
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $ErrorActionPreference = "Continue"
+          # محمد بيفتح البرنامج مرة وبيشتغل عليه. الشل بيتبني مرة واحدة، والسؤال
+          # هل الذاكرة بتطلع في الجلسة الواحدة — مش في ٢٠٠ دورة بناء/هدم.
+          python scripts/session_soak.py --minutes 30 --every-seconds 60 2>&1 | Tee-Object -FilePath session.log
+          Write-Host ("SESSION EXIT CODE = " + $LASTEXITCODE)
+          Get-Content session.log -Tail 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: session-log
+          path: session.log
+          if-no-files-found: warn
