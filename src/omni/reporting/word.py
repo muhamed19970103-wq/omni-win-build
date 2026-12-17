@@ -304,6 +304,23 @@ def _set_line_spacing(paragraph: Paragraph, size: Pt) -> None:
     paragraph.paragraph_format.line_spacing = Pt(size.pt * LINE_FACTOR)
 
 
+def _set_bold(run: Run, bold: bool) -> None:
+    """العريض في النص العربي بيتكتب بـ`w:bCs` كمان، مش `w:b` لوحده.
+
+    `run.bold` بيكتب `<w:b/>` بس، وده اللي Word بيستخدمه للنص اللاتيني. النص
+    العربي بيتحكم فيه `<w:bCs/>` (complex script). من غيرها LibreOffice على ويندوز
+    بيعمل العريض **صناعيًا** (رسم مزدوج بإزاحة)، والحروف بتطلع مضاعفة في طبقة نص
+    الـPDF: «ققسم» بدل «قسم» و«ملحقق المصادر» بدل «ملحق المصادر» (رن `50041734073`،
+    والـPDF نفسه نزل كأرتيفاكت واتفحص: ٣٠ span بدل ١٥، صفر رسم مزدوج بنفس الموضع).
+    """
+    run.bold = bold
+    if not bold:
+        return
+    properties = run._element.get_or_add_rPr()
+    if properties.find(qn("w:bCs")) is None:
+        properties.append(OxmlElement("w:bCs"))
+
+
 def _paragraph(
     document: DocxDocument,
     text: str,
@@ -325,7 +342,7 @@ def _paragraph(
     # مفيش `jc="right"` هنا بقصد: الفقرة معلّمة bidi، فبدايتها على اليمين لوحدها.
     # و«right» مع bidi بتطلع في LibreOffice على الشمال، فالسطر بيبان مقلوب.
     run = paragraph.add_run(text)
-    run.bold = bold
+    _set_bold(run, bold)
     run.font.size = size
     run.font.name = ARABIC_FONT
     _set_rtl(run)
@@ -688,7 +705,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
         _set_bidi(paragraph)
         _set_line_spacing(paragraph, size)
         run = paragraph.add_run(prepared.headers[column])
-        run.bold = True
+        _set_bold(run, True)
         run.font.size = size
         run.font.name = ARABIC_FONT
         _set_rtl(run)
