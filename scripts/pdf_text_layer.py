@@ -159,12 +159,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json-out", type=Path, default=None)
     arguments = parser.parse_args(argv)
     facts = measure()
-    print("== PDF TEXT LAYER ==", flush=True)
-    print(json.dumps(facts, ensure_ascii=False, indent=2), flush=True)
+    # الملف الأول: على ويندوز الطرفية بـcp1252 والحروف العربية بتكسر `print`
+    # (`UnicodeEncodeError: 'charmap' codec`، رن `50028886251`)، فالملف بيتكتب
+    # UTF-8 قبل أي طباعة، والطباعة نفسها بـ`ensure_ascii` عشان ما تكسرش الجوب.
     if arguments.json_out is not None:
         arguments.json_out.write_text(
             json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+    print("== PDF TEXT LAYER ==", flush=True)
+    print(json.dumps(facts, ensure_ascii=True, indent=2), flush=True)
     print(f"== WORD PRESENT = {facts.get('word_present')} ==", flush=True)
     print(f"== WORD REVERSED PRESENT = {facts.get('word_reversed_present')} ==", flush=True)
     return 0
