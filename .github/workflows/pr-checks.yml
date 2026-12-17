@@ -71,6 +71,11 @@ jobs:
         # chart sat unnoticed in the tree until someone started a manual run.
         # With no arguments it checks the golden digests and the benchmark gates.
         run: python scripts/check_baseline.py
+      - name: Open defects cite real tests
+        # The register says every open defect carries a test that opens it. The
+        # check lived only in the local gate, so a row citing a test file that
+        # does not exist (or a test name that was renamed) stayed green in CI.
+        run: python scripts/check_open_defects_cite_real_tests.py
       - name: Base commit for the changed-files gates
         id: base
         env:
