@@ -90,9 +90,12 @@ datas = [
     (str(PKG / "extract"), "omni/extract"),
     (str(ROOT / "schemas"), "schemas"),
     (str(ROOT / "config"), "config"),
-    # The licence report ships inside the installer (P21-53) and the fiscal
-    # integrity check reads docs/sources/source-manifest.json at run time.
-    (str(ROOT / "docs" / "sources"), "docs/sources"),
+    # The fiscal integrity check reads docs/sources/source-manifest.json at run
+    # time — and **only** that file (DF-103). The rest of the folder is the
+    # research material: 10.5 MB, including a CRAN vignette under GPL and AICPA
+    # copyrighted text, which must not ship inside a closed product. It stays in
+    # the repository; the built application gets the manifest.
+    (str(ROOT / "docs" / "sources" / "source-manifest.json"), "docs/sources"),
     # The month-end sign-off screen reads its records from docs/signoff. Without
     # them a built application says "not reviewed" about packs that were reviewed.
     (str(ROOT / "docs" / "signoff"), "docs/signoff"),

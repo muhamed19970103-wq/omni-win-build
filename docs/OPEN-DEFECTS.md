@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **257 إدخال** — **137 مقفول**، **117 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ117 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **257 إدخال** — **139 مقفول**، **115 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ115 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -1918,7 +1918,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/storage/xlsx_direct.py:50-53 (`_STYLE_NUMBERS` فيها 0..4، و`_style_for` بتعمل `min(max(places,0),4)`) مقابل src/omni/format/numbers.py:291 و330 (السقف 6)
 - القياس: شغّلته. جدول فيه (0.0000123، 1250000): `export_query(..., writer="xlsxwriter")` كتب `#,##0.000000` (بيعرض 0.000012)، و`writer="direct"` كتب `#,##0.0000` (بيعرض 0.0000)؛ و`column_places([0.0000123, 1250000.0])` رجّع 6. قبل النسخة دي الكاتبين كانوا بيكتبوا `#,##0.00` واحدة (src/omni/storage/xlsx_stream.py عند 85041fb:148)، فالاتفاق انكسر هنا.
 - الأثر على محمد: تصدير إكسل كبير (اللي بيستخدم الكاتب المباشر) بيطبع صفر مكان قيمة صغيرة، ونفس التصدير بالكاتب العادي بيطبع القيمة — نفس الملف، جوابين.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (17 ديسمبر 2026): `_STYLE_NUMBERS` في `storage/xlsx_direct.py` بقى بيغطي
+  `range(MAX_EXACT_PLACES + 1)` (١٢ خانة) بدل ٤، فالسقف بقى سقف وحدة الأرقام نفسها. القياس على
+  نفس جدول البند (`0.0000123` و`1250000.0`): خلية `A2` في الملفين بقت صيغتها **`#,##0.000000`**
+  في `xlsxwriter` وفي الكاتب المباشر — كان المباشر بيكتب `#,##0.0000` (صفر كدّاب).
+  الحارس: `tests/test_df79_both_xlsx_writers_agree.py` = **`2 passed`** (بيقرا صيغة الخلية من
+  `styles.xml` + `s=` بتاع الخلية، مش من قايمة الصيغ).
+- الحالة: اتصلح — 17 ديسمبر 2026
 
 ## DF-80 [TL-10 · الاختبارات] — عمود رقمي فيه قيمة محتاجة ٧ خانات بيطبع صفر كدّاب على الورق
 - الموضع: src/omni/format/numbers.py:291 و330 (`MAX_COLUMN_PLACES = 6` والقص) عبر src/omni/reporting/word.py:162
@@ -2082,7 +2088,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `packaging/omnianalyzer.spec:59` · `src/omni/fiscal/integrity.py:77`
 - القياس: `du -sb docs/sources` = **10,566,587 بايت** (القياس على 84b3705؛ كان 9,434,458 على رأس أقدم) بتتحزّم كاملة، والبرنامج بيقرأ `source-manifest.json` بس. جوّاها: `spc-cran-sixsigma-shewhart-constants.pdf` (vignette حزمة CRAN SixSigma، وصفحة CRAN بتعلن `License: GPL (>= 2)`، قُرئت 2026-12-11)، و`aicpa-mus-appendix-c.txt` (نص AICPA Audit Guide من viewpoint.pwc.com)، و`spc-mit-2-810-control-chart-constants.pdf` (جدول كورس MIT 2.810 ومكتوب جوّاه "ref : AIAG manual for SPC").
 - الأثر على محمد: بيبيع منتج مغلق وجوّاه وثيقة GPL ونص محمي بحقوق AICPA. الحل: يتحزّم `source-manifest.json` لوحده.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- **اتصلّح** (17 ديسمبر 2026): `packaging/omnianalyzer.spec` بقى يشحن **`docs/sources/source-manifest.json`
+  بس** بدل المجلد كله (١٠٫٥ ميجا). البرنامج مش بيقرا غيره: `fiscal/integrity.py:84` بيفتح المانيفست،
+  و`fiscal/taxcase.py` لو مالقاش الملف بيتحسب البصمة من ملف الـpack نفسه (مسار صحيح، مش فشل).
+  الحارس: `tests/test_df103_only_the_manifest_ships.py` = **`3 passed`** — بيرفض أي مدخل بيحزّم المجلد
+  كله، ويتأكد إن المانيفست لسه في الحزمة وإنه موجود في الشجرة. `test_packaging_completeness.py` =
+  `8 passed` بعد التغيير.
+- الحالة: اتصلح — 17 ديسمبر 2026
 
 ## DF-104 [DEP-5 · التبعيات والتراخيص] — `psutil` مستخدمة وغير معلنة، فحماية الذاكرة مقفولة على ويندوز [مانع]
 - الموضع: `src/omni/storage/budget.py:422` و`:504` · `src/omni/storage/budget.py:301-310` · `src/omni/ui/window.py:226`
