@@ -130,18 +130,39 @@ def _headings(report: Report, lang: str) -> list[str]:
 
 
 def _heading_pages(pdf: Path, headings: Sequence[str], skip: int) -> dict[str, int]:
-    """الصفحة اللي كل عنوان بيبدأ فيها فعليًا في الـPDF."""
+    """الصفحة اللي كل عنوان بيبدأ فيها فعليًا في الـPDF.
+
+    البحث بيمشي **بترتيب العناوين** من المكان اللي العنوان اللي قبله وقف عنده،
+    مش من أول الملف كل مرة. عناوين زي «القسم 1» و«القسم 2» بتتشابه بعد ما
+    نشيل الأرقام (المستخرج بيرتّب الأرقام في مكان تاني في السطر)، فالبحث من
+    الأول كان بيرجّع صفحة العنوان الأول لكلهم (DF-132). الموضع اللي وقفنا عنده
+    بيفرّق بينهم من غير ما نعتمد على ترتيب الأرقام في السطر.
+    """
     import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
 
     document = pymupdf.open(pdf)
     texts = [_squash(page.get_text()) for page in document]
     found: dict[str, int] = {}
+    page_index = min(skip, len(texts))
+    offset = 0
     for heading in headings:
         needle = _squash(heading)
-        for index in range(min(skip, len(texts)), len(texts)):
-            if needle and needle in texts[index]:
-                found[heading] = index + 1
+        if not needle:
+            continue
+        search_page = page_index
+        search_from = offset
+        placed: tuple[int, int] | None = None
+        while search_page < len(texts):
+            position = texts[search_page].find(needle, search_from)
+            if position != -1:
+                placed = (search_page, position + len(needle))
                 break
+            search_page += 1
+            search_from = 0
+        if placed is None:
+            continue
+        page_index, offset = placed
+        found[heading] = page_index + 1
     return found
 
 
