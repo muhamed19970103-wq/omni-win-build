@@ -12,6 +12,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Final
 
+#: أقل عدد قيم لخط الأساس: قيمتين مش خط أساس.
+BASELINE_MINIMUM_VALUES: Final[int] = 3
+
 #: أقل عدد نقاط لقواعد الضبط: تحتها الرقم مش سلسلة، والنمط مش ذو معنى.
 SPC_MINIMUM_POINTS: Final[int] = 8
 
@@ -51,6 +54,8 @@ class Adapter:
     #: اللي المحرك محتاجه من الجدول، بالعربي، بيتعرض للمستخدم لو ناقص.
     needs: str
     run: Callable[[Sequence[str], Sequence[Sequence[Any]]], EngineResult]
+    #: `analysis` بيشتغل على الجدول، و`status` كارت حالة بيقول الحقيقة عن الباك.
+    kind: str = "analysis"
 
 
 def _text_columns(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> list[int]:
@@ -238,6 +243,116 @@ def _kpi_report(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> Engine
     )
 
 
+def _baseline_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """`omni.datasci.baseline`: خط الأساس (المتوسط) وخطأه على عمود رقمي."""
+    from omni.datasci import baseline  # noqa: PLC0415
+
+    numeric = _numeric_columns(columns, rows)
+    if not numeric:
+        raise EngineError("مفيش عمود رقمي — خط الأساس بيقيس أرقام.")
+    out: list[tuple[str, ...]] = []
+    for position in numeric:
+        values = [
+            row[position]
+            for row in rows
+            if position < len(row)
+            and isinstance(row[position], (int, float))
+            and not isinstance(row[position], bool)
+        ]
+        if len(values) < BASELINE_MINIMUM_VALUES:
+            continue
+        mean = baseline.mean_baseline(values)
+        errors = [abs(Decimal(str(value)) - mean) for value in values]
+        mae = sum(errors, Decimal(0)) / Decimal(len(errors))
+        out.append(
+            (
+                str(columns[position]),
+                str(len(values)),
+                str(mean.quantize(Decimal("0.0001"))),
+                str(mae.quantize(Decimal("0.0001"))),
+            )
+        )
+    if not out:
+        raise EngineError(
+            f"كل الأعمدة الرقمية أقل من {BASELINE_MINIMUM_VALUES} قيم — "
+            f"خط الأساس محتاج {BASELINE_MINIMUM_VALUES} على الأقل."
+        )
+    notes = (
+        "خط الأساس = المتوسط، والخطأ = متوسط الفرق المطلق. أي موديل لازم يغلب الرقم ده.",
+        "الرقم ده مرجع مش تنبؤ — مفيش تدريب ولا تقسيم بيانات.",
+    )
+    return EngineResult(
+        engine="datasci.baseline",
+        title="خط الأساس (المتوسط)",
+        columns=("العمود", "عدد القيم", "المتوسط", "متوسط الخطأ المطلق"),
+        rows=tuple(out),
+        notes=notes,
+    )
+
+
+def _public_callables(module: Any) -> tuple[str, ...]:
+    """أسماء الدوال والأصناف العامة في باك مش معلن `__all__`.
+
+    الباك اللي `__init__` بتاعه مش بيستورد موديولاته (زي `omni.service`) مش
+    بيرجّع حاجة من `getmembers`، فبنمشي على الموديولات نفسها.
+    """
+    from importlib import import_module  # noqa: PLC0415
+    from inspect import getmembers, isclass, isfunction  # noqa: PLC0415
+    from pkgutil import iter_modules  # noqa: PLC0415
+
+    found: list[str] = []
+    path = getattr(module, "__path__", None)
+    if path is not None:
+        for info in iter_modules(path):
+            try:
+                child = import_module(f"{module.__name__}.{info.name}")
+            except ImportError:  # pragma: no cover - موديول اختياري
+                continue
+            found.extend(
+                name
+                for name, value in getmembers(child)
+                if not name.startswith("_") and (isfunction(value) or isclass(value))
+            )
+    if not found:
+        found = [
+            name
+            for name, value in getmembers(module)
+            if not name.startswith("_") and (isfunction(value) or isclass(value))
+        ]
+    return tuple(dict.fromkeys(found))
+
+
+def status_cards() -> tuple[EngineResult, ...]:
+    """كروت حالة للباكّات اللي مش محركات تحليل: وظايفها الحقيقية، بلا أزرار وهمية."""
+    from importlib import import_module  # noqa: PLC0415
+
+    cards: list[EngineResult] = []
+    for key, pack, why in (
+        ("bank", "omni.bank", "بيقرا كشوف بنك (MT940 · CAMT.053 · OFX) من ملف، مش من جدول."),
+        ("batch", "omni.batch", "تشغيل دفعات ومهام مجدولة — مفيش واجهة تشغيل ليها لسه."),
+        ("service", "omni.service", "خدمة HTTP ومصادقة — بتشتغل من سطر الأوامر مش من الشاشة."),
+        ("notebook", "omni.notebook", "عروض نوتبوك — مفيش محرك تنفيذ متوصل."),
+    ):
+        try:
+            module = import_module(pack)
+        except ImportError:  # pragma: no cover - الباك موجود دايمًا في الشجرة
+            continue
+        names = tuple(getattr(module, "__all__", ()))
+        if not names:
+            # باك من غير `__all__`: نسمّي الدوال العامة اللي فيه بدل ما نقول صفر.
+            names = _public_callables(module)
+        cards.append(
+            EngineResult(
+                engine=key,
+                title=f"{pack} — مش موصول للواجهة",
+                columns=("الوظيفة", "الحالة"),
+                rows=tuple((name, "متاحة في الكود، مش من الشاشة") for name in names[:12]),
+                notes=(why, f"{len(names)} وظيفة معلنة في الباك."),
+            )
+        )
+    return tuple(cards)
+
+
 ADAPTERS: Final[dict[str, Adapter]] = {
     adapter.key: adapter
     for adapter in (
@@ -254,6 +369,13 @@ ADAPTERS: Final[dict[str, Adapter]] = {
             title="مؤشرات الأداء",
             needs="أعمدة بأسماء مدخلات معروفة (revenue · cogs · …)",
             run=_kpi_report,
+        ),
+        Adapter(
+            key="baseline",
+            pack="omni.datasci",
+            title="خط الأساس (المتوسط)",
+            needs="عمود رقمي فيه ٣ قيم على الأقل",
+            run=_baseline_scan,
         ),
         Adapter(
             key="pii",
