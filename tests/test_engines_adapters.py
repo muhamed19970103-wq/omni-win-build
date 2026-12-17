@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from omni.engines import EngineError, adapter, run
+from omni.engines.adapters import status_cards
 
 
 def test_the_pii_engine_finds_personal_data_in_a_table() -> None:
@@ -76,9 +77,34 @@ def test_the_kpi_engine_never_guesses_columns() -> None:
     assert "revenue" in str(raised.value)
 
 
+def test_the_baseline_engine_gives_the_number_a_model_has_to_beat() -> None:
+    """خط الأساس = المتوسط، والخطأ = متوسط الفرق المطلق."""
+    result = run("baseline", ("القياس",), ((10,), (20,), (30,)))
+    row = result.rows[0]
+    assert row[1] == "3", row
+    assert row[2] == "20.0000", row
+    assert row[3] == "6.6667", row
+
+
+def test_the_baseline_engine_refuses_two_values() -> None:
+    with pytest.raises(EngineError) as raised:
+        run("baseline", ("القياس",), ((1,), (2,)))
+    assert "قيم" in str(raised.value)
+
+
+def test_status_cards_say_a_pack_is_not_wired_and_list_its_real_functions() -> None:
+    """كروت الحالة بتقول الحقيقة: الباك مش موصول، ووظايفه موجودة في الكود."""
+    cards = {card.engine: card for card in status_cards()}
+    assert set(cards) == {"bank", "batch", "service", "notebook"}
+    for key, card in cards.items():
+        assert "مش موصول" in card.title, key
+        assert card.rows, key
+        assert all(state.startswith("متاحة في الكود") for _, state in card.rows), key
+
+
 def test_every_adapter_declares_what_it_needs() -> None:
     """كل مُهايئ بيقول محتاجه من الجدول قبل ما يشتغل."""
-    for key in ("pii", "spc", "kpi"):
+    for key in ("pii", "spc", "kpi", "baseline"):
         entry = adapter(key)
         assert entry.needs.strip(), key
         assert entry.pack.startswith("omni."), key
