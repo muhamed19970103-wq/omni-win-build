@@ -51,6 +51,9 @@ step "generated numbers are current (start here)" "$PYTHON" scripts/start_here_n
 step "generated numbers are current (register)" "$PYTHON" scripts/register_inventory.py --check
 step "generated numbers are current (sign-off records)" "$PYTHON" scripts/signoff_numbers.py --check
 step "register rows are still true (no fixed defect called open)" "$PYTHON" scripts/check_register_staleness.py --check
+# كل عيب «مفتوح» لازم يشاور على تست موجود فعلًا (F-05). العدّاد بيطبع كام
+# مدخل بيشاور على تست وكام لأ — الرقم ده هو اللي لازم ينزل مع الوقت.
+step "open defects cite real tests" "$PYTHON" scripts/check_open_defects_cite_real_tests.py
 step "ruff check" "$PYTHON" -m ruff check src tests scripts
 step "ruff format --check" "$PYTHON" -m ruff format --check src tests scripts
 step "mypy baseline" "$PYTHON" scripts/check_mypy_baseline.py
