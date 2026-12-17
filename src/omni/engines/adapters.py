@@ -85,7 +85,7 @@ def _pii_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineRe
                         finding.preview,
                     )
                 )
-    notes = (
+    notes: tuple[str, ...] = (
         "الأرقام مخفية في المعاينة — الفحص بيقول نوع البيان ومكانه مش قيمته.",
         f"أعمدة اتفحصت: {len(text_positions)} من {len(columns)}.",
     )
