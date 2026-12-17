@@ -1617,7 +1617,11 @@ def test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits(
             soffice,
             # بروفايل خاص: نسخة soffice تانية ماسكة البروفايل الافتراضي بتخلّي
             # التحويل يستنى للأبد، والسويت كلها بتقف عند الاختبار ده.
-            f"-env:UserInstallation=file://{tmp_path / 'profile'}",
+            # `Path.as_uri()` لازم: على ويندوز `file://C:\...` مش URI صالح
+            # فـLibreOffice بيتجاهله ويستخدم بروفايل المستخدم، وتحويلين ورا بعض
+            # بيتخانقوا على نفس الملف والتاني يستنى للأبد (`DF-10`، ورن `50035396366`:
+            # `timed out after 180 seconds` على `test_rp47`).
+            f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}",
             "--headless",
             "--convert-to",
             "pdf",

@@ -121,7 +121,7 @@ def docx_cell_text(docx_path: Path) -> str:
     return " | ".join(rows)[:600]
 
 
-def measure(out: Path | None = None) -> dict[str, object]:
+def measure(keep_in: Path | None = None, out: Path | None = None) -> dict[str, object]:
     """يصدّر تقرير عربي ويقيس طبقة نصه، ويرجّع القياس كـdict."""
     import pymupdf
 
@@ -129,6 +129,9 @@ def measure(out: Path | None = None) -> dict[str, object]:
     from omni.reporting import word as word_module
 
     workdir = Path(tempfile.mkdtemp(prefix="omni-text-layer-"))
+    if keep_in is not None:
+        keep_in.mkdir(parents=True, exist_ok=True)
+        workdir = keep_in
     docx_path = workdir / "report.docx"
     pdf_path = out or workdir / "report.pdf"
     word_module.to_docx(_report(), docx_path)  # type: ignore[arg-type]
@@ -157,8 +160,10 @@ def main(argv: list[str] | None = None) -> int:
     """Measure the Arabic text layer of the exported PDF and print it."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json-out", type=Path, default=None)
+    #: مجلد يحتفظ بالـdocx والـPDF عشان يترفعوا كأرتيفاكت ويتحللوا بره الـCI.
+    parser.add_argument("--keep-in", type=Path, default=None)
     arguments = parser.parse_args(argv)
-    facts = measure()
+    facts = measure(arguments.keep_in)
     # الملف الأول: على ويندوز الطرفية بـcp1252 والحروف العربية بتكسر `print`
     # (`UnicodeEncodeError: 'charmap' codec`، رن `50028886251`)، فالملف بيتكتب
     # UTF-8 قبل أي طباعة، والطباعة نفسها بـ`ensure_ascii` عشان ما تكسرش الجوب.
