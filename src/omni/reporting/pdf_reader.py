@@ -12,16 +12,21 @@ Artifex مدفوع)، وده مش متوافق مع منتج مغلق. القا�
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # pragma: no cover - الأنواع بس، مفيش استيراد وقت التشغيل
+    from pypdf import PdfReader
 
 
-def _reader(pdf: str | Path) -> object:
+def _reader(pdf: str | Path) -> Any:
     """افتح الملف بـ`pypdf`، وبابلغ برسالة مفهومة لو الملف مش PDF."""
     from pypdf import PdfReader  # noqa: PLC0415 - قراءة عند الطلب، زي بقية مسارات الـPDF
 
     try:
-        return PdfReader(str(pdf))
+        reader: PdfReader = PdfReader(str(pdf))
     except Exception as error:
         raise ValueError(f"الملف مش PDF مقروء: {pdf} ({error})") from error
+    return reader
 
 
 def page_count(pdf: str | Path) -> int:
