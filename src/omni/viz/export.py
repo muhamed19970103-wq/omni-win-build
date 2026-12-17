@@ -133,6 +133,7 @@ def export_dashboard_html(
     path: str | Path,
     *,
     source_rows: Any | None = None,
+    total_rows: int | None = None,
 ) -> Path:
     """Write the dashboard as one self-contained, right-to-left page.
 
@@ -196,7 +197,7 @@ def export_dashboard_html(
             text = widget.text_ar if direction == "rtl" else widget.text_en
             parts.append(f"<p>{html_module.escape(text or '')}</p>")
         elif widget.kind is WidgetKind.TABLE and source_rows is not None:
-            parts.append(_table_html(source_rows, caption=title_text))
+            parts.append(_table_html(source_rows, caption=title_text, total_rows=total_rows))
         if widget.drill_through is not None:
             target_id = html_module.escape(widget.drill_through.target_widget_id)
             drill_label = (
@@ -234,10 +235,17 @@ def _span(dashboard: Dashboard, widget_id: str) -> int:
     return 12
 
 
-def _table_html(rows: Any, *, caption: str) -> str:
-    """A real table: caption, header scope, and no layout-by-div."""
+def _table_html(rows: Any, *, caption: str, total_rows: int | None = None) -> str:
+    """A real table: caption, header scope, and no layout-by-div.
+
+    When the page carries only the first rows of a longer table, the caption says
+    how many there are: a reader who sees 100 rows must not think they are all.
+    """
     frame = rows
     columns = list(frame.columns)
+    shown = len(frame)
+    if total_rows is not None and total_rows > shown:
+        caption = f"{caption} — {shown}/{total_rows}"
     parts = [f"<table><caption>{html_module.escape(caption)}</caption><thead><tr>"]
     for column in columns:
         parts.append(f'<th scope="col">{html_module.escape(str(column))}</th>')
