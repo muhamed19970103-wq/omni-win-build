@@ -146,7 +146,13 @@ jobs:
           if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw "the installed exe never answered --version" }
           $versionText = ((((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+', ' ').Trim())
           "installed --version: $versionText"
-          if ($versionText -notmatch 'OmniAnalyzer 0\.1\.10') { throw "the installed exe does not report 0.1.10: $versionText" }
+          # الرقم من pyproject.toml، مش مكتوب بالإيد هنا: رقم مكتوب في مكانين
+          # بيفضل واحد منهم غلط، والغلط بيوصل لمحمد في اسم الملف المثبّت.
+          $versionLine = Select-String -Path pyproject.toml -Pattern '^version = "([^"]+)"'
+          if (-not $versionLine) { throw "pyproject.toml has no version line" }
+          $version = $versionLine.Matches[0].Groups[1].Value
+          "expected version from pyproject.toml: $version"
+          if ($versionText -notmatch [regex]::Escape("OmniAnalyzer $version")) { throw "the installed exe does not report $version: $versionText" }
 
           # النافذة: تشغيل الملف المثبّت ونتأكد إن العملية عاشت ١٠ ثواني
           # (انهيار فوري بيرجّع كود خروج)، وبعدها بنقفلها.
