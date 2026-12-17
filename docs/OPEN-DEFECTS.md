@@ -1764,7 +1764,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **122 مقفول**، **131 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ131 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
+العدّ على 17 ديسمبر 2026 (مولّد بـ`scripts/count_open_defects.py`): **256 إدخال** — **123 مقفول**، **130 مفتوح**، **3** بلا حالة (DF-Q1 سؤال مفتوح، وواحد بلا سطر حالة). ومن الـ130 مفتوح، **5** جزئي (اتصلح جزء ولسه ناقص): DF-82 [TL-2 · الاختبارات] · DF-117 [REG-1 · السجل] · DF-139 [A5 · الاستيراد والمدخلات] · DF-230 [AR-33 · عربي] · DF-256 [TEST-1 · الاختبارات].
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2720,7 +2720,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **الحالة: اتصلح في `ea1954b`** (12 ديسمبر 2026) — `shell.assurance.summary` بقى بيعدّ أسماءه بالعربية الصح؛ التست `tests/test_release_blockers_2026_12_12.py::test_the_assurance_summary_counts_its_nouns` و`::test_version_says_layer_not_printer`.
 
 ## DF-192 [AR-03 · العربي] — شرايح شريط المشروع بتكتب «3 صف» و«5 عمود» [مانع]
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الموضع: `src/omni/ui/window.py:420` (شريط الحالة) · `src/omni/ui/pipeline.py:106` · `src/omni/ui/inspector.py:126`.
+- **اتصلّح** (17 ديسمبر 2026): التلاتة كانوا بيحطوا «{rows} صفًا • {columns} عمودًا» جوّه f-string على أي عدد؛ بقوا يستخدموا العدّاد `count_of` (`shell.project.rows` / `shell.project.columns`). القياس: ٣ صفوف و٥ أعمدة بقت **«3 صفوف • 5 أعمدة»** (كانت «3 صفًا • 5 عمودًا»)، و11 → «11 صفًا»، و100 → «100 صف»، و1 → «صف واحد»، و2 → «صفّان». الحارس: `tests/test_project_bar_counts_agree_with_the_noun.py` = **`3 passed`** (الصيغ · حارس مصدري بيمنع رجوع «صفًا/عمودًا» جوّه f-string في أي شاشة) — تجربة عكسية على الكود القديم: `1 failed`.
+- الحالة: اتصلح — 17 ديسمبر 2026
 - الموضع: src/omni/branding/strings/ar.json:617-618 و src/omni/ui/shell/controller.py:1584-1585
 - القياس: شغّلت الكتالوج: `t("shell.project.rows", count="3")` طلع «3 صف»، و`t("shell.project.columns", count="5")` طلع «5 عمود».
 - الأثر على محمد: الشريط ظاهر على طول فوق أي جدول مفتوح.
