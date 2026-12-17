@@ -1,23 +1,31 @@
-sha: f09fe50d1d18849866d448f0d5ef7e4eb02b85bd
-short: f09fe50
-packaged_from: f09fe50d1d18849866d448f0d5ef7e4eb02b85bd
-archive_note: the commit that carries this file changes COMMIT only; the product
-  in this archive is byte for byte the tree of f09fe50.
-tree: 1da0804 (a3339d51c6c6cc386b4d1521837fa19062e33294) plus two edits:
-  tests/corpus_pdf.py - the fixture's font URL is now written in CSS spelling
-    (quoted, forward slashes), because a Windows path lost its separators as CSS
-    escapes and the Arabic face was never loaded.
-  .github/workflows/windows.yml - the packaging run now also runs the suite on
-    Windows, installs the built Setup, opens the installed copy and uninstalls
-    it, and measures the theme last so a measurement failure cannot lose the
-    installer.
-oneline: f09fe50 Quote the fixture's font URL in CSS spelling, and install the built setup in the run
-cut_at: 2026-12-10T06:18:40Z
-built_by: .github/workflows/windows.yml in this archive. It builds the onedir exe,
-  runs the file gates, opens the real window, creates a project in the real user
-  folder and reopens it, runs the whole suite, packages OmniAnalyzer-Setup-0.1.0.exe
-  with Inno Setup, installs that Setup silently, opens the installed copy, and
-  uninstalls it again.
+version: 0.1.9
+sha: 04ba770 (the head the release run built on; the Drive source package is the
+  tree of bb4fed1, one documentation commit later)
+short: 04ba770
+packaged_from: 04ba770
+cut_at: 2026-12-16 (release v0.1.9)
+built_by: .github/workflows/windows.yml in the public build repo omni-win-build,
+  run 49826315119 on 04ba770. It installs the pinned Windows set, runs the file
+  gates, runs the whole suite on Windows, builds the onedir exe, packages
+  OmniAnalyzer-Setup-0.1.9.exe with Inno Setup, installs that Setup, opens the
+  installed copy, uninstalls it, and publishes the release.
+
+measured:
+  suite, Windows, run 49826315119 on 04ba770:
+    7656 passed, 99 skipped, 2 xfailed, 0 failed (23:15).
+    The installer job printed: installed --version: OmniAnalyzer 0.1.9
+  the release asset:
+    OmniAnalyzer-Setup-0.1.9.exe, 220,931,686 bytes,
+    sha256 524ff028c50a7ab8a8de3af5cf96f42bdff8c3f6095dc1a2642db1eb99c46c99,
+    md5 4d46bfe43bcd38b08a3afcd5e822bf45
+    re-downloaded from Drive (10 parts joined) and hashed again 17 Dec 2026:
+    same size, same sha256.
+  where it lives: GitHub release v0.1.9, and Drive folder
+    «منصة التحليل الصناعي (OmniAnalyzer)» / «المثبت-0.1.9» (10 parts + the join note).
+  what was NOT measured on 0.1.9: a clean Windows 10/11 machine install (P15-14),
+    and the shell crash under a long session (DF-267).
+
+# --- history: the 0.1.0 record that used to be the header of this file ---
 
 measured:
   suite, Windows, run 48486316272 on f09fe50: (مصدره اتلاشى في إعادة تكوين الريبو ١١ ديسمبر)
