@@ -342,24 +342,6 @@ class MainWindow(QMainWindow):
             content.resize(viewport.width(), wanted)
         return wanted
 
-    def _schedule_fit(self) -> None:
-        """أجّل القياس لآخر النافذة الحالية بدل ما يتنفّذ جوه `resizeEvent`.
-
-        إعادة التخطيط المتزامنة جوه معالج المقاس بتقدر تطلب مقاسًا جديدًا
-        وتعيد نفسها؛ التأجيل بيخلّي القياس يتنادى مرة واحدة بعد ما المقاس
-        يستقر، والشرط المحفوظ بيمنع التكرار.
-        """
-        if getattr(self, "_fit_pending", False):
-            return
-        self._fit_pending = True
-        QTimer.singleShot(0, self._run_scheduled_fit)
-
-    def _run_scheduled_fit(self) -> None:
-        """نفّذ القياس المؤجّل مرة واحدة، وبعدها اقفل الباب."""
-        self._fit_pending = False
-        self._fit_catalog_to_width()
-        self._fit_content_to_viewport()
-
     def build_project_menu(self) -> QMenu | None:
         """One «الملف» menu: save the project, open a project.
 
@@ -681,12 +663,17 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
         """كل تغيير مقاس بيعيد قرار الكتالوج."""
         super().resizeEvent(event)
-        self._schedule_fit()
+        # متزامن مع شرط المقاس المحفوظ: أي مقاس متكرر يخرج فورًا من القياس،
+        # فاللف مش ممكن. التأجيل بـsingleShot جرّبناه وخلّى اللقطة تتاخد قبل
+        # ما القياس يحصل، فرجّعناه.
+        self._fit_catalog_to_width()
+        self._fit_content_to_viewport()
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
         """أول عرض للنافذة بيعيد القرار: Qt بيرجّع اللوحات لحالتها عند العرض."""
         super().showEvent(event)
-        self._schedule_fit()
+        self._fit_catalog_to_width()
+        self._fit_content_to_viewport()
 
     def _filter_catalog(self, text: str) -> None:
         """Hide catalog entries that do not contain the typed text."""
