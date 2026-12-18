@@ -375,3 +375,43 @@ def test_selection_exports_the_matching_rows_and_leaves_the_original_alone() -> 
     # والقيمة بتتعامل كقيمة مش كأمر.
     assert count_selection(connection, "t", "name", "يساوي", "x'; DROP TABLE t; --") == 0
     assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 3
+
+
+def test_selecting_rows_with_the_mouse_exports_them_and_keeps_the_original() -> None:
+    """«صدّر المحدد»: صفوف الماوس تتصدّر كجدول جديد، والأصل زي ما هو."""
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+    from PySide6.QtCore import QItemSelectionModel  # noqa: PLC0415
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t AS SELECT range AS id, range * 10 AS amount FROM range(1,7)")
+    window = MainWindow(DuckTableModel(connection, "t"), dataset_label="demo", with_shell=True)
+    shell = window.shell
+    assert shell is not None
+    # الزرار موجود في الشريط، مش مخفي ورا مفتاح في الكود.
+    keys = set(shell.ribbon.buttons())
+    assert {"select_export", "export_selected"} <= keys
+
+    model = window.grid.model()
+    selection = window.grid.selectionModel()
+    for row in (1, 2):
+        selection.select(
+            model.index(row, 0),
+            QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows,
+        )
+    assert window.grid.selected_rowids() == [1, 2]
+
+    table = shell.export_selected_rows()
+    assert table is not None
+    assert connection.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0] == 2
+    # الضابط السالب: الأصل ما اتغيّرش.
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 6
+    # ومن غير تحديد: مفيش جدول جديد بيتعمل.
+    selection.clear()
+    assert window.grid.selected_rowids() == []
+    assert shell.export_selected_rows() is None

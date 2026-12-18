@@ -998,5 +998,9 @@
   "shell.selection.count_line": "{count} صف مطابق.",
   "shell.selection.exported": "اتعمل جدول «{table}» فيه {count} صف. الأصل زي ما هو.",
   "shell.selection.failed": "الشرط مش مفهوم: {reason}",
-  "shell.selection.nothing": "مفيش صفوف محددة — حدّد صفوف الأول"
+  "shell.selection.nothing": "مفيش صفوف محددة — حدّد صفوف الأول",
+  "shell.ribbon.select_export": "حدّد وصدّر",
+  "shell.ribbon.select_export_tip": "اختار عمود وشرط وقيمة، شوف العدد، وصدّر المطابق كجدول جديد — الأصل ما بيتغيّرش.",
+  "shell.ribbon.export_selected": "صدّر المحدد",
+  "shell.ribbon.export_selected_tip": "الصفوف اللي محدّدها بالماوس تتصدّر كجدول جديد، والجدول الأصلي زي ما هو."
 }

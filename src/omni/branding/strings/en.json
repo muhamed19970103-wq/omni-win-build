@@ -998,5 +998,9 @@
   "shell.selection.count_line": "{count} matching rows.",
   "shell.selection.exported": "Created «{table}» with {count} rows. The original is untouched.",
   "shell.selection.failed": "The condition is not understood: {reason}",
-  "shell.selection.nothing": "No rows selected — select rows first"
+  "shell.selection.nothing": "No rows selected — select rows first",
+  "shell.ribbon.select_export": "Select & export",
+  "shell.ribbon.select_export_tip": "Pick a column, operator and value, see the count, and export the matches as a new table — the original stays untouched.",
+  "shell.ribbon.export_selected": "Export selected",
+  "shell.ribbon.export_selected_tip": "The rows you selected with the mouse become a new table; the original table stays as it is."
 }

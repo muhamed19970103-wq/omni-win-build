@@ -467,6 +467,18 @@ class Shell(QObject):
         table.add_button(
             "clear_filters", t("shell.ribbon.clear_filters"), t("shell.ribbon.clear_filters_tip")
         )
+        # «حدّد وصدّر»: تحديد بالشرط، و«صدّر المحدد»: الصفوف اللي بالماوس.
+        # الاتنين بيفتحوا جدول جديد، والجدول اللي محمد شغال عليه ما بيتغيّرش.
+        table.add_button(
+            "select_export",
+            t("shell.ribbon.select_export"),
+            t("shell.ribbon.select_export_tip"),
+        )
+        table.add_button(
+            "export_selected",
+            t("shell.ribbon.export_selected"),
+            t("shell.ribbon.export_selected_tip"),
+        )
         table.add_button(
             "export", t("shell.ribbon.export_excel"), t("shell.ribbon.export_excel_tip")
         )
