@@ -1088,5 +1088,10 @@
   "shell.dialog.heading.merge": "ادمج الجدول المفتوح مع جدول تاني",
   "shell.dialog.heading.clean": "أدوات بتغيّر شكل الجدول — كل واحدة بمعاينة وتراجع",
   "shell.ribbon.catalog": "الكتالوج",
-  "shell.ribbon.catalog_tip": "افتح أو اقفل لوحة كتالوج المشروع"
+  "shell.ribbon.catalog_tip": "افتح أو اقفل لوحة كتالوج المشروع",
+  "shell.post_import.clean": "نظّف",
+  "shell.post_import.dedup": "شيل تكرار",
+  "shell.post_import.compare": "قارن",
+  "shell.post_import.check": "افحص",
+  "shell.post_import.report": "اطلع تقرير"
 }
