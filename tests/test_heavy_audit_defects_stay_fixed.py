@@ -302,3 +302,30 @@ def test_the_post_import_panel_states_the_import_and_offers_five_actions() -> No
     panel.set_available("dedup", False, why="قيد التركيب")
     assert not buttons["dedup"].isEnabled()
     assert buttons["dedup"].toolTip() == "قيد التركيب"
+
+
+def test_every_tab_can_see_the_file_the_app_is_working_on() -> None:
+    """قاعدة «الملف محور البرنامج»: شريط فوق التابات بيقول الملف وأعداده.
+
+    قبل كده مفيش مكان في الشاشة بيقول على أي ملف التطبيق شغال، ولا كام صف.
+    """
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t AS SELECT 1 AS a")
+    window = MainWindow(DuckTableModel(connection, "t"), dataset_label="demo", with_shell=False)
+    assert not window.file_context.loaded()
+    assert window.file_context.text() == "مفيش ملف مفتوح"
+    window.file_context.show_file(source="real_office.xlsx", rows=12066, columns=9)
+    text = window.file_context.text()
+    assert "real_office.xlsx" in text
+    assert "12,066" in text
+    assert "9" in text
+    # الشريط بره التابات: بيتشاف من أي تاب، مش جوه واحد منهم.
+    assert window.file_context.parent() is not window.tabs

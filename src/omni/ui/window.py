@@ -55,6 +55,7 @@ from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
 from omni.ui.shell import Shell
 from omni.ui.shell.engines_panel import EnginesPanel
+from omni.ui.shell.file_context import FileContextBar
 from omni.ui.shell.post_import import PostImportPanel
 from omni.ui.shell.trust import ConfidenceBadge
 from omni.ui.theme import dark_theme, light_theme
@@ -110,6 +111,9 @@ class MainWindow(QMainWindow):
         # عرض الأعمدة على قد محتواها أول ما الجدول يتفتح: العميل «مؤسسة أسيوط
         # للمقاولات» كان بيتقطع عند عرض افتراضي واحد لكل الأعمدة.
         self.grid.fit_columns()
+        # شريط «الملف الحالي» فوق التابات: أي تاب المستخدم واقف فيه بيعرف
+        # على أي ملف شغال. بيتحدّث من نتيجة الاستيراد نفسها.
+        self.file_context = FileContextBar(theme_name, self)
         self.tabs = QTabWidget(self)
         self.tabs.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         # جدول البيانات جوه قشرة كارت التصميم: رأس 28px بالعنوان وأدواته،
@@ -156,7 +160,16 @@ class MainWindow(QMainWindow):
         # أعرض من المتاح بـ35 بكسل وبيطلع سكرول بار أفقي. الحد الرأسي بيفضل زي
         # ما هو — تصفيره هو اللي كان بيضغط لوحة التفاصيل ويقص آخر صف.
         self.tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.setCentralWidget(self.tabs)
+        # الشريط فوق التابات جوه حاوية واحدة: التابات لوحدها هي الـcentralWidget
+        # في كل الكود اللي بيلفّها، فالحاوية بتتلفّ حواليهم مرة واحدة هنا.
+        central = QWidget(self)
+        central_layout = QVBoxLayout(central)
+        central_layout.setContentsMargins(0, 0, 0, 0)
+        central_layout.setSpacing(0)
+        central_layout.addWidget(self.file_context, 0)
+        central_layout.addWidget(self.tabs, 1)
+        self._central = central
+        self.setCentralWidget(central)
         self._build_catalog(dataset_label)
         self._build_source_viewer()
         self._build_review_queue()
@@ -393,6 +406,11 @@ class MainWindow(QMainWindow):
         # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
         self.grid.rebuild_filter_row()
         self._show_post_import(target, prepared, rows)
+        self.file_context.show_file(
+            source=target.name,
+            rows=rows,
+            columns=len(self._model.columns),
+        )
         self._dataset_label = target.name
         self.setWindowTitle(f"OmniAnalyzer — {self._dataset_label}")
         root = self._catalog_root

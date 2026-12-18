@@ -972,5 +972,10 @@
   "shell.post_import.columns": "columns: {count}",
   "shell.post_import.issues": "issues: {count}",
   "shell.post_import.no_issues": "no issues",
-  "shell.post_import.not_yet": "not available in this build yet"
+  "shell.post_import.not_yet": "not available in this build yet",
+  "shell.file_context.none": "no file open",
+  "shell.file_context.name": "File: {name}",
+  "shell.file_context.rows": "rows: {count}",
+  "shell.file_context.columns": "columns: {count}",
+  "shell.file_context.sheets": "sheets: {count}"
 }
