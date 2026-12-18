@@ -329,3 +329,26 @@ def test_every_tab_can_see_the_file_the_app_is_working_on() -> None:
     assert "9" in text
     # الشريط بره التابات: بيتشاف من أي تاب، مش جوه واحد منهم.
     assert window.file_context.parent() is not window.tabs
+
+
+def test_duplicate_rows_are_previewed_before_anything_is_deleted() -> None:
+    """شيل التكرار: معاينة الأول، والجدول ما بيتغيّرش قبل الموافقة، وتراجع بيرجّعه."""
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.dedup_dialog import DedupDialog  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t AS SELECT * FROM (VALUES ('أحمد'),('أحمد'),('منى')) v(name)")
+    dialog = DedupDialog(connection, "t", ["name"])
+    plan = dialog.preview()
+    assert plan is not None
+    assert len(plan.drop_rowids) == 1
+    assert plan.rows_after == 2
+    # الضابط السالب: المعاينة لوحدها ما بتمسحش ولا صف.
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 3
+    dialog.confirm()
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 2
+    assert dialog.undo() == 3

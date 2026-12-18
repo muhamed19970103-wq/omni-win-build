@@ -295,7 +295,6 @@ class Shell(QObject):
         panel = getattr(self.window, "post_import", None)
         if panel is not None:
             panel.action.connect(self._on_post_import_action)
-            panel.set_available("dedup", False, why=t("shell.post_import.not_yet"))
 
         self.side_nav = SideNav(self.window)
         self.side_nav.set_account_rows(self._account_rows())
@@ -697,10 +696,35 @@ class Shell(QObject):
             added += 1
         return added
 
+    def open_dedup(self) -> Any:
+        """افتح شاشة شيل التكرار على الجدول المفتوح.
+
+        الحذف مش بيحصل غير بعد معاينة وموافقة، والنسخة الأصلية بتتحفظ قبل
+        الحذف عشان «تراجع» يرجّعها.
+        """
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.dedup_dialog import DedupDialog  # noqa: PLC0415 - وقت الحاجة
+
+        columns = [
+            str(model.headerData(position, Qt.Orientation.Horizontal))
+            for position in range(int(getattr(model, "data_offset", 0)), model.columnCount())
+        ]
+        dialog = DedupDialog(model.connection, model.source, columns, window)
+        dialog.exec()
+        if getattr(dialog, "_backup", None) is not None:
+            model.reload()
+            window.grid.rebuild_filter_row()
+        self._dedup_dialog = dialog
+        return dialog
+
     def _on_post_import_action(self, key: str) -> Any:
         """زرار من لوحة «بعد الاستيراد»: يروح للأداة اللي بيعملها."""
         commands = {
             "clean": lambda: self._on_ribbon_command("clear_filters"),
+            "dedup": self.open_dedup,
             "compare": lambda: self.show_tab(getattr(self, "cross_source", None)),
             "check": lambda: self.show_tab(getattr(self, "assurance", None)),
             "report": self.export_report,

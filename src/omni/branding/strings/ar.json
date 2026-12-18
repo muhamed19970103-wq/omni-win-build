@@ -977,5 +977,17 @@
   "shell.file_context.name": "الملف: {name}",
   "shell.file_context.rows": "صفوف: {count}",
   "shell.file_context.columns": "أعمدة: {count}",
-  "shell.file_context.sheets": "ورق: {count}"
+  "shell.file_context.sheets": "ورق: {count}",
+  "shell.dedup.title": "شيل التكرار",
+  "shell.dedup.pick": "اختار العمود اللي التكرار بيتقاس عليه، وبعدين «معاينة».",
+  "shell.dedup.preview": "معاينة",
+  "shell.dedup.apply": "امسح المكرر",
+  "shell.dedup.undo": "تراجع",
+  "shell.dedup.mode_exact": "تكرار مطابق",
+  "shell.dedup.mode_fuzzy": "تكرار قريب (تشابه)",
+  "shell.dedup.preview_line": "هيتمسح {dropped} صف من {before} ({groups} مجموعة) — والباقي {after}.",
+  "shell.dedup.none": "مفيش تكرار في العمود ده.",
+  "shell.dedup.done": "اتمسح {count} صف. النسخة الأصلية محفوظة — تقدر ترجع بـ«تراجع».",
+  "shell.dedup.undone": "اترجّع الجدول: {count} صف.",
+  "shell.dedup.failed": "مقدرتش أحسب التكرار: {reason}"
 }

@@ -977,5 +977,17 @@
   "shell.file_context.name": "File: {name}",
   "shell.file_context.rows": "rows: {count}",
   "shell.file_context.columns": "columns: {count}",
-  "shell.file_context.sheets": "sheets: {count}"
+  "shell.file_context.sheets": "sheets: {count}",
+  "shell.dedup.title": "Remove duplicates",
+  "shell.dedup.pick": "Pick the column duplicates are measured on, then Preview.",
+  "shell.dedup.preview": "Preview",
+  "shell.dedup.apply": "Delete duplicates",
+  "shell.dedup.undo": "Undo",
+  "shell.dedup.mode_exact": "Exact duplicates",
+  "shell.dedup.mode_fuzzy": "Near duplicates (similarity)",
+  "shell.dedup.preview_line": "{dropped} of {before} rows will go ({groups} groups) — {after} remain.",
+  "shell.dedup.none": "No duplicates in this column.",
+  "shell.dedup.done": "{count} rows deleted. The original is saved — Undo restores it.",
+  "shell.dedup.undone": "Restored: {count} rows.",
+  "shell.dedup.failed": "Could not compute duplicates: {reason}"
 }
