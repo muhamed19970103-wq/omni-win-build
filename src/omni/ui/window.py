@@ -320,6 +320,11 @@ class MainWindow(QMainWindow):
 
         التمرير على مستوى الصفحة ما يظهرش إلا لو المحتوى مش قادر ينزل (شاشة
         أصغر من أدنى ارتفاعه)، وده الضابط السالب في التست.
+
+        المقاس المحسوب بيتحفظ في ``_last_fit_size``: لو نفس المقاس اتطلب تاني
+        بنفس القيم، الدالة بتخرج فورًا. المقارنة بالارتفاع الحالي وحدها ما كانتش
+        كافية — حالتين ممكن تتبادلا (أ ← ب ← أ) فتلفّ إعادة التخطيط بلا نهاية،
+        وده اللي وقّف السويت على ويندوز.
         """
         scroll = getattr(self, "content_scroll", None)
         if scroll is None:
@@ -329,9 +334,31 @@ class MainWindow(QMainWindow):
             return 0
         viewport = scroll.viewport().size()
         wanted = max(viewport.height(), content.minimumSizeHint().height())
+        wanted_size = (viewport.width(), wanted)
+        if getattr(self, "_last_fit_size", None) == wanted_size:
+            return wanted
+        self._last_fit_size = wanted_size
         if content.height() != wanted or content.width() != viewport.width():
             content.resize(viewport.width(), wanted)
         return wanted
+
+    def _schedule_fit(self) -> None:
+        """أجّل القياس لآخر النافذة الحالية بدل ما يتنفّذ جوه `resizeEvent`.
+
+        إعادة التخطيط المتزامنة جوه معالج المقاس بتقدر تطلب مقاسًا جديدًا
+        وتعيد نفسها؛ التأجيل بيخلّي القياس يتنادى مرة واحدة بعد ما المقاس
+        يستقر، والشرط المحفوظ بيمنع التكرار.
+        """
+        if getattr(self, "_fit_pending", False):
+            return
+        self._fit_pending = True
+        QTimer.singleShot(0, self._run_scheduled_fit)
+
+    def _run_scheduled_fit(self) -> None:
+        """نفّذ القياس المؤجّل مرة واحدة، وبعدها اقفل الباب."""
+        self._fit_pending = False
+        self._fit_catalog_to_width()
+        self._fit_content_to_viewport()
 
     def build_project_menu(self) -> QMenu | None:
         """One «الملف» menu: save the project, open a project.
@@ -654,14 +681,12 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
         """كل تغيير مقاس بيعيد قرار الكتالوج."""
         super().resizeEvent(event)
-        self._fit_catalog_to_width()
-        self._fit_content_to_viewport()
+        self._schedule_fit()
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
         """أول عرض للنافذة بيعيد القرار: Qt بيرجّع اللوحات لحالتها عند العرض."""
         super().showEvent(event)
-        self._fit_catalog_to_width()
-        self._fit_content_to_viewport()
+        self._schedule_fit()
 
     def _filter_catalog(self, text: str) -> None:
         """Hide catalog entries that do not contain the typed text."""
