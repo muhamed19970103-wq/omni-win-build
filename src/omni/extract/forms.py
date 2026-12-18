@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from omni.extract.models import BBox, FormField
-from omni.pdf import is_form_pdf, read_form_fields
+from omni.pdf import PdfReadError, is_form_pdf, read_form_fields
 
 
 def form_fields(document: str | Path) -> list[FormField]:
@@ -22,7 +22,7 @@ def form_fields(document: str | Path) -> list[FormField]:
         if not is_form_pdf(source):
             return []
         raw_fields = read_form_fields(source)
-    except (OSError, ValueError):
+    except (OSError, PdfReadError):
         # ملف تالف: مسار الاستخراج نفسه هو اللي بيبلّغ عن العيب بنوعه، مش هنا.
         return []
     fields: list[FormField] = []

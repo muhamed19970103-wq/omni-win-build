@@ -141,7 +141,10 @@ def test_a_file_that_is_not_a_pdf_says_so(tmp_path: Path) -> None:
 
 #: الملفات اللي اتحوّلت للطبقة. كل ملف بيتحول بيتضاف هنا، والحارس بيتأكد إن
 #: PyMuPDF مارجعش له تاني بالغلط.
-CONVERTED = ("src/omni/extract/forms.py",)
+CONVERTED = (
+    "src/omni/extract/forms.py",
+    "src/omni/extract/signatures.py",
+)
 
 
 def test_the_converted_modules_do_not_touch_pymupdf() -> None:

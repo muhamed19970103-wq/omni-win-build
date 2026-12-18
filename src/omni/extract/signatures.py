@@ -14,11 +14,11 @@ with or tested at its boundary.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
-import pymupdf
-
 from omni.extract.models import BBox
+from omni.pdf import PdfReadError, image_boxes, page_count, page_size, read_form_fields, words
 
 #: A signature or a stamp is small next to the page. Below this fraction of the
 #: page area it is a logo or a speck; above the upper bound it is a picture.
@@ -90,16 +90,21 @@ class SignatureMark:
         }
 
 
-def _field_is_signed(document: pymupdf.Document, xref: int) -> bool:
-    """True when a signature field carries a value, which is a signature dict."""
+#: نوع حقل التوقيع في `/FT`.
+SIGNATURE_FIELD_TYPE = "/Sig"
+
+
+def _signature_fields(source: str | Path) -> list[dict[str, Any]]:
+    """حقول التوقيع في النموذج (لو الملف فيه نموذج أصلًا)."""
     try:
-        kind, _value = document.xref_get_key(xref, "V")
-    except Exception:  # an unreadable object is not evidence of a signature
-        return False
-    return kind not in {"null", "none", ""}
+        fields = read_form_fields(source)
+    except (OSError, PdfReadError):  # نموذج تالف مش دليل على توقيع
+        return []
+    wanted = SIGNATURE_FIELD_TYPE[1:]
+    return [field for field in fields if str(field.get("kind", "")).endswith(wanted)]
 
 
-def digitally_signed(document: pymupdf.Document) -> bool:
+def digitally_signed(source: str | Path) -> bool:
     """True when at least one signature field in the file carries a signature.
 
     The document-level flag cannot answer this. Measured on PyMuPDF 1.28.2: a
@@ -109,55 +114,40 @@ def digitally_signed(document: pymupdf.Document) -> bool:
     the same bit set. So the answer comes from the field itself: a signature
     field is signed when its ``/V`` holds a signature dictionary.
     """
-    try:
-        if int(document.get_sigflags()) < 0:
-            return False
-    except Exception:  # a damaged trailer must not stop the rest of the report
-        return False
-    for page in document:
-        try:
-            widgets = tuple(page.widgets() or ())
-        except Exception:
-            continue
-        for widget in widgets:
-            if widget.field_type != pymupdf.PDF_WIDGET_TYPE_SIGNATURE:
-                continue
-            if _field_is_signed(document, widget.xref):
-                return True
-    return False
+    # الحقل الموقّع بيشيل قاموس توقيع في `/V`؛ الفاضي مالوش قيمة خالص.
+    return any(str(field.get("value", "")).strip() for field in _signature_fields(source))
 
 
-def signature_fields(page: pymupdf.Page, number: int) -> tuple[SignatureMark, ...]:
+def signature_fields(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     """Signature fields the page declares in its AcroForm."""
     marks: list[SignatureMark] = []
-    try:
-        widgets = tuple(page.widgets() or ())
-    except Exception:  # a page whose widget tree is broken carries no fields
-        return ()
-    for widget in widgets:
-        if widget.field_type != pymupdf.PDF_WIDGET_TYPE_SIGNATURE:
+    for field in _signature_fields(source):
+        if int(field.get("page", 0)) + 1 != number:
+            continue
+        box = field.get("bbox")
+        if box is None:
             continue
         marks.append(
             SignatureMark(
                 kind="signature-field",
                 page=number,
-                bbox=BBox.from_seq(widget.rect),
+                bbox=BBox.from_seq(box),
                 method="acroform:/FT/Sig",
-                detail=str(widget.field_name or ""),
+                detail=str(field.get("name", "")),
             )
         )
     return tuple(marks)
 
 
-def image_marks(page: pymupdf.Page, number: int) -> tuple[SignatureMark, ...]:
+def image_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     """Placed images whose size and place look like a signature or a stamp."""
     marks: list[SignatureMark] = []
-    page_area = float(page.rect.width) * float(page.rect.height)
-    page_height = float(page.rect.height)
+    width, page_height = page_size(source, number - 1)
+    page_area = float(width) * float(page_height)
     if page_area <= 0:
         return ()
-    for info in page.get_image_info():
-        box = BBox.from_seq(info.get("bbox", (0, 0, 0, 0)))
+    for placed in image_boxes(source, number - 1):
+        box = BBox.from_seq(placed)
         if box.height <= 0 or box.width <= 0:
             continue
         fraction = box.area / page_area
@@ -179,21 +169,28 @@ def image_marks(page: pymupdf.Page, number: int) -> tuple[SignatureMark, ...]:
     return tuple(marks)
 
 
-def text_marks(page: pymupdf.Page, number: int) -> tuple[SignatureMark, ...]:
+#: علامات الترقيم اللي بتلزق بالكلمة في النص العربي والإنجليزي.
+_EDGE_PUNCTUATION = ":،.,؛;()[]"
+
+
+def is_mark_word(word: str) -> bool:
+    """هل الكلمة دي بتسمّي توقيع أو ختم؟ (بعد شيل الترقيم وحروف الجر)."""
+    folded = word.casefold().strip(_EDGE_PUNCTUATION)
+    return folded in MARK_WORDS
+
+
+def text_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     """Words that name a signature or a stamp, with their own boxes."""
     marks: list[SignatureMark] = []
-    for entry in page.get_text("words"):
-        word = str(entry[4]).strip()
-        if not word:
-            continue
-        folded = word.casefold().strip(":،.,؛;()[]")
-        if folded not in MARK_WORDS:
+    for found in words(source, number - 1):
+        word = found.text.strip()
+        if not word or not is_mark_word(word):
             continue
         marks.append(
             SignatureMark(
                 kind="text-marker",
                 page=number,
-                bbox=BBox.from_seq(entry[:4]),
+                bbox=BBox.from_seq((found.x0, found.y0, found.x1, found.y1)),
                 method="text:mark-word",
                 detail=word,
             )
@@ -201,30 +198,39 @@ def text_marks(page: pymupdf.Page, number: int) -> tuple[SignatureMark, ...]:
     return tuple(marks)
 
 
-def page_marks(page: pymupdf.Page, number: int) -> tuple[SignatureMark, ...]:
+def page_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     """Every mark one page shows, from all three kinds of evidence."""
-    return signature_fields(page, number) + image_marks(page, number) + text_marks(page, number)
+    return (
+        signature_fields(source, number) + image_marks(source, number) + text_marks(source, number)
+    )
 
 
-def find_marks(document: pymupdf.Document) -> tuple[SignatureMark, ...]:
+def find_marks(document: str | Path) -> tuple[SignatureMark, ...]:
     """Every mark in the document, in page order.
 
     A document that is digitally signed gets one ``digital-signature`` mark on
     its first page, because the signature covers the whole file and the file
     does not say which page a person signed.
     """
+    source = Path(document) if not isinstance(document, Path) else document
     marks: list[SignatureMark] = []
-    if digitally_signed(document) and document.page_count:
-        first = document[0]
-        marks.append(
-            SignatureMark(
-                kind="digital-signature",
-                page=1,
-                bbox=BBox(0.0, 0.0, float(first.rect.width), float(first.rect.height)),
-                method="sigflags:bit2",
-                detail="the whole file is signed",
+    try:
+        total = page_count(source)
+        if digitally_signed(source) and total:
+            width, height = page_size(source, 0)
+            marks.append(
+                SignatureMark(
+                    kind="digital-signature",
+                    page=1,
+                    bbox=BBox(0.0, 0.0, float(width), float(height)),
+                    method="sigflags:bit2",
+                    detail="the whole file is signed",
+                )
             )
-        )
-    for index in range(document.page_count):
-        marks.extend(page_marks(document[index], index + 1))
+        for index in range(total):
+            marks.extend(page_marks(source, index + 1))
+    except (OSError, PdfReadError):
+        # ملف مش مقروء مالوش علامات؛ مسار الاستخراج نفسه هو اللي بيبلّغ عن العيب
+        # بنوعه. رَمي استثناء من هنا كان بيحوّل «مفيش دليل» لـ«فشل غير متوقع».
+        return ()
     return tuple(marks)

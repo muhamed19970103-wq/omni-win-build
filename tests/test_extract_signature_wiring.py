@@ -77,8 +77,8 @@ def test_the_package_exports_the_surface(tmp_path: Path) -> None:
     assert callable(find_marks)
     assert callable(digitally_signed)
     assert SignatureMark.__name__ == "SignatureMark"
-    with pymupdf.open(str(_stamped(tmp_path / "stamped.pdf"))) as document:
-        assert [mark.kind for mark in find_marks(document)] == ["stamp-image"]
+    stamped = _stamped(tmp_path / "stamped.pdf")
+    assert [mark.kind for mark in find_marks(stamped)] == ["stamp-image"]
 
 
 def test_a_mark_serialises_with_its_evidence() -> None:

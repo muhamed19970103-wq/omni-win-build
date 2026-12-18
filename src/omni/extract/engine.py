@@ -444,7 +444,7 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
             pages.append(ocr_layout)
         form_values = form_fields(source)
         # Read before the document closes: the marks come from the same file.
-        signature_marks = find_marks(document)
+        signature_marks = find_marks(source)
     finally:
         document.close()
 
