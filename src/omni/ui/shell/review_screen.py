@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
@@ -129,20 +129,14 @@ class ReviewScreen(TokenWidget):
         self._card.add(self._summary)
         self._card.add(self._filter)
         self._card.add(self._threshold)
+        self._threshold_index = self._card.body.indexOf(self._threshold)
         self._card.add(self._table)
         self._mount_empty_block()
         self._card.add(self._reason)
         self._card.add(buttons)
         self._card.add(self._log_label)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(
-            self.tokens.space["md"],
-            self.tokens.space["md"],
-            self.tokens.space["md"],
-            self.tokens.space["md"],
-        )
-        layout.addWidget(self._card)
+        self._build_screen_layout()
 
         self._wire_decisions()
         if model is not None:
@@ -241,6 +235,14 @@ class ReviewScreen(TokenWidget):
         self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
         self._reject.clicked.connect(lambda: self.decide(False, self._reason.edit.text()))
 
+    def _build_screen_layout(self) -> None:
+        """كارت واحد على الشاشة، وفراغ بعده بيمتص الزيادة لما الطابور فاضي."""
+        layout = QVBoxLayout(self)
+        pad = self.tokens.space["md"]
+        layout.setContentsMargins(pad, pad, pad, pad)
+        layout.addWidget(self._card)
+        layout.addStretch(1)
+
     def _build_empty_block(self) -> None:
         """بلوك الطابور الفاضي: عنوان، سطر بيقول منين البنود بتيجي، وطريق للفحص.
 
@@ -249,6 +251,7 @@ class ReviewScreen(TokenWidget):
         """
         self._empty = QWidget(self._card)
         empty_column = QVBoxLayout(self._empty)
+        self._empty_column = empty_column
         empty_column.setContentsMargins(0, 0, 0, 0)
         empty_column.setSpacing(self.tokens.space["sm"])
         self._empty_title = QLabel(t("shell.review.empty_title"), self._empty)
@@ -266,7 +269,9 @@ class ReviewScreen(TokenWidget):
         empty_column.addStretch(1)
         empty_column.addWidget(self._empty_title)
         empty_column.addWidget(self._empty_body)
-        empty_column.addWidget(self._empty_buttons)
+        # سطر الحد بيتحط هنا (فوق الزرار) لما الطابور فاضي، فيبقى البلوك تركيبة
+        # واحدة بدل ما يبقى سطر سايب فوق وفراغ بعده.
+        self._empty_column.addWidget(self._empty_buttons)
         empty_column.addStretch(1)
 
     def _mount_empty_block(self) -> None:
@@ -288,6 +293,29 @@ class ReviewScreen(TokenWidget):
         for widget in (self._filter, self._table, self._reason, self._buttons_row_widget):
             widget.setVisible(has_items)
         self._empty.setVisible(not has_items)
+        # سطر الحد بيبدأ بـ«amount» اللاتيني، فQt بيحاذيه شمال لوحده ويبان
+        # برّه عمود النص العربي. المحاذاة بتتفرض مع اتجاه الشاشة.
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        self._threshold.setAlignment(
+            (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)
+            | Qt.AlignmentFlag.AlignVCenter
+        )
+        # سطر الحد ملك الشاشة في الحالتين: مع البنود بيقف فوق الجدول، وفي الطابور
+        # الفاضي بيدخل جوه البلوك فوق الزرار — تركيبة واحدة، ومفيش سطر سايب لوحده.
+        if has_items:
+            if self._threshold.parent() is not self._card:
+                self._card.body.insertWidget(self._threshold_index, self._threshold)
+                self._threshold.show()
+        else:
+            if self._threshold.parent() is not self._empty:
+                self._empty_column.insertWidget(2, self._threshold)
+            # سطر الحد بلا معنى لما مفيش أعمدة مبالغ: بيتشال بدل ما يبان فاضي.
+            self._threshold.setVisible(bool(self._threshold.text().strip()))
+        # الكارت بيتمدد مع البنود، وبيقف على قد محتواه لما الطابور فاضي.
+        layout = self.layout()
+        if layout is not None:
+            layout.setStretch(0, 1 if has_items else 0)
+            layout.setStretch(1, 0 if has_items else 1)
 
     def _rebuild_table(self) -> None:
         """ارسم البنود الظاهرة تحت الفلتر الحالي."""
