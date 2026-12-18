@@ -1298,8 +1298,10 @@ class DashboardScreen(QWidget):
         was_blocked = self.bookmark_box.blockSignals(True)
         try:
             self.bookmark_box.clear()
-            head = t("shell.dashboard.bookmark_empty") if not self._views else t(
-                "shell.dashboard.bookmark_pick"
+            head = (
+                t("shell.dashboard.bookmark_empty")
+                if not self._views
+                else t("shell.dashboard.bookmark_pick")
             )
             self.bookmark_box.addItem(head, "")
             for name in self._views:
