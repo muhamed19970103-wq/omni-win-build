@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from datetime import date, datetime
 from functools import partial
 from typing import Any, Final
@@ -127,7 +128,10 @@ def _as_number(value: Any) -> float | None:
     """الرقم من خلية، أو لا شيء لو مش رقم."""
     if isinstance(value, bool) or value is None:
         return None
-    if isinstance(value, (int, float)):
+    # DuckDB بيرجّع أرقامه `Decimal` مش `float`، و`isinstance(Decimal, (int, float))`
+    # غلط. النتيجة كانت إن حد الشذوذ ما بيحسبش أبدًا على بيانات حقيقية: الطابور
+    # بيفضل فاضي والسبب «شاذ» ميت وهو مكتوب في الكود.
+    if isinstance(value, (int, float, Decimal)):
         return float(value)
     if isinstance(value, str):
         cleaned = value.strip().replace(",", "").replace("٬", "")

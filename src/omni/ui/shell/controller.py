@@ -279,6 +279,10 @@ class Shell(QObject):
         drop = getattr(self.window, "drop_review_item", None)
         if drop is not None:
             self.review_screen.decision_made.connect(drop)
+        # الطابور الفاضي بيدّي طريق حقيقي لشاشة الفحص، مش زرار بيفتح فراغ.
+        self.review_screen.open_assurance.connect(
+            lambda: self.show_tab(getattr(self, "assurance", None))
+        )
         if tabs is not None:
             tabs.addTab(self.dashboard, t("shell.tabs.dashboards"))
             tabs.addTab(self.analysis, t("shell.nav.analysis"))

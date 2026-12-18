@@ -67,6 +67,8 @@ class ReviewScreen(TokenWidget):
 
     #: الصف، العمود، هل قُبل. يُبَث حتى تتبع النسخة الأخرى من الطابور نفس القرار.
     decision_made = Signal(int, str, bool)
+    #: طلب الانتقال لشاشة الفحص: الطابور الفاضي بيقول منين البنود بتيجي.
+    open_assurance = Signal()
 
     def __init__(self, model: Any = None, theme_name: str = "light", parent: Any = None) -> None:
         """شاشة فارغة تقول إنها تنتظر جدولًا، ثم تُملأ بـ`set_model`."""
@@ -113,6 +115,7 @@ class ReviewScreen(TokenWidget):
         self._accept = Button(t("shell.review.accept"), "primary", parent=self._card)
         self._reject = Button(t("shell.review.reject"), "danger", parent=self._card)
         buttons = QWidget(self._card)
+        self._buttons_row_widget = buttons
         buttons_row = QHBoxLayout(buttons)
         buttons_row.setContentsMargins(0, 0, 0, 0)
         buttons_row.setSpacing(self.tokens.space["sm"])
@@ -124,10 +127,36 @@ class ReviewScreen(TokenWidget):
         self._log_label.setObjectName("CardSub")
         self._log_label.setWordWrap(True)
 
+        # طابور فاضي = شاشة فاضية مالهاش معنى. الجدول بيتشال، وبينزل مكانه
+        # بلوك بيقول منين البنود بتيجي وزرار بيوّدي للفحص نفسه — مش فراغ.
+        self._empty = QWidget(self._card)
+        empty_column = QVBoxLayout(self._empty)
+        empty_column.setContentsMargins(0, 0, 0, 0)
+        empty_column.setSpacing(self.tokens.space["sm"])
+        self._empty_title = QLabel(t("shell.review.empty_title"), self._empty)
+        self._empty_title.setObjectName("DialogHeading")
+        self._empty_body = QLabel(t("shell.review.empty_body"), self._empty)
+        self._empty_body.setObjectName("CardSub")
+        self._empty_body.setWordWrap(True)
+        self._empty_action = Button(
+            t("shell.review.empty_action"), "secondary", parent=self._empty
+        )
+        self._empty_action.clicked.connect(lambda: self.open_assurance.emit())
+        self._empty_buttons = QWidget(self._empty)
+        empty_buttons_row = QHBoxLayout(self._empty_buttons)
+        empty_buttons_row.setContentsMargins(0, 0, 0, 0)
+        empty_buttons_row.addWidget(self._empty_action)
+        empty_buttons_row.addStretch(1)
+        empty_column.addWidget(self._empty_title)
+        empty_column.addWidget(self._empty_body)
+        empty_column.addWidget(self._empty_buttons)
+        empty_column.addStretch(1)
+
         self._card.add(self._summary)
         self._card.add(self._filter)
         self._card.add(self._threshold)
         self._card.add(self._table)
+        self._card.add(self._empty)
         self._card.add(self._reason)
         self._card.add(buttons)
         self._card.add(self._log_label)
@@ -143,6 +172,7 @@ class ReviewScreen(TokenWidget):
 
         self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
         self._reject.clicked.connect(lambda: self.decide(False, self._reason.edit.text()))
+        self._show_queue_state()
         if model is not None:
             self.set_model(model)
 
@@ -181,6 +211,7 @@ class ReviewScreen(TokenWidget):
         self._fill_filter()
         self._show_thresholds()
         self._rebuild_table()
+        self._show_queue_state()
         self._refresh_summary()
         return len(self._items)
 
@@ -226,6 +257,17 @@ class ReviewScreen(TokenWidget):
         if chosen in (None, "all"):
             return list(self._items)
         return [item for item in self._items if item.code == chosen]
+
+    def _show_queue_state(self) -> None:
+        """الجدول وأدوات القرار لما فيه بنود، وبلوك الشرح لما الطابور فاضي.
+
+        الحالة بتتقرا من ``self._queue`` نفسها، مش من رقم بيتعدّي من برّه، فالجدول
+        الفاضي وبلوك الشرح ما يقدروش يظهروا مع بعض ولا يغيبوا الاتنين.
+        """
+        has_items = bool(self._queue)
+        for widget in (self._filter, self._table, self._reason, self._buttons_row_widget):
+            widget.setVisible(has_items)
+        self._empty.setVisible(not has_items)
 
     def _rebuild_table(self) -> None:
         """ارسم البنود الظاهرة تحت الفلتر الحالي."""
@@ -320,6 +362,7 @@ class ReviewScreen(TokenWidget):
         self._queue = [(item.row, item.column, item.why) for item in self._items]
         self._fill_filter()
         self._rebuild_table()
+        self._show_queue_state()
         self._log.append(
             ReviewDecision(
                 row=row,
