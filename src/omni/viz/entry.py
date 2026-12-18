@@ -91,6 +91,12 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         module="omni.viz.interactive",
     ),
     Capability(
+        name="viz.heavy.heavy_points",
+        summary="Generate the 10-million-point frame the heavy path is measured on.",
+        call=heavy.heavy_points,
+        module="omni.viz.heavy",
+    ),
+    Capability(
         name="viz.heavy.jit_probe",
         summary="Prove numba and datashader run inside the frozen build, with numbers.",
         call=heavy.jit_probe,
