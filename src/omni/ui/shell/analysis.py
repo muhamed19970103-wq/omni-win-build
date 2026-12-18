@@ -111,6 +111,9 @@ class AnalysisScreen(TokenWidget):
             mode=theme_name,
             page_size=50,
             parent=None,
+            # الجدول بارتفاع محتواه: الكارت اللي حواليه بياخد قد الأعمدة بالظبط
+            # بدل ما يقصّ آخر صفوفها ورا شريط تمرير جوه كارت بارتفاع ثابت.
+            fit_content=True,
         )
         self._correlation_label = QLabel("", self._card)
         self._correlation_label.setObjectName("CardSub")
@@ -140,8 +143,13 @@ class AnalysisScreen(TokenWidget):
             self.tokens.space["md"],
         )
         self._layout.addWidget(self._card, 1)
-        # لوحة التعريف بتاخد حد أقصى معروف، عشان جدول البيانات ياخد الباقي.
-        self._details.setMaximumHeight(self.tokens.space["xl"] * 12)
+        # الكارت اللي فوق بيتنازل عن الارتفاع للوحة التعريف: الجدول بيمرّر جواه،
+        # ولو التعريف طلع بره الشاشة يبقى القارئ بيدوّر عليه بشريط تمرير.
+        self._card.setMinimumHeight(0)
+        self._table.setMinimumHeight(0)
+        # لوحة التعريف بارتفاع محتواها: كل الأعمدة ظاهرة، ومفيش تمرير جوه كارت
+        # مقصوص. الحد الأقصى القديم كان بيقصّ الصفوف الأخيرة.
+        self._details.setMaximumHeight(16777215)
         self._layout.addWidget(self._details, 0)
 
         if frame is not None:

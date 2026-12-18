@@ -237,8 +237,11 @@ class ReviewScreen(TokenWidget):
         layout = QVBoxLayout(self)
         pad = self.tokens.space["md"]
         layout.setContentsMargins(pad, pad, pad, pad)
+        # فراغ فوق الكارت وفراغ تحته: الكارت الفاضي بيتوسّط الشاشة بدل ما يقف
+        # فوق ويسيب نص الشاشة فاضي. لما تبقى فيه بنود، الفراغين بيتصفّروا.
+        layout.addStretch(0)
         layout.addWidget(self._card)
-        layout.addStretch(1)
+        layout.addStretch(0)
         self._screen_layout = layout
 
     def _build_empty_block(self) -> None:
@@ -310,8 +313,9 @@ class ReviewScreen(TokenWidget):
             # سطر الحد بلا معنى لما مفيش أعمدة مبالغ: بيتشال بدل ما يبان فاضي.
             self._threshold.setVisible(bool(self._threshold.text().strip()))
         # الكارت بيتمدد مع البنود، وبيقف على قد محتواه لما الطابور فاضي.
-        self._screen_layout.setStretch(0, 1 if has_items else 0)
-        self._screen_layout.setStretch(1, 0 if has_items else 1)
+        self._screen_layout.setStretch(0, 0 if has_items else 1)
+        self._screen_layout.setStretch(1, 1 if has_items else 0)
+        self._screen_layout.setStretch(2, 0 if has_items else 1)
 
     def _rebuild_table(self) -> None:
         """ارسم البنود الظاهرة تحت الفلتر الحالي."""
