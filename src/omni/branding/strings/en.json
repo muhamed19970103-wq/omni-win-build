@@ -1067,5 +1067,7 @@
   "shell.scope.no_table": "No table open",
   "shell.bank.table_not_book": "The open table is not a ledger — it needs date and debit or credit columns.",
   "shell.scope.needs.bank_table": "a bank statement (the ledger comes from the open file)",
-  "shell.scope.needs.month_end_table": "an accruals file (the asset register comes from the open file)"
+  "shell.scope.needs.month_end_table": "an accruals file (the asset register comes from the open file)",
+  "shell.scope.partial.bank": "The ledger comes from the open file — a bank statement is still needed",
+  "shell.scope.partial.month_end": "The asset register comes from the open file — an accruals file is still needed"
 }

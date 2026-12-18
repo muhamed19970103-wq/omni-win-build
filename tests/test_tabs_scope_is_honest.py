@@ -99,8 +99,11 @@ def test_the_bank_reads_the_ledger_from_the_open_table() -> None:
     shell._point_screens_at_model()
     # الدفاتر اتقرت من الجدول المفتوح، وسطر النطاق بيقول كده.
     assert shell._bank_book_lines == 2
-    assert "الملف المفتوح" in shell.bank.scope_note.text()
-    assert "كشف بنك" in shell.bank.scope_note.text()
+    note = shell.bank.scope_note
+    # نص واحد بيقول الجزئين: الدفاتر من الملف، والكشف لسه مطلوب.
+    assert note.state() == "partial"
+    assert note.text().startswith("الدفاتر بتتقرا من الملف المفتوح")
+    assert "كشف بنك" in note.text()
 
     # الضابط السالب: جدول مش دفاتر → مفيش بنود، والسطر بيرجع يقول إنها محتاجة الاتنين.
     plain = duckdb.connect()
@@ -130,7 +133,8 @@ def test_the_month_end_reads_the_asset_register_from_the_open_table() -> None:
     assert shell is not None
     shell._point_screens_at_model()
     assert shell._month_end_assets is True
-    assert "الملف المفتوح" in shell.month_end.scope_note.text()
+    assert shell.month_end.scope_note.state() == "partial"
+    assert shell.month_end.scope_note.text().startswith("سجل الأصول بيتقرا من الملف المفتوح")
 
     # الضابط السالب: جدول مش سجل أصول → الشاشة ما بتدّعيش إنها قارية حاجة.
     plain = duckdb.connect()

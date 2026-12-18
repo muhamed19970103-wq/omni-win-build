@@ -2115,9 +2115,25 @@ class Shell(QObject):
                 continue
             refresh_scope_note(screen, source=source)
             touched += 1
+        partial = {
+            "bank": t("shell.scope.partial.bank"),
+            "month_end": t("shell.scope.partial.month_end"),
+        }
         for name, needs in off_file.items():
             screen = getattr(self, name, None)
             if screen is None:
+                continue
+            wired = (
+                int(getattr(self, "_bank_book_lines", 0))
+                if name == "bank"
+                else getattr(self, "_month_end_assets", False)
+                if name == "month_end"
+                else False
+            )
+            if wired and name in partial:
+                # جزء من الشاشة على الملف المفتوح وجزء محتاج مستند تاني:
+                # السطر بيقول الاتنين، مش واحد فيهم.
+                refresh_scope_note(screen, source=source, partial=partial[name])
                 continue
             refresh_scope_note(screen, source=source, needs=needs)
             touched += 1

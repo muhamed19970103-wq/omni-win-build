@@ -19,6 +19,7 @@ from omni.branding.catalog import t
 ON_FILE = "on_file"
 OFF_FILE = "off_file"
 NO_TABLE = "no_table"
+PARTIAL = "partial"
 
 
 class ScopeNote(QLabel):
@@ -50,6 +51,14 @@ class ScopeNote(QLabel):
         self.setVisible(True)
         return self.text()
 
+    def partial(self, text: str) -> str:
+        """الشاشة بتقرا جزء من الملف المفتوح، والباقي محتاج حاجة تانية."""
+        self._state = PARTIAL
+        self._needs = ""
+        self.setText(text)
+        self.setVisible(True)
+        return self.text()
+
     def no_table(self) -> str:
         """مفيش جدول مفتوح — والسطر ما بيدّعيش إن فيه ملف."""
         self._state = NO_TABLE
@@ -67,7 +76,9 @@ class ScopeNote(QLabel):
         return self._needs
 
 
-def refresh_scope_note(screen: Any, *, source: str = "", needs: str = "") -> ScopeNote:
+def refresh_scope_note(
+    screen: Any, *, source: str = "", needs: str = "", partial: str = ""
+) -> ScopeNote:
     """اضبط سطر النطاق من **حالة الشاشة نفسها**، مش من اسم بيتبعت لها.
 
     لو الشاشة بتشتغل من مصدر تاني (`needs`) بتقول كده دايمًا. ولو المفروض إنها
@@ -76,6 +87,9 @@ def refresh_scope_note(screen: Any, *, source: str = "", needs: str = "") -> Sco
     كان: سطر بيقول «على الملف» وكارت تحته بيقول «لا جدول مفتوح».
     """
     note = attach_scope_note(screen)
+    if partial:
+        note.partial(partial)
+        return note
     if needs:
         note.off_file(needs)
         return note
