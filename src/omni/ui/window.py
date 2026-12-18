@@ -366,6 +366,8 @@ class MainWindow(QMainWindow):
             rows = execute(request, connection, storage=folder)
         self._model.attach_budget(budget)
         self._model.reload(request.table_name)
+        # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
+        self.grid.rebuild_filter_row()
         self._dataset_label = target.name
         self.setWindowTitle(f"OmniAnalyzer — {self._dataset_label}")
         root = self._catalog_root

@@ -27,6 +27,7 @@ from omni.format.reasons import arabic_reason
 from omni.imports.service import supported_file_patterns
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
+from omni.ui.grid import display_value
 from omni.ui.jobs import TaskRunner
 from omni.ui.shell.db_connect import DbConnectPanel
 from omni.ui.tokens import load_tokens
@@ -320,7 +321,15 @@ class ImportScreen(QWidget):
         notes = list(payload.get("notes", []))
         notes.append(t("shell.import.rows", count=f"{payload.get('row_count', 0):,}"))
         self.notes.setText(" • ".join(notes))
-        columns = [str(column) for column in payload.get("columns", [])]
+        # «None» كانت بتتطبع في كل خانة فاضية وفي كل عنوان عمود بلا نص: أول
+        # حاجة المستخدم بيشوفها بعد ما يختار الملف، وكانت بتبان مكسورة.
+        # الخانة الفاضية بتفضل فاضية، والعنوان الفاضي بياخد اسم موضعه.
+        columns = [
+            str(column).strip()
+            if column is not None and str(column).strip()
+            else f"column_{index + 1}"
+            for index, column in enumerate(payload.get("columns", []))
+        ]
         rows = list(payload.get("rows", []))
         self.table.clear()
         self.table.setColumnCount(len(columns))
@@ -328,7 +337,8 @@ class ImportScreen(QWidget):
         self.table.setHorizontalHeaderLabels(columns)
         for row_index, row in enumerate(rows):
             for column_index, value in enumerate(row):
-                self.table.setItem(row_index, column_index, QTableWidgetItem(str(value)))
+                shown = "" if value is None else display_value(value, columns[column_index])
+                self.table.setItem(row_index, column_index, QTableWidgetItem(shown))
         for column_index in range(self.table.columnCount()):
             self.table.setColumnWidth(column_index, COLUMN_WIDTH)
         if not self.name_field.text().strip():

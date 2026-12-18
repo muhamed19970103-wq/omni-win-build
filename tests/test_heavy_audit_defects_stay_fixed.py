@@ -234,3 +234,37 @@ def test_the_heavy_path_aggregates_ten_million_points_without_a_jit() -> None:
     image, numbers = heavy_render(1_000_000)
     assert not image.isNull()
     assert numbers["cells"] > 0
+
+
+def test_the_import_preview_never_prints_none() -> None:
+    """كان: «None» في كل خانة فاضية وفي كل عنوان عمود بلا نص.
+
+    ده أول اللي المستخدم بيشوفه بعد ما يختار الملف. صار: الخانة الفاضية
+    فاضية، والعنوان الفاضي بياخد اسم موضعه، والأرقام بتتنسّق.
+    """
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.import_screen import ImportScreen  # noqa: PLC0415
+
+    create_app([])
+    payload = {
+        "kind": "sheet",
+        "source": "real_office.xlsx",
+        "columns": ("الاسم", None, "المبلغ"),
+        "rows": ((None, "قيد", 1250.5), ("أحمد", None, None)),
+        "row_count": 2,
+        "notes": [],
+        "sheets": ["Sheet1"],
+    }
+    screen = ImportScreen(previewer=lambda *_args, **_kwargs: payload)
+    screen.set_preview(payload)
+    table = screen.table
+    headers = [table.horizontalHeaderItem(index).text() for index in range(table.columnCount())]
+    cells = [
+        table.item(row, column).text() if table.item(row, column) else ""
+        for row in range(table.rowCount())
+        for column in range(table.columnCount())
+    ]
+    assert "None" not in " ".join(headers + cells)
+    assert headers[1] == "column_2"
+    assert cells[0] == ""
