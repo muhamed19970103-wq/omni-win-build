@@ -96,7 +96,9 @@ RESULT_MINIMUM_HEIGHT = 264
 
 #: أقل ارتفاع مرئي لجدول النتيجة. الجدول جوّه منطقة تمرير، فآخر صف بيوصل له
 #: المستخدم بالتمرير، والتاب مش بيفرض ٢٦٤ بكسل على ارتفاع النافذة كلها.
-RESULT_VISIBLE_HEIGHT = 132
+# ارتفاع نتائج المحرّك: رأس + صفوف ظاهرة، والباقي بيتحرّك جوه الجدول.
+# الرقم القديم ١٣٢px كان بيطلّع الصفحة فوق مساحة التاب على ١٠٢٤×٧٦٨.
+RESULT_VISIBLE_HEIGHT = 72
 
 
 class EnginesPanel(QWidget):
@@ -114,11 +116,13 @@ class EnginesPanel(QWidget):
         self._total_rows = 0
 
         outer = QVBoxLayout(self)
+        # الهوامش الرأسية أصغر من الأفقية، زي باقي الشاشات: ١٦px فوق وتحت كانوا
+        # بيدفعوا الصفحة فوق مساحة التاب على ١٠٢٤×٧٦٨.
         outer.setContentsMargins(
             self._tokens.space["lg"],
+            self._tokens.space["sm"],
             self._tokens.space["lg"],
-            self._tokens.space["lg"],
-            self._tokens.space["lg"],
+            self._tokens.space["sm"],
         )
         outer.setSpacing(self._tokens.space["md"])
 

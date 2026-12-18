@@ -357,7 +357,9 @@ class CrossSourceScreen(QWidget):
             page_size=50,
             parent=self._card,
         )
-        self._linked_table.setMinimumHeight(100)
+        # أرضية الجدول ٧٦px (رأس + صفّين): الجدول بيمرّر جواه، والصفحة ما
+        # بتتمرّرش. الرقم القديم ١٠٠px كان بيدفع الصفحة فوق مساحة التاب.
+        self._linked_table.setMinimumHeight(60)
         # التفاصيل في جدول صغير مرتّب (حقل، قيمة، مصدر، مكان) مش نص في لابل:
         # سطر فيه عربي ولاتيني وأرقام بيتفرقع لما يتكتب في لابل واحد، والقيمة
         # بتبعد عن اسم الحقل، واللي بيقرا ما بيعرفش قيمة مين دي.
@@ -367,7 +369,7 @@ class CrossSourceScreen(QWidget):
         self._linked_detail_head.setObjectName("CardSub")
         self._linked_detail_head.setWordWrap(True)
         self._linked_detail = _LinkedDetail(self._card)
-        self._linked_detail.setMinimumHeight(110)
+        self._linked_detail.setMinimumHeight(72)
         self._linked: LinkedReconciliation | None = None
 
         layout = QVBoxLayout(self)

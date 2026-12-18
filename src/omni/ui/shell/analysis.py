@@ -137,12 +137,15 @@ class AnalysisScreen(TokenWidget):
         self._details.add(self._ranking_label)
 
         self._layout = QVBoxLayout(self)
+        # الهوامش الرأسية أصغر من الأفقية: ١٢px فوق و١٢ تحت كانوا بيدفعوا
+        # الصفحة ١٢px فوق مساحة التاب على ١٠٢٤×٧٦٨، والفرق مش باين للعين.
         self._layout.setContentsMargins(
             self.tokens.space["md"],
+            4,
             self.tokens.space["md"],
-            self.tokens.space["md"],
-            self.tokens.space["md"],
+            4,
         )
+        self._layout.setSpacing(0)
         self._layout.addWidget(self._card, 1)
         # الكارت اللي فوق بيتنازل عن الارتفاع للوحة التعريف: الجدول بيمرّر جواه،
         # ولو التعريف طلع بره الشاشة يبقى القارئ بيدوّر عليه بشريط تمرير.
