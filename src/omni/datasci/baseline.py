@@ -10,6 +10,7 @@ rows produced it.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -40,11 +41,20 @@ MIN_ROWS = 2
 
 
 def _read(name: str, value: object) -> Decimal:
-    """Read one number as an exact Decimal, refusing a float."""
+    """Read one number as an exact Decimal.
+
+    A float is read through its shortest decimal form: ``0.2`` is the number the
+    caller wrote, not the binary approximation under it. Refusing floats turned a
+    caller's ordinary ``test_fraction=0.2`` into an exception, so the value is
+    read instead of refused; a non-finite float is still refused, because there
+    is no exact decimal for it.
+    """
     if isinstance(value, Decimal):
         return value
     if isinstance(value, float):
-        raise SplitError(f"{name} is a float; pass a str or Decimal")
+        if not math.isfinite(value):
+            raise SplitError(f"{name}={value!r} is not a finite number")
+        return Decimal(repr(value))
     try:
         return Decimal(str(value))
     except Exception as exc:
