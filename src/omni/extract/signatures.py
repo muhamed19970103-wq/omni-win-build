@@ -18,7 +18,14 @@ from pathlib import Path
 from typing import Any
 
 from omni.extract.models import BBox
-from omni.pdf import PdfReadError, image_boxes, page_count, page_size, read_form_fields, words
+from omni.pdf import (
+    PdfReadError,
+    image_boxes,
+    page_count,
+    page_size,
+    pages_words,
+    read_form_fields,
+)
 
 #: A signature or a stamp is small next to the page. Below this fraction of the
 #: page area it is a logo or a speck; above the upper bound it is a picture.
@@ -169,6 +176,27 @@ def image_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     return tuple(marks)
 
 
+#: كلمات الصفحة: من مرور واحد على الملف، مش مرور لكل صفحة.
+_WORDS_CACHE: dict[tuple[str, float], list[list[Any]]] = {}
+
+
+def _words_for(source: str | Path, number: int) -> list[Any]:
+    """كلمات صفحة واحدة، مع كاش للملف كله (ملف من ألف صفحة مايتقريش ألف مرة)."""
+    path = Path(source)
+    try:
+        key = (str(path), path.stat().st_mtime)
+    except OSError:
+        return []
+    if key not in _WORDS_CACHE:
+        try:
+            _WORDS_CACHE.clear()
+            _WORDS_CACHE[key] = pages_words(path)
+        except (OSError, PdfReadError):
+            return []
+    pages = _WORDS_CACHE.get(key, [])
+    return pages[number - 1] if 0 <= number - 1 < len(pages) else []
+
+
 #: علامات الترقيم اللي بتلزق بالكلمة في النص العربي والإنجليزي.
 _EDGE_PUNCTUATION = ":،.,؛;()[]"
 
@@ -182,7 +210,7 @@ def is_mark_word(word: str) -> bool:
 def text_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     """Words that name a signature or a stamp, with their own boxes."""
     marks: list[SignatureMark] = []
-    for found in words(source, number - 1):
+    for found in _words_for(source, number):
         word = found.text.strip()
         if not word or not is_mark_word(word):
             continue
