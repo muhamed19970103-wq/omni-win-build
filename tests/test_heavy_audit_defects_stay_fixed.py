@@ -16,7 +16,6 @@ from omni.fiscal.taxcase import TaxCaseError, compute_case
 from omni.ingest.encoding import decode_text
 from omni.ingest.sniff import SniffError, sniff
 from omni.reporting import engine as report_engine
-from omni.reporting.html import to_html
 from omni.reporting.model import Report, Section, Table
 from omni.reporting.provenance import ProvenanceRef
 
@@ -40,7 +39,7 @@ def test_a_short_receipt_is_still_a_receipt() -> None:
 
 def test_an_unknown_document_asks_for_no_fields() -> None:
     """كان: المستند المجهول بيطلب (date, total). صار: مفيش حقول خالص."""
-    from omni.extract import engine
+    from omni.extract import engine  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     assert engine.DOCUMENT_FIELDS["unknown"] == ()
 
@@ -58,9 +57,9 @@ def test_ingest_messages_are_arabic() -> None:
 
 def test_a_csv_is_not_called_a_legacy_xls(tmp_path: Path) -> None:
     """كان: أي ملف مش xlsx بيطلع عليه «الصيغة القديمة (.xls)» في `omni ingest`."""
-    from typer.testing import CliRunner
+    from typer.testing import CliRunner  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
-    from omni.cli.main import app
+    from omni.cli.main import app  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     csv = tmp_path / "plain.csv"
     csv.write_text("الاسم,المبلغ\nأحمد,100\n", encoding="utf-8")
@@ -72,7 +71,7 @@ def test_a_csv_is_not_called_a_legacy_xls(tmp_path: Path) -> None:
 
 def test_the_source_name_is_a_footnote_not_cell_text() -> None:
     """كان: `1,000 [unbal]` في كل خلية. صار: علامة ↗ والاسم في حاشية."""
-    from omni.reporting.html import _number_cell, _sources
+    from omni.reporting.html import _number_cell, _sources  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     ref = ProvenanceRef(source_id="unbal", path="in.xlsx", sha256="0" * 64, title="unbal")
     cell = report_engine.number(
@@ -123,7 +122,7 @@ def test_a_pdf_is_not_a_table() -> None:
 
 def test_the_threshold_note_is_only_where_the_threshold_decides() -> None:
     """كان: الملاحظة على ٣٠٠ و١٠٠٠ مع بعض. صار: عند الحد أو تحته بس."""
-    from omni.fiscal import withholding
+    from omni.fiscal import withholding  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     rule = withholding.WithholdingRule(
         payment_type="services",
@@ -145,10 +144,10 @@ def test_a_clipped_cell_ends_with_an_ellipsis() -> None:
     عمودها لازم ترجع بنقطة، مش مقطوعة بالحرف.
     """
     pytest.importorskip("PySide6")
-    from PySide6.QtGui import QFont, QFontMetrics
+    from PySide6.QtGui import QFont, QFontMetrics  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
-    from omni.ui.app import create_app
-    from omni.ui.components.data_table import fitted_words
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    from omni.ui.components.data_table import fitted_words  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     create_app([])
     metrics = QFontMetrics(QFont())
