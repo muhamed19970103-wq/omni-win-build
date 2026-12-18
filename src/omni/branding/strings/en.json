@@ -1057,5 +1057,11 @@
   "shell.clean.waiting": "Pick a tool — nothing has changed yet.",
   "shell.steps.tip": "Go to step {name}",
   "shell.clean.done": "Done: {name}",
-  "shell.clean.unchanged": "No change — the tool closed without running."
+  "shell.clean.unchanged": "No change — the tool closed without running.",
+  "shell.scope.on_file": "On the open file: {name}",
+  "shell.scope.off_file": "Not on the open file — needs {needs}",
+  "shell.scope.needs.bank": "a bank statement and ledgers",
+  "shell.scope.needs.month_end": "an asset register and an accruals file",
+  "shell.scope.needs.tax": "an item, an amount and a date you type",
+  "shell.scope.needs.reviewers": "the reviewer settings (no file needed)"
 }

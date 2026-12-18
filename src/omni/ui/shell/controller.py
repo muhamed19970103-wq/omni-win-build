@@ -77,6 +77,7 @@ from omni.ui.shell.palette import CommandPalette
 from omni.ui.shell.review_screen import ReviewScreen
 from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
+from omni.ui.shell.scope_note import attach_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
@@ -2058,7 +2059,36 @@ class Shell(QObject):
         if cross is not None:
             # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
             cross.set_connection(model.connection, model.source)
+        self._apply_scope_notes(model.source)
         return 1
+
+    def _apply_scope_notes(self, source: str) -> int:
+        """كل تاب بيقول نطاقه: على الملف المفتوح، ولا محتاج حاجة تانية.
+
+        التابات اللي بتشتغل من مصدر تاني (بنك، إقفال، ضرائب، خبراء) ما كانتش
+        بتقول كده، وكانت بتبان كأنها على الملف. السطر ده بيقفل الفرق.
+        """
+        on_file = ("dashboard", "analysis", "review_screen", "assurance", "cross_source")
+        off_file = {
+            "bank": t("shell.scope.needs.bank"),
+            "month_end": t("shell.scope.needs.month_end"),
+            "tax": t("shell.scope.needs.tax"),
+            "reviewers": t("shell.scope.needs.reviewers"),
+        }
+        touched = 0
+        for name in on_file:
+            screen = getattr(self, name, None)
+            if screen is None:
+                continue
+            attach_scope_note(screen).on_file(source)
+            touched += 1
+        for name, needs in off_file.items():
+            screen = getattr(self, name, None)
+            if screen is None:
+                continue
+            attach_scope_note(screen).off_file(needs)
+            touched += 1
+        return touched
 
     def load_sample(self, sample_id: str) -> dict[str, Any] | None:
         """Write a sample project to the app's own folder and open its first table."""

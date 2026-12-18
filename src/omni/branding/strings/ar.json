@@ -1057,5 +1057,11 @@
   "shell.clean.waiting": "اختار أداة — مفيش حاجة اتغيّرت لسه.",
   "shell.steps.tip": "روح لخطوة {name}",
   "shell.clean.done": "اتعمل: {name}",
-  "shell.clean.unchanged": "مفيش تغيير — الأداة اتقفلت من غير تنفيذ."
+  "shell.clean.unchanged": "مفيش تغيير — الأداة اتقفلت من غير تنفيذ.",
+  "shell.scope.on_file": "على الملف المفتوح: {name}",
+  "shell.scope.off_file": "مش على الملف المفتوح — محتاجة {needs}",
+  "shell.scope.needs.bank": "كشف بنك ودفاتر حسابات",
+  "shell.scope.needs.month_end": "سجل أصول وملف استحقاقات",
+  "shell.scope.needs.tax": "بند ومبلغ وتاريخ تكتبهم بنفسك",
+  "shell.scope.needs.reviewers": "إعدادات الخبراء (مش محتاجة ملف)"
 }
