@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
 from omni.ui.components.base import TokenFrame
@@ -37,21 +37,31 @@ class PostImportPanel(TokenFrame):
         super().__init__(theme_name, parent)
         self.setObjectName("PostImportPanel")
         self._buttons: dict[str, Button] = {}
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
-        layout.setSpacing(8)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(12, 6, 12, 6)
+        outer.setSpacing(4)
+        # سطر الأرقام فوق، وسطر الأدوات تحته: الكارت بيبقى ضيّق في تخطيط
+        # النافذة، والأزرار الخمسة في سطر واحد كانت بتخرج برّه الكارت.
+        top = QHBoxLayout()
+        top.setSpacing(8)
         self.headline = QLabel("", self)
         self.headline.setObjectName("PostImportHeadline")
         self.headline.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        layout.addWidget(self.headline, 1)
         self.facts = QLabel("", self)
         self.facts.setObjectName("PostImportFacts")
-        layout.addWidget(self.facts, 0)
+        self.facts.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(self.headline, 1)
+        top.addWidget(self.facts, 0)
+        outer.addLayout(top)
+        tools = QHBoxLayout()
+        tools.setSpacing(6)
         for key, label in ACTIONS:
             button = Button(label, kind="ghost", size="sm", parent=self)
             button.clicked.connect(lambda _checked=False, name=key: self.action.emit(name))
-            layout.addWidget(button, 0)
+            tools.addWidget(button, 0)
             self._buttons[key] = button
+        tools.addStretch(1)
+        outer.addLayout(tools)
         self.setVisible(False)
 
     def show_import(
