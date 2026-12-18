@@ -144,9 +144,23 @@ jobs:
               Get-ChildItem $root -Directory -Filter 'OmniAnalyzer*' -ErrorAction SilentlyContinue |
                 ForEach-Object { "found dir: $($_.FullName)" }
             }
-            $uninstallKey = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer' -ErrorAction SilentlyContinue
-            if ($uninstallKey) { "registry InstallLocation: $($uninstallKey.InstallLocation)" }
-            else { "registry: no OmniAnalyzer uninstall entry" }
+            # محتوى مجلد التثبيت بالحرف: وجود المجلد مش معناه وجود الملف التنفيذي،
+            # والفشل قبل كده كان بيقول «مش مثبّت» وهو مش عارف المجلد فيه إيه.
+            $instDir = Join-Path $env:ProgramFiles 'OmniAnalyzer'
+            if (Test-Path $instDir) {
+              "install dir exists; top level:"
+              Get-ChildItem $instDir -ErrorAction SilentlyContinue |
+                ForEach-Object { "  $($_.Mode) $($_.Name) $($_.Length)" }
+              "exe files under it:"
+              Get-ChildItem $instDir -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+                Select-Object -First 10 | ForEach-Object { "  $($_.FullName) $($_.Length)" }
+            } else { "install dir missing: $instDir" }
+            foreach ($view in @('64', '32')) {
+              $path = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer"
+              $found = Get-ItemProperty $path -ErrorAction SilentlyContinue
+              if ($found) { "registry ($view-bit view) InstallLocation: $($found.InstallLocation)"; break }
+              if ($view -eq '64') { $null = New-PSDrive -Name HKLM32 -PSProvider Registry -Root HKEY_LOCAL_MACHINE -ErrorAction SilentlyContinue }
+            }
             throw "not installed at $installed"
           }
           "installed exe bytes: " + (Get-Item $installed).Length
