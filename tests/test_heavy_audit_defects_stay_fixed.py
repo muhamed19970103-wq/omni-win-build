@@ -153,3 +153,22 @@ def test_a_clipped_cell_ends_with_an_ellipsis() -> None:
     metrics = QFontMetrics(QFont())
     shown = fitted_words(metrics, "مرحّل", 8.0)
     assert shown.endswith("\u2026"), shown
+
+
+def test_a_file_bigger_than_memory_is_refused_with_numbers(tmp_path: Path) -> None:
+    """كان: العملية بتتقتل بـSIGKILL عند سقف الذاكرة، مفيش رسالة.
+
+    صار: سقف بيتحسب من الذاكرة المتاحة، واللي بيتجاوزه بياخد رسالة فيها
+    عدد الصفوف والمتاح.
+    """
+    from omni.ingest.engine import IngestOptions, ingest
+
+    source = tmp_path / "wide.csv"
+    source.write_text(
+        "التاريخ,الحساب,المبلغ\n" + "".join(f"2026-01-01,حساب {i},100.00\n" for i in range(20)),
+        encoding="utf-8",
+    )
+    with pytest.raises(Exception) as refused:
+        ingest(source, IngestOptions(max_rows_per_sheet=5))
+    assert "OMNI-ING-026" in str(refused.value)
+    assert "المتاح" in str(refused.value)

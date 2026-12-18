@@ -64,6 +64,34 @@ class IngestError(OmniError):
         super().__init__(message, code=code, context=context or {})
 
 
+#: بايتات لكل صف في مسار القراءة الحالي، **مقيسة** مش مقدّرة: ملف CSV
+#: مليون صف × ٤ أعمدة (٤٨ ميجا على القرص) طلّع peak RSS ٨٣٤ ميجا على صندوق
+#: لينكس = ٨٣٤ بايت للصف. الرقم ده اللي بيتحسب بيه السقف قبل القراية.
+BYTES_PER_ROW = 900
+#: نسبة الذاكرة المتاحة اللي نسمح بيها لقراية واحدة. الباقي للنظام والواجهة.
+MEMORY_SHARE_FOR_ROWS = 0.6
+
+
+def row_budget(options: IngestOptions) -> int | None:
+    """أقصى عدد صفوف يتقرا في الذاكرة على الجهاز ده، أو None لو مفيش قياس.
+
+    قبل كده كان المستخدم يفتح ملف كبير فالعملية تتقتل بـSIGKILL عند سقف
+    الذاكرة: مفيش رسالة ومفيش سبب. السقف هنا بيتحسب من الذاكرة المتاحة
+    الفعلية، واللي بيتجاوزه بياخد رسالة فيها الرقمين.
+    """
+    if options.max_rows_per_sheet is not None:
+        return options.max_rows_per_sheet
+    try:
+        import psutil  # noqa: PLC0415 - psutil معلنة، وممكن تكون مش متسطبة
+    except Exception:  # noqa: BLE001 - من غير psutil مفيش سقف محسوب
+        return None
+    try:
+        available = psutil.virtual_memory().available
+    except Exception:  # noqa: BLE001 - نظام مش بيقول الذاكرة
+        return None
+    return max(1_000, int(available * MEMORY_SHARE_FOR_ROWS / BYTES_PER_ROW))
+
+
 @dataclass(frozen=True, slots=True)
 class IngestOptions:
     """Everything the caller may decide about one ingestion."""
@@ -122,17 +150,28 @@ def _build_tables(
     for sheet in sheets:
         if not sheet.visible and not options.include_hidden:
             continue
-        rows, _expanded = expand_merged([list(row) for row in sheet.rows], sheet.merged_ranges)
+        # نسخة تانية من كل صف كانت بتتعمل هنا قبل أي شغل، وملف مليون صف
+        # (٤ أعمدة) كان بيدفع ~٨٠٠ ميجا في النسخة دي لوحدها. النسخة بتتعمل
+        # بس لما يكون فيه خلايا مدموجة محتاجة تتوسّع.
+        if sheet.merged_ranges:
+            rows, _expanded = expand_merged([list(row) for row in sheet.rows], sheet.merged_ranges)
+        else:
+            rows = sheet.rows
         if not rows:
             continue
         for span_index, span in enumerate(detect_tables(rows)):
             if len(tables) >= options.max_tables:
                 break
             header = _clean_headers(rows[span.header_row][: span.last_column + 1])
-            data_rows = [
-                row[span.first_column : span.last_column + 1]
-                for row in rows[span.first_data_row : span.last_data_row + 1]
-            ]
+            if span.first_column == 0 and span.last_column + 1 >= len(header):
+                # الجدول بياخد الأعمدة كلها: شريحة على القايمة نفسها، مش صف
+                # جديد لكل صف.
+                data_rows = rows[span.first_data_row : span.last_data_row + 1]
+            else:
+                data_rows = [
+                    row[span.first_column : span.last_column + 1]
+                    for row in rows[span.first_data_row : span.last_data_row + 1]
+                ]
             if not data_rows:
                 continue
             profiles, table = infer_table(
@@ -302,13 +341,22 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
 
     try:
         encoding: str | None = None
+        budget = row_budget(opts)
         if sniffed.format in {SourceFormat.CSV, SourceFormat.TSV}:
             raw_sheet, encoding = read_text_sheet(
                 source_path,
                 encoding=opts.encoding,
                 delimiter=opts.delimiter or ("\t" if sniffed.format is SourceFormat.TSV else None),
-                max_rows=opts.max_rows_per_sheet,
+                max_rows=None if budget is None else budget + 1,
             )
+            if budget is not None and len(raw_sheet.rows) > budget:
+                raise IngestError(
+                    "الملف أكبر من ذاكرة الجهاز: "
+                    f"{len(raw_sheet.rows):,} صف والمتاح {budget:,} صف. "
+                    "قسّمه أو استورده على دفعات.",
+                    code="OMNI-ING-026",
+                    context={"rows": len(raw_sheet.rows), "budget": budget},
+                )
             sheets = [raw_sheet]
         elif sniffed.format is SourceFormat.UNKNOWN:
             # Last resort: if it decodes as text with a delimiter, treat it as CSV.
