@@ -500,22 +500,25 @@ class Shell(QObject):
         )
         # تقريرين محاسبين من نفس الجدول المفتوح: `reporting/statements.py` كان
         # بيسيب الأرقام جاهزة على الرف ومحمد مش قادر يوصله من الشاشة.
-        table.add_button(
+        # الأوامر الأقل استخدامًا في «المزيد»: الشريط ثابت العرض، والقائمة
+        # بتخلّي كل حاجة متاحة من غير شريط تمرير ومن غير ما الشريط يوسّع النافذة.
+        more = table.add_menu(t("shell.ribbon.more"))
+        more.add_button(
             "trial_balance",
             t("shell.ribbon.trial_balance"),
             t("shell.ribbon.trial_balance_tip"),
         )
-        table.add_button(
+        more.add_button(
             "account_statement",
             t("shell.ribbon.account_statement"),
             t("shell.ribbon.account_statement_tip"),
         )
-        table.add_button(
+        more.add_button(
             "cross_source",
             t("shell.ribbon.cross_source"),
             t("shell.ribbon.cross_source_tip"),
         )
-        table.add_button(
+        more.add_button(
             "dashboard_export",
             t("shell.ribbon.dashboard_export"),
             t("shell.ribbon.dashboard_export_tip"),

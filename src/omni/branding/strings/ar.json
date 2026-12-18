@@ -1069,5 +1069,6 @@
   "shell.scope.needs.bank_table": "كشف بنك (الدفاتر بتتقرا من الملف المفتوح)",
   "shell.scope.needs.month_end_table": "ملف استحقاقات (سجل الأصول بيتقرا من الملف المفتوح)",
   "shell.scope.partial.bank": "الدفاتر بتتقرا من الملف المفتوح — ومحتاجة كشف بنك",
-  "shell.scope.partial.month_end": "سجل الأصول بيتقرا من الملف المفتوح — ومحتاجة ملف استحقاقات"
+  "shell.scope.partial.month_end": "سجل الأصول بيتقرا من الملف المفتوح — ومحتاجة ملف استحقاقات",
+  "shell.ribbon.more": "المزيد"
 }

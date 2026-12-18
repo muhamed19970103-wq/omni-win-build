@@ -13,14 +13,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
-    QScrollArea,
     QSizePolicy,
     QStackedWidget,
     QToolButton,
@@ -30,7 +29,7 @@ from PySide6.QtWidgets import (
 
 from omni.ui import b_theme
 
-__all__ = ["Ribbon", "RibbonGroup"]
+__all__ = ["Ribbon", "RibbonGroup", "RibbonMenu"]
 
 
 def _metrics() -> dict[str, Any]:
@@ -54,6 +53,64 @@ class RibbonButton(QToolButton):
         self.setFixedHeight(int(_metrics()["ribbon_height"]) - 20)
 
 
+class RibbonMenuAction(QObject):
+    """One command inside a group's «المزيد» menu.
+
+    بيحمل نفس العقد اللي الزرار بيحمله (`key` و`clicked`)، فالشِل بيوصّل
+    الاتنين بنفس السطر، والتستات بتعدّ المفاتيح من مكان واحد.
+    """
+
+    clicked = Signal()
+
+    def __init__(self, key: str, action: Any) -> None:
+        """Wrap one Qt action and keep its key."""
+        super().__init__()
+        self.key = key
+        self._action = action
+        self._action.triggered.connect(lambda _checked=False: self.clicked.emit())
+
+    def text(self) -> str:
+        """What the menu entry says."""
+        return str(self._action.text())
+
+    def click(self) -> None:
+        """Trigger the entry, as clicking it would."""
+        self._action.trigger()
+
+
+class RibbonMenu(QToolButton):
+    """«المزيد»: الأوامر الأقل استخدامًا في قائمة، مش في الشريط.
+
+    الشريط ثابت العرض، وأي زرار زيادة كان بيوسّع النافذة كلها ويقصّ أول
+    الشاشة. القائمة دي بتحل المكان من غير شريط تمرير ومن غير قصّ.
+    """
+
+    def __init__(self, title: str, parent: Any = None) -> None:
+        """A menu button that opens its list on click."""
+        super().__init__(parent)
+        self.setObjectName("RibbonMenu")
+        self.setText(title)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setFixedHeight(int(_metrics()["ribbon_height"]) - 20)
+        self._menu = QMenu(self)
+        self.setMenu(self._menu)
+        self._items: dict[str, RibbonMenuAction] = {}
+
+    def add_button(self, key: str, title: str, tooltip: str = "") -> RibbonMenuAction:
+        """Add one command to the menu."""
+        action = self._menu.addAction(title)
+        action.setToolTip(tooltip or title)
+        item = RibbonMenuAction(key, action)
+        self._items[key] = item
+        return item
+
+    def buttons(self) -> dict[str, RibbonMenuAction]:
+        """Every command in the menu, by key."""
+        return dict(self._items)
+
+
 class RibbonGroup(QWidget):
     """A caption at the bottom and the buttons that belong to it above."""
 
@@ -62,6 +119,7 @@ class RibbonGroup(QWidget):
         super().__init__(parent)
         self.setObjectName("ribbonGroup")
         self._buttons: dict[str, RibbonButton] = {}
+        self._menus: dict[str, RibbonMenu] = {}
         self._row = QHBoxLayout()
         self._row.setContentsMargins(8, 2, 8, 0)
         self._row.setSpacing(4)
@@ -81,13 +139,29 @@ class RibbonGroup(QWidget):
         self._row.addWidget(button)
         return button
 
-    def button(self, key: str) -> RibbonButton:
-        """The button carrying one key."""
-        return self._buttons[key]
+    def add_menu(self, title: str, key: str = "more") -> RibbonMenu:
+        """Add a «المزيد» menu to the group and hand it back."""
+        menu = RibbonMenu(title, self)
+        self._menus[key] = menu
+        self._row.addWidget(menu)
+        return menu
 
-    def buttons(self) -> dict[str, RibbonButton]:
-        """Every button in the group, by key."""
-        return dict(self._buttons)
+    def button(self, key: str) -> Any:
+        """The button carrying one key, in the row or in a menu."""
+        if key in self._buttons:
+            return self._buttons[key]
+        for menu in self._menus.values():
+            items = menu.buttons()
+            if key in items:
+                return items[key]
+        raise KeyError(key)
+
+    def buttons(self) -> dict[str, Any]:
+        """Every command in the group, by key — buttons and menu entries."""
+        found: dict[str, Any] = dict(self._buttons)
+        for menu in self._menus.values():
+            found.update(menu.buttons())
+        return found
 
     def texts(self) -> list[str]:
         """What the buttons say, in the order they were added."""
@@ -110,7 +184,6 @@ class Ribbon(QWidget):
         metrics = _metrics()
         self._tabs: dict[str, QPushButton] = {}
         self._pages: dict[str, QWidget] = {}
-        self._scrolls: dict[str, QScrollArea] = {}
         self._rows: dict[str, QHBoxLayout] = {}
         self._page_key = ""
         self.tab_strip = QWidget(self)
@@ -149,21 +222,12 @@ class Ribbon(QWidget):
         row.setContentsMargins(6, 0, 6, 0)
         row.setSpacing(0)
         row.addStretch(1)
-        # الصفحة بتسكرول أفقيًا: أزرار أكتر من عرض الشاشة كانت بتوسّع النافذة
-        # كلها وتقصّ أول التابات. الصفحة بتفضل بعرض الشاشة، والزرار الزايد
-        # بيتلاقى بالسحب — مش بيتقصّ ولا بيقصّ غيره.
-        scroll = QScrollArea(self.body)
-        scroll.setObjectName("ribbonScroll")
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setWidget(page)
-        self.body.addWidget(scroll)
+        # الصفحة بعرض الشاشة بالظبط: مفيش سكرول ومفيش توسيع للنافذة. الأوامر
+        # اللي مش لاقية مكان بتتنقل لـ«المزيد» في نفس الصفحة.
+        self.body.addWidget(page)
         self._tabs[key] = tab
         self._pages[key] = page
         self._rows[key] = row
-        self._scrolls[key] = scroll
         if not self._page_key:
             self.set_page(key)
         return page
@@ -197,7 +261,7 @@ class Ribbon(QWidget):
             return False
         changed = key != self._page_key
         self._page_key = key
-        self.body.setCurrentWidget(self._scrolls.get(key, page))
+        self.body.setCurrentWidget(page)
         tab.setChecked(True)
         if changed:
             self.page_changed.emit(key)
