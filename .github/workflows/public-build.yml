@@ -80,11 +80,19 @@ jobs:
             python -m pytest -q -p no:randomly --tb=short --timeout=180 --timeout-method=thread $file
             if ($LASTEXITCODE -ne 0) { throw "a UI/theme file failed on the build machine: $file" }
           }
+          # سطر السويت اللي بيتكتب في `BUILD-RECORD.md` بعد كده: بيتقري من لوج
+          # التشغيل نفسه، مش مكتوب بالإيد ولا في أي مكان تاني.
+          $line = (Select-String -Path suite.log -Pattern '\d+ passed' | Select-Object -Last 1)
+          if (-not $line) { throw "suite.log has no summary line" }
+          $line.Line.Trim() | Set-Content suite-line.txt -Encoding utf8
+          Write-Host ("suite line: " + $line.Line.Trim())
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: suite-log
-          path: suite.log
+          path: |
+            suite.log
+            suite-line.txt
           if-no-files-found: warn
 
   installer:
@@ -206,11 +214,26 @@ jobs:
           Start-Sleep -Seconds 5
           if (Test-Path $installed) { throw "uninstall did not remove $installed" }
           "uninstalled cleanly"
+
+          # سطر واحد لدورة التثبيت، للسجل: من مخرجات البرنامج المثبَّت نفسه.
+          $verShort = ([regex]::Match($versionText, 'OmniAnalyzer \d+\.\d+\.\d+')).Value
+          $checkShort = (((Get-Content $checkOut -Raw) -replace '\s+', ' ').Trim())
+          if (-not $verShort) { throw "the installed exe printed no version" }
+          if (-not $checkShort) { throw "the installed exe printed no --check line" }
+          $summary = "installed --version: $verShort · --check: $checkShort · uninstalled cleanly"
+          $summary | Set-Content installer-check.txt -Encoding utf8
+          "installer-check: $summary"
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: omnianalyzer-windows-setup
           path: dist/OmniAnalyzer-Setup-*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: installer-check
+          path: installer-check.txt
           if-no-files-found: error
 
   release:
@@ -226,7 +249,13 @@ jobs:
         with:
           name: omnianalyzer-windows-setup
           path: release
-      - name: Size, hash and publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: suite-log
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-check
+      - name: Size, hash, record, then tag the commit that carries the record
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -262,8 +291,23 @@ jobs:
             --asset "$(basename "$setup")" \
             --asset-path "$setup" \
             --sha256 "$hash" \
+            --suite "$(cat suite-line.txt)" \
+            --installer-check "$(cat installer-check.txt)" \
             --out BUILD-RECORD.md
+          # السجل بيتكتب في الشجرة **قبل** الـtag، والـtag بيتحط على الكوميت
+          # اللي شايله. قبل كده كان الـtag بيتحط على كوميت البناء، والشجرة عنده
+          # كانت لسه بتوصف النسخة اللي قبله (v0.1.13 قال 0.1.12) — الوثيقة
+          # كانت بتوصل في الـasset بس، ومحمد بيقرا الشجرة.
+          git -c user.name="omni-build" \
+              -c user.email="omni-build@users.noreply.github.com" \
+              commit -m "BUILD-RECORD ${version} (${GITHUB_SHA}، رن ${GITHUB_RUN_ID}) [skip ci]" \
+              -m "السجل اتولّد من أرقام البناء في الجوب ده: ${bytes} بايت · sha256 ${hash}." \
+              BUILD-RECORD.md
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          target=$(git rev-parse HEAD)
+          echo "record commit: ${target}"
           gh release create "v${version}" "$setup" BUILD-RECORD.md \
+            --target "$target" \
             --title "OmniAnalyzer v${version}" \
             --notes-file "$notes" \
             --repo "${GITHUB_REPOSITORY}"
