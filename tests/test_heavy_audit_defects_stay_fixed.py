@@ -218,7 +218,11 @@ def test_the_heavy_path_aggregates_ten_million_points_without_a_jit() -> None:
     import time  # noqa: PLC0415 - استيراد وقت الحاجة
 
     from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
-    import time  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.viz.heavy import (  # noqa: PLC0415 - استيراد وقت الحاجة
+        aggregate_points,
+        heavy_points,
+        heavy_render,
+    )
 
     create_app([])
     frame = heavy_points(10_000_000)
