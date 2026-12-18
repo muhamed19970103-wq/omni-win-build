@@ -989,5 +989,14 @@
   "shell.dedup.none": "مفيش تكرار في العمود ده.",
   "shell.dedup.done": "اتمسح {count} صف. النسخة الأصلية محفوظة — تقدر ترجع بـ«تراجع».",
   "shell.dedup.undone": "اترجّع الجدول: {count} صف.",
-  "shell.dedup.failed": "مقدرتش أحسب التكرار: {reason}"
+  "shell.dedup.failed": "مقدرتش أحسب التكرار: {reason}",
+  "shell.selection.title": "تحديد وتصدير",
+  "shell.selection.pick": "اختار العمود والشرط والقيمة، وبعدين «عدّ».",
+  "shell.selection.value_hint": "القيمة",
+  "shell.selection.count": "عدّ",
+  "shell.selection.export": "صدّر كجدول جديد",
+  "shell.selection.count_line": "{count} صف مطابق.",
+  "shell.selection.exported": "اتعمل جدول «{table}» فيه {count} صف. الأصل زي ما هو.",
+  "shell.selection.failed": "الشرط مش مفهوم: {reason}",
+  "shell.selection.nothing": "مفيش صفوف محددة — حدّد صفوف الأول"
 }

@@ -228,6 +228,10 @@ class DuckTableModel(QAbstractTableModel):
         """The page cache, so a memory-pressure callback can shrink it."""
         return self._pages
 
+    def has_rowid(self) -> bool:
+        """Whether the source is a base table, so its rows can be addressed."""
+        return self._has_rowid()
+
     def _has_rowid(self) -> bool:
         """Whether the source is a base table, which can be paged by row id."""
         try:
@@ -803,7 +807,9 @@ class VirtualGrid(_MarginView):
         # من غير علامة: «مرحّل» كانت بتظهر «مرحّ» والقارئ مش عارف إنها ناقصة.
         self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        # تحديد متعدد: المستخدم بيسحب على كذا صف ويصدّرهم. الخلية الواحدة
+        # بتفضل قابلة للتحديد، فـ«انسخ الخلية» زي ما هو.
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setShowGrid(True)
         metrics = b_theme.tokens()["metrics"]
@@ -1077,6 +1083,31 @@ class VirtualGrid(_MarginView):
         super().resizeEvent(event)
         self._place_filter_row()
         self.fit_columns()
+
+    def selected_rowids(self) -> list[int]:
+        """أرقام الصفوف المحددة بالماوس، من الجدول الأساسي مش من الصفحة.
+
+        التحديد بيتم على صفوف الشاشة، ورقم الصف الحقيقي في الجدول هو اللي
+        بيتصدّر. الجدول لازم يكون جدول أساسي (له `rowid`).
+        """
+        selection = self.selectionModel()
+        if selection is None:
+            return []
+        model = self._table_model
+        if not model.has_rowid():
+            return []
+        rows = sorted({index.row() for index in selection.selectedRows()})
+        if not rows:
+            rows = sorted({index.row() for index in selection.selectedIndexes()})
+        if not rows:
+            return []
+        placeholders = ", ".join("?" for _ in rows)
+        found = model.connection.execute(
+            f"SELECT rowid FROM (SELECT rowid, row_number() OVER () - 1 AS rn "  # noqa: S608
+            f"FROM {model.source}) WHERE rn IN ({placeholders}) ORDER BY rn",
+            rows,
+        ).fetchall()
+        return [int(row[0]) for row in found]
 
     def rebuild_filter_row(self) -> None:
         """صف الفلتر يتبني تاني على الأعمدة الحالية.

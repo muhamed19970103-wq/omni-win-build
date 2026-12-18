@@ -989,5 +989,14 @@
   "shell.dedup.none": "No duplicates in this column.",
   "shell.dedup.done": "{count} rows deleted. The original is saved — Undo restores it.",
   "shell.dedup.undone": "Restored: {count} rows.",
-  "shell.dedup.failed": "Could not compute duplicates: {reason}"
+  "shell.dedup.failed": "Could not compute duplicates: {reason}",
+  "shell.selection.title": "Select and export",
+  "shell.selection.pick": "Pick a column, a condition and a value, then Count.",
+  "shell.selection.value_hint": "value",
+  "shell.selection.count": "Count",
+  "shell.selection.export": "Export as a new table",
+  "shell.selection.count_line": "{count} matching rows.",
+  "shell.selection.exported": "Created «{table}» with {count} rows. The original is untouched.",
+  "shell.selection.failed": "The condition is not understood: {reason}",
+  "shell.selection.nothing": "No rows selected — select rows first"
 }

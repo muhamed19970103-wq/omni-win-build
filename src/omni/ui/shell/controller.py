@@ -696,6 +696,46 @@ class Shell(QObject):
             added += 1
         return added
 
+    def open_selection(self) -> Any:
+        """افتح شاشة «تحديد وتصدير»: شرط، عدّاد، وجدول جديد بالمطابق."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.selection_dialog import SelectionDialog  # noqa: PLC0415 - وقت الحاجة
+
+        columns = [
+            str(model.headerData(position, Qt.Orientation.Horizontal))
+            for position in range(int(getattr(model, "data_offset", 0)), model.columnCount())
+        ]
+        dialog = SelectionDialog(model.connection, model.source, columns, window)
+        dialog.exec()
+        self._selection_dialog = dialog
+        return dialog
+
+    def export_selected_rows(self) -> Any:
+        """صدّر الصفوف المحددة بالماوس كجدول جديد، والأصل ما يتغيّرش."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        grid = getattr(window, "grid", None)
+        if model is None or grid is None:
+            return None
+        rowids = grid.selected_rowids()
+        if not rowids:
+            self.notify(t("shell.selection.nothing"), "warning")
+            return None
+        name = f"{model.source}__selected_{int(time.time())}"
+        placeholders = ", ".join("?" for _ in rowids)
+        model.connection.execute(
+            f'CREATE TABLE "{name}" AS SELECT * FROM "{model.source}" '  # noqa: S608
+            f"WHERE rowid IN ({placeholders})",
+            rowids,
+        )
+        counted = model.connection.execute(f'SELECT count(*) FROM "{name}"').fetchone()  # noqa: S608
+        rows = int(counted[0]) if counted else 0
+        self.notify(t("shell.selection.exported", table=name, count=f"{rows:,}"), "success")
+        return name
+
     def open_dedup(self) -> Any:
         """افتح شاشة شيل التكرار على الجدول المفتوح.
 
@@ -725,6 +765,7 @@ class Shell(QObject):
         commands = {
             "clean": lambda: self._on_ribbon_command("clear_filters"),
             "dedup": self.open_dedup,
+            "select": self.open_selection,
             "compare": lambda: self.show_tab(getattr(self, "cross_source", None)),
             "check": lambda: self.show_tab(getattr(self, "assurance", None)),
             "report": self.export_report,
@@ -760,6 +801,8 @@ class Shell(QObject):
             "notices": self._show_left_column,
             "export": self.export_table,
             "export_report": self.export_report,
+            "select_export": self.open_selection,
+            "export_selected": self.export_selected_rows,
             "trial_balance": self.export_trial_balance,
             "account_statement": self.export_account_statement,
             "dashboard_export": self.export_dashboard,
