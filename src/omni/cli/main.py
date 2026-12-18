@@ -1026,9 +1026,20 @@ def ingest_file(
     if probes_known:
         typer.echo(f"وحدات ماكرو: {'موجودة' if report['macros']['present'] else 'لا'} (لم تُنفَّذ)")
         typer.echo(f"روابط خارجية: {len(report['external_links'])}")
-    else:
+    elif legacy_sheet:
         typer.echo("وحدات ماكرو: مش معروف — الصيغة القديمة (.xls) مش بتتفحص (لم تُنفَّذ)")
-        typer.echo("روابط خارجية: مش معروف — الصيغة القديمة (.xls) مش بتتفحص")
+    else:
+        # نفس القاعدة على ملف مش xls: مايتقالش عليه «الصيغة القديمة».
+        typer.echo(
+            "وحدات ماكرو: مش بينطبق — الصيغة «"
+            + str(report["source_format"])
+            + "» مالهاش وحدات ماكرو"
+        )
+        typer.echo(
+            "روابط خارجية: مش بينطبق — الصيغة «"
+            + str(report["source_format"])
+            + "» مالهاش روابط خارجية"
+        )
     typer.echo(f"ملاحظات: {len(report['issues'])}")
 
 

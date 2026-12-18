@@ -57,12 +57,17 @@ def test_ingest_messages_are_arabic() -> None:
 
 
 def test_a_csv_is_not_called_a_legacy_xls(tmp_path: Path) -> None:
-    """كان: أي ملف مش xlsx بيطلع عليه «الصيغة القديمة (.xls)»."""
-    from omni.ingest.reports import hidden_content_known
+    """كان: أي ملف مش xlsx بيطلع عليه «الصيغة القديمة (.xls)» في `omni ingest`."""
+    from typer.testing import CliRunner
+
+    from omni.cli.main import app
 
     csv = tmp_path / "plain.csv"
-    csv.write_text("a,b\n1,2\n", encoding="utf-8")
-    assert hidden_content_known(csv) is False
+    csv.write_text("الاسم,المبلغ\nأحمد,100\n", encoding="utf-8")
+    run = CliRunner().invoke(app, ["ingest", str(csv)])
+    output = run.stdout
+    assert "xls" not in output.lower(), output
+    assert "نص مسطّح" in output, output
 
 
 def test_the_source_name_is_a_footnote_not_cell_text() -> None:
@@ -83,7 +88,7 @@ def test_the_source_name_is_a_footnote_not_cell_text() -> None:
         caption_en="trial",
         headers_ar=("الحساب", "مدين"),
         headers_en=("account", "debit"),
-        rows=((("النقدية",), (cell,)),),
+        rows=(("النقدية", cell),),
     )
     report = Report(
         title_ar="ميزان",
@@ -97,7 +102,7 @@ def test_the_source_name_is_a_footnote_not_cell_text() -> None:
 def test_a_negative_amount_is_refused_not_computed() -> None:
     """كان: -500 × 14% = -70.00 و«محسوب». صار: رفض برسالة."""
     with pytest.raises(TaxCaseError) as refused:
-        compute_case("vat_invoice", {"amount": "-500", "day": "2026-01-01"})
+        compute_case("vat_invoice", {"value": "-500", "day": "2026-01-01"})
     assert "بالسالب" in str(refused.value)
 
 
@@ -118,15 +123,34 @@ def test_a_pdf_is_not_a_table() -> None:
 
 def test_the_threshold_note_is_only_where_the_threshold_decides() -> None:
     """كان: الملاحظة على ٣٠٠ و١٠٠٠ مع بعض. صار: عند الحد أو تحته بس."""
-    from omni.fiscal import packs, withholding
+    from omni.fiscal import withholding
 
-    pack = packs.load_pack(packs.default_pack_path())
-    rule = next(
-        candidate
-        for candidate in pack.withholding.values()
-        if candidate.threshold is not None
+    rule = withholding.WithholdingRule(
+        payment_type="services",
+        rate=Decimal("0.01"),
+        source_id="law-91-2005-art-59",
+        citation="المادة ٥٩",
+        threshold=Decimal("300"),
     )
-    at_threshold = withholding.compare(Decimal(str(rule.threshold)), Decimal("0.00"), rule)
-    far_above = withholding.compare(Decimal(str(rule.threshold)) * 10, Decimal("0.00"), rule)
+    at_threshold = withholding.check(Decimal("300"), Decimal("0.00"), rule)
+    far_above = withholding.check(Decimal("3000"), Decimal("0.00"), rule)
     assert at_threshold["threshold_note_ar"] != ""
     assert far_above["threshold_note_ar"] == ""
+
+
+def test_a_clipped_cell_ends_with_an_ellipsis() -> None:
+    """كان: «مرحّل» بتظهر «مرحّ» — آخر حرف مقصوص من غير علامة.
+
+    الضابط على الدالة اللي بتحدد نص الخانة (`fitted_words`): كلمة أوسع من
+    عمودها لازم ترجع بنقطة، مش مقطوعة بالحرف.
+    """
+    pytest.importorskip("PySide6")
+    from PySide6.QtGui import QFont, QFontMetrics
+
+    from omni.ui.app import create_app
+    from omni.ui.components.data_table import fitted_words
+
+    create_app([])
+    metrics = QFontMetrics(QFont())
+    shown = fitted_words(metrics, "مرحّل", 8.0)
+    assert shown.endswith("\u2026"), shown
