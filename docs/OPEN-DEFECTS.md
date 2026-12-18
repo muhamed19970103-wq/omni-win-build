@@ -2964,7 +2964,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   اتصلح لـ `Section "Uninstall"` (الاسم المحجوز)، والحارس
   `tests/test_df194_uninstall_section_is_the_reserved_one.py` = **`2 passed`** (كونترول سلبي: رجوع السطر القديم
   = **`2-3 failed`**).
-- **متحقّق بالتشغيل** (18 ديسمبر 2026، تشغيل `50204332152`، الكوميت `a56ec8a`): المثبّت
+- **متحقّق بالتشغيل** (18 ديسمبر 2026، تشغيل `50204332152`، الكوميت `2ef0913` — نفس شجرة المِرور العام): المثبّت
   `OmniAnalyzer-Setup-0.1.11.exe` · 221826398 بايت · sha256 `4a26cc0a…c55d1`، والدورة كاملة:
   `setup exit code: 0` · `start menu shortcut: True` · `the app was still running after 10 seconds (pid 6844)`
   · `installed --version: OmniAnalyzer 0.1.11` · `uninstalled cleanly`.
