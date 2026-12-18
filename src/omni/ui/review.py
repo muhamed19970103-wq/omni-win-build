@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
 from datetime import date, datetime
+from decimal import Decimal
 from functools import partial
 from typing import Any, Final
 

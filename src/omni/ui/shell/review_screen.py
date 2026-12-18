@@ -127,36 +127,11 @@ class ReviewScreen(TokenWidget):
         self._log_label.setObjectName("CardSub")
         self._log_label.setWordWrap(True)
 
-        # طابور فاضي = شاشة فاضية مالهاش معنى. الجدول بيتشال، وبينزل مكانه
-        # بلوك بيقول منين البنود بتيجي وزرار بيوّدي للفحص نفسه — مش فراغ.
-        self._empty = QWidget(self._card)
-        empty_column = QVBoxLayout(self._empty)
-        empty_column.setContentsMargins(0, 0, 0, 0)
-        empty_column.setSpacing(self.tokens.space["sm"])
-        self._empty_title = QLabel(t("shell.review.empty_title"), self._empty)
-        self._empty_title.setObjectName("DialogHeading")
-        self._empty_body = QLabel(t("shell.review.empty_body"), self._empty)
-        self._empty_body.setObjectName("CardSub")
-        self._empty_body.setWordWrap(True)
-        self._empty_action = Button(
-            t("shell.review.empty_action"), "secondary", parent=self._empty
-        )
-        self._empty_action.clicked.connect(lambda: self.open_assurance.emit())
-        self._empty_buttons = QWidget(self._empty)
-        empty_buttons_row = QHBoxLayout(self._empty_buttons)
-        empty_buttons_row.setContentsMargins(0, 0, 0, 0)
-        empty_buttons_row.addWidget(self._empty_action)
-        empty_buttons_row.addStretch(1)
-        empty_column.addWidget(self._empty_title)
-        empty_column.addWidget(self._empty_body)
-        empty_column.addWidget(self._empty_buttons)
-        empty_column.addStretch(1)
-
+        self._build_empty_block()
         self._card.add(self._summary)
         self._card.add(self._filter)
         self._card.add(self._threshold)
         self._card.add(self._table)
-        self._card.add(self._empty)
         self._card.add(self._reason)
         self._card.add(buttons)
         self._card.add(self._log_label)
@@ -170,9 +145,7 @@ class ReviewScreen(TokenWidget):
         )
         layout.addWidget(self._card)
 
-        self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
-        self._reject.clicked.connect(lambda: self.decide(False, self._reason.edit.text()))
-        self._show_queue_state()
+        self._wire_decisions()
         if model is not None:
             self.set_model(model)
 
@@ -257,6 +230,41 @@ class ReviewScreen(TokenWidget):
         if chosen in (None, "all"):
             return list(self._items)
         return [item for item in self._items if item.code == chosen]
+
+    def _wire_decisions(self) -> None:
+        """زرارَي القرار: قبول ورفض، وكل واحد بيسجّل سبب الحقل اللي مكتوب."""
+        self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
+        self._reject.clicked.connect(lambda: self.decide(False, self._reason.edit.text()))
+
+    def _build_empty_block(self) -> None:
+        """بلوك الطابور الفاضي: عنوان، سطر بيقول منين البنود بتيجي، وطريق للفحص.
+
+        الشاشة الفاضية كانت بتسيب رأس جدول وسطر صغير في النص فوق فراغ كبير،
+        والقارئ ما كانش يعرف هل الشاشة بايظة ولا مستنية منه حاجة.
+        """
+        self._empty = QWidget(self._card)
+        empty_column = QVBoxLayout(self._empty)
+        empty_column.setContentsMargins(0, 0, 0, 0)
+        empty_column.setSpacing(self.tokens.space["sm"])
+        self._empty_title = QLabel(t("shell.review.empty_title"), self._empty)
+        self._empty_title.setObjectName("DialogHeading")
+        self._empty_body = QLabel(t("shell.review.empty_body"), self._empty)
+        self._empty_body.setObjectName("CardSub")
+        self._empty_body.setWordWrap(True)
+        self._empty_action = Button(t("shell.review.empty_action"), "secondary", parent=self._empty)
+        self._empty_action.clicked.connect(self.open_assurance.emit)
+        self._empty_buttons = QWidget(self._empty)
+        empty_buttons_row = QHBoxLayout(self._empty_buttons)
+        empty_buttons_row.setContentsMargins(0, 0, 0, 0)
+        empty_buttons_row.addWidget(self._empty_action)
+        empty_buttons_row.addStretch(1)
+        empty_column.addStretch(1)
+        empty_column.addWidget(self._empty_title)
+        empty_column.addWidget(self._empty_body)
+        empty_column.addWidget(self._empty_buttons)
+        empty_column.addStretch(1)
+        self._card.add(self._empty)
+        self._show_queue_state()
 
     def _show_queue_state(self) -> None:
         """الجدول وأدوات القرار لما فيه بنود، وبلوك الشرح لما الطابور فاضي.
