@@ -70,7 +70,8 @@ def count_selection(
     """كام صف بيطابق الشرط — قبل أي تصدير."""
     clause, params = where_clause(column, operator, value)
     counted = connection.execute(
-        f"SELECT count(*) FROM {_quote(source)} WHERE {clause}", params  # noqa: S608
+        f"SELECT count(*) FROM {_quote(source)} WHERE {clause}",  # noqa: S608
+        params,
     ).fetchone()
     return int(counted[0]) if counted else 0
 

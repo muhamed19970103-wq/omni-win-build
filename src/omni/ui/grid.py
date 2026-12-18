@@ -1103,7 +1103,7 @@ class VirtualGrid(_MarginView):
             return []
         placeholders = ", ".join("?" for _ in rows)
         found = model.connection.execute(
-            f"SELECT rowid FROM (SELECT rowid, row_number() OVER () - 1 AS rn "  # noqa: S608
+            f"SELECT rowid FROM (SELECT rowid, row_number() OVER () - 1 AS rn "
             f"FROM {model.source}) WHERE rn IN ({placeholders}) ORDER BY rn",
             rows,
         ).fetchall()

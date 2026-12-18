@@ -358,11 +358,13 @@ def test_selection_exports_the_matching_rows_and_leaves_the_original_alone() -> 
     """تحديد وتصدير: العدّاد قبل التصدير، والأصل ما بيتغيّرش."""
     pytest.importorskip("PySide6")
     import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+
     from omni.analysis.selection import count_selection, export_selection  # noqa: PLC0415
 
     connection = duckdb.connect()
     connection.execute(
-        "CREATE TABLE t AS SELECT * FROM (VALUES ('أحمد',100),('منى',250),('سامي',90)) v(name, amount)"
+        "CREATE TABLE t AS SELECT * FROM (VALUES "
+        "('أحمد',100),('منى',250),('سامي',90)) v(name, amount)"
     )
     assert count_selection(connection, "t", "amount", "أكبر من", "100") == 2
     selection = export_selection(connection, "t", "amount", "أكبر من", "100", target="t_high")

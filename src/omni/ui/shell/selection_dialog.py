@@ -9,9 +9,23 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
-from omni.analysis.selection import OPERATORS, Selection, SelectionError, count_selection, export_selection
+from omni.analysis.selection import (
+    OPERATORS,
+    Selection,
+    SelectionError,
+    count_selection,
+    export_selection,
+)
 from omni.branding.catalog import t
 from omni.ui.components.buttons import Button
 
@@ -19,7 +33,9 @@ from omni.ui.components.buttons import Button
 class SelectionDialog(QDialog):
     """اختيار عمود وشرط وقيمة، ثم تصدير المطابق كجدول جديد."""
 
-    def __init__(self, connection: Any, source: str, columns: list[str], parent: QWidget | None = None) -> None:
+    def __init__(
+        self, connection: Any, source: str, columns: list[str], parent: QWidget | None = None
+    ) -> None:
         """Build the dialog around one table."""
         super().__init__(parent)
         self.setWindowTitle(t("shell.selection.title"))
@@ -45,9 +61,13 @@ class SelectionDialog(QDialog):
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
         buttons = QHBoxLayout()
-        self.count_button = Button(t("shell.selection.count"), kind="secondary", size="md", parent=self)
+        self.count_button = Button(
+            t("shell.selection.count"), kind="secondary", size="md", parent=self
+        )
         self.count_button.clicked.connect(self.count)
-        self.export_button = Button(t("shell.selection.export"), kind="primary", size="md", parent=self)
+        self.export_button = Button(
+            t("shell.selection.export"), kind="primary", size="md", parent=self
+        )
         self.export_button.setEnabled(False)
         self.export_button.clicked.connect(self.export)
         buttons.addWidget(self.count_button)
