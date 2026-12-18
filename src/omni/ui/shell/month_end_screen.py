@@ -52,6 +52,37 @@ from omni.ui.components.data_table import Column, DataTable
 __all__ = ["MonthEndScreen"]
 
 
+class _FrameTable:
+    """إطار polars بشكل الجدول اللي قارئ سجل الأصول بيفهمه.
+
+    `register_from_table` بيتكلم على `column_names` و`num_rows` وعمود بيرجّع
+    `to_pylist`. الإطار اللي في الشبكة عنده نفس البيانات بأسماء تانية، والوصلة
+    دي بتخلي الشاشة تقرا من الجدول المفتوح بنفس القارئ بالظبط.
+    """
+
+    def __init__(self, frame: Any) -> None:
+        """Wrap one polars frame in the reader's table shape."""
+        self._frame = frame
+        self.column_names = [str(name) for name in frame.columns]
+        self.num_rows = int(frame.height)
+
+    def __getitem__(self, name: str) -> Any:
+        """One column, exposing ``to_pylist`` like the ingest table does."""
+        return _FrameColumn(self._frame[name])
+
+
+class _FrameColumn:
+    """عمود واحد من الإطار، بشكل العمود اللي القارئ بيطلبه."""
+
+    def __init__(self, series: Any) -> None:
+        """Hold the series and nothing else."""
+        self._series = series
+
+    def to_pylist(self) -> list[Any]:
+        """The column as a plain list."""
+        return list(self._series.to_list())
+
+
 class MonthEndScreen(TokenWidget):
     """الإهلاك والاستحقاقات جنب بعض، كل واحد بكارت وجدول من نظام التصميم."""
 
@@ -224,6 +255,26 @@ class MonthEndScreen(TokenWidget):
             return None
         report = check_depreciation(assets, period_end=period_end or self._today())
         self.set_depreciation(report, source=path.name)
+        return report
+
+    def load_assets_from_table(
+        self, connection: Any, source: str, period_end: date | None = None
+    ) -> DepreciationReport | None:
+        """اقرا سجل الأصول من الجدول المفتوح بدل ملف تاني.
+
+        نفس قارئ سجل الأصول اللي الملف بيمر عليه (`register_from_table`)، بس
+        على الإطار اللي في الشبكة. لو الجدول مش سجل أصول بيرجّع None ويسيب
+        الشاشة زي ما هي، عشان سطر النطاق يقول إنها محتاجة الملف.
+        """
+        try:
+            frame = connection.execute(f"SELECT * FROM {source}").pl()  # noqa: S608
+            assets = register_from_table(_FrameTable(frame))
+        except (OmniError, ValueError, KeyError, AttributeError, TypeError):
+            return None
+        if not assets:
+            return None
+        report = check_depreciation(assets, period_end=period_end or self._today())
+        self.set_depreciation(report, source=source)
         return report
 
     def load_accruals(self, path: Path, period_end: date | None = None) -> AccrualReport | None:

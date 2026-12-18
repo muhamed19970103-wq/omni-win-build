@@ -1064,5 +1064,8 @@
   "shell.scope.needs.month_end": "an asset register and an accruals file",
   "shell.scope.needs.tax": "an item, an amount and a date you type",
   "shell.scope.needs.reviewers": "the reviewer settings (no file needed)",
-  "shell.scope.no_table": "No table open"
+  "shell.scope.no_table": "No table open",
+  "shell.bank.table_not_book": "The open table is not a ledger — it needs date and debit or credit columns.",
+  "shell.scope.needs.bank_table": "a bank statement (the ledger comes from the open file)",
+  "shell.scope.needs.month_end_table": "an accruals file (the asset register comes from the open file)"
 }

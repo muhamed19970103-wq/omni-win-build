@@ -191,6 +191,27 @@ class BankScreen(TokenWidget):
         if not self._book:
             self._status_label.setText(t("shell.bank.no_book"))
 
+    def set_book_from_table(self, connection: Any, source: str) -> int:
+        """خُد الدفاتر من الجدول المفتوح بدل ملف تاني.
+
+        الكشف بيجي من ملف بنك (OFX/MT940) — ده مستند تاني بطبيعته. لكن
+        الدفاتر هي نفس الجدول اللي محمد فاتحه، فمفيش سبب إنه يستوردها تاني.
+        بيرجّع عدد بنود الدفاتر اللي اتحمّلت، وصفر لو الجدول مش دفاتر.
+        """
+        try:
+            frame = connection.execute(f"SELECT * FROM {source}").pl()  # noqa: S608
+        except Exception:
+            self.set_book_rows([])
+            return 0
+        rows = frame.to_dicts()
+        try:
+            self.set_book_rows(rows)
+        except (ValueError, KeyError):
+            self.set_book_rows([])
+            self._status_label.setText(t("shell.bank.table_not_book"))
+            return 0
+        return len(self._book)
+
     # ---------------------------------------------------------------- المطابقة
 
     def run_reconcile(self) -> Reconciliation | None:

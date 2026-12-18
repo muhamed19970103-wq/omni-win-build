@@ -1064,5 +1064,8 @@
   "shell.scope.needs.month_end": "سجل أصول وملف استحقاقات",
   "shell.scope.needs.tax": "بند ومبلغ وتاريخ تكتبهم بنفسك",
   "shell.scope.needs.reviewers": "إعدادات الخبراء (مش محتاجة ملف)",
-  "shell.scope.no_table": "مفيش جدول مفتوح"
+  "shell.scope.no_table": "مفيش جدول مفتوح",
+  "shell.bank.table_not_book": "الجدول المفتوح مش دفاتر — محتاج أعمدة التاريخ والمدين أو الدائن.",
+  "shell.scope.needs.bank_table": "كشف بنك (الدفاتر بتتقرا من الملف المفتوح)",
+  "shell.scope.needs.month_end_table": "ملف استحقاقات (سجل الأصول بيتقرا من الملف المفتوح)"
 }

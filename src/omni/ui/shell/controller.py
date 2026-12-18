@@ -2069,6 +2069,20 @@ class Shell(QObject):
                 rows=int(model.rowCount()),
                 columns=len(getattr(model, "columns", []) or []),
             )
+        # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
+        # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
+        bank = getattr(self, "bank", None)
+        self._bank_book_lines = 0
+        if bank is not None and hasattr(bank, "set_book_from_table"):
+            self._bank_book_lines = int(bank.set_book_from_table(model.connection, model.source))
+        # الإقفال: سجل الأصول من الجدول المفتوح لما يكون سجل أصول؛ ملف
+        # الاستحقاقات يفضل ملف.
+        month_end = getattr(self, "month_end", None)
+        self._month_end_assets = False
+        if month_end is not None and hasattr(month_end, "load_assets_from_table"):
+            self._month_end_assets = (
+                month_end.load_assets_from_table(model.connection, model.source) is not None
+            )
         self._apply_scope_notes(model.source)
         return 1
 
@@ -2081,8 +2095,16 @@ class Shell(QObject):
         """
         on_file = ("dashboard", "analysis", "review_screen", "assurance", "cross_source")
         off_file = {
-            "bank": t("shell.scope.needs.bank"),
-            "month_end": t("shell.scope.needs.month_end"),
+            "bank": (
+                t("shell.scope.needs.bank_table")
+                if int(getattr(self, "_bank_book_lines", 0))
+                else t("shell.scope.needs.bank")
+            ),
+            "month_end": (
+                t("shell.scope.needs.month_end_table")
+                if getattr(self, "_month_end_assets", False)
+                else t("shell.scope.needs.month_end")
+            ),
             "tax": t("shell.scope.needs.tax"),
             "reviewers": t("shell.scope.needs.reviewers"),
         }

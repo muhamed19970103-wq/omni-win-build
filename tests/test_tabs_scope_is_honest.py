@@ -77,3 +77,65 @@ def test_the_tabs_that_need_something_else_say_what_they_need() -> None:
         assert note.state() == "off_file", name
         assert needs in note.text(), name
         assert note.text().startswith("مش على الملف المفتوح")
+
+
+def test_the_bank_reads_the_ledger_from_the_open_table() -> None:
+    """البنوك: الدفاتر من الجدول المفتوح لما يكون دفاتر، والكشف يفضل ملف."""
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute(
+        "CREATE TABLE ledger AS SELECT * FROM (VALUES "
+        "('2026-01-05','دفعة عميل',1000.0,0.0),('2026-01-09','سداد مورد',0.0,400.0)"
+        ") v(date, description, debit, credit)"
+    )
+    window = MainWindow(DuckTableModel(connection, "ledger"), dataset_label="demo", with_shell=True)
+    shell = window.shell
+    assert shell is not None
+    shell._point_screens_at_model()
+    # الدفاتر اتقرت من الجدول المفتوح، وسطر النطاق بيقول كده.
+    assert shell._bank_book_lines == 2
+    assert "الملف المفتوح" in shell.bank.scope_note.text()
+    assert "كشف بنك" in shell.bank.scope_note.text()
+
+    # الضابط السالب: جدول مش دفاتر → مفيش بنود، والسطر بيرجع يقول إنها محتاجة الاتنين.
+    plain = duckdb.connect()
+    plain.execute("CREATE TABLE t AS SELECT range AS id FROM range(1,4)")
+    window2 = MainWindow(DuckTableModel(plain, "t"), dataset_label="demo", with_shell=True)
+    window2.shell._point_screens_at_model()
+    assert window2.shell._bank_book_lines == 0
+    assert window2.shell.bank.scope_note.text().startswith("مش على الملف المفتوح")
+
+
+def test_the_month_end_reads_the_asset_register_from_the_open_table() -> None:
+    """الإقفال: سجل الأصول من الجدول المفتوح، وملف الاستحقاقات يفضل ملف."""
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute(
+        "CREATE TABLE assets AS SELECT * FROM (VALUES "
+        "('سيارة','2024-01-01',120000.0,60,0.0),('حاسب','2024-06-01',30000.0,36,0.0)"
+        ") v(asset, acquired, cost, life_months, accumulated)"
+    )
+    window = MainWindow(DuckTableModel(connection, "assets"), dataset_label="demo", with_shell=True)
+    shell = window.shell
+    assert shell is not None
+    shell._point_screens_at_model()
+    assert shell._month_end_assets is True
+    assert "الملف المفتوح" in shell.month_end.scope_note.text()
+
+    # الضابط السالب: جدول مش سجل أصول → الشاشة ما بتدّعيش إنها قارية حاجة.
+    plain = duckdb.connect()
+    plain.execute("CREATE TABLE t AS SELECT range AS id FROM range(1,3)")
+    window2 = MainWindow(DuckTableModel(plain, "t"), dataset_label="demo", with_shell=True)
+    window2.shell._point_screens_at_model()
+    assert window2.shell._month_end_assets is False
+    assert window2.shell.month_end.scope_note.text().startswith("مش على الملف المفتوح")
