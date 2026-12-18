@@ -142,6 +142,12 @@ def _number_text(value: Any, unit: str = "", column: str = "", *, places: int | 
     return report_number(value, unit, column, places=places)
 
 
+#: علامة المصدر اللي بتظهر جوه الخلية. اسم الجدول كان بيتطبع نص بعد كل رقم
+#: («1,000 [unbal]») فالورقة اللي بتتسلّم للعميل تبقى مليانة أسماء جداول؛
+#: العلامة دي بتشاور على الحاشية، والاسم في `title` وفي الحاشية.
+_SOURCE_MARK = "↗"
+
+
 def _source_name(ref: object) -> str:
     """اسم المصدر اللي القارئ يشوفه: العنوان، والـid لو مفيش عنوان."""
     return getattr(ref, "title", "") or getattr(ref, "source_id", "")
@@ -155,7 +161,8 @@ def _number_cell(cell: NumberCell, lang: str, places: int | None = None) -> str:
         f'<td class="num" title="{escape(label)}">'
         f'<span class="num" dir="ltr">'
         f"{escape(_number_text(cell.value, cell.unit, cell.note_ar, places=places))}</span>{unit}"
-        f'<a class="src" href="{escape(cell.ref.href())}">[{escape(_source_name(cell.ref))}]</a>'
+        f'<a class="src" href="{escape(cell.ref.href())}" '
+        f'title="{escape(_source_name(cell.ref))}">{_SOURCE_MARK}</a>'
         "</td>"
     )
 
@@ -186,7 +193,8 @@ def _formula_cell(
         f'<td class="num" title="{escape(label)}">'
         f'<span class="num" dir="ltr">'
         f"{escape(_number_text(value, cell.unit, cell.note_ar, places=places))}</span>"
-        f'<a class="src" href="{escape(cell.ref.href())}">[{escape(_source_name(cell.ref))}]</a>'
+        f'<a class="src" href="{escape(cell.ref.href())}" '
+        f'title="{escape(_source_name(cell.ref))}">{_SOURCE_MARK}</a>'
         "</td>"
     )
     return html, note
@@ -332,6 +340,24 @@ def _appendix(report: Report, lang: str, base: str) -> str:
     )
 
 
+def _sources(report: Report) -> list[tuple[str, str]]:
+    """المصادر المتميّزة في التقرير: (الاسم، الرابط) بترتيب أول ظهور."""
+    seen: dict[str, str] = {}
+    for section in report.sections:
+        for block in section.blocks:
+            if not isinstance(block, Table):
+                continue
+            for row in block.rows:
+                for cell in row:
+                    ref = getattr(cell, "ref", None)
+                    if ref is None:
+                        continue
+                    name = _source_name(ref)
+                    if name and name not in seen:
+                        seen[name] = ref.href()
+    return list(seen.items())
+
+
 def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
     """Render the report as one HTML document, RTL for Arabic and LTR for English."""
     if lang not in ("ar", "en"):
@@ -370,6 +396,12 @@ def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
                 parts.append(_figure(block, lang))
             else:
                 parts.append(_paragraph(block, lang))
+    sources = _sources(report)
+    if sources:
+        parts.append('<section class="sources"><h2>المصادر</h2><ol>')
+        for name, href in sources:
+            parts.append(f'<li><a href="{escape(href)}">{_SOURCE_MARK} {escape(name)}</a></li>')
+        parts.append("</ol></section>")
     parts.append(_appendix(report, lang, base))
     parts.append("</body></html>")
     return "\n".join(parts)

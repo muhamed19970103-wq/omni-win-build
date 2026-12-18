@@ -140,9 +140,33 @@ def decode_text(data: bytes, *, encoding: str | None = None) -> tuple[str, Encod
     guess = detect_encoding(data)
     try:
         return data.decode(guess.encoding), guess
-    except UnicodeDecodeError as exc:  # pragma: no cover - detector chose badly
+    except UnicodeDecodeError as exc:
+        # علامة BOM بترميز والبايتات بترميز تاني: ملف عربي محفوظ cp1256 وعليه
+        # BOM UTF-8 (بيحصل لما الملف يتفتح ويتحفظ بأدوات مختلفة). البايتات
+        # بعد العلامة هي الحقيقة، فالترميز بيتحدد تاني من غيرها بدل ما الملف
+        # يترفض خالص.
+        stripped = _without_bom(data)
+        if stripped is not data:
+            fallback = detect_encoding(stripped)
+            if fallback.encoding != guess.encoding:
+                try:
+                    return stripped.decode(fallback.encoding), EncodingGuess(
+                        encoding=fallback.encoding,
+                        confidence=fallback.confidence,
+                        method="bom-mismatch:" + fallback.method,
+                    )
+                except UnicodeDecodeError:
+                    pass
         raise EncodingError(
             f"detected encoding {guess.encoding!r} failed to decode the whole file",
             code="OMNI-ING-013",
             context={"encoding": guess.encoding},
         ) from exc
+
+
+def _without_bom(data: bytes) -> bytes:
+    """البايتات من غير علامة BOM، أو نفس البيانات لو مفيش علامة."""
+    for bom, _encoding in BOMS:
+        if data.startswith(bom):
+            return data[len(bom) :]
+    return data

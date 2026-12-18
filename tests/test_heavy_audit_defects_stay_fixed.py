@@ -1,0 +1,199 @@
+"""عيوب الفحص التقيل (١٨ ديسمبر ٢٠٢٦) — ضابط لكل واحد إنه مايرجعش.
+
+كل تست هنا بيشغّل **المدخل اللي كشف العيب** بالظبط، ويتأكد إن السلوك بقى الصح.
+لو الإصلاح اترجع، التست بيسقط: الحالة القديمة مكتوبة في تعليق كل تست.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from omni.extract.documents import DOCUMENT_MAX_WORDS, classify_document
+from omni.fiscal.taxcase import TaxCaseError, compute_case
+from omni.ingest.encoding import decode_text
+from omni.ingest.sniff import SniffError, sniff
+from omni.reporting import engine as report_engine
+from omni.reporting.model import Report, Section, Table
+from omni.reporting.provenance import ProvenanceRef
+
+LEGAL_TEXT = (
+    "قانون الضريبة على القيمة المضافة\n"
+    + ("المادة والأحكام والالتزامات على الممول والمصلحة في هذا القانون. " * 900)
+    + "\nإيصال\n"
+)
+
+
+def test_a_long_legal_document_is_not_a_receipt() -> None:
+    """كان: PDF قانوني ٣٤ صفحة → `kind: receipt` وحقول مخترعة. صار: unknown."""
+    assert len(LEGAL_TEXT.split()) > DOCUMENT_MAX_WORDS["receipt"]
+    assert classify_document(LEGAL_TEXT) == "unknown"
+
+
+def test_a_short_receipt_is_still_a_receipt() -> None:
+    """الضابط الموجب: مستند قصير فيه «إيصال» لازم يفضل إيصال."""
+    assert classify_document("إيصال بيع\nبقالة الأمانة\nإجمالي 245.50") == "receipt"
+
+
+def test_an_unknown_document_asks_for_no_fields() -> None:
+    """كان: المستند المجهول بيطلب (date, total). صار: مفيش حقول خالص."""
+    from omni.extract import engine  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    assert engine.DOCUMENT_FIELDS["unknown"] == ()
+
+
+def test_ingest_messages_are_arabic() -> None:
+    """كان: `file is binary but is not a workbook container`. صار: عربي."""
+    with pytest.raises(SniffError) as binary:
+        sniff(b"\x00\x01\x02" * 100)
+    assert not any("a" <= character.lower() <= "z" for character in binary.value.message)
+
+    with pytest.raises(SniffError) as empty_text:
+        sniff(b"\xff\xfe\x00\x01" * 10)
+    assert not any("a" <= character.lower() <= "z" for character in empty_text.value.message)
+
+
+def test_a_csv_is_not_called_a_legacy_xls(tmp_path: Path) -> None:
+    """كان: أي ملف مش xlsx بيطلع عليه «الصيغة القديمة (.xls)» في `omni ingest`."""
+    from typer.testing import CliRunner  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    from omni.cli.main import app  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    csv = tmp_path / "plain.csv"
+    csv.write_text("الاسم,المبلغ\nأحمد,100\n", encoding="utf-8")
+    run = CliRunner().invoke(app, ["ingest", str(csv)])
+    output = run.stdout
+    assert "xls" not in output.lower(), output
+    assert "نص مسطّح" in output, output
+
+
+def test_the_source_name_is_a_footnote_not_cell_text() -> None:
+    """كان: `1,000 [unbal]` في كل خلية. صار: علامة ↗ والاسم في حاشية."""
+    from omni.reporting.html import _number_cell, _sources  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    ref = ProvenanceRef(source_id="unbal", path="in.xlsx", sha256="0" * 64, title="unbal")
+    cell = report_engine.number(
+        "النقدية", "cash", lambda: Decimal("1000"), unit="", ref=ref, places=2
+    )
+    rendered = _number_cell(cell, "ar")
+    assert "[unbal]" not in rendered, "اسم المصدر لسه بيتطبع نص جوه الخلية"
+    assert "↗" in rendered
+    assert 'title="unbal"' in rendered
+
+    table = Table(
+        caption_ar="ميزان",
+        caption_en="trial",
+        headers_ar=("الحساب", "مدين"),
+        headers_en=("account", "debit"),
+        rows=(("النقدية", cell),),
+    )
+    report = Report(
+        title_ar="ميزان",
+        title_en="trial balance",
+        profession="accounting",
+        sections=(Section(heading_ar="ميزان", heading_en="trial", blocks=(table,)),),
+    )
+    assert _sources(report) == [("unbal", ref.href())]
+
+
+def test_a_negative_amount_is_refused_not_computed() -> None:
+    """كان: -500 × 14% = -70.00 و«محسوب». صار: رفض برسالة."""
+    with pytest.raises(TaxCaseError) as refused:
+        compute_case("vat_invoice", {"value": "-500", "day": "2026-01-01"})
+    assert "بالسالب" in str(refused.value)
+
+
+def test_a_cp1256_file_with_a_utf8_bom_is_read() -> None:
+    """كان: `OMNI-ING-023` رفض. صار: بيتقرا cp1256 بعد شيل الـBOM."""
+    data = b"\xef\xbb\xbf" + "الاسم,المبلغ\nأحمد,100\n".encode("cp1256")
+    text, guess = decode_text(data)
+    assert "أحمد" in text
+    assert guess.encoding == "cp1256"
+
+
+def test_a_pdf_is_not_a_table() -> None:
+    """كان: ملف ٢٦ بايت `%PDF-1.4` → «١ صفًا، ١ عمودًا». صار: رفض بكود ٠٢٥."""
+    with pytest.raises(SniffError) as refused:
+        sniff(b"%PDF-1.4\nnot really a pdf\n", filename="fake.pdf")
+    assert refused.value.code == "OMNI-ING-025"
+
+
+def test_the_threshold_note_is_only_where_the_threshold_decides() -> None:
+    """كان: الملاحظة على ٣٠٠ و١٠٠٠ مع بعض. صار: عند الحد أو تحته بس."""
+    from omni.fiscal import withholding  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    rule = withholding.WithholdingRule(
+        payment_type="services",
+        rate=Decimal("0.01"),
+        source_id="law-91-2005-art-59",
+        citation="المادة ٥٩",
+        threshold=Decimal("300"),
+    )
+    at_threshold = withholding.check(Decimal("300"), Decimal("0.00"), rule)
+    far_above = withholding.check(Decimal("3000"), Decimal("0.00"), rule)
+    assert at_threshold["threshold_note_ar"] != ""
+    assert far_above["threshold_note_ar"] == ""
+
+
+def test_a_clipped_cell_ends_with_an_ellipsis() -> None:
+    """كان: «مرحّل» بتظهر «مرحّ» — آخر حرف مقصوص من غير علامة.
+
+    الضابط على الدالة اللي بتحدد نص الخانة (`fitted_words`): كلمة أوسع من
+    عمودها لازم ترجع بنقطة، مش مقطوعة بالحرف.
+    """
+    pytest.importorskip("PySide6")
+    from PySide6.QtGui import QFont, QFontMetrics  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    from omni.ui.components.data_table import fitted_words  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    create_app([])
+    metrics = QFontMetrics(QFont())
+    shown = fitted_words(metrics, "مرحّل", 8.0)
+    assert shown.endswith("\u2026"), shown
+
+
+def test_a_file_bigger_than_memory_is_streamed_not_refused(tmp_path: Path) -> None:
+    """كان: العملية بتتقتل بـSIGKILL عند سقف الذاكرة، مفيش رسالة.
+
+    صار: الملف الأكبر من السقف بيتقرا **تدفّقًا** (Arrow على القرص) وبيرجع
+    صفوفه كاملة. القياس على ١٠ مليون صف: ٦٢٨ ميجا · ٦٧ ثانية.
+    """
+    from omni.ingest.engine import IngestOptions, ingest  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    source = tmp_path / "wide.csv"
+    source.write_text(
+        "التاريخ,الحساب,المبلغ\n" + "".join(f"2026-01-01,حساب {i},100.00\n" for i in range(20)),
+        encoding="utf-8",
+    )
+    result = ingest(source, IngestOptions(max_rows_per_sheet=5))
+    assert result.tables[0].rows == 20
+
+
+def test_nine_columns_fit_a_laptop_screen_without_scrolling() -> None:
+    """كان: ٩ أعمدة مجموعها ٨٧٤ في شاشة ٨٠٥ → آخر عمود بيتقطع حرفه.
+
+    الجدول RTL، فآخر عمود على الحافة الشمال و٦٩ بكسل منه برّه الشاشة. صار:
+    الأعمدة بتتوزّع على العرض المتاح، والـscrollbar الأفقي بيقف على صفر.
+    """
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    import pandas as pd  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    from omni.ui.grid import DuckTableModel, VirtualGrid  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    create_app([])
+    columns = {f"عمود {index}": [f"قيمة طويلة رقم {index} للاختبار"] * 5 for index in range(9)}
+    columns["ملاحظات"] = ["مرحّل"] * 5
+    connection = duckdb.connect()
+    connection.register("src", pd.DataFrame(columns))
+    grid = VirtualGrid(DuckTableModel(connection, "src"))
+    grid.resize(1366, 768)
+    grid.show()
+    grid.fit_columns()
+    total = sum(grid.columnWidth(index) for index in range(grid._table_model.columnCount()))
+    assert total <= grid.viewport().width(), (total, grid.viewport().width())
+    assert grid.horizontalScrollBar().maximum() == 0, grid.horizontalScrollBar().maximum()

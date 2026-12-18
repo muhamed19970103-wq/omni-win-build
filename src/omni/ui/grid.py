@@ -787,6 +787,9 @@ class VirtualGrid(_MarginView):
         self.setCornerButtonEnabled(False)
         self.setAlternatingRowColors(True)
         self.setWordWrap(False)
+        # نص أطول من عرض عموده بيتقص بنقط. قبل كده كان بيتقص بالحرف الأخير
+        # من غير علامة: «مرحّل» كانت بتظهر «مرحّ» والقارئ مش عارف إنها ناقصة.
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -925,11 +928,51 @@ class VirtualGrid(_MarginView):
                     widest = max(widest, metrics.horizontalAdvance(str(text)))
             widths.append(max(COLUMN_MIN_W, min(COLUMN_MAX_W, widest + COLUMN_PAD_W)))
         widths = self._spread_leftover(widths)
+        widths = self._squeeze_into_view(widths)
         for column, width in enumerate(widths):
             self.setColumnWidth(column, width)
             fitted += 1
         self._place_pinned()
         return fitted
+
+    def _squeeze_into_view(self, widths: list[int]) -> list[int]:
+        """الأعمدة تتوزّع على عرض الشاشة بدل ما تخرج منه بشوية.
+
+        الجدول RTL، فآخر عمود واقع على الحافة الشمال: أعمدة مجموعها ٨٧٤ في
+        شاشة ٨٠٥ كانت بتسيب ٦٩ بكسل برّه، وآخر عمود بيتقطع حرفه الأخير
+        («مرحّل» ← «مرحّ») والـscrollbar شغال على ٦٩ بكسل بس.
+
+        التوزيع بالنِسَب بحد أدنى لكل عمود (`COLUMN_MIN_W`) عشان العنوان يفضل
+        مفهوم. لو الحد الأدنى لكل الأعمدة أكبر من الشاشة، الجدول عريض فعلًا
+        والسكرول الأفقي سلوكه الطبيعي — بنسيبه.
+        """
+        if not widths:
+            return widths
+        available = self.viewport().width()
+        total = sum(widths)
+        if available <= 0 or total <= available:
+            return widths
+        floors = [min(width, COLUMN_MIN_W) for width in widths]
+        if sum(floors) > available:
+            return widths
+        # توزيع تناسبي على المساحة المتاحة، وبعدين الحد الأدنى، والباقي
+        # بيتوزّع على الأوسع لحد ما المجموع يساوي الشاشة بالظبط.
+        scaled = [
+            max(floor, int(width * available / total))
+            for width, floor in zip(widths, floors, strict=True)
+        ]
+        leftover = available - sum(scaled)
+        while leftover > 0:
+            widest = max(range(len(scaled)), key=lambda index: widths[index])
+            scaled[widest] += 1
+            leftover -= 1
+        while leftover < 0:
+            widest = max(range(len(scaled)), key=lambda index: scaled[index] - floors[index])
+            if scaled[widest] <= floors[widest]:
+                break
+            scaled[widest] -= 1
+            leftover += 1
+        return scaled
 
     def _spread_leftover(self, widths: list[int]) -> list[int]:
         """المساحة الفاضلة تتوزّع بنسبة المحتوى، وبسقف ضعف أوسع نص في العمود.

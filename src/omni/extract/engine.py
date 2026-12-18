@@ -54,7 +54,9 @@ DOCUMENT_FIELDS: dict[str, tuple[str, ...]] = {
     "invoice": ("invoice_number", "date", "vendor", "customer", "subtotal", "tax", "total"),
     "receipt": ("receipt_number", "merchant", "date", "total"),
     "bank_statement": ("account", "date", "opening_balance", "closing_balance"),
-    "unknown": ("date", "total"),
+    # مستند مش واثق في نوعه: **مفيش حقول**. الحقول اللي بتتطلّع بتعتمد على
+    # النوع، ولما النوع مش معروف أي حقل معناه تخمين.
+    "unknown": (),
 }
 
 SCANNED_PAGE_CODE = "OMNI-EXT-101"

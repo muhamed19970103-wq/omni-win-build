@@ -369,5 +369,12 @@ def check(
         "source_id": rule.source_id,
         "citation": rule.citation,
         "threshold": str(rule.threshold) if rule.threshold is not None else None,
-        "threshold_note_ar": THRESHOLD_NOTE_AR if rule.threshold is not None else "",
+        # الملاحظة بتتطبع لما الحد **هو اللي قرّر** النتيجة (المبلغ عند الحد أو
+        # تحته) — مش على كل صف. قبل كده كانت بتظهر عند ٣٠٠ وعند ١٠٠٠ مع بعض،
+        # واللي بيقرا مش عارف أي واحدة فيهم ليها حد أصلًا.
+        "threshold_note_ar": (
+            THRESHOLD_NOTE_AR
+            if rule.threshold is not None and as_decimal(amount, field="amount") <= rule.threshold
+            else ""
+        ),
     }

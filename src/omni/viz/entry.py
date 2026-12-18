@@ -40,6 +40,7 @@ from omni.viz import (
     design_style,
     engine_bridge,
     export,
+    heavy,
     interactive,
     lint,
     marks_extra,
@@ -88,6 +89,12 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         summary="Draw an interactive line chart on WebGL, downsampling first and saying so.",
         call=interactive.line_figure,
         module="omni.viz.interactive",
+    ),
+    Capability(
+        name="viz.heavy.jit_probe",
+        summary="Prove numba and datashader run inside the frozen build, with numbers.",
+        call=heavy.jit_probe,
+        module="omni.viz.heavy",
     ),
     Capability(
         name="viz.aggregate.identifier",
