@@ -1040,6 +1040,8 @@ def ingest_file(
             + str(report["source_format"])
             + "» مالهاش روابط خارجية"
         )
+    if legacy_sheet and not probes_known:
+        typer.echo("روابط خارجية: مش معروف — الصيغة القديمة (.xls) مش بتتفحص")
     typer.echo(f"ملاحظات: {len(report['issues'])}")
 
 

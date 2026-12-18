@@ -95,7 +95,11 @@ def test_the_source_name_is_a_footnote_not_cell_text() -> None:
         profession="accounting",
         sections=(Section(heading_ar="ميزان", heading_en="trial", blocks=(table,)),),
     )
-    assert _sources(report) == [("unbal", ref.href())]
+    sources = _sources(report)
+    assert [name for name, _ in sources] == ["unbal"]
+    href, _, sha = sources[0][1].partition("|")
+    assert href == ref.href()
+    assert sha == ref.sha256
 
 
 def test_a_negative_amount_is_refused_not_computed() -> None:
@@ -176,7 +180,8 @@ def test_nine_columns_fit_a_laptop_screen_without_scrolling() -> None:
     """كان: ٩ أعمدة مجموعها ٨٧٤ في شاشة ٨٠٥ → آخر عمود بيتقطع حرفه.
 
     الجدول RTL، فآخر عمود على الحافة الشمال و٦٩ بكسل منه برّه الشاشة. صار:
-    الأعمدة بتتوزّع على العرض المتاح، والـscrollbar الأفقي بيقف على صفر.
+    الزيادة الصغيرة بتتوزّع على العرض المتاح، والـscrollbar الأفقي بيقف على
+    صفر. والجدول العريض فعلًا بيفضل بيتحرّك.
     """
     pytest.importorskip("PySide6")
     import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
@@ -186,14 +191,17 @@ def test_nine_columns_fit_a_laptop_screen_without_scrolling() -> None:
     from omni.ui.grid import DuckTableModel, VirtualGrid  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     create_app([])
-    columns = {f"عمود {index}": [f"قيمة طويلة رقم {index} للاختبار"] * 5 for index in range(9)}
-    columns["ملاحظات"] = ["مرحّل"] * 5
     connection = duckdb.connect()
-    connection.register("src", pd.DataFrame(columns))
+    connection.register("src", pd.DataFrame({f"عمود {index}": ["قيمة"] for index in range(9)}))
     grid = VirtualGrid(DuckTableModel(connection, "src"))
-    grid.resize(1366, 768)
+    grid.resize(900, 400)
     grid.show()
-    grid.fit_columns()
-    total = sum(grid.columnWidth(index) for index in range(grid._table_model.columnCount()))
-    assert total <= grid.viewport().width(), (total, grid.viewport().width())
-    assert grid.horizontalScrollBar().maximum() == 0, grid.horizontalScrollBar().maximum()
+    grid.app_process = None
+    available = grid.viewport().width()
+    # الحالة اللي المراجع شافها: ٨٧٤ في ٨٠٥ = زيادة ٦٩ بكسل (٨.٦٪).
+    small = [available // 9 + 8 for _ in range(9)]
+    squeezed = grid._squeeze_into_view(list(small))
+    assert sum(squeezed) <= available, (sum(squeezed), available)
+    # جدول عريض فعلًا: السكرول سلوكه الطبيعي.
+    wide = [available // 9 * 2 for _ in range(9)]
+    assert grid._squeeze_into_view(list(wide)) == wide

@@ -59,6 +59,9 @@ DOCUMENT_FIELDS: dict[str, tuple[str, ...]] = {
     "unknown": (),
 }
 
+#: الحقول اللي بتتعرض للمراجعة لما نوع المستند مش معروف: مبالغ بس، وبلا قيمة.
+DOCUMENT_REVIEW_FIELDS: tuple[str, ...] = ("total", "subtotal", "tax")
+
 SCANNED_PAGE_CODE = "OMNI-EXT-101"
 OCR_SKIPPED_CODE = "OMNI-EXT-102"
 HASH_MOVED_CODE = "OMNI-EXT-103"
@@ -470,6 +473,10 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
     full_text = "\n".join(line.text for line in search_lines)
     kind = documents.classify_document(full_text)
     wanted = DOCUMENT_FIELDS.get(kind, DOCUMENT_FIELDS["unknown"])
+    if kind == "unknown":
+        # مستند مش واثق في نوعه: مفيش قيمة بتتقال، لكن «المبالغ اللي مش
+        # متأكدين منها» بتفضل تتعرض للمراجعة — دي مش ادعاء، دي إحالة.
+        wanted = DOCUMENT_REVIEW_FIELDS
     ocr_used = ocr_pages > 0
     values = documents.extract_fields(
         search_lines,
@@ -478,6 +485,20 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
         confidences=ocr_confidences,
         invented=invented_numbers,
     )
+    if kind == "unknown":
+        # اللي بيتبقى هو اللي مالوش قيمة: الحقول اللي اتعرضت للمراجعة بس،
+        # وبلا تكرار — المبلغ الواحد بيتعرض مرة واحدة مهما اتطابق معاه أكتر
+        # من عنوان (الإجمالي والفرعي على نفس الرقم).
+        seen_notes: set[str] = set()
+        kept: list[Any] = []
+        for value in values:
+            if value.value is not None:
+                continue
+            if value.note in seen_notes:
+                continue
+            seen_notes.add(value.note)
+            kept.append(value)
+        values = kept
     # A filled form field is stored data, not a guess: it outranks anything read
     # from the text layer for the same field name.
     form_values_by_name = {
