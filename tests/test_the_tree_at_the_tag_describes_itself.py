@@ -1,0 +1,121 @@
+"""الشجرة عند الـtag لازم توصف نفسها، والجوب التشخيصي ما يسقّطش الرن.
+
+الحالتين دول حصلوا فعلًا:
+
+- **v0.1.13**: الـtag اتحط على كوميت البناء، والسجل (`BUILD-RECORD.md`) اتولّد
+  بعده في جوب الريل وطلع **asset** بس. فالشجرة عند الـtag كانت لسه بتوصف 0.1.12.
+- **الرن 50227071112**: جوب «Which UI file kills the interpreter» رجّع
+  `SUITE EXIT CODE = -1073741819` (access violation في عملية واحدة) مع إن كل ملف
+  لوحده عدّى والأرتفاكت سليم — فبقى الرن أحمر.
+
+التستات دي بتقرا الوركفلو نفسه (YAML) وبتتأكد إن الشكل اللي بيمنع التكرار موجود،
+وبضابط سالب على الشكل القديم عشان الحارس يبقى مقيس مش مأمول.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+PUBLIC_BUILD = REPO / ".github/workflows/public-build.yml"
+GOLDENS = REPO / ".github/workflows/goldens-windows.yml"
+
+
+def _steps(path: Path, job: str) -> list[dict]:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+
+
+def _runs(steps: list[dict]) -> str:
+    return "\n".join(step.get("run", "") for step in steps)
+
+
+def record_is_committed_before_the_tag(text: str) -> bool:
+    """السجل بيتعمل commit قبل إنشاء الـtag، والـtag بيتحط على كوميت السجل."""
+    if "gh release create" not in text:
+        return False
+    tag_at = text.index("gh release create")
+    commit_at = text.find("commit -m")
+    push_at = text.find("git push")
+    if commit_at < 0 or push_at < 0:
+        return False
+    if not (commit_at < push_at < tag_at):
+        return False
+    return "target=$(git rev-parse HEAD)" in text and '--target "$target"' in text
+
+
+def record_carries_the_measured_lines(text: str) -> bool:
+    """السويت ودورة التثبيت بيتكتبوا في السجل من الأرتيفاكت، مش من اليد."""
+    return '--suite "$(cat suite-line.txt)"' in text and (
+        '--installer-check "$(cat installer-check.txt)"' in text
+    )
+
+
+def one_process_run_never_gates(text: str) -> bool:
+    """جوب التشخيص بيسجّل كود الخروج ويخرج 0؛ مش بوابة."""
+    if "SUITE EXIT CODE" not in text:
+        return False
+    tail = text.rstrip().splitlines()[-1].strip()
+    return tail == "exit 0"
+
+
+def per_file_run_is_the_gate(text: str) -> bool:
+    """البوابة على ملف-ملف: أي ملف بيرجع غير صفر بيسقّط الجوب."""
+    return "ALONE EXITCODE" in text and "$bad" in text and "throw" in text
+
+
+def test_the_record_is_in_the_tree_before_the_tag() -> None:
+    text = _runs(_steps(PUBLIC_BUILD, "release"))
+    assert record_is_committed_before_the_tag(text), (
+        "جوب الريل لازم يعمل commit للسجل ويدفع قبل gh release create، "
+        "والـtag يتحط على كوميت السجل — وإلا الشجرة عند الـtag بتوصف النسخة اللي قبله"
+    )
+
+
+def test_the_record_is_built_from_the_run_artifacts() -> None:
+    text = _runs(_steps(PUBLIC_BUILD, "release"))
+    assert record_carries_the_measured_lines(text), (
+        "السجل لازم ياخد سطر السويت وسطر دورة التثبيت من الأرتيفاكت"
+    )
+
+
+def test_the_suite_job_emits_its_own_summary_line() -> None:
+    text = _runs(_steps(PUBLIC_BUILD, "suite"))
+    assert "suite-line.txt" in text, "جوب السويت لازم يكتب سطر الملخص في ملف"
+    assert "Select-String -Path suite.log" in text, "السطر لازم يتقري من اللوج نفسه"
+
+
+def test_the_installer_job_emits_its_check_line() -> None:
+    text = _runs(_steps(PUBLIC_BUILD, "installer"))
+    assert "installer-check.txt" in text, "جوب التثبيت لازم يكتب سطر الدورة في ملف"
+
+
+def test_the_one_process_crash_does_not_fail_the_goldens_run() -> None:
+    steps = _steps(GOLDENS, "crash")
+    one_process = [s for s in steps if "one process" in (s.get("name") or "")]
+    assert one_process, "خطوة التشغيل في عملية واحدة مش موجودة"
+    assert one_process_run_never_gates(one_process[0]["run"])
+
+
+def test_the_per_file_run_is_the_gate() -> None:
+    steps = _steps(GOLDENS, "crash")
+    per_file = [s for s in steps if "isolated" in (s.get("name") or "")]
+    assert per_file, "خطوة الملفات المنفصلة مش موجودة"
+    assert per_file_run_is_the_gate(per_file[0]["run"])
+
+
+def test_the_old_shape_is_rejected() -> None:
+    """الضابط السالب: الشكل اللي كان شغّال قبل الإصلاح لازم يفشل الفحصين."""
+    old_release = (
+        "python3 scripts/build_record.py --out BUILD-RECORD.md\n"
+        'gh release create "v${version}" "$setup" BUILD-RECORD.md'
+    )
+    assert not record_is_committed_before_the_tag(old_release)
+    assert not record_carries_the_measured_lines(old_release)
+    old_crash = (
+        "python -m pytest -v | Tee-Object -FilePath crash.log\n"
+        'Write-Host ("SUITE EXIT CODE = " + $LASTEXITCODE)\n'
+        "Get-Content crash.log -Tail 40"
+    )
+    assert not one_process_run_never_gates(old_crash)

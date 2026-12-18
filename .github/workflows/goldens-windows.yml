@@ -164,13 +164,25 @@ jobs:
       - uses: ./.github/actions/vendor-ocr
       # السويت كلها في عملية واحدة، بـ`-v` عشان آخر سطر قبل الموت يسمّي التست،
       # وكود الخروج يتطبع بالحرف (3221225477 = access violation).
+      #
+      # الجوب ده **تشخيص، مش بوابة**: الغرض منه يسجّل كود الخروج واسم التست اللي
+      # قبل الموت. الموت نفسه متوقع على ويندوز (الرن 49994177878 مات عند 85٪،
+      # والرن 50227071112 رجّع `SUITE EXIT CODE = -1073741819` = access violation
+      # في عملية واحدة، وكل ملف لوحده عدّى). كان بيسقّط الرن كله أحمر مع إن
+      # الأرتفاكت (الـgoldens) سليم، فبقى البوابة على ملف-ملف تحت، والسطر ده
+      # بيسجّل ويخرج 0.
       - name: The whole suite in one process, verbose
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
           python -v -m pytest -v -p no:randomly --tb=no -rf --timeout=180 --timeout-method=thread 2>&1 | Tee-Object -FilePath crash.log
-          Write-Host ("SUITE EXIT CODE = " + $LASTEXITCODE)
+          $code = $LASTEXITCODE
+          Write-Host ("SUITE EXIT CODE = " + $code)
           Get-Content crash.log -Tail 40
+          if ($code -ne 0) {
+            Write-Host "the one-process run died (code $code). Evidence, not a verdict: the per-file run below is the gate."
+          }
+          exit 0
       - name: Every isolated UI file alone, with its exit code
         if: always()
         shell: pwsh
@@ -186,10 +198,18 @@ jobs:
             "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
             "tests/test_ui_windows_do_not_accumulate.py"
           )
+          # البوابة الحقيقية: كل ملف لوحده لازم يعدّي. أي ملف بيرجع غير صفر
+          # بيسقّط الجوب — عشان «موت العملية الواحدة» يفضل تشخيص ومش غطاء لفشل
+          # حقيقي في ملف واحد.
+          $bad = @()
           foreach ($file in $files) {
             python -m pytest -q -p no:randomly --tb=line --timeout=180 --timeout-method=thread $file 2>&1 | Tee-Object -FilePath alone.log -Append
-            Write-Host ("ALONE EXITCODE " + $file + " = " + $LASTEXITCODE)
+            $code = $LASTEXITCODE
+            Write-Host ("ALONE EXITCODE " + $file + " = " + $code)
+            if ($code -ne 0) { $bad += "$file=$code" }
           }
+          if ($bad.Count -gt 0) { throw ("a UI file failed alone: " + ($bad -join ", ")) }
+          Write-Host ("all " + $files.Count + " UI files passed alone")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
