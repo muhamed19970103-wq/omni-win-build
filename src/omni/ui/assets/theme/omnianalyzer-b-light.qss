@@ -368,6 +368,9 @@ QPushButton#NavLink {
     background: transparent; border: 0; border-radius: 6px;
     color: #BCCDDF; font-size: 10.5px; text-align: right; padding: 5px 8px;
 }
+/* أيقونة الوجهة: الليبل مالوش لون في الثيم الفاتح، فكان بيورث لون النص الغامق
+   على خلفية الضلع الكحلي — يعني مش موجود عمليًا. اللون أبيض صريح في الثيمين. */
+QLabel#NavIcon { color: #FFFFFF; }
 QPushButton#NavLink:hover { background: rgba(255, 255, 255, 0.08); }
 QPushButton#NavLink:checked {
     background: rgba(29, 111, 165, 0.45);

@@ -336,12 +336,13 @@ class EnginesPanel(QWidget):
                 return None
             target = chosen
         destination = Path(target)
-        lines: list[str] = []
+        lines = [",".join(self._result.columns)]
+        lines.extend(",".join(f'"{value}"' for value in row) for row in self._result.rows)
         sample = self._sample_note()
         if sample:
-            # التحذير بيسافر مع الملف: اللي يفتح الـCSV بعدين لازم يعرف إنه جزء.
+            # التحذير آخر صف بعد سطر فاضي: إكسل وأي أداة بتقرا CSV لازم تلاقي
+            # العناوين في أول صف. الأول كان بيقعد قبلهم فيبوّظ الجدول كله.
+            lines.append("")
             lines.append(f"# {sample}")
-        lines.append(",".join(self._result.columns))
-        lines.extend(",".join(f'"{value}"' for value in row) for row in self._result.rows)
         destination.write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
         return destination

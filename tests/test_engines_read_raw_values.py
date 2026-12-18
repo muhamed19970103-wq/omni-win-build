@@ -97,10 +97,14 @@ def test_the_exported_file_carries_the_sample_warning(monkeypatch, tmp_path) -> 
     assert panel.run_selected() is not None
     target = tmp_path / "result.csv"
     assert panel.export_result(str(target)) is not None
-    first = target.read_text(encoding="utf-8-sig").splitlines()[0]
-    assert first.startswith("# ")
-    assert "4" in first
-    assert "6" in first
+    lines = target.read_text(encoding="utf-8-sig").splitlines()
+    # العناوين أول صف زي أي CSV، والتحذير آخر صف بعد سطر فاضي.
+    assert lines[0] == ",".join(panel._result.columns)
+    assert lines[-2] == ""
+    assert lines[-1].startswith("# ")
+    assert "4" in lines[-1]
+    assert "6" in lines[-1]
+    assert not any(line.startswith("#") for line in lines[:-1])
 
 
 def test_the_baseline_split_takes_a_float_fraction() -> None:
