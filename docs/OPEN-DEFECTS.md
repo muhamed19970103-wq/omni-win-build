@@ -2164,6 +2164,12 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   + كاش للملف في `extract/signatures.py`. محليًا: `test_extract_signatures` + `test_extract_signature_wiring`
   + `test_df100_pdf_layer_matches_pymupdf` = **`28 passed`**، و`test_pdf_thousand_pages` + `test_extract_pipeline`
   + `test_extract_fuzz` = **`40 passed, 1 xfailed`**.
+- **ونفس العيب في مكان تاني** (18 ديسمبر 2026): `image_marks` كانت بتنده `image_boxes` لكل صفحة،
+  و`image_boxes` بتفتح الملف وتمشي من أول صفحة كل مرة — و`_signature_fields` كانت بتقرا النموذج
+  لكل صفحة كمان. على `nist-sp811-2008.pdf` (90 صفحة) قياس `find_marks` محليًا: **أكتر من 100 ثانية**
+  (قطع الـtimeout)، وبعد `pages_image_boxes` + كاش للنموذج والمقاسات في `extract/signatures.py`:
+  **7.59 ثانية و14 علامة**. السويت: `test_extract_dotted_leader_pages` + `test_extract_signatures` +
+  `test_extract_signature_wiring` + `test_df100_pdf_layer_matches_pymupdf` = **`37 passed`**.
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]

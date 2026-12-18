@@ -283,6 +283,31 @@ def _merge(parts: list[Word]) -> Word:
     )
 
 
+@_reading
+def pages_image_boxes(path: str | Path) -> list[list[Box]]:
+    """صناديق الصور لكل صفحة في مرور واحد على الملف.
+
+    زي `pages_words`: `image_boxes` بتفتح الملف وتمشي من أول صفحة كل مرة، فنداءها
+    لكل صفحة في ملف من تسعين صفحة بيفكّ ضغط الخطوط آلاف المرات (وده اللي وقّع
+    السويت على ويندوز).
+    """
+    from pdfminer.high_level import extract_pages  # noqa: PLC0415 - pdfminer عند الطلب
+    from pdfminer.layout import LTImage  # noqa: PLC0415
+
+    heights = [info.height for info in pages_info(path)]
+    out: list[list[Box]] = []
+    for number, layout in enumerate(extract_pages(str(path))):
+        height = heights[number] if number < len(heights) else 0.0
+        boxes: list[Box] = []
+        for element in _walk(layout):
+            if not isinstance(element, LTImage):
+                continue
+            x0, y0, x1, y1 = (float(value) for value in element.bbox)
+            boxes.append((x0, height - y1, x1, height - y0))
+        out.append(boxes)
+    return out
+
+
 @dataclass(frozen=True, slots=True)
 class Drawing:
     """رسم متجه على الصفحة: صندوقه وخطوطه (بصيغة PyMuPDF نفسها)."""

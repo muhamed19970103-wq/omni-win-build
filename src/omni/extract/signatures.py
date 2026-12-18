@@ -20,9 +20,10 @@ from typing import Any
 from omni.extract.models import BBox
 from omni.pdf import (
     PdfReadError,
-    image_boxes,
     page_count,
     page_size,
+    pages_image_boxes,
+    pages_info,
     pages_words,
     read_form_fields,
 )
@@ -101,12 +102,38 @@ class SignatureMark:
 SIGNATURE_FIELD_TYPE = "/Sig"
 
 
+#: كل قراءة من الملف بتتعمل مرة واحدة، مش مرة لكل صفحة. مفتاح الكاش هو
+#: (المسار، وقت آخر تعديل) عشان تعديل الملف يبطّل الكاش لوحده.
+_FIELDS_CACHE: dict[tuple[str, float], list[dict[str, Any]]] = {}
+_WORDS_CACHE: dict[tuple[str, float], list[list[Any]]] = {}
+_IMAGES_CACHE: dict[tuple[str, float], list[list[Any]]] = {}
+_SIZES_CACHE: dict[tuple[str, float], list[tuple[float, float]]] = {}
+
+
+def _cached(
+    cache: dict[tuple[str, float], Any],
+    source: str | Path,
+    build: Any,
+    empty: Any,
+) -> Any:
+    """اقرأ حاجة من الملف مرة واحدة واحفظها، وأرجّع `empty` لو الملف مش مقروء."""
+    path = Path(source)
+    try:
+        key = (str(path), path.stat().st_mtime)
+    except OSError:
+        return empty
+    if key not in cache:
+        try:
+            cache.clear()
+            cache[key] = build(path)
+        except (OSError, PdfReadError):
+            return empty
+    return cache.get(key, empty)
+
+
 def _signature_fields(source: str | Path) -> list[dict[str, Any]]:
     """حقول التوقيع في النموذج (لو الملف فيه نموذج أصلًا)."""
-    try:
-        fields = read_form_fields(source)
-    except (OSError, PdfReadError):  # نموذج تالف مش دليل على توقيع
-        return []
+    fields = _cached(_FIELDS_CACHE, source, read_form_fields, [])
     wanted = SIGNATURE_FIELD_TYPE[1:]
     return [field for field in fields if str(field.get("kind", "")).endswith(wanted)]
 
@@ -149,11 +176,11 @@ def signature_fields(source: str | Path, number: int) -> tuple[SignatureMark, ..
 def image_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     """Placed images whose size and place look like a signature or a stamp."""
     marks: list[SignatureMark] = []
-    width, page_height = page_size(source, number - 1)
+    width, page_height = _size_for(source, number)
     page_area = float(width) * float(page_height)
     if page_area <= 0:
         return ()
-    for placed in image_boxes(source, number - 1):
+    for placed in _images_for(source, number):
         box = BBox.from_seq(placed)
         if box.height <= 0 or box.width <= 0:
             continue
@@ -176,25 +203,32 @@ def image_marks(source: str | Path, number: int) -> tuple[SignatureMark, ...]:
     return tuple(marks)
 
 
-#: كلمات الصفحة: من مرور واحد على الملف، مش مرور لكل صفحة.
-_WORDS_CACHE: dict[tuple[str, float], list[list[Any]]] = {}
+def _page_of(pages: list[Any], number: int) -> list[Any]:
+    """عنصر صفحة واحدة من قايمة مرقّمة من ١، أو قايمة فاضية لو الصفحة مش موجودة."""
+    return pages[number - 1] if 0 <= number - 1 < len(pages) else []
 
 
 def _words_for(source: str | Path, number: int) -> list[Any]:
-    """كلمات صفحة واحدة، مع كاش للملف كله (ملف من ألف صفحة مايتقريش ألف مرة)."""
-    path = Path(source)
-    try:
-        key = (str(path), path.stat().st_mtime)
-    except OSError:
-        return []
-    if key not in _WORDS_CACHE:
-        try:
-            _WORDS_CACHE.clear()
-            _WORDS_CACHE[key] = pages_words(path)
-        except (OSError, PdfReadError):
-            return []
-    pages = _WORDS_CACHE.get(key, [])
-    return pages[number - 1] if 0 <= number - 1 < len(pages) else []
+    """كلمات صفحة واحدة، من مرور واحد على الملف (ملف من ألف صفحة مايتقريش ألف مرة)."""
+    return _page_of(_cached(_WORDS_CACHE, source, pages_words, []), number)
+
+
+def _images_for(source: str | Path, number: int) -> list[Any]:
+    """صناديق صور صفحة واحدة، من نفس المرور الواحد."""
+    return _page_of(_cached(_IMAGES_CACHE, source, pages_image_boxes, []), number)
+
+
+def _size_for(source: str | Path, number: int) -> tuple[float, float]:
+    """مقاس صفحة واحدة من قراءة واحدة لمقاسات الملف كله."""
+    sizes = _cached(
+        _SIZES_CACHE,
+        source,
+        lambda path: [(info.width, info.height) for info in pages_info(path)],
+        [],
+    )
+    if 0 <= number - 1 < len(sizes):
+        return sizes[number - 1]
+    return page_size(source, number - 1)
 
 
 #: علامات الترقيم اللي بتلزق بالكلمة في النص العربي والإنجليزي.
