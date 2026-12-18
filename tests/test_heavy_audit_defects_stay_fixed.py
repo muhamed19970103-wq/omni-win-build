@@ -161,7 +161,7 @@ def test_a_file_bigger_than_memory_is_streamed_not_refused(tmp_path: Path) -> No
     صار: الملف الأكبر من السقف بيتقرا **تدفّقًا** (Arrow على القرص) وبيرجع
     صفوفه كاملة. القياس على ١٠ مليون صف: ٦٢٨ ميجا · ٦٧ ثانية.
     """
-    from omni.ingest.engine import IngestOptions, ingest
+    from omni.ingest.engine import IngestOptions, ingest  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     source = tmp_path / "wide.csv"
     source.write_text(
@@ -179,16 +179,14 @@ def test_nine_columns_fit_a_laptop_screen_without_scrolling() -> None:
     الأعمدة بتتوزّع على العرض المتاح، والـscrollbar الأفقي بيقف على صفر.
     """
     pytest.importorskip("PySide6")
-    import duckdb
-    import pandas as pd
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    import pandas as pd  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
-    from omni.ui.app import create_app
-    from omni.ui.grid import DuckTableModel, VirtualGrid
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    from omni.ui.grid import DuckTableModel, VirtualGrid  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     create_app([])
-    columns = {
-        f"عمود {index}": [f"قيمة طويلة رقم {index} للاختبار"] * 5 for index in range(9)
-    }
+    columns = {f"عمود {index}": [f"قيمة طويلة رقم {index} للاختبار"] * 5 for index in range(9)}
     columns["ملاحظات"] = ["مرحّل"] * 5
     connection = duckdb.connect()
     connection.register("src", pd.DataFrame(columns))

@@ -30,12 +30,10 @@ from omni.ingest.formulas import audit_formulas
 from omni.ingest.headers import detect_tables, expand_merged
 from omni.ingest.infer import infer_table
 from omni.ingest.locale import LocaleProfile
-from omni.storage.budget import MemoryBudget
 from omni.ingest.models import (
     CellRef,
     FormulaAudit,
     HiddenContentReport,
-    ColumnProfile,
     IngestedTable,
     IngestReport,
     IngestResult,
@@ -44,7 +42,6 @@ from omni.ingest.models import (
     SourceFormat,
 )
 from omni.ingest.protected import ProtectionError, is_encrypted, unlock
-from omni.ingest.streaming import StreamResult, stream_text_to_arrow
 from omni.ingest.readers import RawSheet, read_text_sheet, read_workbook
 from omni.ingest.reports import (
     defined_names,
@@ -55,6 +52,8 @@ from omni.ingest.reports import (
     macro_report,
 )
 from omni.ingest.sniff import sniff
+from omni.ingest.streaming import StreamResult, stream_text_to_arrow
+from omni.storage.budget import MemoryBudget
 
 LOW_CONFIDENCE: float = 0.9
 MAX_TABLES_PER_FILE: int = 50

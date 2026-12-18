@@ -957,7 +957,10 @@ class VirtualGrid(_MarginView):
             return widths
         # توزيع تناسبي على المساحة المتاحة، وبعدين الحد الأدنى، والباقي
         # بيتوزّع على الأوسع لحد ما المجموع يساوي الشاشة بالظبط.
-        scaled = [max(floor, int(width * available / total)) for width, floor in zip(widths, floors)]
+        scaled = [
+            max(floor, int(width * available / total))
+            for width, floor in zip(widths, floors, strict=True)
+        ]
         leftover = available - sum(scaled)
         while leftover > 0:
             widest = max(range(len(scaled)), key=lambda index: widths[index])
