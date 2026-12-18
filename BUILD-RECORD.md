@@ -1,15 +1,15 @@
-version: 0.1.12
-sha: 87dc03b
+version: 0.1.13
+sha: 7b6362373d1f024c72c05c18c0baff1cb1955dbb
 cut_at: 2026-12-18
-built_by: .github/workflows/public-build.yml, run 50219248541 on 87dc03b.
+built_by: .github/workflows/public-build.yml, run 50231547750 on 7b6362373d1f024c72c05c18c0baff1cb1955dbb.
 
-changes: 0.1.12 — المحرّكات بتقرا الرقم الحقيقي، والضلع بيدخل في الشاشة (18 ديسمبر 2026)
+changes: 0.1.13 — أيقونات الضلع في الثيم الفاتح، والتحذير في آخر الملف (18 ديسمبر 2026)
 
 the release asset:
-  OmniAnalyzer-Setup-0.1.12.exe, 221,865,534 bytes,
-  sha256 a1441aa6ffc1ae3bdaf68e65639e94830b6bd9b8a8b4541a1c28d16659059779
-  md5 3f9adb260855186ed943a66ee299a429
+  OmniAnalyzer-Setup-0.1.13.exe, 221,863,979 bytes,
+  sha256 C5B7C21AF7499634291F117B5F9C21C399A70F475A435FC066033C51E5206B56
+  md5 1679ecda6ba05b2d464b637561457f75
 
 measured:
-  suite: 7928 passed, 103 skipped, 1 xfailed in 1745.79s
-  installer: setup exit 0 · start menu shortcut True · app still running after 10s · uninstalled cleanly
+  suite: 7938 passed, 103 skipped, 1 xfailed in 1416.82s (0:23:36)
+  installer: installed --version: OmniAnalyzer 0.1.13 · --check: 15 تبويبًا · uninstalled cleanly
