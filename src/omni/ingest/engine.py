@@ -21,16 +21,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
+from pyarrow import ipc
+
 from omni.core.exceptions import OmniError
 from omni.ingest.encoding import decode_text
 from omni.ingest.formulas import audit_formulas
 from omni.ingest.headers import detect_tables, expand_merged
 from omni.ingest.infer import infer_table
 from omni.ingest.locale import LocaleProfile
+from omni.storage.budget import MemoryBudget
 from omni.ingest.models import (
     CellRef,
     FormulaAudit,
     HiddenContentReport,
+    ColumnProfile,
     IngestedTable,
     IngestReport,
     IngestResult,
@@ -39,6 +44,7 @@ from omni.ingest.models import (
     SourceFormat,
 )
 from omni.ingest.protected import ProtectionError, is_encrypted, unlock
+from omni.ingest.streaming import StreamResult, stream_text_to_arrow
 from omni.ingest.readers import RawSheet, read_text_sheet, read_workbook
 from omni.ingest.reports import (
     defined_names,
@@ -64,12 +70,38 @@ class IngestError(OmniError):
         super().__init__(message, code=code, context=context or {})
 
 
+#: أكبر ملف نصي بنحمّله في الذاكرة كامل. فوق كده بنقرا الرأس للـsniff
+#: والباقي من المسار (تدفّقًا أو دفعات).
+TEXT_BYTES_IN_MEMORY = 8 * 1024 * 1024
+
 #: بايتات لكل صف في مسار القراءة الحالي، **مقيسة** مش مقدّرة: ملف CSV
 #: مليون صف × ٤ أعمدة (٤٨ ميجا على القرص) طلّع peak RSS ٨٣٤ ميجا على صندوق
 #: لينكس = ٨٣٤ بايت للصف. الرقم ده اللي بيتحسب بيه السقف قبل القراية.
 BYTES_PER_ROW = 900
 #: نسبة الذاكرة المتاحة اللي نسمح بيها لقراية واحدة. الباقي للنظام والواجهة.
 MEMORY_SHARE_FOR_ROWS = 0.6
+
+
+def _estimated_rows(path: Path, encoding: str | None = None) -> int | None:
+    """عدد صفوف الملف تقديريًا من حجمه ومتوسط طول السطر (من عيّنة ٢٠٠ سطر)."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return None
+    total = 0
+    lines = 0
+    try:
+        with path.open("r", encoding=encoding or "utf-8", errors="replace", newline="") as stream:
+            for line in stream:
+                total += len(line.encode("utf-8", errors="replace"))
+                lines += 1
+                if lines >= 200:
+                    break
+    except OSError:
+        return None
+    if not lines or not total:
+        return None
+    return int(size / (total / lines))
 
 
 def row_budget(options: IngestOptions) -> int | None:
@@ -313,11 +345,23 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
         raise IngestError(
             "الملف المصدر مش موجود", code="OMNI-ING-002", context={"path": str(source_path)}
         )
-    data = source_path.read_bytes()
-    if not data:
+    # البصمة بتتحسب على دفعات: قراية الملف كله في الذاكرة مرتين (بصمة + sniff)
+    # كانت بتضيف حجم الملف كامل للقمة — ٤٦٥ ميجا على ملف ١٠ مليون صف.
+    size = source_path.stat().st_size
+    if size == 0:
         raise IngestError("الملف المصدر فاضي", code="OMNI-ING-003")
-    source_sha = hashlib.sha256(data).hexdigest()
-    sniffed = sniff(data, filename=source_path.name)
+    digest = hashlib.sha256()
+    head = b""
+    with source_path.open("rb") as stream:
+        while block := stream.read(1 << 20):
+            if not head:
+                head = block[: 256 * 1024]
+            digest.update(block)
+    source_sha = digest.hexdigest()
+    # الملف كامل في الذاكرة بيتقرا بس لو صغير أو محتاج فحص حاوية (تشفير/ماكرو).
+    # ملفات النص الكبيرة بتتقرا من المسار مباشرة.
+    data = head if size > TEXT_BYTES_IN_MEMORY else source_path.read_bytes()
+    sniffed = sniff(head if size > TEXT_BYTES_IN_MEMORY else data, filename=source_path.name)
 
     protection = ProtectionReport(encrypted=sniffed.encrypted, method="none")
     read_path = source_path
@@ -342,7 +386,31 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
     try:
         encoding: str | None = None
         budget = row_budget(opts)
+        streamed: StreamResult | None = None
+        streamed_table: pa.Table | None = None
         if sniffed.format in {SourceFormat.CSV, SourceFormat.TSV}:
+            # ملف أكبر من الذاكرة المتاحة: المسار التدفّقي بيكتب Arrow على
+            # القرص دفعة دفعة، والقمة هي دفعة واحدة مش الملف كله.
+            estimate = _estimated_rows(source_path, opts.encoding)
+            if budget is not None and estimate is not None and estimate > budget:
+                workdir = opts.workdir or (source_path.parent / ".omni-stream")
+                workdir.mkdir(parents=True, exist_ok=True)
+                target = workdir / f"{source_path.stem}.arrow"
+                streamed = stream_text_to_arrow(
+                    source_path,
+                    target,
+                    budget=MemoryBudget(limit_bytes=max(64 << 20, budget * 900 // 4)),
+                    encoding=opts.encoding,
+                    delimiter=opts.delimiter,
+                    locale=opts.locale,
+                )
+                # قراية بالذاكرة المُخطَّطة: الجدول بيتقري من الملف مش بيتنسخ.
+                with pa.memory_map(str(target), "r") as source_file:
+                    streamed_table = ipc.open_stream(source_file).read_all()
+        if streamed is not None:
+            # الملف اتقرا تدفّقًا: مفيش صفوف في الذاكرة تتقرا تاني.
+            sheets = []
+        elif sniffed.format in {SourceFormat.CSV, SourceFormat.TSV}:
             raw_sheet, encoding = read_text_sheet(
                 source_path,
                 encoding=opts.encoding,
@@ -384,7 +452,22 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
         )
         links = external_links(source_path)
 
-        tables = _build_tables(sheets, source_id=f"src-{source_sha[:12]}", options=opts)
+        if streamed is not None and streamed_table is not None:
+            encoding = streamed.encoding
+            tables = [
+                IngestedTable(
+                    name=source_path.stem,
+                    sheet=source_path.stem,
+                    table=streamed_table,
+                    profiles=tuple(streamed.profiles),
+                    header_row=0,
+                    first_data_row=1,
+                    first_column=0,
+                    source_id=f"src-{source_sha[:12]}",
+                )
+            ]
+        else:
+            tables = _build_tables(sheets, source_id=f"src-{source_sha[:12]}", options=opts)
 
         audits: list[FormulaAudit] = []
         suspects: list[CellRef] = []

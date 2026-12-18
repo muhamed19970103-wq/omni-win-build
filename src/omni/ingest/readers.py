@@ -292,8 +292,12 @@ def read_text_sheet(
     encoding: str | None = None,
     delimiter: str | None = None,
     max_rows: int | None = None,
+    skip_rows: int = 0,
 ) -> tuple[RawSheet, str]:
     """Read a CSV/TSV file into one raw sheet, returning the encoding used.
+
+    ``skip_rows`` بيتخطى صفوف من أول الملف: المسار التدفّقي بيقرا الملف على
+    دفعات، وكل دفعة بتطلب الصفوف اللي بعدها من غير ما تحمّل اللي قبلها.
 
     The file is decoded while it is parsed: ``read_bytes`` plus a ``StringIO``
     held the whole file twice (once as bytes, once as a string) on top of the
@@ -309,7 +313,9 @@ def read_text_sheet(
     try:
         with path.open("r", encoding=guess.encoding, newline="") as stream:
             for index, row in enumerate(iter_text_rows(stream, delimiter=delimiter)):
-                if max_rows is not None and index >= max_rows:
+                if index < skip_rows:
+                    continue
+                if max_rows is not None and len(rows) >= max_rows:
                     break
                 rows.append(row)
     except UnicodeDecodeError as exc:

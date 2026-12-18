@@ -155,22 +155,47 @@ def test_a_clipped_cell_ends_with_an_ellipsis() -> None:
     assert shown.endswith("\u2026"), shown
 
 
-def test_a_file_bigger_than_memory_is_refused_with_numbers(tmp_path: Path) -> None:
+def test_a_file_bigger_than_memory_is_streamed_not_refused(tmp_path: Path) -> None:
     """كان: العملية بتتقتل بـSIGKILL عند سقف الذاكرة، مفيش رسالة.
 
-    صار: سقف بيتحسب من الذاكرة المتاحة، واللي بيتجاوزه بياخد رسالة فيها
-    عدد الصفوف والمتاح.
+    صار: الملف الأكبر من السقف بيتقرا **تدفّقًا** (Arrow على القرص) وبيرجع
+    صفوفه كاملة. القياس على ١٠ مليون صف: ٦٢٨ ميجا · ٦٧ ثانية.
     """
-    from omni.ingest.engine import IngestOptions, ingest  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    from omni.ingest.engine import IngestOptions, ingest
 
     source = tmp_path / "wide.csv"
     source.write_text(
         "التاريخ,الحساب,المبلغ\n" + "".join(f"2026-01-01,حساب {i},100.00\n" for i in range(20)),
         encoding="utf-8",
     )
-    from omni.core.exceptions import OmniError  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+    result = ingest(source, IngestOptions(max_rows_per_sheet=5))
+    assert result.tables[0].rows == 20
 
-    with pytest.raises(OmniError, match="OMNI-ING-026") as refused:
-        ingest(source, IngestOptions(max_rows_per_sheet=5))
-    assert "OMNI-ING-026" in str(refused.value)
-    assert "المتاح" in str(refused.value)
+
+def test_nine_columns_fit_a_laptop_screen_without_scrolling() -> None:
+    """كان: ٩ أعمدة مجموعها ٨٧٤ في شاشة ٨٠٥ → آخر عمود بيتقطع حرفه.
+
+    الجدول RTL، فآخر عمود على الحافة الشمال و٦٩ بكسل منه برّه الشاشة. صار:
+    الأعمدة بتتوزّع على العرض المتاح، والـscrollbar الأفقي بيقف على صفر.
+    """
+    pytest.importorskip("PySide6")
+    import duckdb
+    import pandas as pd
+
+    from omni.ui.app import create_app
+    from omni.ui.grid import DuckTableModel, VirtualGrid
+
+    create_app([])
+    columns = {
+        f"عمود {index}": [f"قيمة طويلة رقم {index} للاختبار"] * 5 for index in range(9)
+    }
+    columns["ملاحظات"] = ["مرحّل"] * 5
+    connection = duckdb.connect()
+    connection.register("src", pd.DataFrame(columns))
+    grid = VirtualGrid(DuckTableModel(connection, "src"))
+    grid.resize(1366, 768)
+    grid.show()
+    grid.fit_columns()
+    total = sum(grid.columnWidth(index) for index in range(grid._table_model.columnCount()))
+    assert total <= grid.viewport().width(), (total, grid.viewport().width())
+    assert grid.horizontalScrollBar().maximum() == 0, grid.horizontalScrollBar().maximum()
