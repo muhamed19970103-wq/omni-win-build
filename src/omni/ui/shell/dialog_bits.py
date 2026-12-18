@@ -36,14 +36,15 @@ def field_label(text: str, parent: QWidget) -> QLabel:
     return label
 
 
-def buttons_row(parent: QWidget, primary: Any, *extra: Any) -> QHBoxLayout:
+def buttons_row(parent: QWidget, primary: Any = None, *extra: Any) -> QHBoxLayout:
     """«إلغاء» وسطر الأزرار: الأساسي على اليمين، والباقي جنبه."""
     row = QHBoxLayout()
     row.setSpacing(8)
     row.addStretch(1)
     for widget in extra:
         row.addWidget(widget)
-    row.addWidget(primary)
+    if primary is not None:
+        row.addWidget(primary)
     cancel = Button(t("shell.dialog.cancel"), kind="ghost", size="md", parent=parent)
     cancel.clicked.connect(parent.reject)  # type: ignore[attr-defined]
     row.addWidget(cancel)

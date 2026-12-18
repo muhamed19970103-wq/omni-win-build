@@ -10,11 +10,12 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QWidget
 
 from omni.branding.catalog import t
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
+from omni.ui.shell.dialog_bits import buttons_row, heading, prepare
 
 
 class CleanDialog(QDialog):
@@ -58,10 +59,11 @@ class CleanDialog(QDialog):
         self._status.setObjectName("CardSub")
         self._card.body.addWidget(self._status, 0)
 
-        layout = QVBoxLayout(self)
-        margin = self._tokens["md"]
-        layout.setContentsMargins(margin, margin, margin, margin)
-        layout.addWidget(self._card)
+        layout = prepare(self)
+        layout.addWidget(heading(t("shell.dialog.heading.clean"), self))
+        layout.addWidget(self._card, 1)
+        self.setMinimumHeight(210)
+        layout.addLayout(buttons_row(self))
 
     def buttons(self) -> dict[str, Button]:
         """The three buttons, by action name."""
