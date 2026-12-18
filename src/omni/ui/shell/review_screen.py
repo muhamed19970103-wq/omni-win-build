@@ -124,7 +124,7 @@ class ReviewScreen(TokenWidget):
         buttons_row.addWidget(self._accept)
         buttons_row.addStretch(1)
         self._build_log_label()
-
+        self._build_screen_layout()
         self._build_empty_block()
         self._card.add(self._summary)
         self._card.add(self._filter)
@@ -135,9 +135,6 @@ class ReviewScreen(TokenWidget):
         self._card.add(self._reason)
         self._card.add(buttons)
         self._card.add(self._log_label)
-
-        self._build_screen_layout()
-
         self._wire_decisions()
         if model is not None:
             self.set_model(model)
