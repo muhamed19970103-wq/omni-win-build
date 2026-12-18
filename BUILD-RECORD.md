@@ -7,7 +7,7 @@ changes: 0.1.13 — أيقونات الضلع في الثيم الفاتح، و�
 
 the release asset:
   OmniAnalyzer-Setup-0.1.13.exe, 221,863,979 bytes,
-  sha256 C5B7C21AF7499634291F117B5F9C21C399A70F475A435FC066033C51E5206B56
+  sha256 c5b7c21af7499634291f117b5f9c21c399a70f475a435fc066033c51e5206b56
   md5 1679ecda6ba05b2d464b637561457f75
 
 measured:
