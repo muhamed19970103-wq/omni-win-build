@@ -703,7 +703,7 @@ class Shell(QObject):
             "clean": lambda: self._on_ribbon_command("clear_filters"),
             "compare": lambda: self.show_tab(getattr(self, "cross_source", None)),
             "check": lambda: self.show_tab(getattr(self, "assurance", None)),
-            "report": lambda: self.export_report(),
+            "report": self.export_report,
         }
         command = commands.get(key)
         if command is None:

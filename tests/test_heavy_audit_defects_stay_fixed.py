@@ -288,7 +288,8 @@ def test_the_post_import_panel_states_the_import_and_offers_five_actions() -> No
     assert "12,066" in facts
     assert "64" in facts
     buttons = panel.buttons()
-    assert [label for label in ("clean", "dedup", "compare", "check", "report")] == list(buttons)
+    expected = ["clean", "dedup", "compare", "check", "report"]
+    assert list(buttons) == expected
     assert [b.text() for b in buttons.values()] == [
         "نظّف",
         "شيل تكرار",
