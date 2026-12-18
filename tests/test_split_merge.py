@@ -100,8 +100,7 @@ def test_merge_with_a_left_join_keeps_every_left_row() -> None:
     merged = connection.execute(f'SELECT count(*) FROM "{target}"').fetchone()  # noqa: S608
     assert merged is not None
     assert merged[0] == 4
-    empty = connection.execute(  # noqa: S608
-        f'SELECT count(*) FROM "{target}" WHERE quarter IS NULL'
-    ).fetchone()
+    missing = f'SELECT count(*) FROM "{target}" WHERE quarter IS NULL'  # noqa: S608
+    empty = connection.execute(missing).fetchone()
     assert empty is not None
     assert empty[0] == 2
