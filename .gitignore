@@ -15,3 +15,13 @@ rust/target/
 rust/omni_dedup/target/
 .coverage
 COMMIT
+
+# مفاتيح خاصة: عمرها ما تدخل الشجرة (DF-61). العام (.pub) هو الوحيد المسموح.
+*.key
+*.pem
+*.pfx
+*.p12
+*licence*key*
+*licence-key*
+*.secret
+**/secrets/
