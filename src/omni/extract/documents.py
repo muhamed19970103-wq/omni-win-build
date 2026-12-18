@@ -121,7 +121,18 @@ FORM_ALIASES: dict[str, str] = {
 }
 
 DOCUMENT_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "invoice": ("فاتوره", "فاتورة", "invoice", "ضريبه القيمه المضافه", "vat"),
+    # «الإجمالي» دليل فاتورة: المستند اللي فيه سطر إجمالي ورقه بيحصّل. وده
+    # اللي بيسند المستندات الممسوحة، اللي نصها كله سطر واحد بعد OCR.
+    "invoice": (
+        "فاتوره",
+        "فاتورة",
+        "invoice",
+        "ضريبه القيمه المضافه",
+        "vat",
+        "اجمالي",
+        "الإجمالي",
+        "total",
+    ),
     "receipt": ("ايصال", "إيصال", "receipt", "cash memo"),
     "bank_statement": ("كشف حساب", "bank statement", "account statement", "رصيد افتتاحي"),
 }
@@ -795,8 +806,12 @@ def extract_fields(
                 )
             )
         values = annotated
-    # One entry per amount, not one per label attempt that met it.
-    for field, written, mirrored in dict.fromkeys(_UNSETTLED.get() or ()):
+    # One entry per amount, not one per label attempt that met it: «الإجمالي»
+    # و«الفرعي» ممكن يقروا نفس الرقم، والرقم بيتعرض مرة واحدة.
+    by_amount: dict[tuple[str, str], str] = {}
+    for field, written, mirrored in _UNSETTLED.get() or ():
+        by_amount.setdefault((str(written), str(mirrored)), field)
+    for (written, mirrored), field in by_amount.items():
         values.append(
             ExtractedValue(
                 field=field,

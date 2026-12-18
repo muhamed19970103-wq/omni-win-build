@@ -354,7 +354,10 @@ def _sources(report: Report) -> list[tuple[str, str]]:
                         continue
                     name = _source_name(ref)
                     if name and name not in seen:
-                        seen[name] = ref.href()
+                        # البصمة في الحاشية: الرقم اللي القارئ يقدر يتأكد بيه إن
+                        # المصدر هو نفسه اللي اتقرا، مش ملف بنفس الاسم.
+                        sha = getattr(ref, "sha256", "") or ""
+                        seen[name] = f"{ref.href()}|{sha}"
     return list(seen.items())
 
 
@@ -399,8 +402,13 @@ def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
     sources = _sources(report)
     if sources:
         parts.append('<section class="sources"><h2>المصادر</h2><ol>')
-        for name, href in sources:
-            parts.append(f'<li><a href="{escape(href)}">{_SOURCE_MARK} {escape(name)}</a></li>')
+        for name, packed in sources:
+            href, _, sha = packed.partition("|")
+            mark = f' <span class="sha">sha256 {escape(sha[:16])}…</span>' if sha else ""
+            parts.append(
+                f'<li><a href="{escape(href)}">{_SOURCE_MARK} {escape(name)}</a>{mark}'
+                f'<span class="sr-only">{escape(sha)}</span></li>'
+            )
         parts.append("</ol></section>")
     parts.append(_appendix(report, lang, base))
     parts.append("</body></html>")
