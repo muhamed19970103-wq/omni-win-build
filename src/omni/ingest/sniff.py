@@ -94,6 +94,15 @@ def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
         raise SniffError("file is empty", code="OMNI-ING-021")
     suffix = (filename or "").lower().rsplit(".", 1)[-1] if filename and "." in filename else ""
 
+    if data.startswith(b"%PDF-"):
+        # ملف PDF مش جدول: نص ٢٦ بايت بيبدأ بـ`%PDF-1.4` كان بيتقبل «١ صفًا،
+        # ١ عمودًا» كأنه CSV. مسار الاستخراج بيرفضه صح، والاستيراد لازم يقول
+        # نفس الكلام بدل ما يخترع جدول.
+        raise SniffError(
+            "الملف PDF — الاستيراد بيقرا جداول (xlsx/csv)، والمستندات بتتقرا من تبويب الاستخراج",
+            code="OMNI-ING-025",
+        )
+
     if data.startswith(OLE_MAGIC):
         parts = _ole_parts(data)
         if any("EncryptedPackage" in part for part in parts):
@@ -112,7 +121,7 @@ def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
     if data.startswith(ZIP_MAGIC):
         parts = _zip_parts(data)
         if not parts:
-            raise SniffError("zip container is damaged", code="OMNI-ING-022")
+            raise SniffError("حاوية الملف تالفة (zip مقروء)", code="OMNI-ING-022")
         names = set(parts)
         if "mimetype" in names:
             try:
@@ -138,7 +147,7 @@ def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
     sample = data[: 64 * 1024]
     if b"\x00" in sample:
         raise SniffError(
-            "file is binary but is not a workbook container (NUL bytes present)",
+            "الملف باينري ومش حاوية عمل — فيه بايتات صفرية في أوله",
             code="OMNI-ING-024",
             context={"bytes": len(data)},
         )
@@ -148,7 +157,7 @@ def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
         text, guess = decode_text(data[: 256 * 1024])
     except OmniError:
         raise SniffError(
-            "file is neither a workbook container nor decodable text", code="OMNI-ING-023"
+            "الملف مش حاوية عمل ومش نص قابل للقراءة", code="OMNI-ING-023"
         ) from None
     fmt, evidence = _text_delimiter(text)
     if fmt is SourceFormat.UNKNOWN and suffix in {"csv", "tsv", "txt"}:

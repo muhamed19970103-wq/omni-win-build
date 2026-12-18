@@ -272,11 +272,11 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
     source_path = Path(path)
     if not source_path.exists():
         raise IngestError(
-            "source file does not exist", code="OMNI-ING-002", context={"path": str(source_path)}
+            "الملف المصدر مش موجود", code="OMNI-ING-002", context={"path": str(source_path)}
         )
     data = source_path.read_bytes()
     if not data:
-        raise IngestError("source file is empty", code="OMNI-ING-003")
+        raise IngestError("الملف المصدر فاضي", code="OMNI-ING-003")
     source_sha = hashlib.sha256(data).hexdigest()
     sniffed = sniff(data, filename=source_path.name)
 

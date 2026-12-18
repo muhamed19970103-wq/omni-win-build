@@ -787,6 +787,9 @@ class VirtualGrid(_MarginView):
         self.setCornerButtonEnabled(False)
         self.setAlternatingRowColors(True)
         self.setWordWrap(False)
+        # نص أطول من عرض عموده بيتقص بنقط. قبل كده كان بيتقص بالحرف الأخير
+        # من غير علامة: «مرحّل» كانت بتظهر «مرحّ» والقارئ مش عارف إنها ناقصة.
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

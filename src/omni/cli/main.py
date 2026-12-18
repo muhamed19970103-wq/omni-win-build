@@ -989,6 +989,10 @@ def ingest_file(
         )
     hidden = report["hidden"]
     probes_known = hidden_content_known(Path(report["source_path"]))
+    # الصيغة اللي مالهاش أوراق ولا صفوف مخفية بطبيعتها (نص/CSV) مابيتقالهاش
+    # «الصيغة القديمة (.xls)» — الجملة دي كانت بتطبع على أي ملف مش xlsx،
+    # فملف CSV كان بيتقال عليه إنه xls قديم.
+    legacy_sheet = report["source_format"] == "xls"
     if probes_known:
         typer.echo(
             "محتوى مخفي: "
@@ -998,11 +1002,23 @@ def ingest_file(
             + "، "
             + count_of(hidden["hidden_columns"], "report.columns", latin=True)
         )
-    else:
-        # الصيغة القديمة مش ZIP، فالأصفار دي مش قياس. الصفر الكدّاب في تقرير
-        # سلامة أسوأ من «مش معروف»: القارئ بيبني عليه قرار.
+    # الصيغة القديمة مش ZIP، فالأصفار دي مش قياس. الصفر الكدّاب في تقرير
+    # سلامة أسوأ من «مش معروف»: القارئ بيبني عليه قرار.
+    elif legacy_sheet:
         typer.echo(
             "محتوى مخفي: مش معروف — الصيغة القديمة (.xls) مش بتتفحص، افتحها في إكسل أو حوّلها xlsx"
+        )
+    elif report["source_format"] in {"csv", "tsv"}:
+        typer.echo(
+            "محتوى مخفي: مش بينطبق — الملف نص مسطّح ("
+            + report["source_format"]
+            + ") مالهوش أوراق ولا صفوف مخفية"
+        )
+    else:
+        typer.echo(
+            "محتوى مخفي: مش معروف — الصيغة «"
+            + str(report["source_format"])
+            + "» مش بتتفحص للأوراق المخفية"
         )
     # نفس القاعدة على الماكرو والروابط: الملف القديم (.xls) حاوية OLE مش ZIP،
     # فـ`macro_report` و`external_links` بيرجعوا «مفيش» من غير ما يفحصوا. طباعة

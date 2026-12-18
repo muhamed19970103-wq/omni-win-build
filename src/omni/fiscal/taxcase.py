@@ -640,7 +640,15 @@ def _amount(inputs: Mapping[str, Any], key: str) -> Decimal:
     later figure is computed from the amount the paper shows, so
     «base × rate = tax» holds for every case instead of for 98% of them.
     """
-    return as_decimal(_need(inputs, key), field=key).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+    value = as_decimal(_need(inputs, key), field=key)
+    # المبلغ السالب مش قيمة على ورقة ضريبية: -500 × 14% = -70 كانت بتطلع
+    # «محسوب» بثقة. الإشعار الدائن نوع مستند تاني مش فاتورة بإشارة سالبة،
+    # فالرفض هنا مقصود ومكتوب، مش صفر مخترع.
+    if value < 0:
+        raise TaxCaseError(
+            f"المبلغ «{key}» بالسالب ({value}) — الإشعار الدائن مستند تاني مش فاتورة بإشارة سالبة"
+        )
+    return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
 
 
 def outcome_from_result(

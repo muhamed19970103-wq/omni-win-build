@@ -838,14 +838,44 @@ def extract_fields(
     return values
 
 
+#: أقصى عدد كلمات معقول لكل نوع. مستند أطول من كده مش النوع ده، حتى لو
+#: كلمة من كلماته ظهرت فيه: PDF قانوني ٣٤ صفحة فيه كلمة «إيصال» مرة واحدة
+#: اتصنّف إيصال وطلّع `receipt_number=32` و`merchant="."` بثقة 0.75.
+DOCUMENT_MAX_WORDS: dict[str, int] = {
+    "receipt": 800,
+    "invoice": 8_000,
+    "bank_statement": 200_000,
+}
+
+#: أقل عدد كلمات نوع بيفضل مقبول: كلمة واحدة في مستند قصير = إيصال، وكلمة
+#: واحدة في مستند طويل = مصادفة.
+MIN_KIND_HITS = 2
+
+
 def classify_document(text: str) -> str:
-    """Guess the document kind from its own words."""
+    """نوع المستند من كلماته — و«unknown» لما مش واثق.
+
+    التصنيف مش تخمين: النوع بيتقبل لو الكلمات الدالة عليه اتكررت (٢ على الأقل)
+    أو ظهرت مرة في مستند قصير بطبيعته. أي مستند أطول من الحد الطبيعي لنوعه
+    بيرجع `unknown`، واللي بيقرا بعد كده مش بيطلّع حقول منه — «مفيش» أحسن من
+    رقم معقول وغلط.
+    """
     haystack = normalize_text(text)
+    words = len(haystack.split())
     scores: dict[str, int] = {}
     for kind, keywords in DOCUMENT_KEYWORDS.items():
         scores[kind] = sum(1 for keyword in keywords if normalize_text(keyword) in haystack)
     best = max(scores, key=lambda kind: scores[kind])
-    return best if scores[best] else "unknown"
+    hits = scores[best]
+    if not hits:
+        return "unknown"
+    limit = DOCUMENT_MAX_WORDS.get(best, 8_000)
+    if words > limit:
+        return "unknown"
+    if hits < MIN_KIND_HITS and words > limit // 8:
+        # كلمة واحدة في مستند مش قصير: مصادفة، مش دليل نوع.
+        return "unknown"
+    return best
 
 
 def _column_index(table: TableGrid, hints: tuple[str, ...]) -> int | None:
