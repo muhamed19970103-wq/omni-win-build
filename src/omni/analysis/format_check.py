@@ -11,6 +11,9 @@ from typing import Any
 
 import duckdb
 
+from omni.branding.catalog import t
+from omni.branding.counts import count_of
+
 #: أنواع الفحص اللي الشاشة بتعرضها، بترتيب الأهمية.
 KINDS: dict[str, str] = {
     "numbers_as_text": "أرقام متخزّنة كنص",
@@ -74,11 +77,17 @@ class FormatReport:
         return tuple(finding for finding in self.findings if finding.kind == kind)
 
     def summary(self) -> str:
-        """سطر واحد بالأرقام: كام عيب وكام صف متأثر."""
+        """سطر واحد بالأرقام: كام عيب، وحجم الجدول اللي الفحص اتشغّل عليه."""
+        columns = count_of(self.columns, "report.columns", latin=True)
+        rows = count_of(self.rows, "components.table.rows", latin=True, group=True)
         if self.clean:
-            return f"مفيش عيوب تنسيق في {self.columns:,} عمود و{self.rows:,} صف"
-        affected = sum(finding.rows for finding in self.findings)
-        return f"{len(self.findings):,} عيب تنسيق في {affected:,} صف من {self.rows:,}"
+            return t("shell.format.clean", columns=columns, rows=rows)
+        return t(
+            "shell.format.summary",
+            flaws=count_of(len(self.findings), "shell.format.noun.flaw", latin=True),
+            rows=rows,
+            columns=columns,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for the screen."""

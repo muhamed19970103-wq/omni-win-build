@@ -54,3 +54,37 @@ def test_a_table_with_no_columns_is_refused() -> None:
     report = check_format(connection, "empty")
     assert report.rows == 0
     assert report.clean
+
+
+def test_the_screen_shows_the_findings_and_the_import_issues() -> None:
+    """الشاشة: «لسه ما اتحصّلتش» قبل الفحص، وعيوب بأسمائها بعد الفحص."""
+    import pytest  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.assurance_screen import AssuranceScreen  # noqa: PLC0415
+
+    create_app([])
+    connection = _table()
+    screen = AssuranceScreen("light")
+    screen.set_source(connection, "t")
+    # قبل الفحص: مفيش ادعاء إن الجدول نضيف.
+    assert screen.format_report() is None
+    assert "ما اتفحصش" in screen.format_summary()
+
+    issues = [{"code": "OMNI-ING-101", "severity": "warning", "message_ar": "محتوى مخفي"}]
+    assert screen.set_import_issues(issues) == 1
+    assert "مشاكل استيراد" in screen.format_summary()
+    assert screen.format_rows()[0]["examples"] == "محتوى مخفي"
+
+    assert screen.run_format_check() >= 3
+    report = screen.format_report()
+    assert report is not None
+    kinds = {finding.kind for finding in report.findings}
+    assert {"numbers_as_text", "whitespace", "mixed_dates"} <= kinds
+    shown = screen.format_rows()
+    # صف مشكلة الاستيراد + صف لكل عيب.
+    assert len(shown) == len(report.findings) + 1
+    assert shown[0]["examples"] == "محتوى مخفي"
+    # الضابط السالب: الجدول ما اتغيّرش بالفحص ولا بالعرض.
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 3

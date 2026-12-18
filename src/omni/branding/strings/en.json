@@ -1002,5 +1002,21 @@
   "shell.ribbon.select_export": "Select & export",
   "shell.ribbon.select_export_tip": "Pick a column, operator and value, see the count, and export the matches as a new table — the original stays untouched.",
   "shell.ribbon.export_selected": "Export selected",
-  "shell.ribbon.export_selected_tip": "The rows you selected with the mouse become a new table; the original table stays as it is."
+  "shell.ribbon.export_selected_tip": "The rows you selected with the mouse become a new table; the original table stays as it is.",
+  "shell.format.title": "Format check",
+  "shell.format.not_run": "Not checked yet — press “Check formatting”",
+  "shell.format.run": "Check formatting",
+  "shell.format.import_issue": "Import issue",
+  "shell.format.import_count": "Import issues: {count}",
+  "shell.format.columns.kind": "Kind",
+  "shell.format.columns.column": "Column",
+  "shell.format.columns.rows": "Rows",
+  "shell.format.columns.examples": "Examples",
+  "shell.format.noun.flaw.one": "one flaw",
+  "shell.format.noun.flaw.two": "two flaws",
+  "shell.format.noun.flaw.few": "{count} flaws",
+  "shell.format.noun.flaw.many": "{count} flaws",
+  "shell.format.noun.flaw.hundred": "{count} flaws",
+  "shell.format.summary": "{flaws} formatting flaws in a table of {rows} and {columns}",
+  "shell.format.clean": "no formatting flaws in {columns} columns and {rows} rows"
 }

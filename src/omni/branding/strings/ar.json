@@ -1002,5 +1002,21 @@
   "shell.ribbon.select_export": "حدّد وصدّر",
   "shell.ribbon.select_export_tip": "اختار عمود وشرط وقيمة، شوف العدد، وصدّر المطابق كجدول جديد — الأصل ما بيتغيّرش.",
   "shell.ribbon.export_selected": "صدّر المحدد",
-  "shell.ribbon.export_selected_tip": "الصفوف اللي محدّدها بالماوس تتصدّر كجدول جديد، والجدول الأصلي زي ما هو."
+  "shell.ribbon.export_selected_tip": "الصفوف اللي محدّدها بالماوس تتصدّر كجدول جديد، والجدول الأصلي زي ما هو.",
+  "shell.format.title": "فحص التنسيق",
+  "shell.format.not_run": "لسه ما اتفحصش — دوس «افحص التنسيق»",
+  "shell.format.run": "افحص التنسيق",
+  "shell.format.import_issue": "مشكلة استيراد",
+  "shell.format.import_count": "مشاكل استيراد: {count}",
+  "shell.format.columns.kind": "النوع",
+  "shell.format.columns.column": "العمود",
+  "shell.format.columns.rows": "الصفوف",
+  "shell.format.columns.examples": "أمثلة",
+  "shell.format.noun.flaw.one": "عيب واحد",
+  "shell.format.noun.flaw.two": "عيبان",
+  "shell.format.noun.flaw.few": "{count} عيوب",
+  "shell.format.noun.flaw.many": "{count} عيب",
+  "shell.format.noun.flaw.hundred": "{count} عيب",
+  "shell.format.summary": "{flaws} تنسيق في جدول فيه {rows} و{columns}",
+  "shell.format.clean": "مفيش عيوب تنسيق في {columns} عمود و{rows} صف"
 }

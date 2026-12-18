@@ -1916,6 +1916,10 @@ class Shell(QObject):
         if assurance is not None and model is not None:
             # The engine reads the same view the grid reads.
             assurance.set_source(model.connection, model.source)
+            # ومشاكل الاستيراد بتتكتب على شاشة الفحص بنصّها، مش تفضل رقم في
+            # لوحة بتتقفل.
+            report = getattr(model, "ingest_report", None) or {}
+            assurance.set_import_issues(report.get("issues") if isinstance(report, dict) else ())
         cross = getattr(self, "cross_source", None)
         if cross is not None and model is not None:
             # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
