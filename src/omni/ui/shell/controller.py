@@ -62,6 +62,7 @@ from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
 from omni.ui.shell.bank_screen import BankScreen
 from omni.ui.shell.breadcrumbs import Breadcrumbs
+from omni.ui.shell.clean_screen import CleanDialog
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
 from omni.ui.shell.dashboard_export import export_html
@@ -76,6 +77,7 @@ from omni.ui.shell.palette import CommandPalette
 from omni.ui.shell.review_screen import ReviewScreen
 from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
+from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
@@ -266,6 +268,10 @@ class Shell(QObject):
         # الشاشة دي بتاخد البند والمبلغ والتاريخ، وبتعرض الناتج بمصدره — أو
         # بتقول «مش محسوب — محتاج قرار» بدل ما تعرض صفر.
         self.tax = TaxScreen(self.theme_name, self.window)
+        # «تنظيف» في شريط المراحل: ثلاث أدوات بتعدّل الجدول، وكل واحدة منها
+        # بتعرض خطتها قبل التنفيذ. الحوار مش تاب: تاب عاشر كان بيضيّق شريط
+        # التابات ويقصّ أول الشاشة.
+        self._clean_dialog: Any = None
         # بطاقات الأرقام فوق بتعدّ نتائج الضمان، فلازم تتحدّث بعد كل فحص.
         self.assurance.scan_finished.connect(lambda _count: self.update_kpis())
         # The dock's list and the screen show one queue: a decision on the screen
@@ -273,6 +279,10 @@ class Shell(QObject):
         drop = getattr(self.window, "drop_review_item", None)
         if drop is not None:
             self.review_screen.decision_made.connect(drop)
+        # الطابور الفاضي بيدّي طريق حقيقي لشاشة الفحص، مش زرار بيفتح فراغ.
+        self.review_screen.open_assurance.connect(
+            lambda: self.show_tab(getattr(self, "assurance", None))
+        )
         if tabs is not None:
             tabs.addTab(self.dashboard, t("shell.tabs.dashboards"))
             tabs.addTab(self.analysis, t("shell.nav.analysis"))
@@ -295,7 +305,6 @@ class Shell(QObject):
         panel = getattr(self.window, "post_import", None)
         if panel is not None:
             panel.action.connect(self._on_post_import_action)
-            panel.set_available("dedup", False, why=t("shell.post_import.not_yet"))
 
         self.side_nav = SideNav(self.window)
         self.side_nav.set_account_rows(self._account_rows())
@@ -313,6 +322,8 @@ class Shell(QObject):
         self.side_nav_bar = nav_bar
 
         self.steps = StepBar(self.window)
+        # شريط المراحل بيوصل لشاشات حقيقية، مش زينة.
+        self.steps.step_selected.connect(self._on_step_selected)
         step_row = QToolBar(t("shell.controller.steps_toolbar"), self.window)
         step_row.setObjectName("stepBarRow")
         step_row.setMovable(False)
@@ -461,6 +472,8 @@ class Shell(QObject):
         view.add_button("theme", t("shell.ribbon.theme"), t("shell.ribbon.theme_tip"))
         view.add_button("copy", t("shell.ribbon.copy_cell"), t("shell.ribbon.copy_cell_tip"))
         view.add_button("search", t("shell.ribbon.search"), t("shell.ribbon.search_tip"))
+        # الكتالوج بيتقفل لوحده تحت ١٢٠٠px؛ الزرار بيرجّعه في أي وقت.
+        view.add_button("catalog", t("shell.ribbon.catalog"), t("shell.ribbon.catalog_tip"))
 
         table = ribbon.add_group("data", t("shell.ribbon.table"))
         table.add_button("filter", t("shell.ribbon.filter"), t("shell.ribbon.filter_tip"))
@@ -468,6 +481,21 @@ class Shell(QObject):
         table.add_button(
             "clear_filters", t("shell.ribbon.clear_filters"), t("shell.ribbon.clear_filters_tip")
         )
+        # «حدّد وصدّر»: تحديد بالشرط، و«صدّر المحدد»: الصفوف اللي بالماوس.
+        # الاتنين بيفتحوا جدول جديد، والجدول اللي محمد شغال عليه ما بيتغيّرش.
+        table.add_button(
+            "select_export",
+            t("shell.ribbon.select_export"),
+            t("shell.ribbon.select_export_tip"),
+        )
+        table.add_button(
+            "export_selected",
+            t("shell.ribbon.export_selected"),
+            t("shell.ribbon.export_selected_tip"),
+        )
+        # فصل/دمج: النتيجة بترجع لنفس مساحة الشغل، مش ملف على الرصيف.
+        table.add_button("split", t("shell.ribbon.split"), t("shell.ribbon.split_tip"))
+        table.add_button("merge", t("shell.ribbon.merge"), t("shell.ribbon.merge_tip"))
         table.add_button(
             "export", t("shell.ribbon.export_excel"), t("shell.ribbon.export_excel_tip")
         )
@@ -478,22 +506,25 @@ class Shell(QObject):
         )
         # تقريرين محاسبين من نفس الجدول المفتوح: `reporting/statements.py` كان
         # بيسيب الأرقام جاهزة على الرف ومحمد مش قادر يوصله من الشاشة.
-        table.add_button(
+        # الأوامر الأقل استخدامًا في «المزيد»: الشريط ثابت العرض، والقائمة
+        # بتخلّي كل حاجة متاحة من غير شريط تمرير ومن غير ما الشريط يوسّع النافذة.
+        more = table.add_menu(t("shell.ribbon.more"))
+        more.add_button(
             "trial_balance",
             t("shell.ribbon.trial_balance"),
             t("shell.ribbon.trial_balance_tip"),
         )
-        table.add_button(
+        more.add_button(
             "account_statement",
             t("shell.ribbon.account_statement"),
             t("shell.ribbon.account_statement_tip"),
         )
-        table.add_button(
+        more.add_button(
             "cross_source",
             t("shell.ribbon.cross_source"),
             t("shell.ribbon.cross_source_tip"),
         )
-        table.add_button(
+        more.add_button(
             "dashboard_export",
             t("shell.ribbon.dashboard_export"),
             t("shell.ribbon.dashboard_export_tip"),
@@ -697,10 +728,172 @@ class Shell(QObject):
             added += 1
         return added
 
+    def open_selection(self) -> Any:
+        """افتح شاشة «تحديد وتصدير»: شرط، عدّاد، وجدول جديد بالمطابق."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.selection_dialog import SelectionDialog  # noqa: PLC0415 - وقت الحاجة
+
+        columns = [
+            str(model.headerData(position, Qt.Orientation.Horizontal))
+            for position in range(int(getattr(model, "data_offset", 0)), model.columnCount())
+        ]
+        dialog = SelectionDialog(model.connection, model.source, columns, window)
+        dialog.exec()
+        self._selection_dialog = dialog
+        return dialog
+
+    def export_selected_rows(self) -> Any:
+        """صدّر الصفوف المحددة بالماوس كجدول جديد، والأصل ما يتغيّرش."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        grid = getattr(window, "grid", None)
+        if model is None or grid is None:
+            return None
+        rowids = grid.selected_rowids()
+        if not rowids:
+            self.notify(t("shell.selection.nothing"), "warning")
+            return None
+        name = f"{model.source}__selected_{int(time.time())}"
+        placeholders = ", ".join("?" for _ in rowids)
+        model.connection.execute(
+            f'CREATE TABLE "{name}" AS SELECT * FROM "{model.source}" '  # noqa: S608
+            f"WHERE rowid IN ({placeholders})",
+            rowids,
+        )
+        counted = model.connection.execute(f'SELECT count(*) FROM "{name}"').fetchone()  # noqa: S608
+        rows = int(counted[0]) if counted else 0
+        self.notify(t("shell.selection.exported", table=name, count=f"{rows:,}"), "success")
+        return name
+
+    def open_split(self) -> Any:
+        """افصل صفوف بقيمة معيّنة في جدول جديد، والنتيجة تفتح في نفس المساحة."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.split_merge_dialog import SplitDialog  # noqa: PLC0415 - وقت الحاجة
+
+        dialog = SplitDialog(model.connection, model.source, list(model.columns), window)
+        dialog.exec()
+        self._split_dialog = dialog
+        if dialog.result_table:
+            self.show_table(dialog.result_table)
+        return dialog.result_table
+
+    def open_merge(self) -> Any:
+        """ادمج الجدول المفتوح مع جدول تاني على مفتاح، والنتيجة تفتح هنا."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.split_merge_dialog import MergeDialog  # noqa: PLC0415 - وقت الحاجة
+
+        others = [
+            str(row[0])
+            for row in model.connection.execute("SHOW TABLES").fetchall()
+            if str(row[0]) != model.source
+        ]
+        if not others:
+            self.notify(t("shell.merge.no_tables"), "warning")
+            return None
+        dialog = MergeDialog(model.connection, model.source, others, list(model.columns), window)
+        dialog.exec()
+        self._merge_dialog = dialog
+        if dialog.result_table:
+            self.show_table(dialog.result_table)
+        return dialog.result_table
+
+    def open_clean(self) -> Any:
+        """افتح «تنظيف»: ثلاث أدوات، وكل واحدة بتعرض خطتها قبل التنفيذ."""
+        window = cast(Any, self.window)
+        dialog = CleanDialog(window)
+        dialog.action.connect(self._on_clean_action)
+        self._clean_dialog = dialog
+        dialog.exec()
+        return dialog
+
+    def _on_clean_action(self, key: str) -> Any:
+        """زرار من «تنظيف»: يفتح الأداة اللي بتعمل الشغل."""
+        tools = {"dedup": self.open_dedup, "split": self.open_split, "merge": self.open_merge}
+        tool = tools.get(key)
+        if tool is None:
+            return None
+        result = tool()
+        dialog = getattr(self, "_clean_dialog", None)
+        if dialog is not None:
+            dialog.set_status(
+                t("shell.clean.done", name=result) if result else t("shell.clean.unchanged")
+            )
+        return result
+
+    def _on_step_selected(self, index: int) -> bool:
+        """خطوة من شريط المراحل: ودّي المستخدم للشاشة اللي بتعملها فعلًا."""
+        steps: dict[int, Any] = {
+            0: lambda: self.show_tab(getattr(self, "import_screen", None)),
+            1: lambda: self.show_tab(getattr(self, "assurance", None)),
+            2: self.open_clean,
+            3: lambda: self.show_tab(getattr(self, "analysis", None)),
+            4: self.export_report,
+        }
+        step = steps.get(index)
+        if step is None:
+            return False
+        self.steps.set_step(index)
+        step()
+        return True
+
+    def show_table(self, name: str) -> int:
+        """افتح جدول ناتج في نفس مساحة الشغل، وخلّي الشاشات تقرا منه."""
+        model = self._grid_model()
+        if model is None:
+            return 0
+        model.reload(name)
+        window = cast(Any, self.window)
+        grid = getattr(window, "grid", None)
+        if grid is not None and hasattr(grid, "rebuild_filter_row"):
+            grid.rebuild_filter_row()
+        rows = int(model.rowCount())
+        self.update_project_bar(
+            {"dataset": name, "rows": rows, "columns": list(getattr(model, "columns", []) or [])}
+        )
+        self._point_screens_at_model()
+        self.show_tab(grid)
+        self.notify(t("shell.split_merge.opened", name=name, rows=f"{rows:,}"), "success")
+        return rows
+
+    def open_dedup(self) -> Any:
+        """افتح شاشة شيل التكرار على الجدول المفتوح.
+
+        الحذف مش بيحصل غير بعد معاينة وموافقة، والنسخة الأصلية بتتحفظ قبل
+        الحذف عشان «تراجع» يرجّعها.
+        """
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.dedup_dialog import DedupDialog  # noqa: PLC0415 - وقت الحاجة
+
+        columns = [
+            str(model.headerData(position, Qt.Orientation.Horizontal))
+            for position in range(int(getattr(model, "data_offset", 0)), model.columnCount())
+        ]
+        dialog = DedupDialog(model.connection, model.source, columns, window)
+        dialog.exec()
+        if getattr(dialog, "_backup", None) is not None:
+            model.reload()
+            window.grid.rebuild_filter_row()
+        self._dedup_dialog = dialog
+        return dialog
+
     def _on_post_import_action(self, key: str) -> Any:
         """زرار من لوحة «بعد الاستيراد»: يروح للأداة اللي بيعملها."""
         commands = {
             "clean": lambda: self._on_ribbon_command("clear_filters"),
+            "dedup": self.open_dedup,
+            "select": self.open_selection,
             "compare": lambda: self.show_tab(getattr(self, "cross_source", None)),
             "check": lambda: self.show_tab(getattr(self, "assurance", None)),
             "report": self.export_report,
@@ -721,6 +914,7 @@ class Shell(QObject):
             "theme": window.toggle_theme,
             "copy": window.copy_cell,
             "search": window.focus_catalog_filter,
+            "catalog": window.toggle_catalog,
             "filter": lambda: self._focus_filter(grid),
             "pin": lambda: grid.toggle_pinned() if grid is not None else 0,
             "clear_filters": lambda: grid.clear_filters() if grid is not None else 0,
@@ -736,6 +930,10 @@ class Shell(QObject):
             "notices": self._show_left_column,
             "export": self.export_table,
             "export_report": self.export_report,
+            "select_export": self.open_selection,
+            "export_selected": self.export_selected_rows,
+            "split": self.open_split,
+            "merge": self.open_merge,
             "trial_balance": self.export_trial_balance,
             "account_statement": self.export_account_statement,
             "dashboard_export": self.export_dashboard,
@@ -1824,23 +2022,7 @@ class Shell(QObject):
             self._pending_project = None
             self._restore_view(pending)
             self._restore_decisions(pending)
-        analysis = getattr(self, "analysis", None)
-        model = self._grid_model()
-        if analysis is not None and model is not None:
-            # The analysis screen reads the same view the grid reads, so it can
-            # never describe a different table from the one on screen.
-            analysis.set_source(model.connection, model.source)
-        review = getattr(self, "review_screen", None)
-        if review is not None and model is not None:
-            review.set_model(model)
-        assurance = getattr(self, "assurance", None)
-        if assurance is not None and model is not None:
-            # The engine reads the same view the grid reads.
-            assurance.set_source(model.connection, model.source)
-        cross = getattr(self, "cross_source", None)
-        if cross is not None and model is not None:
-            # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
-            cross.set_connection(model.connection, model.source)
+        self._point_screens_at_model()
         empty = getattr(self.home, "empty", None)
         if empty is not None:
             empty.setVisible(False)
@@ -1858,6 +2040,114 @@ class Shell(QObject):
             self._source_wired = True
         self.refresh_breadcrumbs()
         self.update_kpis()
+
+    def _point_screens_at_model(self) -> int:
+        """خلّي كل شاشة بتقرا الجدول المفتوح تقرا منه فعلًا.
+
+        الشاشات اللي بتتحسب من الجدول (التحليل، المراجعة، الفحص، المقارنة)
+        لازم تتحوّل لنفس المصدر بعد أي تحميل أو أي جدول ناتج (فصل/دمج/تحديد)،
+        وإلا بتفضل بتعرض جدول قديم.
+        """
+        model = self._grid_model()
+        if model is None:
+            return 0
+        analysis = getattr(self, "analysis", None)
+        if analysis is not None:
+            analysis.set_source(model.connection, model.source)
+        review = getattr(self, "review_screen", None)
+        if review is not None:
+            review.set_model(model)
+        assurance = getattr(self, "assurance", None)
+        if assurance is not None:
+            # The engine reads the same view the grid reads.
+            assurance.set_source(model.connection, model.source)
+            # ومشاكل الاستيراد بتتكتب على شاشة الفحص بنصّها، مش تفضل رقم في
+            # لوحة بتتقفل.
+            report = getattr(model, "ingest_report", None) or {}
+            assurance.set_import_issues(report.get("issues") if isinstance(report, dict) else ())
+        cross = getattr(self, "cross_source", None)
+        if cross is not None:
+            # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
+            cross.set_connection(model.connection, model.source)
+        # شريط «الملف الحالي» من نفس الحالة اللي الشاشات بتقرا منها: الجدول
+        # اللي في الشبكة. قبل كده كان بيتحدّث من مسار التحميل بس، فكان بيفضل
+        # «مفيش ملف مفتوح» وجدول مفتوح على الشاشة.
+        bar = getattr(self.window, "file_context", None)
+        if bar is not None:
+            bar.show_file(
+                source=model.source,
+                rows=int(model.rowCount()),
+                columns=len(getattr(model, "columns", []) or []),
+            )
+        # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
+        # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
+        bank = getattr(self, "bank", None)
+        self._bank_book_lines = 0
+        if bank is not None and hasattr(bank, "set_book_from_table"):
+            self._bank_book_lines = int(bank.set_book_from_table(model.connection, model.source))
+        # الإقفال: سجل الأصول من الجدول المفتوح لما يكون سجل أصول؛ ملف
+        # الاستحقاقات يفضل ملف.
+        month_end = getattr(self, "month_end", None)
+        self._month_end_assets = False
+        if month_end is not None and hasattr(month_end, "load_assets_from_table"):
+            self._month_end_assets = (
+                month_end.load_assets_from_table(model.connection, model.source) is not None
+            )
+        self._apply_scope_notes(model.source)
+        return 1
+
+    def _apply_scope_notes(self, source: str) -> int:
+        """كل تاب بيقول نطاقه من حالته هو: على الملف، ولا محتاج حاجة، ولا مفيش جدول.
+
+        السطر ما بياخدش اسمًا من برّه وخلاص: بيسأل الشاشة نفسها
+        (`has_source`) عشان ما يحصلش تناقض بين السطر وكارت تحته بيقول
+        «لا جدول مفتوح».
+        """
+        on_file = ("dashboard", "analysis", "review_screen", "assurance", "cross_source")
+        off_file = {
+            "bank": (
+                t("shell.scope.needs.bank_table")
+                if int(getattr(self, "_bank_book_lines", 0))
+                else t("shell.scope.needs.bank")
+            ),
+            "month_end": (
+                t("shell.scope.needs.month_end_table")
+                if getattr(self, "_month_end_assets", False)
+                else t("shell.scope.needs.month_end")
+            ),
+            "tax": t("shell.scope.needs.tax"),
+            "reviewers": t("shell.scope.needs.reviewers"),
+        }
+        touched = 0
+        for name in on_file:
+            screen = getattr(self, name, None)
+            if screen is None:
+                continue
+            refresh_scope_note(screen, source=source)
+            touched += 1
+        partial = {
+            "bank": t("shell.scope.partial.bank"),
+            "month_end": t("shell.scope.partial.month_end"),
+        }
+        for name, needs in off_file.items():
+            screen = getattr(self, name, None)
+            if screen is None:
+                continue
+            wired = (
+                int(getattr(self, "_bank_book_lines", 0))
+                if name == "bank"
+                else getattr(self, "_month_end_assets", False)
+                if name == "month_end"
+                else False
+            )
+            if wired and name in partial:
+                # جزء من الشاشة على الملف المفتوح وجزء محتاج مستند تاني:
+                # السطر بيقول الاتنين، مش واحد فيهم.
+                refresh_scope_note(screen, source=source, partial=partial[name])
+                continue
+            refresh_scope_note(screen, source=source, needs=needs)
+            touched += 1
+        return touched
 
     def load_sample(self, sample_id: str) -> dict[str, Any] | None:
         """Write a sample project to the app's own folder and open its first table."""

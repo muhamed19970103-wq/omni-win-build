@@ -113,6 +113,25 @@ QLabel#type-title {{ font-size: {title_size}px; color: {c["foreground"]}; }}
 QLabel#type-body {{ font-size: {body_size}px; color: {c["foreground"]}; }}
 QLabel#type-caption {{ font-size: {caption}px; color: {c["muted"]}; }}
 QWidget#styleGallery {{ background: {c["background"]}; padding: {lg}px; }}
+
+/* سطر النطاق: بيقول التاب ده بيقرا من إيه. خلفية هادية عشان يتقري كسطر
+   معلومات مش كعنوان، وحدّ رفيع يفصله عن محتوى الشاشة. */
+QLabel#ScopeNote {{
+    color: {c["foreground"]};
+    background: {c["info_bg"]};
+    border: 1px solid {c["info"]};
+    border-radius: {radius_sm}px;
+    padding: {sm}px {md}px;
+    font-size: {caption}px;
+}}
+/* حوارات الأدوات: عنوان بيقول الحوار بيعمل إيه، وعنوان لكل خانة. */
+QLabel#DialogHeading {{
+    color: {c["foreground"]};
+    font-size: {title_size}px;
+    font-weight: 600;
+    padding-bottom: {sm}px;
+}}
+QLabel#DialogFieldLabel {{ color: {c["muted"]}; font-size: {caption}px; }}
 """
 
 

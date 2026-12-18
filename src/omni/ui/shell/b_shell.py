@@ -337,6 +337,28 @@ class SideNav(QFrame):
         return self._collapsed
 
 
+class StepLabel(QLabel):
+    """خطوة في شريط المراحل، وبتتقري بالضغط عليها.
+
+    الشريط كان بيقول «إنت في خطوة كذا» وبس؛ دلوقتي كل خطوة بتوصل للشاشة
+    اللي بتعملها. الشكل زي ما هو — اللي اتغيّر إنها بقت قابلة للضغط.
+    """
+
+    clicked = Signal(int)
+
+    def __init__(self, index: int, text: str, parent: QWidget | None = None) -> None:
+        """Build one step label that reports its own index when clicked."""
+        super().__init__(text, parent)
+        self.index = index
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mouseReleaseEvent(self, event: Any) -> None:  # noqa: N802 - Qt override
+        """Report the step when the user lets go of the mouse over it."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.index)
+        super().mouseReleaseEvent(event)
+
+
 class StepBar(QFrame):
     """The five steps of the work, with the current one marked."""
 
@@ -352,8 +374,10 @@ class StepBar(QFrame):
         layout.setSpacing(6)
         self.labels: list[QLabel] = []
         for index, name in enumerate(STEPS):
-            label = QLabel(f"{index + 1}. {name}", self)
+            label = StepLabel(index, f"{index + 1}. {name}", self)
             label.setObjectName("StepLabel")
+            label.setToolTip(t("shell.steps.tip", name=name))
+            label.clicked.connect(self.step_selected.emit)
             layout.addWidget(label)
             self.labels.append(label)
             if index < len(STEPS) - 1:

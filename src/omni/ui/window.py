@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -55,6 +55,7 @@ from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
 from omni.ui.shell import Shell
 from omni.ui.shell.engines_panel import EnginesPanel
+from omni.ui.shell.file_context import FileContextBar
 from omni.ui.shell.post_import import PostImportPanel
 from omni.ui.shell.trust import ConfidenceBadge
 from omni.ui.theme import dark_theme, light_theme
@@ -68,6 +69,36 @@ REVIEW_ROWS = (
     ("عملة غير معلنة في العمود", "متوسطة"),
     ("وحدة قياس مفقودة", "منخفضة"),
 )
+
+
+class _CurrentPageTabs(QTabWidget):
+    """تبويبات بتتقاس بالتاب المعروض، مش بأطول تاب فيها.
+
+    `QTabWidget` بيحسب مقاسه من أكبر صفحة بين كل التابات، فكل تاب كان بيتقاس
+    على أطولها: تاب محتواه أقصر من المساحة كان برضه بيطلّع تمرير على مستوى
+    الصفحة. القياس هنا بيمشي على الصفحة الحالية وحدها.
+    """
+
+    def _bar_height(self) -> int:
+        """ارتفاع شريط التابات نفسه، من غير أي صفحة."""
+        bar = self.tabBar()
+        return bar.sizeHint().height() if bar is not None else 0
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """مقاس الصفحة الحالية + الشريط."""
+        page = self.currentWidget()
+        base = super().sizeHint()
+        if page is None:
+            return base
+        return QSize(base.width(), self._bar_height() + page.sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """أدنى مقاس للصفحة الحالية + الشريط."""
+        page = self.currentWidget()
+        base = super().minimumSizeHint()
+        if page is None:
+            return base
+        return QSize(base.width(), self._bar_height() + page.minimumSizeHint().height())
 
 
 class MainWindow(QMainWindow):
@@ -110,7 +141,10 @@ class MainWindow(QMainWindow):
         # عرض الأعمدة على قد محتواها أول ما الجدول يتفتح: العميل «مؤسسة أسيوط
         # للمقاولات» كان بيتقطع عند عرض افتراضي واحد لكل الأعمدة.
         self.grid.fit_columns()
-        self.tabs = QTabWidget(self)
+        # شريط «الملف الحالي» فوق التابات: أي تاب المستخدم واقف فيه بيعرف
+        # على أي ملف شغال. بيتحدّث من نتيجة الاستيراد نفسها.
+        self.file_context = FileContextBar(theme_name, self)
+        self.tabs = _CurrentPageTabs(self)
         self.tabs.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         # جدول البيانات جوه قشرة كارت التصميم: رأس 28px بالعنوان وأدواته،
         # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
@@ -156,7 +190,16 @@ class MainWindow(QMainWindow):
         # أعرض من المتاح بـ35 بكسل وبيطلع سكرول بار أفقي. الحد الرأسي بيفضل زي
         # ما هو — تصفيره هو اللي كان بيضغط لوحة التفاصيل ويقص آخر صف.
         self.tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.setCentralWidget(self.tabs)
+        # الشريط فوق التابات جوه حاوية واحدة: التابات لوحدها هي الـcentralWidget
+        # في كل الكود اللي بيلفّها، فالحاوية بتتلفّ حواليهم مرة واحدة هنا.
+        central = QWidget(self)
+        central_layout = QVBoxLayout(central)
+        central_layout.setContentsMargins(0, 0, 0, 0)
+        central_layout.setSpacing(0)
+        central_layout.addWidget(self.file_context, 0)
+        central_layout.addWidget(self.tabs, 1)
+        self._central = central
+        self.setCentralWidget(central)
         self._build_catalog(dataset_label)
         self._build_source_viewer()
         self._build_review_queue()
@@ -260,11 +303,35 @@ class MainWindow(QMainWindow):
             return
         scroll = QScrollArea(self)
         scroll.setObjectName("contentScroll")
-        scroll.setWidgetResizable(True)
+        # الارتفاع بيتحسب هنا بنفسنا بدل ما Qt يكبّر المحتوى لأكبر تاب مرة واحدة
+        # وما يصغّرهوش تاني: `setWidgetResizable(True)` كان بيسيب المحتوى على
+        # ٧١١px بعد ما تاب طويل يتعرض، فكل تاب بعده كان بيطلّع تمرير صفحة.
+        scroll.setWidgetResizable(False)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(content)
         self.setCentralWidget(scroll)
         self.content_scroll = scroll
+        # كل تبديل تاب أو تغيير مقاس بيعيد القياس على المساحة المتاحة.
+        self.tabs.currentChanged.connect(self._fit_content_to_viewport)
+        self._fit_content_to_viewport()
+
+    def _fit_content_to_viewport(self, _index: int = -1) -> int:
+        """خلّي المحتوى على مقاس المساحة المتاحة، أو على أدنى ارتفاعه.
+
+        التمرير على مستوى الصفحة ما يظهرش إلا لو المحتوى مش قادر ينزل (شاشة
+        أصغر من أدنى ارتفاعه)، وده الضابط السالب في التست.
+        """
+        scroll = getattr(self, "content_scroll", None)
+        if scroll is None:
+            return 0
+        content = scroll.widget()
+        if content is None:
+            return 0
+        viewport = scroll.viewport().size()
+        wanted = max(viewport.height(), content.minimumSizeHint().height())
+        if content.height() != wanted or content.width() != viewport.width():
+            content.resize(viewport.width(), wanted)
+        return wanted
 
     def build_project_menu(self) -> QMenu | None:
         """One «الملف» menu: save the project, open a project.
@@ -393,6 +460,11 @@ class MainWindow(QMainWindow):
         # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
         self.grid.rebuild_filter_row()
         self._show_post_import(target, prepared, rows)
+        self.file_context.show_file(
+            source=target.name,
+            rows=rows,
+            columns=len(self._model.columns),
+        )
         self._dataset_label = target.name
         self.setWindowTitle(f"OmniAnalyzer — {self._dataset_label}")
         root = self._catalog_root
@@ -543,8 +615,53 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        self.catalog_dock = dock
         self.catalog = tree
+        # القرار بيتاخد مرة عند البناء كمان: `resizeEvent` بيكون خد قراره قبل
+        # ما اللوحة تتولد، فالنافذة اللي بتفتح صغيرة كانت تفتح بالكتالوج مفتوح.
+        self._fit_catalog_to_width()
         self.catalog_filter.textChanged.connect(self._filter_catalog)
+
+    #: أقل عرض بتقعد فيه لوحة الكتالوج مفتوحة. تحته المحتوى بياخد ~502px من
+    #: 1024 والنتيجة أعمدة وأزرار مقصوصة — قفل اللوحة أرحم من تصميم مكسور.
+    CATALOG_MIN_WINDOW = 1200
+
+    def toggle_catalog(self) -> bool:
+        """افتح/اقفل لوحة الكتالوج، وارجع هل هي ظاهرة دلوقتي."""
+        dock = getattr(self, "catalog_dock", None)
+        if dock is None:
+            return False
+        visible = not dock.isVisible()
+        dock.setVisible(visible)
+        # اختيار القارئ بيتحترم: لو قفلها بإيده على شاشة واسعة، ما تنفتحش لوحدها.
+        self._catalog_wanted = visible
+        return visible
+
+    def _fit_catalog_to_width(self) -> bool:
+        """الكتالوج بيتقفل لوحده تحت ١٢٠٠px، وبيرجع لما النافذة تتوسّع."""
+        dock = getattr(self, "catalog_dock", None)
+        if dock is None:
+            return False
+        narrow = self.width() < self.CATALOG_MIN_WINDOW
+        if narrow and dock.isVisible():
+            dock.setVisible(False)
+            return True
+        if not narrow and not dock.isVisible() and getattr(self, "_catalog_wanted", True):
+            dock.setVisible(True)
+            return True
+        return False
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        """كل تغيير مقاس بيعيد قرار الكتالوج."""
+        super().resizeEvent(event)
+        self._fit_catalog_to_width()
+        self._fit_content_to_viewport()
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        """أول عرض للنافذة بيعيد القرار: Qt بيرجّع اللوحات لحالتها عند العرض."""
+        super().showEvent(event)
+        self._fit_catalog_to_width()
+        self._fit_content_to_viewport()
 
     def _filter_catalog(self, text: str) -> None:
         """Hide catalog entries that do not contain the typed text."""

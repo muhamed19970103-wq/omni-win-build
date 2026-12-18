@@ -200,7 +200,9 @@ class BarChart(QWidget):
         """An empty chart that paints its own axes and bars."""
         super().__init__(parent)
         self.setObjectName("barChart")
-        self.setMinimumHeight(240)
+        # أرضية الرسم: أقل من كده تسميات المحور الأفقي بتقع تحت حافة الشاشة،
+        # وأكتر من كده الصفحة بتمرّر على نافذة 847. الرسم بياخد الباقي.
+        self.setMinimumHeight(150)
         self.setMouseTracking(True)
         self._series: list[tuple[str, float]] = []
         self._hover = -1
@@ -507,7 +509,6 @@ class DashboardScreen(QWidget):
         self.edit_switch = Switch(t("shell.dashboard.edit_mode"), False, self)
         self.edit_switch.setObjectName("dashEditSwitch")
         self.edit_switch.toggled.connect(self._set_edit_mode)
-        header.addWidget(self.edit_switch)
         self.bookmark_name = QLineEdit(self)
         self.bookmark_name.setObjectName("dashBookmarkName")
         self.bookmark_name.setPlaceholderText(t("shell.dashboard.bookmark_name"))
@@ -519,7 +520,6 @@ class DashboardScreen(QWidget):
         self.bookmark_box = QComboBox(self)
         self.bookmark_box.setObjectName("dashBookmarkBox")
         self.bookmark_box.setMinimumWidth(130)
-        self.bookmark_box.addItem("", "")
         self.bookmark_box.currentIndexChanged.connect(self._on_bookmark_chosen)
         self.bookmark_status = QLabel("", self)
         self.bookmark_status.setObjectName("muted")
@@ -529,9 +529,20 @@ class DashboardScreen(QWidget):
             self.bookmark_box,
             self.bookmark_status,
         )
+        # صف تانٍ للأدوات: الاسم والحفظ والعروض وحالة الحفظ مكانهم مش مزنوقين
+        # في نفس سطر الحقول. سطر واحد لكل حاجة كان بيلزق سبع عناصر في ٧٠٠px،
+        # فالعناوين والحقول تبان جملة واحدة طويلة.
+        tools_row = QHBoxLayout()
+        tools_row.setSpacing(8)
+        tools_row.addWidget(self.edit_switch)
         for bookmark_widget in bookmark_widgets:
-            header.addWidget(bookmark_widget)
+            tools_row.addWidget(bookmark_widget)
+        # الصندوق بيتبني من قائمة العروض الحقيقية من أول لحظة: السطر الفاضي اللي
+        # كان بيتحط هنا كان بيفضل ظاهر لو مفيش عرض محفوظ ولا استرجاع بيحصل.
+        self._rebuild_bookmark_box()
+        tools_row.addStretch(1)
         layout.addLayout(header)
+        layout.addLayout(tools_row)
 
         self.cards_row = QHBoxLayout()
         self.cards_row.setSpacing(8)
@@ -824,6 +835,10 @@ class DashboardScreen(QWidget):
                     self.select_element(frame)
                     return True
         return super().eventFilter(watched, event)
+
+    def has_source(self) -> bool:
+        """هل اللوحة مربوطة بجدول مفتوح."""
+        return self._model is not None
 
     def set_model(self, model: Any) -> int:
         """Fill the choices from a table's own columns and draw the first view."""
@@ -1285,13 +1300,25 @@ class DashboardScreen(QWidget):
         return self.apply_bookmark(name) if name else 0
 
     def _rebuild_bookmark_box(self) -> None:
-        """One entry per saved view, the newest last, behind an empty first row."""
+        """عرض محفوظ لكل سطر، والأحدث آخر، ورأس بيقول الحالة مش سطر فاضي.
+
+        الصندوق كان بيفتح على سطر فاضي: صندوق بلا نص ولا اختيارات بيتقري كعنصر
+        بايظ، والقارئ مش عارف هو بيعرض إيه. دلوقتي الرأس بيقول «مفيش عروض محفوظة»
+        والصندوق مقفول لما مفيش عروض، وبيفتح على أول عرض لما فيه.
+        """
         was_blocked = self.bookmark_box.blockSignals(True)
         try:
             self.bookmark_box.clear()
-            self.bookmark_box.addItem("", "")
+            head = (
+                t("shell.dashboard.bookmark_empty")
+                if not self._views
+                else t("shell.dashboard.bookmark_pick")
+            )
+            self.bookmark_box.addItem(head, "")
             for name in self._views:
                 self.bookmark_box.addItem(name, name)
+            self.bookmark_box.setEnabled(bool(self._views))
+            self.bookmark_box.setAccessibleName(head)
         finally:
             self.bookmark_box.blockSignals(was_blocked)
 

@@ -18,6 +18,7 @@ from typing import Any
 import polars as pl
 from PySide6.QtWidgets import (
     QLabel,
+    QSizePolicy,
     QVBoxLayout,
 )
 
@@ -111,6 +112,9 @@ class AnalysisScreen(TokenWidget):
             mode=theme_name,
             page_size=50,
             parent=None,
+            # الجدول بارتفاع محتواه: الكارت اللي حواليه بياخد قد الأعمدة بالظبط
+            # بدل ما يقصّ آخر صفوفها ورا شريط تمرير جوه كارت بارتفاع ثابت.
+            fit_content=True,
         )
         self._correlation_label = QLabel("", self._card)
         self._correlation_label.setObjectName("CardSub")
@@ -133,15 +137,27 @@ class AnalysisScreen(TokenWidget):
         self._details.add(self._ranking_label)
 
         self._layout = QVBoxLayout(self)
+        # الهوامش الرأسية أصغر من الأفقية: ١٢px فوق و١٢ تحت كانوا بيدفعوا
+        # الصفحة ١٢px فوق مساحة التاب على ١٠٢٤×٧٦٨، والفرق مش باين للعين.
         self._layout.setContentsMargins(
             self.tokens.space["md"],
+            4,
             self.tokens.space["md"],
-            self.tokens.space["md"],
-            self.tokens.space["md"],
+            4,
         )
+        self._layout.setSpacing(0)
         self._layout.addWidget(self._card, 1)
-        # لوحة التعريف بتاخد حد أقصى معروف، عشان جدول البيانات ياخد الباقي.
-        self._details.setMaximumHeight(self.tokens.space["xl"] * 12)
+        # الكارت اللي فوق بيتنازل عن الارتفاع للوحة التعريف: الجدول بيمرّر جواه،
+        # ولو التعريف طلع بره الشاشة يبقى القارئ بيدوّر عليه بشريط تمرير.
+        self._card.setMinimumHeight(0)
+        self._table.setMinimumHeight(0)
+        # لوحة التعريف بارتفاع محتواها دايمًا، والجدول هو اللي ياخد الباقي:
+        # على الشاشة الكبيرة الجدول يتمدد، وعلى الصغيرة الجدول هو اللي يمرّر
+        # جواه، مش الصفحة.
+        self._details.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        # لوحة التعريف بارتفاع محتواها: كل الأعمدة ظاهرة، ومفيش تمرير جوه كارت
+        # مقصوص. الحد الأقصى القديم كان بيقصّ الصفوف الأخيرة.
+        self._details.setMaximumHeight(16777215)
         self._layout.addWidget(self._details, 0)
 
         if frame is not None:
@@ -176,6 +192,10 @@ class AnalysisScreen(TokenWidget):
     def ranking(self) -> str:
         """سطر ترتيب أكثر القيم ظهورًا في أول عمود نصي."""
         return self._ranking_label.text()
+
+    def has_source(self) -> bool:
+        """هل الشاشة دي شايفة جدول مفتوح دلوقتي."""
+        return self._frame is not None
 
     def set_source(self, connection: Any, source: str) -> int:
         """اقرأ الجدول المفتوح من اتصاله، ثم احسب عليه.

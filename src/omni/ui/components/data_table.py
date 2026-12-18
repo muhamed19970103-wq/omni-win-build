@@ -1550,6 +1550,13 @@ class DataTable(ThemedWidget):
         self.footer.show_state(first, last, len(self._data), self._page, self.page_count)
         self._show_total()
         self._sync_widths()
+        # جدول بارتفاع محتواه لازم يعيد القياس بعد ما الصفوف تتغيّر: القياس كان
+        # بيحصل على `resizeEvent` بس، فجدول بيتملّى بعد ما اتعرض كان بيفضل
+        # بارتفاع صف واحد وبيعرض باقي صفوفه ورا شريط تمرير جوه كارت مقصوص.
+        # الجداول اللي بتاخد المساحة المتاحة ما بتتقاسش هنا، عشان حلقة التغذية
+        # الراجعة اللي اتصلحت قبل كده ما ترجعش.
+        if self._fit_content:
+            self._snap_view_height()
 
     def _show_total(self) -> None:
         if self._total is None:

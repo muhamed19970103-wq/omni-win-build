@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
@@ -67,6 +67,8 @@ class ReviewScreen(TokenWidget):
 
     #: الصف، العمود، هل قُبل. يُبَث حتى تتبع النسخة الأخرى من الطابور نفس القرار.
     decision_made = Signal(int, str, bool)
+    #: طلب الانتقال لشاشة الفحص: الطابور الفاضي بيقول منين البنود بتيجي.
+    open_assurance = Signal()
 
     def __init__(self, model: Any = None, theme_name: str = "light", parent: Any = None) -> None:
         """شاشة فارغة تقول إنها تنتظر جدولًا، ثم تُملأ بـ`set_model`."""
@@ -113,6 +115,7 @@ class ReviewScreen(TokenWidget):
         self._accept = Button(t("shell.review.accept"), "primary", parent=self._card)
         self._reject = Button(t("shell.review.reject"), "danger", parent=self._card)
         buttons = QWidget(self._card)
+        self._buttons_row_widget = buttons
         buttons_row = QHBoxLayout(buttons)
         buttons_row.setContentsMargins(0, 0, 0, 0)
         buttons_row.setSpacing(self.tokens.space["sm"])
@@ -120,29 +123,19 @@ class ReviewScreen(TokenWidget):
         buttons_row.addWidget(self._reject)
         buttons_row.addWidget(self._accept)
         buttons_row.addStretch(1)
-        self._log_label = QLabel("", self._card)
-        self._log_label.setObjectName("CardSub")
-        self._log_label.setWordWrap(True)
-
+        self._build_log_label()
+        self._build_screen_layout()
+        self._build_empty_block()
         self._card.add(self._summary)
         self._card.add(self._filter)
         self._card.add(self._threshold)
+        self._threshold_index = self._card.body.indexOf(self._threshold)
         self._card.add(self._table)
+        self._mount_empty_block()
         self._card.add(self._reason)
         self._card.add(buttons)
         self._card.add(self._log_label)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(
-            self.tokens.space["md"],
-            self.tokens.space["md"],
-            self.tokens.space["md"],
-            self.tokens.space["md"],
-        )
-        layout.addWidget(self._card)
-
-        self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
-        self._reject.clicked.connect(lambda: self.decide(False, self._reason.edit.text()))
+        self._wire_decisions()
         if model is not None:
             self.set_model(model)
 
@@ -162,6 +155,10 @@ class ReviewScreen(TokenWidget):
 
     # -- العمل ------------------------------------------------------------
 
+    def has_source(self) -> bool:
+        """هل شاشة المراجعة مربوطة بجدول مفتوح."""
+        return self._model is not None
+
     def set_model(
         self,
         model: Any,
@@ -177,6 +174,7 @@ class ReviewScreen(TokenWidget):
         self._fill_filter()
         self._show_thresholds()
         self._rebuild_table()
+        self._show_queue_state()
         self._refresh_summary()
         return len(self._items)
 
@@ -222,6 +220,102 @@ class ReviewScreen(TokenWidget):
         if chosen in (None, "all"):
             return list(self._items)
         return [item for item in self._items if item.code == chosen]
+
+    def _build_log_label(self) -> None:
+        """سطر القرارات المسجّلة، تحت الزرارين."""
+        self._log_label = QLabel("", self._card)
+        self._log_label.setObjectName("CardSub")
+        self._log_label.setWordWrap(True)
+
+    def _wire_decisions(self) -> None:
+        """زرارَي القرار: قبول ورفض، وكل واحد بيسجّل سبب الحقل اللي مكتوب."""
+        self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
+        self._reject.clicked.connect(lambda: self.decide(False, self._reason.edit.text()))
+
+    def _build_screen_layout(self) -> None:
+        """كارت واحد على الشاشة، وفراغ بعده بيمتص الزيادة لما الطابور فاضي."""
+        layout = QVBoxLayout(self)
+        pad = self.tokens.space["md"]
+        layout.setContentsMargins(pad, pad, pad, pad)
+        # فراغ فوق الكارت وفراغ تحته: الكارت الفاضي بيتوسّط الشاشة بدل ما يقف
+        # فوق ويسيب نص الشاشة فاضي. لما تبقى فيه بنود، الفراغين بيتصفّروا.
+        layout.addStretch(0)
+        layout.addWidget(self._card)
+        layout.addStretch(0)
+        self._screen_layout = layout
+
+    def _build_empty_block(self) -> None:
+        """بلوك الطابور الفاضي: عنوان، سطر بيقول منين البنود بتيجي، وطريق للفحص.
+
+        الشاشة الفاضية كانت بتسيب رأس جدول وسطر صغير في النص فوق فراغ كبير،
+        والقارئ ما كانش يعرف هل الشاشة بايظة ولا مستنية منه حاجة.
+        """
+        self._empty = QWidget(self._card)
+        empty_column = QVBoxLayout(self._empty)
+        self._empty_column = empty_column
+        empty_column.setContentsMargins(0, 0, 0, 0)
+        empty_column.setSpacing(self.tokens.space["sm"])
+        self._empty_title = QLabel(t("shell.review.empty_title"), self._empty)
+        self._empty_title.setObjectName("DialogHeading")
+        self._empty_body = QLabel(t("shell.review.empty_body"), self._empty)
+        self._empty_body.setObjectName("CardSub")
+        self._empty_body.setWordWrap(True)
+        self._empty_action = Button(t("shell.review.empty_action"), "secondary", parent=self._empty)
+        self._empty_action.clicked.connect(self.open_assurance.emit)
+        self._empty_buttons = QWidget(self._empty)
+        empty_buttons_row = QHBoxLayout(self._empty_buttons)
+        empty_buttons_row.setContentsMargins(0, 0, 0, 0)
+        empty_buttons_row.addWidget(self._empty_action)
+        empty_buttons_row.addStretch(1)
+        empty_column.addStretch(1)
+        empty_column.addWidget(self._empty_title)
+        empty_column.addWidget(self._empty_body)
+        # سطر الحد بيتحط هنا (فوق الزرار) لما الطابور فاضي، فيبقى البلوك تركيبة
+        # واحدة بدل ما يبقى سطر سايب فوق وفراغ بعده.
+        self._empty_column.addWidget(self._empty_buttons)
+        empty_column.addStretch(1)
+
+    def _mount_empty_block(self) -> None:
+        """ركّب بلوك الطابور الفاضي بعد الجدول، واضبط الحالة الظاهرة.
+
+        الترتيب مقصود: البلوك تحت سطر الحصيلة، عشان العنوان وسطره يفضلوا فوق
+        على طول مهما كانت الحالة.
+        """
+        self._card.add(self._empty)
+        self._show_queue_state()
+
+    def _show_queue_state(self) -> None:
+        """الجدول وأدوات القرار لما فيه بنود، وبلوك الشرح لما الطابور فاضي.
+
+        الحالة بتتقرا من ``self._queue`` نفسها، مش من رقم بيتعدّي من برّه، فالجدول
+        الفاضي وبلوك الشرح ما يقدروش يظهروا مع بعض ولا يغيبوا الاتنين.
+        """
+        has_items = bool(self._queue)
+        for widget in (self._filter, self._table, self._reason, self._buttons_row_widget):
+            widget.setVisible(has_items)
+        self._empty.setVisible(not has_items)
+        # سطر الحد بيبدأ بـ«amount» اللاتيني، فQt بيحاذيه شمال لوحده ويبان
+        # برّه عمود النص العربي. المحاذاة بتتفرض مع اتجاه الشاشة.
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        self._threshold.setAlignment(
+            (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)
+            | Qt.AlignmentFlag.AlignVCenter
+        )
+        # سطر الحد ملك الشاشة في الحالتين: مع البنود بيقف فوق الجدول، وفي الطابور
+        # الفاضي بيدخل جوه البلوك فوق الزرار — تركيبة واحدة، ومفيش سطر سايب لوحده.
+        if has_items:
+            if self._threshold.parent() is not self._card:
+                self._card.body.insertWidget(self._threshold_index, self._threshold)
+                self._threshold.show()
+        else:
+            if self._threshold.parent() is not self._empty:
+                self._empty_column.insertWidget(2, self._threshold)
+            # سطر الحد بلا معنى لما مفيش أعمدة مبالغ: بيتشال بدل ما يبان فاضي.
+            self._threshold.setVisible(bool(self._threshold.text().strip()))
+        # الكارت بيتمدد مع البنود، وبيقف على قد محتواه لما الطابور فاضي.
+        self._screen_layout.setStretch(0, 0 if has_items else 1)
+        self._screen_layout.setStretch(1, 1 if has_items else 0)
+        self._screen_layout.setStretch(2, 0 if has_items else 1)
 
     def _rebuild_table(self) -> None:
         """ارسم البنود الظاهرة تحت الفلتر الحالي."""
@@ -316,6 +410,7 @@ class ReviewScreen(TokenWidget):
         self._queue = [(item.row, item.column, item.why) for item in self._items]
         self._fill_filter()
         self._rebuild_table()
+        self._show_queue_state()
         self._log.append(
             ReviewDecision(
                 row=row,

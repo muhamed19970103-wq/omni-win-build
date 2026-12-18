@@ -302,3 +302,118 @@ def test_the_post_import_panel_states_the_import_and_offers_five_actions() -> No
     panel.set_available("dedup", False, why="قيد التركيب")
     assert not buttons["dedup"].isEnabled()
     assert buttons["dedup"].toolTip() == "قيد التركيب"
+
+
+def test_every_tab_can_see_the_file_the_app_is_working_on() -> None:
+    """قاعدة «الملف محور البرنامج»: شريط فوق التابات بيقول الملف وأعداده.
+
+    قبل كده مفيش مكان في الشاشة بيقول على أي ملف التطبيق شغال، ولا كام صف.
+    """
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t AS SELECT 1 AS a")
+    window = MainWindow(DuckTableModel(connection, "t"), dataset_label="demo", with_shell=False)
+    assert not window.file_context.loaded()
+    assert window.file_context.text() == "مفيش ملف مفتوح"
+    window.file_context.show_file(source="real_office.xlsx", rows=12066, columns=9)
+    text = window.file_context.text()
+    assert "real_office.xlsx" in text
+    assert "12,066" in text
+    assert "9" in text
+    # الشريط بره التابات: بيتشاف من أي تاب، مش جوه واحد منهم.
+    assert window.file_context.parent() is not window.tabs
+
+
+def test_duplicate_rows_are_previewed_before_anything_is_deleted() -> None:
+    """شيل التكرار: معاينة الأول، والجدول ما بيتغيّرش قبل الموافقة، وتراجع بيرجّعه."""
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.dedup_dialog import DedupDialog  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t AS SELECT * FROM (VALUES ('أحمد'),('أحمد'),('منى')) v(name)")
+    dialog = DedupDialog(connection, "t", ["name"])
+    plan = dialog.preview()
+    assert plan is not None
+    assert len(plan.drop_rowids) == 1
+    assert plan.rows_after == 2
+    # الضابط السالب: المعاينة لوحدها ما بتمسحش ولا صف.
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 3
+    dialog.confirm()
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 2
+    assert dialog.undo() == 3
+
+
+def test_selection_exports_the_matching_rows_and_leaves_the_original_alone() -> None:
+    """تحديد وتصدير: العدّاد قبل التصدير، والأصل ما بيتغيّرش."""
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.analysis.selection import count_selection, export_selection  # noqa: PLC0415
+
+    connection = duckdb.connect()
+    connection.execute(
+        "CREATE TABLE t AS SELECT * FROM (VALUES "
+        "('أحمد',100),('منى',250),('سامي',90)) v(name, amount)"
+    )
+    assert count_selection(connection, "t", "amount", "أكبر من", "100") == 2
+    selection = export_selection(connection, "t", "amount", "أكبر من", "100", target="t_high")
+    assert selection.rows == 2
+    # الضابط السالب: الأصل زي ما هو بعد التصدير.
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 3
+    assert connection.execute("SELECT count(*) FROM t_high").fetchone()[0] == 2
+    # والقيمة بتتعامل كقيمة مش كأمر.
+    assert count_selection(connection, "t", "name", "يساوي", "x'; DROP TABLE t; --") == 0
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 3
+
+
+def test_selecting_rows_with_the_mouse_exports_them_and_keeps_the_original() -> None:
+    """«صدّر المحدد»: صفوف الماوس تتصدّر كجدول جديد، والأصل زي ما هو."""
+    pytest.importorskip("PySide6")
+    import duckdb  # noqa: PLC0415 - استيراد وقت الحاجة
+    from PySide6.QtCore import QItemSelectionModel  # noqa: PLC0415
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t AS SELECT range AS id, range * 10 AS amount FROM range(1,7)")
+    window = MainWindow(DuckTableModel(connection, "t"), dataset_label="demo", with_shell=True)
+    shell = window.shell
+    assert shell is not None
+    # الزرار موجود في الشريط، مش مخفي ورا مفتاح في الكود.
+    keys = set(shell.ribbon.buttons())
+    assert {"select_export", "export_selected"} <= keys
+
+    model = window.grid.model()
+    selection = window.grid.selectionModel()
+    for row in (1, 2):
+        selection.select(
+            model.index(row, 0),
+            QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows,
+        )
+    assert window.grid.selected_rowids() == [1, 2]
+
+    table = shell.export_selected_rows()
+    assert table is not None
+    counted = connection.execute(f'SELECT count(*) FROM "{table}"').fetchone()  # noqa: S608
+    assert counted is not None
+    assert counted[0] == 2
+    # الضابط السالب: الأصل ما اتغيّرش.
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 6
+    # ومن غير تحديد: مفيش جدول جديد بيتعمل.
+    selection.clear()
+    assert window.grid.selected_rowids() == []
+    assert shell.export_selected_rows() is None

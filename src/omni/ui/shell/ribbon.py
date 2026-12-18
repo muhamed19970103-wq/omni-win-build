@@ -13,11 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
@@ -28,7 +29,7 @@ from PySide6.QtWidgets import (
 
 from omni.ui import b_theme
 
-__all__ = ["Ribbon", "RibbonGroup"]
+__all__ = ["Ribbon", "RibbonGroup", "RibbonMenu"]
 
 
 def _metrics() -> dict[str, Any]:
@@ -52,6 +53,64 @@ class RibbonButton(QToolButton):
         self.setFixedHeight(int(_metrics()["ribbon_height"]) - 20)
 
 
+class RibbonMenuAction(QObject):
+    """One command inside a group's «المزيد» menu.
+
+    بيحمل نفس العقد اللي الزرار بيحمله (`key` و`clicked`)، فالشِل بيوصّل
+    الاتنين بنفس السطر، والتستات بتعدّ المفاتيح من مكان واحد.
+    """
+
+    clicked = Signal()
+
+    def __init__(self, key: str, action: Any) -> None:
+        """Wrap one Qt action and keep its key."""
+        super().__init__()
+        self.key = key
+        self._action = action
+        self._action.triggered.connect(lambda _checked=False: self.clicked.emit())
+
+    def text(self) -> str:
+        """What the menu entry says."""
+        return str(self._action.text())
+
+    def click(self) -> None:
+        """Trigger the entry, as clicking it would."""
+        self._action.trigger()
+
+
+class RibbonMenu(QToolButton):
+    """«المزيد»: الأوامر الأقل استخدامًا في قائمة، مش في الشريط.
+
+    الشريط ثابت العرض، وأي زرار زيادة كان بيوسّع النافذة كلها ويقصّ أول
+    الشاشة. القائمة دي بتحل المكان من غير شريط تمرير ومن غير قصّ.
+    """
+
+    def __init__(self, title: str, parent: Any = None) -> None:
+        """A menu button that opens its list on click."""
+        super().__init__(parent)
+        self.setObjectName("RibbonMenu")
+        self.setText(title)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setFixedHeight(int(_metrics()["ribbon_height"]) - 20)
+        self._menu = QMenu(self)
+        self.setMenu(self._menu)
+        self._items: dict[str, RibbonMenuAction] = {}
+
+    def add_button(self, key: str, title: str, tooltip: str = "") -> RibbonMenuAction:
+        """Add one command to the menu."""
+        action = self._menu.addAction(title)
+        action.setToolTip(tooltip or title)
+        item = RibbonMenuAction(key, action)
+        self._items[key] = item
+        return item
+
+    def buttons(self) -> dict[str, RibbonMenuAction]:
+        """Every command in the menu, by key."""
+        return dict(self._items)
+
+
 class RibbonGroup(QWidget):
     """A caption at the bottom and the buttons that belong to it above."""
 
@@ -60,9 +119,12 @@ class RibbonGroup(QWidget):
         super().__init__(parent)
         self.setObjectName("ribbonGroup")
         self._buttons: dict[str, RibbonButton] = {}
+        self._menus: dict[str, RibbonMenu] = {}
         self._row = QHBoxLayout()
-        self._row.setContentsMargins(8, 2, 8, 0)
-        self._row.setSpacing(4)
+        # هوامش ومسافات أضيق: الشريط كله كان بيطلب ٨٢٩px، ومساحة المحتوى على
+        # ١٠٢٤px بعد قفل الكتالوج ٨٠٨px — يعني ٢١px كانت بتطلّع تمرير أفقي.
+        self._row.setContentsMargins(6, 2, 6, 0)
+        self._row.setSpacing(2)
         self.caption = QLabel(title, self)
         self.caption.setObjectName("RibbonGroupLabel")
         self.caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -79,13 +141,29 @@ class RibbonGroup(QWidget):
         self._row.addWidget(button)
         return button
 
-    def button(self, key: str) -> RibbonButton:
-        """The button carrying one key."""
-        return self._buttons[key]
+    def add_menu(self, title: str, key: str = "more") -> RibbonMenu:
+        """Add a «المزيد» menu to the group and hand it back."""
+        menu = RibbonMenu(title, self)
+        self._menus[key] = menu
+        self._row.addWidget(menu)
+        return menu
 
-    def buttons(self) -> dict[str, RibbonButton]:
-        """Every button in the group, by key."""
-        return dict(self._buttons)
+    def button(self, key: str) -> Any:
+        """The button carrying one key, in the row or in a menu."""
+        if key in self._buttons:
+            return self._buttons[key]
+        for menu in self._menus.values():
+            items = menu.buttons()
+            if key in items:
+                return items[key]
+        raise KeyError(key)
+
+    def buttons(self) -> dict[str, Any]:
+        """Every command in the group, by key — buttons and menu entries."""
+        found: dict[str, Any] = dict(self._buttons)
+        for menu in self._menus.values():
+            found.update(menu.buttons())
+        return found
 
     def texts(self) -> list[str]:
         """What the buttons say, in the order they were added."""
@@ -140,12 +218,14 @@ class Ribbon(QWidget):
         tab.clicked.connect(lambda _checked=False, page=key: self.set_page(page))
         self._group.addButton(tab)
         self._tab_row.addWidget(tab)
-        page = QWidget(self.body)
+        page = QWidget()
         page.setObjectName("ribbonPage")
         row = QHBoxLayout(page)
         row.setContentsMargins(6, 0, 6, 0)
         row.setSpacing(0)
         row.addStretch(1)
+        # الصفحة بعرض الشاشة بالظبط: مفيش سكرول ومفيش توسيع للنافذة. الأوامر
+        # اللي مش لاقية مكان بتتنقل لـ«المزيد» في نفس الصفحة.
         self.body.addWidget(page)
         self._tabs[key] = tab
         self._pages[key] = page
@@ -202,17 +282,17 @@ class Ribbon(QWidget):
             if isinstance(child, RibbonGroup) and child.parent() is page
         ]
 
-    def button(self, key: str) -> RibbonButton:
-        """One button anywhere in the ribbon, by its key."""
+    def button(self, key: str) -> Any:
+        """One command anywhere in the ribbon, by its key — button or menu entry."""
         for page_key in self._pages:
             for group in self.groups(page_key):
                 if key in group.buttons():
                     return group.button(key)
         raise KeyError(key)
 
-    def buttons(self) -> dict[str, RibbonButton]:
-        """Every button in the ribbon, by key."""
-        found: dict[str, RibbonButton] = {}
+    def buttons(self) -> dict[str, Any]:
+        """Every command in the ribbon, by key — buttons and menu entries."""
+        found: dict[str, Any] = {}
         for page_key in self._pages:
             for group in self.groups(page_key):
                 found.update(group.buttons())

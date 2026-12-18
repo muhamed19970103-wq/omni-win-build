@@ -19,6 +19,7 @@ from typing import Any, Final
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
+from omni.analysis.format_check import FormatCheckError, FormatReport, check_format
 from omni.assurance.engine import (
     MAX_FINDINGS_PER_RULE,
     Finding,
@@ -222,7 +223,9 @@ class AssuranceScreen(TokenWidget):
     SAMPLE_SIZE = 50
     SAMPLE_SEED = 20261209
 
-    def __init__(self, theme_name: str = "light", parent: Any = None) -> None:
+    def __init__(  # noqa: PLR0915 - one method builds the screen
+        self, theme_name: str = "light", parent: Any = None
+    ) -> None:
         """شاشة فارغة تقول إنها تنتظر جدولًا، ثم تُملأ بـ`set_source`."""
         super().__init__(theme_name, parent)
         self.setObjectName("assuranceScreen")
@@ -235,6 +238,9 @@ class AssuranceScreen(TokenWidget):
         self._source: tuple[Any, str] | None = None
         self._sample_indexes: tuple[int, ...] = ()
         self._sample_summary = ""
+        self._format_report: FormatReport | None = None
+        self._import_issues: tuple[Mapping[str, Any], ...] = ()
+        self._format_rows: list[dict[str, Any]] = []
 
         self._card = Card(t("shell.assurance.title"), theme_name, self, stretch=False)
         self._summary_label = QLabel(t("shell.assurance.empty"), self._card)
@@ -328,6 +334,7 @@ class AssuranceScreen(TokenWidget):
         self._card.body.addWidget(self.rules_host, 0)
         self._card.body.addWidget(self._sample_table, 1)
 
+        self._build_format_card(theme_name)
         self._build_vat_card(theme_name)
 
         layout = QVBoxLayout(self)
@@ -338,6 +345,7 @@ class AssuranceScreen(TokenWidget):
             self.tokens.space["md"],
         )
         layout.addWidget(self._card)
+        layout.addWidget(self._format_card)
         layout.addWidget(self._vat_card)
 
     def show_signoff_note(self) -> None:
@@ -482,6 +490,123 @@ class AssuranceScreen(TokenWidget):
         self._vat_card.body.addWidget(self._vat_table, 1)
         self.show_signoff_note()
 
+    def _build_format_card(self, theme_name: str) -> None:
+        """كارت «فحص التنسيق»: عيوب الشكل في الجدول المفتوح + مشاكل الاستيراد.
+
+        المشاكل اللي الاستيراد رصدها كانت بتظهر في لوحة «بعد الاستيراد» كرقم
+        وبس، وبتضيع بعد ما اللوحة تتقفل. هنا بتتكتب بنصّها، والفحص بيضيف
+        عليها عيوب الشكل اللي في الجدول نفسه.
+        """
+        self._format_card = Card(t("shell.format.title"), theme_name, self, stretch=False)
+        self._format_summary = QLabel(t("shell.format.not_run"), self._format_card)
+        self._format_summary.setObjectName("CardSub")
+        self._format_table = DataTable(
+            columns=[
+                Column(
+                    "kind", t("shell.format.columns.kind"), kind="text", align="start", width=200
+                ),
+                Column(
+                    "column",
+                    t("shell.format.columns.column"),
+                    kind="text",
+                    align="start",
+                    width=140,
+                ),
+                Column(
+                    "rows", t("shell.format.columns.rows"), kind="text", align="center", width=80
+                ),
+                Column("examples", t("shell.format.columns.examples"), kind="text", align="start"),
+            ],
+            rows=[],
+            mode=theme_name,
+            page_size=20,
+            parent=self._format_card,
+            label=t("shell.format.title"),
+        )
+        self._format_button = Button(t("shell.format.run"), "secondary", parent=self._format_card)
+        self._format_button.setObjectName("FormatCheckRun")
+        self._format_button.clicked.connect(self.run_format_check)
+
+        row = QWidget(self._format_card)
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(self.tokens.space["sm"])
+        row_layout.addWidget(self._format_summary)
+        row_layout.addStretch(1)
+        row_layout.addWidget(self._format_button)
+        self._format_card.body.addWidget(row, 0)
+        self._format_card.body.addWidget(self._format_table, 1)
+
+    def set_import_issues(self, issues: Any) -> int:
+        """مشاكل الاستيراد اللي الملف جه بيها، بنصّها مش بعددها."""
+        self._import_issues = tuple(issue for issue in (issues or ()) if isinstance(issue, Mapping))
+        self._fill_format()
+        return len(self._import_issues)
+
+    def format_summary(self) -> str:
+        """سطر كارت فحص التنسيق زي ما هو معروض على الشاشة."""
+        return self._format_summary.text()
+
+    def format_rows(self) -> list[dict[str, Any]]:
+        """صفوف جدول فحص التنسيق، للاختبار والعرض."""
+        return [dict(row) for row in self._format_rows]
+
+    def format_report(self) -> FormatReport | None:
+        """حصيلة آخر فحص تنسيق على الجدول المفتوح، أو None لو لسه ما اتشغّلش."""
+        return self._format_report
+
+    def run_format_check(self) -> int:
+        """افحص شكل الجدول المفتوح واعرض عيوبه. بيرجّع عدد العيوب."""
+        if self._source is None:
+            self._format_report = None
+            self._format_summary.setText(t("shell.format.not_run"))
+            return 0
+        connection, source = self._source
+        try:
+            report = check_format(connection, source)
+        except FormatCheckError as error:
+            self._format_report = None
+            self._format_summary.setText(str(error))
+            self._format_table.set_rows([])
+            return 0
+        self._format_report = report
+        self._fill_format()
+        return len(report.findings)
+
+    def _fill_format(self) -> None:
+        """سطر الحصيلة وجدول العيوب: مشاكل الاستيراد الأول، وبعدها عيوب الشكل."""
+        rows: list[dict[str, Any]] = []
+        for issue in self._import_issues:
+            rows.append(
+                {
+                    "kind": t("shell.format.import_issue"),
+                    "column": str(issue.get("code", "")),
+                    "rows": "",
+                    "examples": str(issue.get("message_ar") or issue.get("message_en") or ""),
+                }
+            )
+        report = self._format_report
+        if report is not None:
+            for finding in report.findings:
+                rows.append(
+                    {
+                        "kind": finding.label,
+                        "column": finding.column or "—",
+                        "rows": f"{finding.rows:,}",
+                        "examples": " · ".join(finding.examples),
+                    }
+                )
+        self._format_rows = rows
+        self._format_table.set_rows(rows)
+        parts: list[str] = []
+        if self._import_issues:
+            parts.append(t("shell.format.import_count", count=f"{len(self._import_issues):,}"))
+        if report is not None:
+            parts.append(report.summary())
+        elif not self._import_issues:
+            parts.append(t("shell.format.not_run"))
+        self._format_summary.setText(" • ".join(parts))
+
     def has_run(self) -> bool:
         """Has a scan run against the table that is open now?
 
@@ -503,6 +628,10 @@ class AssuranceScreen(TokenWidget):
         """سطر الحصيلة: عدد النتائج بعدد الشدّات، وكم قاعدة اشتغلت."""
         return self._summary
 
+    def has_source(self) -> bool:
+        """هل الشاشة دي مربوطة بجدول مفتوح دلوقتي."""
+        return self._source is not None
+
     def set_source(self, connection: Any, source: str) -> int:
         """اربط الشاشة بالجدول المفتوح، وخلّي الفحص لحد ما المستخدم يطلبه.
 
@@ -518,7 +647,13 @@ class AssuranceScreen(TokenWidget):
         self._ran = False
         self._findings = []
         self._rules_run = 0
+        # فحص التنسيق بيتبعه جدول جديد: الحصيلة القديمة بتتشال، والكارت بيقول
+        # «لسه ما اتفحصش» بدل ما يعرض عيوب جدول تاني.
+        self._format_report = None
+        self._import_issues = ()
+        self._format_rows = []
         self._fill()
+        self._fill_format()
         # المشروع بيتفتح على جدوله، والمصادر التلاتة بتتكتشف من جداوله كلها.
         self.detect_vat_sources()
         return 0
