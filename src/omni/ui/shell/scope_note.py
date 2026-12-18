@@ -15,9 +15,10 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
 
-#: حالة الشاشة: بتقرا الملف المفتوح، أو بتشتغل من مصدر تاني.
+#: حالة الشاشة: بتقرا الملف المفتوح، أو بتشتغل من مصدر تاني، أو مفيش جدول.
 ON_FILE = "on_file"
 OFF_FILE = "off_file"
+NO_TABLE = "no_table"
 
 
 class ScopeNote(QLabel):
@@ -49,6 +50,14 @@ class ScopeNote(QLabel):
         self.setVisible(True)
         return self.text()
 
+    def no_table(self) -> str:
+        """مفيش جدول مفتوح — والسطر ما بيدّعيش إن فيه ملف."""
+        self._state = NO_TABLE
+        self._needs = ""
+        self.setText(t("shell.scope.no_table"))
+        self.setVisible(True)
+        return self.text()
+
     def state(self) -> str:
         """``on_file`` أو ``off_file``، أو فاضي قبل ما الشِل يقول حاجة."""
         return self._state
@@ -56,6 +65,27 @@ class ScopeNote(QLabel):
     def needs(self) -> str:
         """اللي الشاشة محتاجاه، لما تكون مش على الملف المفتوح."""
         return self._needs
+
+
+def refresh_scope_note(screen: Any, *, source: str = "", needs: str = "") -> ScopeNote:
+    """اضبط سطر النطاق من **حالة الشاشة نفسها**، مش من اسم بيتبعت لها.
+
+    لو الشاشة بتشتغل من مصدر تاني (`needs`) بتقول كده دايمًا. ولو المفروض إنها
+    على الملف المفتوح، السطر بيتأكد الأول إن الشاشة فعلًا خدت مصدرها
+    (`has_source`)، وإلا بيقول «مفيش جدول مفتوح» — عشان ما يحصلش التناقض اللي
+    كان: سطر بيقول «على الملف» وكارت تحته بيقول «لا جدول مفتوح».
+    """
+    note = attach_scope_note(screen)
+    if needs:
+        note.off_file(needs)
+        return note
+    has_source = getattr(screen, "has_source", None)
+    ready = bool(has_source()) if callable(has_source) else bool(source)
+    if ready and source:
+        note.on_file(source)
+    else:
+        note.no_table()
+    return note
 
 
 def attach_scope_note(screen: Any) -> ScopeNote:

@@ -77,7 +77,7 @@ from omni.ui.shell.palette import CommandPalette
 from omni.ui.shell.review_screen import ReviewScreen
 from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
-from omni.ui.shell.scope_note import attach_scope_note
+from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
@@ -2059,14 +2059,25 @@ class Shell(QObject):
         if cross is not None:
             # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
             cross.set_connection(model.connection, model.source)
+        # شريط «الملف الحالي» من نفس الحالة اللي الشاشات بتقرا منها: الجدول
+        # اللي في الشبكة. قبل كده كان بيتحدّث من مسار التحميل بس، فكان بيفضل
+        # «مفيش ملف مفتوح» وجدول مفتوح على الشاشة.
+        bar = getattr(self.window, "file_context", None)
+        if bar is not None:
+            bar.show_file(
+                source=model.source,
+                rows=int(model.rowCount()),
+                columns=len(getattr(model, "columns", []) or []),
+            )
         self._apply_scope_notes(model.source)
         return 1
 
     def _apply_scope_notes(self, source: str) -> int:
-        """كل تاب بيقول نطاقه: على الملف المفتوح، ولا محتاج حاجة تانية.
+        """كل تاب بيقول نطاقه من حالته هو: على الملف، ولا محتاج حاجة، ولا مفيش جدول.
 
-        التابات اللي بتشتغل من مصدر تاني (بنك، إقفال، ضرائب، خبراء) ما كانتش
-        بتقول كده، وكانت بتبان كأنها على الملف. السطر ده بيقفل الفرق.
+        السطر ما بياخدش اسمًا من برّه وخلاص: بيسأل الشاشة نفسها
+        (`has_source`) عشان ما يحصلش تناقض بين السطر وكارت تحته بيقول
+        «لا جدول مفتوح».
         """
         on_file = ("dashboard", "analysis", "review_screen", "assurance", "cross_source")
         off_file = {
@@ -2080,13 +2091,13 @@ class Shell(QObject):
             screen = getattr(self, name, None)
             if screen is None:
                 continue
-            attach_scope_note(screen).on_file(source)
+            refresh_scope_note(screen, source=source)
             touched += 1
         for name, needs in off_file.items():
             screen = getattr(self, name, None)
             if screen is None:
                 continue
-            attach_scope_note(screen).off_file(needs)
+            refresh_scope_note(screen, source=source, needs=needs)
             touched += 1
         return touched
 

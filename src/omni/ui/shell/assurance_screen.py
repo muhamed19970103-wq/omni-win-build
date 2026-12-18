@@ -628,6 +628,10 @@ class AssuranceScreen(TokenWidget):
         """سطر الحصيلة: عدد النتائج بعدد الشدّات، وكم قاعدة اشتغلت."""
         return self._summary
 
+    def has_source(self) -> bool:
+        """هل الشاشة دي مربوطة بجدول مفتوح دلوقتي."""
+        return self._source is not None
+
     def set_source(self, connection: Any, source: str) -> int:
         """اربط الشاشة بالجدول المفتوح، وخلّي الفحص لحد ما المستخدم يطلبه.
 

@@ -162,6 +162,10 @@ class ReviewScreen(TokenWidget):
 
     # -- العمل ------------------------------------------------------------
 
+    def has_source(self) -> bool:
+        """هل شاشة المراجعة مربوطة بجدول مفتوح."""
+        return self._model is not None
+
     def set_model(
         self,
         model: Any,

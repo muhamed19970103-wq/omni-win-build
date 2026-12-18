@@ -1063,5 +1063,6 @@
   "shell.scope.needs.bank": "a bank statement and ledgers",
   "shell.scope.needs.month_end": "an asset register and an accruals file",
   "shell.scope.needs.tax": "an item, an amount and a date you type",
-  "shell.scope.needs.reviewers": "the reviewer settings (no file needed)"
+  "shell.scope.needs.reviewers": "the reviewer settings (no file needed)",
+  "shell.scope.no_table": "No table open"
 }

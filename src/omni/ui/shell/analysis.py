@@ -177,6 +177,10 @@ class AnalysisScreen(TokenWidget):
         """سطر ترتيب أكثر القيم ظهورًا في أول عمود نصي."""
         return self._ranking_label.text()
 
+    def has_source(self) -> bool:
+        """هل الشاشة دي شايفة جدول مفتوح دلوقتي."""
+        return self._frame is not None
+
     def set_source(self, connection: Any, source: str) -> int:
         """اقرأ الجدول المفتوح من اتصاله، ثم احسب عليه.
 

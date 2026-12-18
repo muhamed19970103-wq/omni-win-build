@@ -530,6 +530,10 @@ class CrossSourceScreen(QWidget):
         if model is not None:
             self.set_connection(model.connection, model.source)
 
+    def has_source(self) -> bool:
+        """هل فيه اتصال وجدول مفتوح تقرأ منهم الشاشة."""
+        return self._connection is not None and bool(getattr(self, "_open_view", ""))
+
     def set_connection(self, connection: Any, view: str = "") -> None:
         """خُد الاتصال المفتوح، واملأ قايمة المصادر بأسماء العروض."""
         self._connection = connection

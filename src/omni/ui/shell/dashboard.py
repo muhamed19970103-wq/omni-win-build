@@ -825,6 +825,10 @@ class DashboardScreen(QWidget):
                     return True
         return super().eventFilter(watched, event)
 
+    def has_source(self) -> bool:
+        """هل اللوحة مربوطة بجدول مفتوح."""
+        return self._model is not None
+
     def set_model(self, model: Any) -> int:
         """Fill the choices from a table's own columns and draw the first view."""
         self._model = model
