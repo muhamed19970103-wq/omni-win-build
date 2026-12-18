@@ -71,7 +71,11 @@ Section "$(INSTALL_SECTION)"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "NoRepair" 1
 SectionEnd
 
-Section "$(UNINSTALL_SECTION)"
+; NSIS بيعرف كود إزالة التثبيت من اسم السكشن الحرفي «Uninstall». الاسم كان
+; `$(UNINSTALL_SECTION)` (نص عربي)، وNSIS شافه **سكشن تثبيت تاني** فشغّله مع
+; التثبيت: الأول نسخ الملفات وبعدها السكشن ده مسح المجلد والسجل — فالمثبّت
+; بيرجع صفر والمجلد موجود فاضي، والملف التنفيذي مش موجود (DF-194).
+Section "Uninstall"
   SetShellVarContext all
   Delete "$DESKTOP\${APPNAME}.lnk"
   RMDir /r "$SMPROGRAMS\${APPNAME}"
