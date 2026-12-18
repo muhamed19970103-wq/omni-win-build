@@ -1090,7 +1090,7 @@ class VirtualGrid(_MarginView):
         التحديد بيتم على صفوف الشاشة، ورقم الصف الحقيقي في الجدول هو اللي
         بيتصدّر. الجدول لازم يكون جدول أساسي (له `rowid`).
         """
-        selection = self.selectionModel()
+        selection: Any = self.selectionModel()
         if selection is None:
             return []
         model = self._table_model

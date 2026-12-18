@@ -149,32 +149,6 @@
           "title": "Dataset Id",
           "type": "string"
         },
-        "label_ar": {
-          "anyOf": [
-            {
-              "maxLength": 200,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Label Ar"
-        },
-        "label_en": {
-          "anyOf": [
-            {
-              "maxLength": 200,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Label En"
-        },
         "query_id": {
           "anyOf": [
             {
@@ -262,32 +236,6 @@
           "minLength": 1,
           "title": "Field",
           "type": "string"
-        },
-        "label_ar": {
-          "anyOf": [
-            {
-              "maxLength": 200,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Label Ar"
-        },
-        "label_en": {
-          "anyOf": [
-            {
-              "maxLength": 200,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Label En"
         }
       },
       "required": [
