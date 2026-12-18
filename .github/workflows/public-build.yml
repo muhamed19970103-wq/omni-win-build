@@ -208,6 +208,14 @@ jobs:
           if (-not $checkProc.WaitForExit(90000)) { $checkProc.Kill(); throw "the installed exe never answered --check" }
           "installed --check: " + (((Get-Content $checkOut -Raw) -replace '\s+', ' ').Trim())
 
+          # مسبار P13-03: numba/llvmlite جوه الملف المتجمّد. سطر واحد بيقول
+          # الإصدارات وعدد النقط وعدد الخلايا وزمن الـJIT، أو سبب الفشل.
+          $jitOut = Join-Path $env:RUNNER_TEMP 'jit-check.txt'
+          $jitProc = Start-Process -FilePath $installed -ArgumentList '--jit-check' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $jitOut -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'jit-check.err.txt')
+          if (-not $jitProc.WaitForExit(300000)) { $jitProc.Kill(); throw "the installed exe never answered --jit-check" }
+          "jit-check: " + (((Get-Content $jitOut -Raw) -replace '\s+', ' ').Trim())
+
           $uninst = "$env:ProgramFiles\OmniAnalyzer\Uninstall.exe"
           if (-not (Test-Path $uninst)) { throw "uninstaller missing" }
           Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
