@@ -1045,5 +1045,17 @@
   "shell.ribbon.merge": "دمج",
   "shell.ribbon.merge_tip": "ادمج الجدول المفتوح مع جدول تاني على مفتاح مشترك، والنتيجة جدول جديد.",
   "shell.split_merge.opened": "الجدول اتفتح: {name} · {rows} صف",
-  "shell.merge.no_tables": "مفيش جدول تاني في المشروع تدمجه معاه"
+  "shell.merge.no_tables": "مفيش جدول تاني في المشروع تدمجه معاه",
+  "shell.clean.title": "تنظيف الجدول",
+  "shell.clean.note": "الأدوات اللي بتغيّر شكل الجدول. كل أداة بتعرض الخطة بالأرقام الأول، وما بتنفّذش غير بعد موافقتك، والتراجع بيرجّع الأصل.",
+  "shell.clean.dedup": "شيل التكرار",
+  "shell.clean.dedup_tip": "صفوف مكرّرة في عمود: معاينة، حذف، وتراجع.",
+  "shell.clean.split": "فصل جزء",
+  "shell.clean.split_tip": "انقل صفوف بقيمة معيّنة لجدول جديد، والأصل يتحدّث.",
+  "shell.clean.merge": "دمج جدولين",
+  "shell.clean.merge_tip": "ادمج الجدول المفتوح مع جدول تاني على مفتاح مشترك.",
+  "shell.clean.waiting": "اختار أداة — مفيش حاجة اتغيّرت لسه.",
+  "shell.steps.tip": "روح لخطوة {name}",
+  "shell.clean.done": "اتعمل: {name}",
+  "shell.clean.unchanged": "مفيش تغيير — الأداة اتقفلت من غير تنفيذ."
 }

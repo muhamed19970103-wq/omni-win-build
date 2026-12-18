@@ -1045,5 +1045,17 @@
   "shell.ribbon.merge": "Merge",
   "shell.ribbon.merge_tip": "Merge the open table with another on a shared key; the result is a new table.",
   "shell.split_merge.opened": "Table opened: {name} · {rows} rows",
-  "shell.merge.no_tables": "No other table in the project to merge with"
+  "shell.merge.no_tables": "No other table in the project to merge with",
+  "shell.clean.title": "Clean the table",
+  "shell.clean.note": "The tools that change the table's shape. Each one previews its plan in numbers first, runs only after you agree, and undo restores the original.",
+  "shell.clean.dedup": "Remove duplicates",
+  "shell.clean.dedup_tip": "Duplicate rows in one column: preview, delete, undo.",
+  "shell.clean.split": "Split part",
+  "shell.clean.split_tip": "Move rows with one value into a new table; the original updates.",
+  "shell.clean.merge": "Merge two tables",
+  "shell.clean.merge_tip": "Merge the open table with another on a shared key.",
+  "shell.clean.waiting": "Pick a tool — nothing has changed yet.",
+  "shell.steps.tip": "Go to step {name}",
+  "shell.clean.done": "Done: {name}",
+  "shell.clean.unchanged": "No change — the tool closed without running."
 }

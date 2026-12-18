@@ -16,9 +16,11 @@ from typing import Any
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QStackedWidget,
     QToolButton,
@@ -108,6 +110,7 @@ class Ribbon(QWidget):
         metrics = _metrics()
         self._tabs: dict[str, QPushButton] = {}
         self._pages: dict[str, QWidget] = {}
+        self._scrolls: dict[str, QScrollArea] = {}
         self._rows: dict[str, QHBoxLayout] = {}
         self._page_key = ""
         self.tab_strip = QWidget(self)
@@ -140,16 +143,27 @@ class Ribbon(QWidget):
         tab.clicked.connect(lambda _checked=False, page=key: self.set_page(page))
         self._group.addButton(tab)
         self._tab_row.addWidget(tab)
-        page = QWidget(self.body)
+        page = QWidget()
         page.setObjectName("ribbonPage")
         row = QHBoxLayout(page)
         row.setContentsMargins(6, 0, 6, 0)
         row.setSpacing(0)
         row.addStretch(1)
-        self.body.addWidget(page)
+        # الصفحة بتسكرول أفقيًا: أزرار أكتر من عرض الشاشة كانت بتوسّع النافذة
+        # كلها وتقصّ أول التابات. الصفحة بتفضل بعرض الشاشة، والزرار الزايد
+        # بيتلاقى بالسحب — مش بيتقصّ ولا بيقصّ غيره.
+        scroll = QScrollArea(self.body)
+        scroll.setObjectName("ribbonScroll")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
+        self.body.addWidget(scroll)
         self._tabs[key] = tab
         self._pages[key] = page
         self._rows[key] = row
+        self._scrolls[key] = scroll
         if not self._page_key:
             self.set_page(key)
         return page
@@ -183,7 +197,7 @@ class Ribbon(QWidget):
             return False
         changed = key != self._page_key
         self._page_key = key
-        self.body.setCurrentWidget(page)
+        self.body.setCurrentWidget(self._scrolls.get(key, page))
         tab.setChecked(True)
         if changed:
             self.page_changed.emit(key)

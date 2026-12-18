@@ -62,6 +62,7 @@ from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
 from omni.ui.shell.bank_screen import BankScreen
 from omni.ui.shell.breadcrumbs import Breadcrumbs
+from omni.ui.shell.clean_screen import CleanDialog
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
 from omni.ui.shell.dashboard_export import export_html
@@ -266,6 +267,10 @@ class Shell(QObject):
         # الشاشة دي بتاخد البند والمبلغ والتاريخ، وبتعرض الناتج بمصدره — أو
         # بتقول «مش محسوب — محتاج قرار» بدل ما تعرض صفر.
         self.tax = TaxScreen(self.theme_name, self.window)
+        # «تنظيف» في شريط المراحل: ثلاث أدوات بتعدّل الجدول، وكل واحدة منها
+        # بتعرض خطتها قبل التنفيذ. الحوار مش تاب: تاب عاشر كان بيضيّق شريط
+        # التابات ويقصّ أول الشاشة.
+        self._clean_dialog: Any = None
         # بطاقات الأرقام فوق بتعدّ نتائج الضمان، فلازم تتحدّث بعد كل فحص.
         self.assurance.scan_finished.connect(lambda _count: self.update_kpis())
         # The dock's list and the screen show one queue: a decision on the screen
@@ -312,6 +317,8 @@ class Shell(QObject):
         self.side_nav_bar = nav_bar
 
         self.steps = StepBar(self.window)
+        # شريط المراحل بيوصل لشاشات حقيقية، مش زينة.
+        self.steps.step_selected.connect(self._on_step_selected)
         step_row = QToolBar(t("shell.controller.steps_toolbar"), self.window)
         step_row.setObjectName("stepBarRow")
         step_row.setMovable(False)
@@ -788,6 +795,45 @@ class Shell(QObject):
         if dialog.result_table:
             self.show_table(dialog.result_table)
         return dialog.result_table
+
+    def open_clean(self) -> Any:
+        """افتح «تنظيف»: ثلاث أدوات، وكل واحدة بتعرض خطتها قبل التنفيذ."""
+        window = cast(Any, self.window)
+        dialog = CleanDialog(window)
+        dialog.action.connect(self._on_clean_action)
+        self._clean_dialog = dialog
+        dialog.exec()
+        return dialog
+
+    def _on_clean_action(self, key: str) -> Any:
+        """زرار من «تنظيف»: يفتح الأداة اللي بتعمل الشغل."""
+        tools = {"dedup": self.open_dedup, "split": self.open_split, "merge": self.open_merge}
+        tool = tools.get(key)
+        if tool is None:
+            return None
+        result = tool()
+        dialog = getattr(self, "_clean_dialog", None)
+        if dialog is not None:
+            dialog.set_status(
+                t("shell.clean.done", name=result) if result else t("shell.clean.unchanged")
+            )
+        return result
+
+    def _on_step_selected(self, index: int) -> bool:
+        """خطوة من شريط المراحل: ودّي المستخدم للشاشة اللي بتعملها فعلًا."""
+        steps: dict[int, Any] = {
+            0: lambda: self.show_tab(getattr(self, "import_screen", None)),
+            1: lambda: self.show_tab(getattr(self, "assurance", None)),
+            2: self.open_clean,
+            3: lambda: self.show_tab(getattr(self, "analysis", None)),
+            4: self.export_report,
+        }
+        step = steps.get(index)
+        if step is None:
+            return False
+        self.steps.set_step(index)
+        step()
+        return True
 
     def show_table(self, name: str) -> int:
         """افتح جدول ناتج في نفس مساحة الشغل، وخلّي الشاشات تقرا منه."""
