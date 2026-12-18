@@ -750,7 +750,7 @@
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
-| **بنود دليلها مش لاقي أثره على الشجرة** | **7** |
+| **بنود دليلها مش لاقي أثره على الشجرة** | **1** |
 
 عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1598**.
 
@@ -759,12 +759,6 @@
 | البند | الحالة | مسارات مش لاقية أثرها |
 | --- | --- | --- |
 | P1-27 | خلص | `kdf.json` |
-| P1-48 | خلص | `tests/test_interactive_chart_is_not_claimed_as_shipped.py` |
-| P1-54 | خلص | `tests/test_viz_aggregate_10m.py` |
-| P13-05 | خلص | `tests/test_viz_aggregate_10m.py` |
-| P13-11 | خلص | `tests/test_viz_entry.py` |
-| P13-12 | خلص | `tests/test_viz_aggregate_10m.py` |
-| P13-16 | خلص | `tests/test_viz_aggregate_10m.py` |
 
 <!-- inventory:end -->
 
