@@ -532,7 +532,5 @@ def pages_info(path: str | Path) -> list[PageInfo]:
             images = len(list(reader.pages[index].images))
         except Exception:
             images = 0
-        infos.append(
-            PageInfo(width=width, height=height, rotation=rotation, image_count=images)
-        )
+        infos.append(PageInfo(width=width, height=height, rotation=rotation, image_count=images))
     return infos
