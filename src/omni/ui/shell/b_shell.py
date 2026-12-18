@@ -181,7 +181,10 @@ class SideNav(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         self.setFixedWidth(int(b_theme.tokens()["metrics"]["sidebar_width"]))
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        # هوامش جانبية: على 1366 كان أيقون الضلع واخد الحافة بالحرف، فبيبان مقطوع.
+        # الهامش ده من نفس مقاسات الثيم، فمش بيغيّر شكل الشريط.
+        edge = int(b_theme.tokens()["space"]["2"])
+        layout.setContentsMargins(edge, 0, edge, 0)
         layout.setSpacing(0)
 
         brand = QLabel("OmniAnalyzer", self)

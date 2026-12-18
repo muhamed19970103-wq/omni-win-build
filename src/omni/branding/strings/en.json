@@ -964,5 +964,6 @@
   "shell.help.licences": "Licences",
   "licences.title": "Licences",
   "licences.close": "Close",
-  "licences.replace_hint": "Qt's libraries live in a folder called PySide6 next to the program file. To replace them with your own Qt build, swap the files there and start the program again: no rebuild and no key needed."
+  "licences.replace_hint": "Qt's libraries live in a folder called PySide6 next to the program file. To replace them with your own Qt build, swap the files there and start the program again: no rebuild and no key needed.",
+  "shell.engines.sampled": "The result covers the first {used} rows of {total} — not the whole table"
 }

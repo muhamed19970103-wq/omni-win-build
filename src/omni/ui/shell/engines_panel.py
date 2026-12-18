@@ -52,6 +52,26 @@ def as_number(text: str) -> Any:
         return text
 
 
+def cell_value(model: Any, row: int, column: int) -> Any:
+    """قيمة الخلية قبل التنسيق: الرقم زي ما هو في الملف، مش نص العرض.
+
+    `raw_value` بترجّع القيمة الأصلية من الصفحة المقروءة. لو الموديل مش بيعرضها،
+    بنرجع لنص العرض — وبعدها `as_number` هي اللي بتحوّل النص الرقمي.
+    """
+    raw = model.raw_value(row, column) if hasattr(model, "raw_value") else None
+    if raw is None:
+        fallback = model.data(model.index(row, column), Qt.ItemDataRole.DisplayRole)
+        return as_number("" if fallback is None else str(fallback))
+    if isinstance(raw, (bool, Decimal)):
+        return raw
+    if isinstance(raw, (int, float)):
+        # float بيتقري من أقصر صورة عشرية ليه: 0.0049 تفضل 0.0049.
+        return Decimal(repr(raw))
+    if isinstance(raw, str):
+        return as_number(raw)
+    return raw
+
+
 def shown(value: Any) -> str:
     """الرقم كما يتعرض: خانتين للكسور، والعدد الصحيح بلا كسور.
 
@@ -66,9 +86,10 @@ def shown(value: Any) -> str:
     return format_amount(number)
 
 
-#: كام صف نقراه من الجدول المفتوح للمحرك. المحرك بيشتغل على عيّنة مقروءة،
-#: والصفوف اللي بعد كده مش محتاجة تتحمّل عشان رقم يطلع.
-SAMPLE_ROWS = 500
+#: فوق العدد ده من الصفوف، المحرك بيشتغل على أول كام صف — والإجابة بتقول كده
+#: على الشاشة صريح (كام صف من إجمالي كام). تحته، المحرك بياخد الجدول كله:
+#: مجموع محسوب على جزء من الجدول من غير ما المستخدم يعرف مرفوض في مراجعة حسابية.
+FULL_ROWS = 20_000
 
 #: أقل ارتفاع لجدول النتيجة — أقل من كده آخر صف بيتقص.
 RESULT_MINIMUM_HEIGHT = 264
@@ -90,6 +111,7 @@ class EnginesPanel(QWidget):
         self._model = model
         self._tokens = load_tokens(theme_name)
         self._result: EngineResult | None = None
+        self._total_rows = 0
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(
@@ -208,18 +230,28 @@ class EnginesPanel(QWidget):
         ]
 
     def _rows(self) -> list[list[Any]]:
+        """صفوف الجدول للمحرك: القيمة الخام، والجدول كله لحد `FULL_ROWS`.
+
+        القيمة بتتقرا من الموديل قبل التنسيق (`raw_value`). القراءة من
+        `DisplayRole` كانت بتسلّم المحرك **الرقم بعد التقريب** بخانتين، فمجموع
+        ألف صف كان بيطلع ناقص، و`0.123456` كان بيوصل `0.12`.
+        """
         model = self._model
-        limit = min(model.rowCount(), SAMPLE_ROWS)
+        total = int(model.rowCount())
+        self._total_rows = total
+        limit = min(total, FULL_ROWS)
         positions = self._positions()
-        rows: list[list[Any]] = []
-        for row in range(limit):
-            values: list[Any] = []
-            for column in positions:
-                value = model.data(model.index(row, column), Qt.ItemDataRole.DisplayRole)
-                text = "" if value is None else str(value)
-                values.append(as_number(text))
-            rows.append(values)
-        return rows
+        return [[cell_value(model, row, column) for column in positions] for row in range(limit)]
+
+    def _sample_note(self) -> str:
+        """سطر بيقول إن النتيجة على جزء من الجدول — فاضي لما المحرك ياخد الكل."""
+        if self._total_rows <= FULL_ROWS:
+            return ""
+        return t(
+            "shell.engines.sampled",
+            used=f"{FULL_ROWS:,}",
+            total=f"{self._total_rows:,}",
+        )
 
     # --- العرض ----------------------------------------------------------
     def _show_needs(self) -> None:
@@ -272,7 +304,8 @@ class EnginesPanel(QWidget):
         self._result = result
         self.export_button.setEnabled(True)
         self._fill(result)
-        self.bank_notes.setText(result.notes[0])
+        sample = self._sample_note()
+        self.bank_notes.setText(" · ".join(part for part in (sample, *result.notes) if part))
         return result
 
     def _fill(self, result: EngineResult) -> None:
@@ -284,7 +317,11 @@ class EnginesPanel(QWidget):
                 self.table.setItem(row_index, column_index, QTableWidgetItem(shown(value)))
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.notes.setText(" · ".join(result.notes))
+        notes = list(result.notes)
+        sample = self._sample_note()
+        if sample:
+            notes.insert(0, sample)
+        self.notes.setText(" · ".join(notes))
 
     def export_result(self, path: str | None = None) -> Path | None:
         """صدّر النتيجة كـCSV بجوار المشروع."""
@@ -299,7 +336,12 @@ class EnginesPanel(QWidget):
                 return None
             target = chosen
         destination = Path(target)
-        lines = [",".join(self._result.columns)]
+        lines: list[str] = []
+        sample = self._sample_note()
+        if sample:
+            # التحذير بيسافر مع الملف: اللي يفتح الـCSV بعدين لازم يعرف إنه جزء.
+            lines.append(f"# {sample}")
+        lines.append(",".join(self._result.columns))
         lines.extend(",".join(f'"{value}"' for value in row) for row in self._result.rows)
         destination.write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
         return destination
