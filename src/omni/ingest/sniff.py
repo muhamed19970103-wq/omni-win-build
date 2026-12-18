@@ -156,9 +156,7 @@ def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
     try:
         text, guess = decode_text(data[: 256 * 1024])
     except OmniError:
-        raise SniffError(
-            "الملف مش حاوية عمل ومش نص قابل للقراءة", code="OMNI-ING-023"
-        ) from None
+        raise SniffError("الملف مش حاوية عمل ومش نص قابل للقراءة", code="OMNI-ING-023") from None
     fmt, evidence = _text_delimiter(text)
     if fmt is SourceFormat.UNKNOWN and suffix in {"csv", "tsv", "txt"}:
         fmt = SourceFormat.TSV if suffix == "tsv" else SourceFormat.CSV

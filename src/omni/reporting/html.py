@@ -400,9 +400,7 @@ def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
     if sources:
         parts.append('<section class="sources"><h2>المصادر</h2><ol>')
         for name, href in sources:
-            parts.append(
-                f'<li><a href="{escape(href)}">{_SOURCE_MARK} {escape(name)}</a></li>'
-            )
+            parts.append(f'<li><a href="{escape(href)}">{_SOURCE_MARK} {escape(name)}</a></li>')
         parts.append("</ol></section>")
     parts.append(_appendix(report, lang, base))
     parts.append("</body></html>")

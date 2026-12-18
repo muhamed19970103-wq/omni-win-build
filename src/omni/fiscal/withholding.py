@@ -374,8 +374,7 @@ def check(
         # واللي بيقرا مش عارف أي واحدة فيهم ليها حد أصلًا.
         "threshold_note_ar": (
             THRESHOLD_NOTE_AR
-            if rule.threshold is not None
-            and as_decimal(amount, field="amount") <= rule.threshold
+            if rule.threshold is not None and as_decimal(amount, field="amount") <= rule.threshold
             else ""
         ),
     }
