@@ -22,8 +22,8 @@ from omni.extract.signatures import (
     digitally_signed,
     find_marks,
     image_marks,
+    is_mark_word,
     page_marks,
-    text_marks,
 )
 
 
@@ -71,8 +71,7 @@ def test_a_hand_written_pdf_names_a_signature_in_its_text(tmp_path: Path) -> Non
     body = b"BT /F1 12 Tf 1 0 0 1 60 700 Tm (Signature) Tj ET"
     source = tmp_path / "raw.pdf"
     source.write_bytes(_raw_pdf(body))
-    with pymupdf.open(str(source)) as document:
-        marks = page_marks(document[0], 1)
+    marks = page_marks(source, 1)
     markers = [mark for mark in marks if mark.kind == "text-marker"]
     assert [mark.detail for mark in markers] == ["Signature"]
 
@@ -82,8 +81,7 @@ def test_a_hand_written_pdf_without_the_word_reports_nothing(tmp_path: Path) -> 
     body = b"BT /F1 12 Tf 1 0 0 1 60 700 Tm (Total due: 1,240.00) Tj ET"
     source = tmp_path / "plain.pdf"
     source.write_bytes(_raw_pdf(body))
-    with pymupdf.open(str(source)) as document:
-        assert page_marks(document[0], 1) == ()
+    assert page_marks(source, 1) == ()
 
 
 class _WordsPage:
@@ -104,9 +102,12 @@ class _WordsPage:
 
 
 def test_arabic_words_are_matched_with_their_article_and_punctuation() -> None:
-    page = _WordsPage(["التوقيع:", "ختم", "الإجمالي", "Stamp", "المجموع"])
-    markers = text_marks(page, 1)  # type: ignore[arg-type]
-    assert [mark.detail for mark in markers] == ["التوقيع:", "ختم", "Stamp"]
+    """مطابقة الكلمة نفسها، من غير ملف: الترقيم وحروف الجر مابيمنعوش المطابقة."""
+    assert is_mark_word("التوقيع:")
+    assert is_mark_word("ختم")
+    assert is_mark_word("Stamp")
+    assert not is_mark_word("الإجمالي")
+    assert not is_mark_word("المجموع")
 
 
 def test_a_plain_unsigned_file_is_not_reported_as_signed(tmp_path: Path) -> None:
@@ -118,14 +119,13 @@ def test_a_plain_unsigned_file_is_not_reported_as_signed(tmp_path: Path) -> None
     document.close()
     with pymupdf.open(str(source)) as reopened:
         assert int(reopened.get_sigflags()) < 0, "the sentinel changed; the guard is stale"
-        assert digitally_signed(reopened) is False
+        assert digitally_signed(source) is False
 
 
 def test_a_small_image_at_the_bottom_is_a_stamp(tmp_path: Path) -> None:
     """120 by 120 points on an A4 page is 2.1% of the area, and it is a stamp."""
     source = _image_pdf(tmp_path / "stamp.pdf", width=120, height=120, x0=60, y0=700)
-    with pymupdf.open(str(source)) as document:
-        marks = image_marks(document[0], 1)
+    marks = image_marks(source, 1)
     assert [mark.kind for mark in marks] == ["stamp-image"]
     assert marks[0].bbox.width == pytest.approx(120, abs=1.0)
 
@@ -134,16 +134,14 @@ def test_a_wide_flat_image_at_the_bottom_is_a_signature(tmp_path: Path) -> None:
     """Wider than WIDE_ASPECT is a handwritten signature, not a stamp."""
     source = _image_pdf(tmp_path / "sig.pdf", width=240, height=80, x0=60, y0=720)
     assert WIDE_ASPECT <= 240 / 80
-    with pymupdf.open(str(source)) as document:
-        marks = image_marks(document[0], 1)
+    marks = image_marks(source, 1)
     assert [mark.kind for mark in marks] == ["signature-image"]
 
 
 def test_an_image_in_the_body_of_the_page_is_not_a_mark(tmp_path: Path) -> None:
     """The same size in the middle of the page is a figure, and stays silent."""
     source = _image_pdf(tmp_path / "figure.pdf", width=120, height=120, x0=60, y0=300)
-    with pymupdf.open(str(source)) as document:
-        assert image_marks(document[0], 1) == ()
+    assert image_marks(source, 1) == ()
 
 
 def test_an_image_larger_than_the_upper_bound_is_a_picture(tmp_path: Path) -> None:
@@ -152,8 +150,7 @@ def test_an_image_larger_than_the_upper_bound_is_a_picture(tmp_path: Path) -> No
     fraction = (side * side) / (595 * 842)
     assert fraction > MAX_MARK_AREA_FRACTION
     source = _image_pdf(tmp_path / "photo.pdf", width=side, height=side, x0=50, y0=430)
-    with pymupdf.open(str(source)) as document:
-        assert image_marks(document[0], 1) == ()
+    assert image_marks(source, 1) == ()
 
 
 def test_a_signature_field_is_reported_with_the_form_evidence(tmp_path: Path) -> None:
@@ -168,9 +165,9 @@ def test_a_signature_field_is_reported_with_the_form_evidence(tmp_path: Path) ->
     document.save(str(source))
     document.close()
     with pymupdf.open(str(source)) as reopened:
-        marks = page_marks(reopened[0], 1)
+        marks = page_marks(source, 1)
         assert int(reopened.get_sigflags()) == 3, "PyMuPDF writes 3 for an empty field"
-        assert digitally_signed(reopened) is False, "an empty field is not a signed file"
+        assert digitally_signed(source) is False, "an empty field is not a signed file"
     fields = [mark for mark in marks if mark.kind == "signature-field"]
     assert len(fields) == 1
     assert fields[0].method == "acroform:/FT/Sig"
@@ -201,9 +198,8 @@ def test_a_field_that_carries_a_signature_dictionary_is_signed(tmp_path: Path) -
         first.xref_set_key(xref, "V", "<</Type/Sig/Filter/Adobe.PPKLite/ByteRange[0 1 2 3]>>")
         source = tmp_path / "signed-shape.pdf"
         first.save(str(source))
-    with pymupdf.open(str(source)) as reopened:
-        assert digitally_signed(reopened) is True
-        kinds = [mark.kind for mark in find_marks(reopened)]
+    assert digitally_signed(source) is True
+    kinds = [mark.kind for mark in find_marks(source)]
     assert "digital-signature" in kinds
 
 
@@ -214,14 +210,12 @@ def test_a_document_with_no_marks_reports_an_empty_tuple(tmp_path: Path) -> None
     source = tmp_path / "empty.pdf"
     document.save(str(source))
     document.close()
-    with pymupdf.open(str(source)) as reopened:
-        assert find_marks(reopened) == ()
+    assert find_marks(source) == ()
 
 
 def test_marks_carry_the_page_they_were_found_on(tmp_path: Path) -> None:
     source = _image_pdf(tmp_path / "stamp.pdf", width=120, height=120, x0=60, y0=700)
-    with pymupdf.open(str(source)) as document:
-        marks = find_marks(document)
+    marks = find_marks(source)
     assert [mark.page for mark in marks] == [1]
 
 

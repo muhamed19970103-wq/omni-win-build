@@ -2143,8 +2143,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   `pdfminer.six` مش من pypdfium2 — `LTCurve`/`LTImage` بيدّوا النقط والصندوق جاهزين، والصور
   بتطلع جوه `LTFigure` فلازم المشي المتداخل. الحارس بقى **`8 passed`**: 3 خطوط مرسومة (٢ أفقيين)،
   وصورة واحدة في مكانها الصح.
-- **الباقي:** 5 ملفات (`pdf` · `engine` · `tables` · `ocr` · `signatures`) — الطبقة بقت مغطّية كل
-  اللي بيحتاجوه، فالباقي تحويل ملف ملف بحارس.
+- **اتحوّل كمان (18 ديسمبر 2026):** `extract/signatures.py` — كل الدوال بتاخد **مسار** بدل صفحة:
+  حقول التوقيع من `read_form_fields` (`/FT` = `/Sig`)، والصور من `image_boxes`، والكلمات من
+  `words`. `digitally_signed` بقى بيسأل: حقل توقيع ليه قيمة في `/V`؟ وفي الطريق اتضاف
+  `PdfReadError` في الطبقة: أي فشل من المكتبات التلاتة بيتحوّل لنوع واحد، و`find_marks` بيرجّع
+  `()` لملف مش مقروء بدل ما يرمي استثناء غير متوقع (ده اللي كان بيسقّط `test_extract_fuzz`).
+  والحارس: `test_extract_signatures` + `test_extract_signature_wiring` = **`19 passed`**.
+- **الباقي:** 4 ملفات لسه على PyMuPDF: `pdf` · `engine` · `tables` · `ocr`.
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]

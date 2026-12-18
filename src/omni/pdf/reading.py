@@ -8,10 +8,38 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import itertools
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+
+class PdfReadError(ValueError):
+    """الملف مش مقروء — النوع الوحيد اللي الطبقة دي بترميه لفوق.
+
+    المكتبات التلاتة بترمي أنواع مختلفة (pypdf وpdfium وpdfminer لكل واحدة
+    استثناءاتها)، واللي بيستخدم الطبقة مش المفروض يعرف أي مكتبة وقعت. أي فشل
+    قراءة بيتحوّل هنا لنوع واحد، فالمسارات اللي فوق بتتعامل مع حالة واحدة.
+    """
+
+
+def _reading[T](job: Callable[..., T]) -> Callable[..., T]:
+    """حوّل أي فشل من مكتبة PDF لـ`PdfReadError`."""
+
+    @functools.wraps(job)
+    def wrapper(*args: Any, **kwargs: Any) -> T:
+        try:
+            return job(*args, **kwargs)
+        except PdfReadError:
+            raise
+        except Exception as error:
+            path = args[0] if args else kwargs.get("path", "?")
+            raise PdfReadError(f"الملف مش PDF مقروء: {path} ({error})") from error
+
+    return wrapper
+
 
 _POINTS_PER_USER_UNIT = 72.0
 #: المسافة القصوى بين حرفين قبل ما نعتبرهم كلمتين (بالنقاط).
@@ -40,11 +68,13 @@ def _reader(path: str | Path) -> Any:
         raise ValueError(f"الملف مش PDF مقروء: {path} ({error})") from error
 
 
+@_reading
 def page_count(path: str | Path) -> int:
     """عدد الصفحات."""
     return len(_reader(path).pages)
 
 
+@_reading
 def page_size(path: str | Path, index: int) -> tuple[float, float]:
     """عرض وطول الصفحة بالنقاط (1/72 بوصة)، بعد تطبيق الدوران.
 
@@ -63,6 +93,7 @@ def page_size(path: str | Path, index: int) -> tuple[float, float]:
         document.close()
 
 
+@_reading
 def page_rotation(path: str | Path, index: int) -> int:
     """دوران الصفحة بالدرجات (0 · 90 · 180 · 270)."""
     page = _reader(path).pages[index]
@@ -72,6 +103,7 @@ def page_rotation(path: str | Path, index: int) -> int:
         return 0
 
 
+@_reading
 def is_form_pdf(path: str | Path) -> bool:
     """هل الملف فيه نموذج تفاعلي (`/AcroForm`) ولا لأ."""
     reader = _reader(path)
@@ -113,6 +145,7 @@ def _annotations(reader: Any) -> tuple[dict[str, int], dict[str, Box]]:
     return page_of, rect_of
 
 
+@_reading
 def read_form_fields(path: str | Path) -> list[dict[str, Any]]:
     """حقول النموذج: الاسم والنوع والقيمة والصفحة والصندوق."""
     reader = _reader(path)
@@ -159,12 +192,14 @@ def read_form_fields(path: str | Path) -> list[dict[str, Any]]:
     return fields
 
 
+@_reading
 def metadata(path: str | Path) -> dict[str, str]:
     """ميتاداتا الملف كقاموس نصي."""
     info = _reader(path).metadata or {}
     return {str(key): str(value) for key, value in info.items() if value is not None}
 
 
+@_reading
 def image_count(path: str | Path, index: int) -> int:
     """عدد الصور المرسومة في الصفحة."""
     page = _reader(path).pages[index]
@@ -174,6 +209,7 @@ def image_count(path: str | Path, index: int) -> int:
         return 0
 
 
+@_reading
 def words(path: str | Path, index: int) -> list[Word]:
     """كلمات الصفحة بصناديقها، بالنقاط، من أعلى الصفحة لتحت.
 
@@ -263,6 +299,7 @@ def _walk(element: Any) -> Any:
         yield from _walk(child)
 
 
+@_reading
 def drawings(path: str | Path, index: int) -> list[Drawing]:
     """خطوط وأشكال الصفحة المتجهة، بإحداثيات من فوق لتحت.
 
@@ -295,6 +332,7 @@ def drawings(path: str | Path, index: int) -> list[Drawing]:
     return found
 
 
+@_reading
 def image_boxes(path: str | Path, index: int) -> list[Box]:
     """صناديق الصور المرسومة على الصفحة، بإحداثيات من فوق لتحت."""
     from pdfminer.layout import LTImage  # noqa: PLC0415 - pdfminer عند الطلب

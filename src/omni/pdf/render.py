@@ -9,12 +9,17 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+from omni.pdf.reading import PdfReadError
+
 
 def render_gray(path: str | Path, index: int, dpi: int = 300) -> bytes:
     """صفحة واحدة كـPNG رمادي بدقة `dpi`."""
     import pypdfium2 as pdfium  # noqa: PLC0415 - PDFium عند الطلب
 
-    document = pdfium.PdfDocument(str(path))
+    try:
+        document = pdfium.PdfDocument(str(path))
+    except Exception as error:
+        raise PdfReadError(f"الملف مش PDF مقروء: {path} ({error})") from error
     try:
         page = document[index]
         bitmap = page.render(scale=dpi / 72, grayscale=True)

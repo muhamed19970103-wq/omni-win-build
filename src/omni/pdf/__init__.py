@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from omni.pdf.reading import (
     Drawing,
+    PdfReadError,
     drawings,
     image_boxes,
     image_count,
@@ -30,6 +31,7 @@ from omni.pdf.render import render_gray
 
 __all__ = [
     "Drawing",
+    "PdfReadError",
     "drawings",
     "image_boxes",
     "image_count",
