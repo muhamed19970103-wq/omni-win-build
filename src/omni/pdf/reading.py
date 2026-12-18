@@ -221,35 +221,41 @@ def words(path: str | Path, index: int) -> list[Word]:
     من فوق لتحت عشان تتطابق مع اللي مسار الاستخراج متوقعه.
     """
     from pdfminer.high_level import extract_pages  # noqa: PLC0415 - pdfminer عند الطلب
-    from pdfminer.layout import LTChar, LTTextContainer, LTTextLine  # noqa: PLC0415
 
     page_height = page_size(path, index)[1]
-    found: list[Word] = []
     for number, layout in enumerate(extract_pages(str(path))):
         if number != index:
             continue
-        for element in layout:
-            if not isinstance(element, LTTextContainer):
+        return _layout_words(layout, page_height)
+    return []
+
+
+def _layout_words(layout: Any, page_height: float) -> list[Word]:
+    """كلمات صفحة واحدة من تخطيط pdfminer، بإحداثيات من فوق لتحت."""
+    from pdfminer.layout import LTChar, LTTextContainer, LTTextLine  # noqa: PLC0415
+
+    found: list[Word] = []
+    for element in _walk(layout):
+        if not isinstance(element, LTTextContainer):
+            continue
+        for line in element:
+            if not isinstance(line, LTTextLine):
                 continue
-            for line in element:
-                if not isinstance(line, LTTextLine):
+            for character in line:
+                if not isinstance(character, LTChar):
                     continue
-                for character in line:
-                    if not isinstance(character, LTChar):
-                        continue
-                    if not character.get_text().strip():
-                        continue
-                    x0, y0, x1, y1 = character.bbox
-                    found.append(
-                        Word(
-                            text=character.get_text(),
-                            x0=x0,
-                            y0=page_height - y1,
-                            x1=x1,
-                            y1=page_height - y0,
-                        )
+                if not character.get_text().strip():
+                    continue
+                x0, y0, x1, y1 = character.bbox
+                found.append(
+                    Word(
+                        text=character.get_text(),
+                        x0=x0,
+                        y0=page_height - y1,
+                        x1=x1,
+                        y1=page_height - y0,
                     )
-        break
+                )
     return _join_characters(found)
 
 
@@ -534,3 +540,22 @@ def pages_info(path: str | Path) -> list[PageInfo]:
             images = 0
         infos.append(PageInfo(width=width, height=height, rotation=rotation, image_count=images))
     return infos
+
+
+@_reading
+def pages_words(path: str | Path) -> list[list[Word]]:
+    """كلمات كل صفحة في مرور واحد على الملف.
+
+    `words()` بتفتح الملف وتمشي على الصفحات لحد الصفحة المطلوبة، فنداءها لكل
+    صفحة في ملف من ألف صفحة بيقرا الملف مليون مرة تقريبًا (وده اللي وقّع السويت
+    على ويندوز: pdfminer قعد يفكّ ضغط لحد ما الـtimeout ضرب). الدالة دي بتمشي
+    مرة واحدة وترجّع الكل.
+    """
+    from pdfminer.high_level import extract_pages  # noqa: PLC0415 - pdfminer عند الطلب
+
+    heights = [info.height for info in pages_info(path)]
+    out: list[list[Word]] = []
+    for number, layout in enumerate(extract_pages(str(path))):
+        height = heights[number] if number < len(heights) else 0.0
+        out.append(_layout_words(layout, height))
+    return out
