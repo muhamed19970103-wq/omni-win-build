@@ -1086,5 +1086,7 @@
   "shell.dialog.cancel": "Cancel",
   "shell.dialog.heading.split": "Move rows with one value into a new table",
   "shell.dialog.heading.merge": "Merge the open table with another one",
-  "shell.dialog.heading.clean": "Tools that change the table's shape — each previews and can be undone"
+  "shell.dialog.heading.clean": "Tools that change the table's shape — each previews and can be undone",
+  "shell.ribbon.catalog": "Catalog",
+  "shell.ribbon.catalog_tip": "Open or close the project catalog panel"
 }

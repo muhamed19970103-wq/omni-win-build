@@ -472,6 +472,8 @@ class Shell(QObject):
         view.add_button("theme", t("shell.ribbon.theme"), t("shell.ribbon.theme_tip"))
         view.add_button("copy", t("shell.ribbon.copy_cell"), t("shell.ribbon.copy_cell_tip"))
         view.add_button("search", t("shell.ribbon.search"), t("shell.ribbon.search_tip"))
+        # الكتالوج بيتقفل لوحده تحت ١٢٠٠px؛ الزرار بيرجّعه في أي وقت.
+        view.add_button("catalog", t("shell.ribbon.catalog"), t("shell.ribbon.catalog_tip"))
 
         table = ribbon.add_group("data", t("shell.ribbon.table"))
         table.add_button("filter", t("shell.ribbon.filter"), t("shell.ribbon.filter_tip"))
@@ -912,6 +914,7 @@ class Shell(QObject):
             "theme": window.toggle_theme,
             "copy": window.copy_cell,
             "search": window.focus_catalog_filter,
+            "catalog": window.toggle_catalog,
             "filter": lambda: self._focus_filter(grid),
             "pin": lambda: grid.toggle_pinned() if grid is not None else 0,
             "clear_filters": lambda: grid.clear_filters() if grid is not None else 0,

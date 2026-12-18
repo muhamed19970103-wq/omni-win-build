@@ -121,8 +121,10 @@ class RibbonGroup(QWidget):
         self._buttons: dict[str, RibbonButton] = {}
         self._menus: dict[str, RibbonMenu] = {}
         self._row = QHBoxLayout()
-        self._row.setContentsMargins(8, 2, 8, 0)
-        self._row.setSpacing(4)
+        # هوامش ومسافات أضيق: الشريط كله كان بيطلب ٨٢٩px، ومساحة المحتوى على
+        # ١٠٢٤px بعد قفل الكتالوج ٨٠٨px — يعني ٢١px كانت بتطلّع تمرير أفقي.
+        self._row.setContentsMargins(6, 2, 6, 0)
+        self._row.setSpacing(2)
         self.caption = QLabel(title, self)
         self.caption.setObjectName("RibbonGroupLabel")
         self.caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
