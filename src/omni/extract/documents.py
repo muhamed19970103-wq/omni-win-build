@@ -121,20 +121,16 @@ FORM_ALIASES: dict[str, str] = {
 }
 
 DOCUMENT_KEYWORDS: dict[str, tuple[str, ...]] = {
-    # «الإجمالي» دليل فاتورة: المستند اللي فيه سطر إجمالي ورقه بيحصّل. وده
-    # اللي بيسند المستندات الممسوحة، اللي نصها كله سطر واحد بعد OCR.
-    "invoice": (
-        "فاتوره",
-        "فاتورة",
-        "invoice",
-        "ضريبه القيمه المضافه",
-        "vat",
-        "اجمالي",
-        "الإجمالي",
-        "total",
-    ),
+    "invoice": ("فاتوره", "فاتورة", "invoice", "ضريبه القيمه المضافه", "vat"),
     "receipt": ("ايصال", "إيصال", "receipt", "cash memo"),
     "bank_statement": ("كشف حساب", "bank statement", "account statement", "رصيد افتتاحي"),
+}
+
+#: كلمات بترجّح النوع لما مفيش أي دليل أقوى: «الإجمالي» لوحده مش دليل فاتورة
+#: (كل تقرير فيه إجمالي)، لكن مستند ممسوح نصه كله «Total ١٢٠.٠٠» ورقه بيحصّل.
+#: فبتتحسب بس لما كل الأنواع تطلع صفر — عشان ما تغلبش كلمة «إيصال» في إيصال.
+DOCUMENT_WEAK_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "invoice": ("اجمالي", "الإجمالي", "total"),
 }
 
 TABLE_COLUMN_HINTS: dict[str, tuple[str, ...]] = {
@@ -883,7 +879,14 @@ def classify_document(text: str) -> str:
     best = max(scores, key=lambda kind: scores[kind])
     hits = scores[best]
     if not hits:
-        return "unknown"
+        weak = {
+            kind: sum(1 for keyword in keywords if normalize_text(keyword) in haystack)
+            for kind, keywords in DOCUMENT_WEAK_KEYWORDS.items()
+        }
+        weak_best = max(weak, key=lambda kind: weak[kind])
+        if not weak[weak_best]:
+            return "unknown"
+        best, hits = weak_best, weak[weak_best]
     limit = DOCUMENT_MAX_WORDS.get(best, 8_000)
     if words > limit:
         return "unknown"
