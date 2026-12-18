@@ -161,14 +161,16 @@ def test_a_file_bigger_than_memory_is_refused_with_numbers(tmp_path: Path) -> No
     صار: سقف بيتحسب من الذاكرة المتاحة، واللي بيتجاوزه بياخد رسالة فيها
     عدد الصفوف والمتاح.
     """
-    from omni.ingest.engine import IngestOptions, ingest
+    from omni.ingest.engine import IngestOptions, ingest  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
 
     source = tmp_path / "wide.csv"
     source.write_text(
         "التاريخ,الحساب,المبلغ\n" + "".join(f"2026-01-01,حساب {i},100.00\n" for i in range(20)),
         encoding="utf-8",
     )
-    with pytest.raises(Exception) as refused:
+    from omni.core.exceptions import OmniError  # noqa: PLC0415 - استيراد وقت الحاجة (Qt/باك)
+
+    with pytest.raises(OmniError, match="OMNI-ING-026") as refused:
         ingest(source, IngestOptions(max_rows_per_sheet=5))
     assert "OMNI-ING-026" in str(refused.value)
     assert "المتاح" in str(refused.value)

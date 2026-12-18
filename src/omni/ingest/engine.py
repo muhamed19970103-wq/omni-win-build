@@ -82,12 +82,12 @@ def row_budget(options: IngestOptions) -> int | None:
     if options.max_rows_per_sheet is not None:
         return options.max_rows_per_sheet
     try:
-        import psutil  # noqa: PLC0415 - psutil معلنة، وممكن تكون مش متسطبة
-    except Exception:  # noqa: BLE001 - من غير psutil مفيش سقف محسوب
+        import psutil
+    except Exception:
         return None
     try:
         available = psutil.virtual_memory().available
-    except Exception:  # noqa: BLE001 - نظام مش بيقول الذاكرة
+    except Exception:
         return None
     return max(1_000, int(available * MEMORY_SHARE_FOR_ROWS / BYTES_PER_ROW))
 
