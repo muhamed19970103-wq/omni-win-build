@@ -40,6 +40,7 @@ from omni.viz import (
     design_style,
     engine_bridge,
     export,
+    heavy,
     interactive,
     lint,
     marks_extra,
