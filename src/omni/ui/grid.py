@@ -61,8 +61,9 @@ DISPLAY_ROLES = (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole)
 #: بكسل، الأكبر بينهم. ٦٩ بكسل في شاشة ٨٠٥ هي الحالة اللي الضغط اتكتب عشانها.
 SQUEEZE_MAX_OVERFLOW = 0.1
 SQUEEZE_MAX_OVERFLOW_PX = 96
-#: أقل عرض مقبول للعمود بعد الضغط، عشان العنوان يفضل مفهوم.
-COLUMN_MIN_W = 60
+#: أقل عرض مقبول للعمود بعد الضغط، عشان العنوان يفضل مفهوم (أقل من الحد
+#: الأدنى العادي للعمود، اللي هو عرض أطول قيمة).
+SQUEEZE_MIN_W = 60
 
 #: Bytes one cached cell is assumed to cost: a Python object plus its slot.
 CELL_BYTES = 96
@@ -949,7 +950,7 @@ class VirtualGrid(_MarginView):
         شاشة ٨٠٥ كانت بتسيب ٦٩ بكسل برّه، وآخر عمود بيتقطع حرفه الأخير
         («مرحّل» ← «مرحّ») والـscrollbar شغال على ٦٩ بكسل بس.
 
-        التوزيع بالنِسَب بحد أدنى لكل عمود (`COLUMN_MIN_W`) عشان العنوان يفضل
+        التوزيع بالنِسَب بحد أدنى لكل عمود (`SQUEEZE_MIN_W`) عشان العنوان يفضل
         مفهوم. لو الحد الأدنى لكل الأعمدة أكبر من الشاشة، الجدول عريض فعلًا
         والسكرول الأفقي سلوكه الطبيعي — بنسيبه.
         """
@@ -965,7 +966,7 @@ class VirtualGrid(_MarginView):
         overflow = total - available
         if overflow > max(SQUEEZE_MAX_OVERFLOW_PX, int(available * SQUEEZE_MAX_OVERFLOW)):
             return widths
-        floors = [min(width, COLUMN_MIN_W) for width in widths]
+        floors = [min(width, SQUEEZE_MIN_W) for width in widths]
         if sum(floors) > available:
             return widths
         # توزيع تناسبي على المساحة المتاحة، وبعدين الحد الأدنى، والباقي
