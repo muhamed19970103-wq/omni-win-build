@@ -22,6 +22,10 @@ KINDS: dict[str, str] = {
 }
 
 
+#: أقل عدد أشكال تاريخ مختلفة يخلّي العمود «مخلوط».
+DATE_SHAPES_THAT_MEAN_MIXED = 2
+
+
 class FormatCheckError(Exception):
     """الفحص مش ممكن على الجدول ده."""
 
@@ -95,7 +99,7 @@ def _quote(name: str) -> str:
 
 def _columns(connection: duckdb.DuckDBPyConnection, source: str) -> list[tuple[str, str]]:
     """أسماء الأعمدة وأنواعها، بترتيب الجدول."""
-    described = connection.execute(f"DESCRIBE {_quote(source)}").fetchall()  # noqa: S608
+    described = connection.execute(f"DESCRIBE {_quote(source)}").fetchall()
     return [(str(row[0]), str(row[1]).upper()) for row in described]
 
 
@@ -116,7 +120,7 @@ def _examples(
 
 
 def _text_findings(
-    connection: duckdb.DuckDBPyConnection, source: str, column: str, kind: str
+    connection: duckdb.DuckDBPyConnection, source: str, column: str
 ) -> list[FormatFinding]:
     """عيوب التنسيق في عمود نصّي واحد."""
     quoted = _quote(column)
@@ -154,7 +158,8 @@ def _text_findings(
         f"SELECT count(DISTINCT CASE WHEN {iso} THEN 'iso' WHEN {slashed} THEN 'other' END) "  # noqa: S608
         f"FROM {_quote(source)} WHERE {cast} IS NOT NULL",
     )
-    if shaped >= 2:
+    # شكلين مختلفين على الأقل = العمود مش متسق، والتصفية والتجميع بيغلطوا.
+    if shaped >= DATE_SHAPES_THAT_MEAN_MIXED:
         rows = _scalar(
             connection,
             f"SELECT count(*) FROM {_quote(source)} WHERE {cast} IS NOT NULL AND {slashed}",  # noqa: S608
@@ -186,7 +191,7 @@ def check_format(connection: duckdb.DuckDBPyConnection, source: str) -> FormatRe
 
     for name, kind in columns:
         if kind in {"VARCHAR", "TEXT", "STRING"}:
-            findings.extend(_text_findings(connection, source, name, kind))
+            findings.extend(_text_findings(connection, source, name))
 
     if rows and columns:
         every = " AND ".join(f"{_quote(name)} IS NULL" for name, _kind in columns)
