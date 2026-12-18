@@ -408,7 +408,9 @@ def test_selecting_rows_with_the_mouse_exports_them_and_keeps_the_original() -> 
 
     table = shell.export_selected_rows()
     assert table is not None
-    assert connection.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0] == 2
+    counted = connection.execute(f'SELECT count(*) FROM "{table}"').fetchone()  # noqa: S608
+    assert counted is not None
+    assert counted[0] == 2
     # الضابط السالب: الأصل ما اتغيّرش.
     assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 6
     # ومن غير تحديد: مفيش جدول جديد بيتعمل.
