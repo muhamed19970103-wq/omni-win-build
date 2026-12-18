@@ -2149,7 +2149,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   `PdfReadError` في الطبقة: أي فشل من المكتبات التلاتة بيتحوّل لنوع واحد، و`find_marks` بيرجّع
   `()` لملف مش مقروء بدل ما يرمي استثناء غير متوقع (ده اللي كان بيسقّط `test_extract_fuzz`).
   والحارس: `test_extract_signatures` + `test_extract_signature_wiring` = **`19 passed`**.
-- **الباقي:** 4 ملفات لسه على PyMuPDF: `pdf` · `engine` · `tables` · `ocr`.
+- **الباقي:** 4 ملفات لسه على PyMuPDF: `pdf` · `engine` · `tables` · `ocr`. **وحدّ مقيس** (18 ديسمبر
+  2026): جرّبت تحويلهم فعليًا على نفس الطبقة، و`text_dict` رجّع بلوكات وسطور وقطع صح، لكن
+  **تجميع السطور والبلوكات في `pdfminer` مش مطابق لتجميع PyMuPDF**، ومسار استخراج الحقول بيعتمد
+  على التجميع ده: `test_the_invoice_items_are_found_with_the_face_the_build_ships` سقط بـ
+  `KeyError: 'total'` (الحقل نفسه مبقاش يتلقط)، ومعاه 5 تستات في `test_extract_orientation`.
+  يعني التحويل مش «استبدال دالة بدالة» — لازم الأول قياس تكافؤ للتخطيط (سطور/بلوكات/ترتيب)
+  قبل ما الـengine يتنقل. رجّعت الملفات الأربعة للحالة الخضرا، والطبقة الجديدة
+  (`text_dict` · `pages_info`) اتسابت لأنها مضافة ومتقاسة لوحدها (`9 passed`).
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]

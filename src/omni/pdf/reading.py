@@ -492,3 +492,45 @@ def _colour(character: Any) -> int:
     except Exception:
         return 0
     return 0
+
+
+@dataclass(frozen=True, slots=True)
+class PageInfo:
+    """مقاس الصفحة ودورانها وعدد صورها — كل اللي بيلزم عن صفحة قبل ما تتقرا."""
+
+    width: float
+    height: float
+    rotation: int
+    image_count: int
+
+
+@_reading
+def pages_info(path: str | Path) -> list[PageInfo]:
+    """معلومات كل الصفحات مرة واحدة، بفتح الملف مرتين بدل مرة لكل صفحة.
+
+    ملف من ألف صفحة كان هيفتح ألف مرة لو كل صفحة نادت `page_size` لوحدها.
+    """
+    import pypdfium2 as pdfium  # noqa: PLC0415 - PDFium عند الطلب
+
+    sizes: list[tuple[float, float, int]] = []
+    document = pdfium.PdfDocument(str(path))
+    try:
+        for index in range(len(document)):
+            page = document[index]
+            width, height = page.get_size()
+            rotation = int(page.get_rotation()) % 360
+            if rotation % 180:
+                width, height = height, width
+            sizes.append((float(width), float(height), rotation))
+    finally:
+        document.close()
+
+    reader = _reader(path)
+    infos: list[PageInfo] = []
+    for index, (width, height, rotation) in enumerate(sizes):
+        try:
+            images = len(list(reader.pages[index].images))
+        except Exception:
+            images = 0
+        infos.append(PageInfo(width=width, height=height, rotation=rotation, image_count=images))
+    return infos
