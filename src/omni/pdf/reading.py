@@ -452,17 +452,11 @@ def _line_spans(line: Any, height: float) -> list[TextSpan]:
             continue
         x0, y0, x1, y1 = (float(value) for value in character.bbox)
         top = (x0, height - y1, x1, height - y0)
-        if (
-            box is None
-            or character.fontname != font
-            or abs(character.size - size) > _SIZE_EPSILON
-        ):
+        if box is None or character.fontname != font or abs(character.size - size) > _SIZE_EPSILON:
             if box is not None and text:
                 x0, y0, x1, y1 = box
                 spans.append(
-                    TextSpan(
-                        text=text, font=font, size=size, bbox=(x0, y0, x1, y1), color=color
-                    )
+                    TextSpan(text=text, font=font, size=size, bbox=(x0, y0, x1, y1), color=color)
                 )
             text = character.get_text()
             font = character.fontname
