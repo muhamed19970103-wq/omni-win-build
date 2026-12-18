@@ -26,6 +26,7 @@ LAYERS: dict[str, int] = {
     "branding": 0,  # branding: a build's name, mark and accent as plain data
     "core": 0,  # core: names, errors, settings; nothing above it
     "format": 0,  # format: one number written the same way on every surface
+    "pdf": 0,  # pdf: the one place that knows a PDF library (DF-100); imports nothing of ours
     "templates": 0,  # templates: dashboard data in the designer's own file format
     "trust": 0,  # trust: what a number is (fact, computed, suggestion) and how sure
     # layer 1 - identity and provenance of a value: who said it, when, and from where.

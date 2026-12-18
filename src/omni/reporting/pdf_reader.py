@@ -14,6 +14,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from omni.pdf import page_count as pdf_page_count
+
 if TYPE_CHECKING:  # pragma: no cover - الأنواع بس، مفيش استيراد وقت التشغيل
     from pypdf import PdfReader
 
@@ -29,9 +31,8 @@ def _reader(pdf: str | Path) -> Any:
     return reader
 
 
-def page_count(pdf: str | Path) -> int:
-    """عدد صفحات الملف."""
-    return len(_reader(pdf).pages)
+# عدد الصفحات بقى في طبقة `omni.pdf` (DF-100)، وبيتاخد منها بدل ما يتكتب مرتين.
+page_count = pdf_page_count
 
 
 def page_texts(pdf: str | Path) -> list[str]:
