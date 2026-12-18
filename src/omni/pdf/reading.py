@@ -113,7 +113,7 @@ def _annotations(reader: Any) -> tuple[dict[str, int], dict[str, Box]]:
     return page_of, rect_of
 
 
-def form_fields(path: str | Path) -> list[dict[str, Any]]:
+def read_form_fields(path: str | Path) -> list[dict[str, Any]]:
     """حقول النموذج: الاسم والنوع والقيمة والصفحة والصندوق."""
     reader = _reader(path)
     try:

@@ -16,7 +16,6 @@ from __future__ import annotations
 from omni.pdf.reading import (
     Drawing,
     drawings,
-    form_fields,
     image_boxes,
     image_count,
     is_form_pdf,
@@ -24,6 +23,7 @@ from omni.pdf.reading import (
     page_count,
     page_rotation,
     page_size,
+    read_form_fields,
     words,
 )
 from omni.pdf.render import render_gray
@@ -31,7 +31,6 @@ from omni.pdf.render import render_gray
 __all__ = [
     "Drawing",
     "drawings",
-    "form_fields",
     "image_boxes",
     "image_count",
     "is_form_pdf",
@@ -39,6 +38,7 @@ __all__ = [
     "page_count",
     "page_rotation",
     "page_size",
+    "read_form_fields",
     "render_gray",
     "words",
 ]

@@ -16,7 +16,6 @@ import pytest
 
 from omni.pdf import (
     drawings,
-    form_fields,
     image_boxes,
     image_count,
     is_form_pdf,
@@ -24,6 +23,7 @@ from omni.pdf import (
     page_count,
     page_rotation,
     page_size,
+    read_form_fields,
     render_gray,
     words,
 )
@@ -129,7 +129,7 @@ def test_the_drawn_rules_and_the_image_are_found(tmp_path: Path) -> None:
 def test_a_plain_pdf_is_not_a_form(tmp_path: Path) -> None:
     document = _pdf(tmp_path / "plain.pdf", pages=1)
     assert is_form_pdf(document) is False
-    assert form_fields(document) == []
+    assert read_form_fields(document) == []
 
 
 def test_a_file_that_is_not_a_pdf_says_so(tmp_path: Path) -> None:
