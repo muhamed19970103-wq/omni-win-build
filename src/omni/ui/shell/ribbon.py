@@ -280,17 +280,17 @@ class Ribbon(QWidget):
             if isinstance(child, RibbonGroup) and child.parent() is page
         ]
 
-    def button(self, key: str) -> RibbonButton:
-        """One button anywhere in the ribbon, by its key."""
+    def button(self, key: str) -> Any:
+        """One command anywhere in the ribbon, by its key — button or menu entry."""
         for page_key in self._pages:
             for group in self.groups(page_key):
                 if key in group.buttons():
                     return group.button(key)
         raise KeyError(key)
 
-    def buttons(self) -> dict[str, RibbonButton]:
-        """Every button in the ribbon, by key."""
-        found: dict[str, RibbonButton] = {}
+    def buttons(self) -> dict[str, Any]:
+        """Every command in the ribbon, by key — buttons and menu entries."""
+        found: dict[str, Any] = {}
         for page_key in self._pages:
             for group in self.groups(page_key):
                 found.update(group.buttons())
