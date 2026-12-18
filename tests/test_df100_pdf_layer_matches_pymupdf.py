@@ -25,6 +25,7 @@ from omni.pdf import (
     page_size,
     read_form_fields,
     render_gray,
+    text_dict,
     words,
 )
 
@@ -153,3 +154,27 @@ def test_the_converted_modules_do_not_touch_pymupdf() -> None:
         source = (root / relative).read_text(encoding="utf-8")
         assert "pymupdf" not in source, f"{relative} رجع لـPyMuPDF"
         assert "import fitz" not in source, f"{relative} رجع لـfitz"
+
+
+def test_the_text_dict_carries_blocks_lines_and_spans(tmp_path: Path) -> None:
+    """`get_text("dict")` بقت من الطبقة: بلوكات فيها سطور وقطع بخطها وحجمها."""
+    from reportlab.lib.pagesizes import A4  # noqa: PLC0415
+    from reportlab.pdfgen import canvas  # noqa: PLC0415
+
+    target = tmp_path / "dict.pdf"
+    sheet = canvas.Canvas(str(target), pagesize=A4)
+    sheet.setFont("Helvetica", 12)
+    sheet.drawString(72, 700, "Invoice total 1250.00")
+    sheet.showPage()
+    sheet.save()
+
+    blocks = text_dict(target, 0)
+    assert blocks, "مفيش بلوكات نص"
+    text_blocks = [block for block in blocks if block.kind == "text"]
+    assert text_blocks
+    spans = [span for line in text_blocks[0].lines for span in line.spans]
+    assert any("Invoice" in span.text for span in spans)
+    assert spans[0].size == pytest.approx(12.0, abs=0.5)
+    assert "Helvetica" in spans[0].font
+    # الصندوق في الربع الأعلى من الصفحة، من فوق لتحت.
+    assert 0 < text_blocks[0].bbox[1] < A4_POINTS[1] / 2

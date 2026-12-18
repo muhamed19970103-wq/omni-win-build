@@ -16,6 +16,9 @@ from __future__ import annotations
 from omni.pdf.reading import (
     Drawing,
     PdfReadError,
+    TextBlock,
+    TextLine,
+    TextSpan,
     drawings,
     image_boxes,
     image_count,
@@ -25,6 +28,7 @@ from omni.pdf.reading import (
     page_rotation,
     page_size,
     read_form_fields,
+    text_dict,
     words,
 )
 from omni.pdf.render import render_gray
@@ -32,6 +36,9 @@ from omni.pdf.render import render_gray
 __all__ = [
     "Drawing",
     "PdfReadError",
+    "TextBlock",
+    "TextLine",
+    "TextSpan",
     "drawings",
     "image_boxes",
     "image_count",
@@ -42,5 +49,6 @@ __all__ = [
     "page_size",
     "read_form_fields",
     "render_gray",
+    "text_dict",
     "words",
 ]

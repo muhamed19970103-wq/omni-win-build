@@ -46,6 +46,10 @@ _POINTS_PER_USER_UNIT = 72.0
 _CHARACTER_GAP = 0.6
 #: أقل عدد نقط لشكل متجه عشان يتحسب خط (نقطتين = خط واحد).
 _MINIMUM_POINTS = 2
+#: أصغر فرق في حجم الخط يعتبر خط تاني (بالنقاط).
+_SIZE_EPSILON = 0.01
+#: عدد مكوّنات لون RGB.
+_RGB_COMPONENTS = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -345,3 +349,152 @@ def image_boxes(path: str | Path, index: int) -> list[Box]:
         x0, y0, x1, y1 = (float(value) for value in element.bbox)
         boxes.append((x0, height - y1, x1, height - y0))
     return boxes
+
+
+@dataclass(frozen=True, slots=True)
+class TextSpan:
+    """قطعة نص بنفس الخط والحجم، زي `span` في PyMuPDF."""
+
+    text: str
+    font: str
+    size: float
+    bbox: Box
+    color: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class TextLine:
+    """سطر نص: صندوقه واتجاهه وقطعه."""
+
+    bbox: Box
+    spans: tuple[TextSpan, ...]
+    direction: tuple[float, float] = (1.0, 0.0)
+
+
+@dataclass(frozen=True, slots=True)
+class TextBlock:
+    """بلوك نص أو صورة، زي `block` في PyMuPDF."""
+
+    kind: str  # "text" أو "image"
+    bbox: Box
+    lines: tuple[TextLine, ...] = ()
+
+
+@_reading
+def text_dict(path: str | Path, index: int) -> list[TextBlock]:
+    """الصفحة كبلوكات وسطور وقطع نص — نفس الشكل اللي `get_text("dict")` بترجّعه.
+
+    مسار الاستخراج بيقرا من هنا: بلوك فيه صورة، أو بلوك فيه سطور كل سطر فيه قطع
+    بنفس الخط والحجم. `pdfminer` بيرجّع الحروف واحدة واحدة مع خطها وحجمها،
+    فالتجميع بيحصل هنا: حرف ورا حرف بنفس الخط = قطعة، والقطع المتلاصقة رأسيًا =
+    سطر.
+    """
+    from pdfminer.layout import LTImage, LTTextBox  # noqa: PLC0415
+
+    height = page_size(path, index)[1]
+    blocks: list[TextBlock] = []
+    for element in _walk(_layout(path, index)):
+        if isinstance(element, LTImage):
+            x0, y0, x1, y1 = (float(value) for value in element.bbox)
+            blocks.append(TextBlock(kind="image", bbox=(x0, height - y1, x1, height - y0)))
+        elif isinstance(element, LTTextBox):
+            blocks.extend(_text_blocks(element, height))
+    return blocks
+
+
+def _text_blocks(box: Any, height: float) -> list[TextBlock]:
+    """بلوك نص واحد من صندوق نص في pdfminer."""
+    from pdfminer.layout import LTTextLine  # noqa: PLC0415
+
+    lines: list[TextLine] = []
+    for child in box:
+        if not isinstance(child, LTTextLine):
+            continue
+        spans = _line_spans(child, height)
+        if not spans:
+            continue
+        x0 = min(span.bbox[0] for span in spans)
+        y0 = min(span.bbox[1] for span in spans)
+        x1 = max(span.bbox[2] for span in spans)
+        y1 = max(span.bbox[3] for span in spans)
+        lines.append(TextLine(bbox=(x0, y0, x1, y1), spans=tuple(spans)))
+    if not lines:
+        return []
+    return [
+        TextBlock(
+            kind="text",
+            bbox=(
+                min(line.bbox[0] for line in lines),
+                min(line.bbox[1] for line in lines),
+                max(line.bbox[2] for line in lines),
+                max(line.bbox[3] for line in lines),
+            ),
+            lines=tuple(lines),
+        )
+    ]
+
+
+def _line_spans(line: Any, height: float) -> list[TextSpan]:
+    """اقطع السطر عند كل تغيّر في الخط أو الحجم."""
+    from pdfminer.layout import LTAnno, LTChar  # noqa: PLC0415
+
+    spans: list[TextSpan] = []
+    text = ""
+    font = ""
+    size = 0.0
+    box: list[float] | None = None
+    color = 0
+    for character in line:
+        if isinstance(character, LTAnno):
+            text += character.get_text()
+            continue
+        if not isinstance(character, LTChar):
+            continue
+        x0, y0, x1, y1 = (float(value) for value in character.bbox)
+        top = (x0, height - y1, x1, height - y0)
+        if (
+            box is None
+            or character.fontname != font
+            or abs(character.size - size) > _SIZE_EPSILON
+        ):
+            if box is not None and text:
+                x0, y0, x1, y1 = box
+                spans.append(
+                    TextSpan(
+                        text=text, font=font, size=size, bbox=(x0, y0, x1, y1), color=color
+                    )
+                )
+            text = character.get_text()
+            font = character.fontname
+            size = float(character.size)
+            box = list(top)
+            color = _colour(character)
+        else:
+            text += character.get_text()
+            box = [
+                min(box[0], top[0]),
+                min(box[1], top[1]),
+                max(box[2], top[2]),
+                max(box[3], top[3]),
+            ]
+    if box is not None and text:
+        x0, y0, x1, y1 = box
+        spans.append(TextSpan(text=text, font=font, size=size, bbox=(x0, y0, x1, y1), color=color))
+    return spans
+
+
+def _colour(character: Any) -> int:
+    """لون الحرف كرقم 0xRRGGBB (زي PyMuPDF)، وأسود لما مايتعرفش."""
+    try:
+        state = character.graphicstate
+        colour = state.ncolor if state is not None else None
+        if isinstance(colour, (list, tuple)) and len(colour) == _RGB_COMPONENTS:
+            red, green, blue = (max(0.0, min(1.0, float(value))) for value in colour)
+            return (round(red * 255) << 16) | (round(green * 255) << 8) | round(blue * 255)
+        if isinstance(colour, (int, float)):
+            grey = max(0.0, min(1.0, float(colour)))
+            value = round(grey * 255)
+            return (value << 16) | (value << 8) | value
+    except Exception:
+        return 0
+    return 0
