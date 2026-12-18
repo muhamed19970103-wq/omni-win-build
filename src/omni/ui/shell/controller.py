@@ -290,6 +290,13 @@ class Shell(QObject):
             # It comes back when it draws from the engine, not before.
             tabs.currentChanged.connect(self._apply_focus_mode)
 
+        # لوحة «بعد الاستيراد»: كل زرار بيروح لأداة موجودة فعلًا. اللي لسه
+        # مش مبني بيقول إنه مش متاح بدل ما يفتح فراغ.
+        panel = getattr(self.window, "post_import", None)
+        if panel is not None:
+            panel.action.connect(self._on_post_import_action)
+            panel.set_available("dedup", False, why=t("shell.post_import.not_yet"))
+
         self.side_nav = SideNav(self.window)
         self.side_nav.set_account_rows(self._account_rows())
         self.side_nav.account_filter.connect(self.side_nav.filter_accounts)
@@ -689,6 +696,19 @@ class Shell(QObject):
             card.add_header_widget(button)
             added += 1
         return added
+
+    def _on_post_import_action(self, key: str) -> Any:
+        """زرار من لوحة «بعد الاستيراد»: يروح للأداة اللي بيعملها."""
+        commands = {
+            "clean": lambda: self._on_ribbon_command("clear_filters"),
+            "compare": lambda: self.show_tab(getattr(self, "cross_source", None)),
+            "check": lambda: self.show_tab(getattr(self, "assurance", None)),
+            "report": lambda: self.export_report(),
+        }
+        command = commands.get(key)
+        if command is None:
+            return None
+        return command()
 
     def _on_ribbon_command(self, key: str) -> Any:
         """Answer one ribbon key with the operation it stands for."""
