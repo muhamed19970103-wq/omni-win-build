@@ -123,15 +123,14 @@ class ReviewScreen(TokenWidget):
         buttons_row.addWidget(self._reject)
         buttons_row.addWidget(self._accept)
         buttons_row.addStretch(1)
-        self._log_label = QLabel("", self._card)
-        self._log_label.setObjectName("CardSub")
-        self._log_label.setWordWrap(True)
+        self._build_log_label()
 
         self._build_empty_block()
         self._card.add(self._summary)
         self._card.add(self._filter)
         self._card.add(self._threshold)
         self._card.add(self._table)
+        self._mount_empty_block()
         self._card.add(self._reason)
         self._card.add(buttons)
         self._card.add(self._log_label)
@@ -231,6 +230,12 @@ class ReviewScreen(TokenWidget):
             return list(self._items)
         return [item for item in self._items if item.code == chosen]
 
+    def _build_log_label(self) -> None:
+        """سطر القرارات المسجّلة، تحت الزرارين."""
+        self._log_label = QLabel("", self._card)
+        self._log_label.setObjectName("CardSub")
+        self._log_label.setWordWrap(True)
+
     def _wire_decisions(self) -> None:
         """زرارَي القرار: قبول ورفض، وكل واحد بيسجّل سبب الحقل اللي مكتوب."""
         self._accept.clicked.connect(lambda: self.decide(True, self._reason.edit.text()))
@@ -263,6 +268,13 @@ class ReviewScreen(TokenWidget):
         empty_column.addWidget(self._empty_body)
         empty_column.addWidget(self._empty_buttons)
         empty_column.addStretch(1)
+
+    def _mount_empty_block(self) -> None:
+        """ركّب بلوك الطابور الفاضي بعد الجدول، واضبط الحالة الظاهرة.
+
+        الترتيب مقصود: البلوك تحت سطر الحصيلة، عشان العنوان وسطره يفضلوا فوق
+        على طول مهما كانت الحالة.
+        """
         self._card.add(self._empty)
         self._show_queue_state()
 
