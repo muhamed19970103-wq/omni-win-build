@@ -5,7 +5,7 @@
 
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
-| الرأس | `2ef0913` | `git rev-parse --short HEAD` |
+| الرأس | `e267b27` | `git rev-parse --short HEAD` |
 | مسموح بتأخر الرأس | 1 كوميت | `git rev-list --count <الرأس>..HEAD` |
 | الفازنج | 1071 تست · 1071 passed · 0 skipped على المكنة دي (Tesseract/ara) | `pytest tests/fuzz -q` |
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
@@ -15,7 +15,7 @@
 | ملفات `tests/` | 619 | `find tests -name '*.py'` |
 | منها فيها اختبارات | 588 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.11 (engine 0.1.0)` | `omni --version` |
-| كوميتات مذكورة مش موجودة من غير علامة | 1 | `git cat-file -e <sha>` |
+| كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
 
 <!-- start-here-numbers:end -->
 
