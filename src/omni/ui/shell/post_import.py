@@ -1,0 +1,91 @@
+"""لوحة «بعد الاستيراد»: الملف ده إيه، وفيه إيه، وبعد كده نعمل إيه.
+
+قبلها كان المستخدم بيستورد ملف ويقعد قدام جدول صامت: مفيش اسم ملف، مفيش عدد
+مشاكل، ومفيش طريق لأي أداة. اللوحة دي بتقول الأرقام من نتيجة الاستيراد نفسها،
+وبتفتح الأدوات اللي موجودة فعلًا — والزرار اللي مش وراه حاجة بيقول إنه مش
+متاح، ما بيفتحش فراغ.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+
+from omni.branding.catalog import t
+from omni.ui.components.base import TokenFrame
+from omni.ui.components.buttons import Button
+
+#: الأزرار الخمسة، بترتيبها، ومفتاح الأمر اللي كل واحد بيبعته.
+ACTIONS: tuple[tuple[str, str], ...] = (
+    ("clean", "نظّف"),
+    ("dedup", "شيل تكرار"),
+    ("compare", "قارن"),
+    ("check", "افحص"),
+    ("report", "اطلع تقرير"),
+)
+
+
+class PostImportPanel(TokenFrame):
+    """سطر واحد فوق الجدول: الملف، أعداده، وعدّاد المشاكل، والأدوات."""
+
+    action = Signal(str)
+
+    def __init__(self, theme_name: str = "light", parent: QWidget | None = None) -> None:
+        """Build the strip hidden; the first import shows it."""
+        super().__init__(theme_name, parent)
+        self.setObjectName("PostImportPanel")
+        self._buttons: dict[str, Button] = {}
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(8)
+        self.headline = QLabel("", self)
+        self.headline.setObjectName("PostImportHeadline")
+        self.headline.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(self.headline, 1)
+        self.facts = QLabel("", self)
+        self.facts.setObjectName("PostImportFacts")
+        layout.addWidget(self.facts, 0)
+        for key, label in ACTIONS:
+            button = Button(label, kind="ghost", size="sm", parent=self)
+            button.clicked.connect(lambda _checked=False, name=key: self.action.emit(name))
+            layout.addWidget(button, 0)
+            self._buttons[key] = button
+        self.setVisible(False)
+
+    def show_import(
+        self,
+        *,
+        source: str,
+        sheets: int,
+        rows: int,
+        columns: int,
+        issues: int,
+    ) -> None:
+        """Fill the strip from one import's own numbers and show it."""
+        self.headline.setText(t("shell.post_import.headline", name=source))
+        parts = [
+            t("shell.post_import.sheets", count=f"{sheets:,}"),
+            t("shell.post_import.rows", count=f"{rows:,}"),
+            t("shell.post_import.columns", count=f"{columns:,}"),
+        ]
+        if issues:
+            parts.append(t("shell.post_import.issues", count=f"{issues:,}"))
+        else:
+            parts.append(t("shell.post_import.no_issues"))
+        self.facts.setText(" • ".join(parts))
+        self.setVisible(True)
+
+    def set_available(self, key: str, available: bool, *, why: str = "") -> None:
+        """زرار مش وراه حاجة بيقول كده، ما بيسيبش وعد في الواجهة."""
+        button = self._buttons.get(key)
+        if button is None:
+            return
+        button.setEnabled(available)
+        if not available and why:
+            button.setToolTip(why)
+
+    def buttons(self) -> dict[str, Any]:
+        """The buttons, by action key — for the tests and the wiring."""
+        return dict(self._buttons)

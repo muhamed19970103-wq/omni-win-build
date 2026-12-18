@@ -965,5 +965,11 @@
   "licences.title": "التراخيص",
   "licences.close": "إغلاق",
   "licences.replace_hint": "مكتبات Qt موجودة في مجلد اسمه PySide6 جنب ملف التشغيل. لو حبيت تستبدلها بنسخة Qt من عندك، استبدل الملفات هناك وافتح البرنامج تاني — مفيش إعادة بناء ومفيش مفتاح.",
-  "shell.engines.sampled": "النتيجة على أول {used} صف من إجمالي {total} صف — مش على الجدول كله"
+  "shell.engines.sampled": "النتيجة على أول {used} صف من إجمالي {total} صف — مش على الجدول كله",
+  "shell.post_import.headline": "الملف: {name}",
+  "shell.post_import.sheets": "ورق: {count}",
+  "shell.post_import.rows": "صفوف: {count}",
+  "shell.post_import.columns": "أعمدة: {count}",
+  "shell.post_import.issues": "مشاكل: {count}",
+  "shell.post_import.no_issues": "مفيش مشاكل"
 }

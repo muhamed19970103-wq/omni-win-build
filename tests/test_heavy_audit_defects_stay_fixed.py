@@ -268,3 +268,36 @@ def test_the_import_preview_never_prints_none() -> None:
     assert "None" not in " ".join(headers + cells)
     assert headers[1] == "column_2"
     assert cells[0] == ""
+
+
+def test_the_post_import_panel_states_the_import_and_offers_five_actions() -> None:
+    """لوحة «بعد الاستيراد»: الأرقام من الاستيراد، وخمس أدوات بأسمائها."""
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.post_import import PostImportPanel  # noqa: PLC0415
+
+    create_app([])
+    panel = PostImportPanel("light")
+    assert not panel.isVisible()
+    seen: list[str] = []
+    panel.action.connect(seen.append)
+    panel.show_import(source="real_office.xlsx", sheets=2, rows=12066, columns=9, issues=64)
+    assert panel.isVisible()
+    assert "real_office.xlsx" in panel.headline.text()
+    facts = panel.facts.text()
+    assert "12,066" in facts
+    assert "64" in facts
+    buttons = panel.buttons()
+    assert [label for label in ("clean", "dedup", "compare", "check", "report")] == list(buttons)
+    assert [b.text() for b in buttons.values()] == [
+        "نظّف",
+        "شيل تكرار",
+        "قارن",
+        "افحص",
+        "اطلع تقرير",
+    ]
+    buttons["compare"].click()
+    assert seen == ["compare"]
+    panel.set_available("dedup", False, why="قيد التركيب")
+    assert not buttons["dedup"].isEnabled()
+    assert buttons["dedup"].toolTip() == "قيد التركيب"

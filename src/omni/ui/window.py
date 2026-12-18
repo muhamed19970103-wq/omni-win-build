@@ -55,6 +55,7 @@ from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
 from omni.ui.shell import Shell
 from omni.ui.shell.engines_panel import EnginesPanel
+from omni.ui.shell.post_import import PostImportPanel
 from omni.ui.shell.trust import ConfidenceBadge
 from omni.ui.theme import dark_theme, light_theme
 
@@ -114,6 +115,9 @@ class MainWindow(QMainWindow):
         # جدول البيانات جوه قشرة كارت التصميم: رأس 28px بالعنوان وأدواته،
         # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
         self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
+        # لوحة «بعد الاستيراد»: فوق الجدول، مخفية لحد أول استيراد.
+        self.post_import = PostImportPanel(theme_name, self.data_card)
+        self.data_card.add(self.post_import)
         self.data_card.add(self.grid)
         # فاصل بين صف الإجمالي (جوه الشبكة) وسطر المدى تحته: الاتنين كانا
         # بيلزقوا في شريط واحد، والقارئ بيقرا 12,066 كأنه جزء من «عرض 1 إلى 12».
@@ -344,6 +348,26 @@ class MainWindow(QMainWindow):
             preview(ImportRequest(target, table, sheet=sheet), limit=1)
         return {"target": target, "table": table, "sheet": sheet, "frame": frame}
 
+    def _show_post_import(self, target: Path, prepared: dict[str, Any], rows: int) -> None:
+        """لوحة «بعد الاستيراد» بأرقام الاستيراد نفسه.
+
+        عدّاد المشاكل من نتيجة الاستيراد مش من تقدير: اللي بيتقال هو اللي
+        اتحسب. ولو الاستيراد ما رجّعش مشاكل، اللوحة بتقول «مفيش مشاكل».
+        """
+        panel = getattr(self, "post_import", None)
+        if panel is None:
+            return
+        report = getattr(self._model, "ingest_report", None) or prepared.get("report") or {}
+        issues = report.get("issues") if isinstance(report, dict) else None
+        sheets = report.get("sheets") if isinstance(report, dict) else None
+        panel.show_import(
+            source=target.name,
+            sheets=len(sheets) if sheets else 1,
+            rows=rows,
+            columns=len(self._model.columns),
+            issues=len(issues) if issues else 0,
+        )
+
     def apply_load(self, prepared: dict[str, Any]) -> dict[str, Any]:
         """Put what ``prepare_load`` read on screen; runs on the interface thread."""
         target: Path = prepared["target"]
@@ -368,6 +392,7 @@ class MainWindow(QMainWindow):
         self._model.reload(request.table_name)
         # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
         self.grid.rebuild_filter_row()
+        self._show_post_import(target, prepared, rows)
         self._dataset_label = target.name
         self.setWindowTitle(f"OmniAnalyzer — {self._dataset_label}")
         root = self._catalog_root
