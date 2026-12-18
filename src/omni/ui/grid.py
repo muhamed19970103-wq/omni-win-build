@@ -251,6 +251,10 @@ class DuckTableModel(QAbstractTableModel):
         try:
             if source is not None:
                 self._source = identifier(source)
+            # الفلاتر محفوظة باسم العمود. بعد استيراد ملف تاني الأعمدة بتتغيّر،
+            # والفلاتر القديمة كانت بتفضل، فالاستعلام بيرجع
+            # `Binder Error: Referenced column ... not found`.
+            self._filters.clear()
             self._columns = self._discover_columns()
             self._rows = self._counted()
             self._rowid = self._has_rowid()
@@ -1073,6 +1077,23 @@ class VirtualGrid(_MarginView):
         super().resizeEvent(event)
         self._place_filter_row()
         self.fit_columns()
+
+    def rebuild_filter_row(self) -> None:
+        """صف الفلتر يتبني تاني على الأعمدة الحالية.
+
+        الصف بيتبني مرة واحدة في البناء، وبعد استيراد ملف تاني الأعمدة
+        بتتغيّر والصف كان بيفضل على القديمة: خانة فلتر باسم عمود مش موجود
+        بتضرب `Binder Error` أول ما تتكتب فيها حرف.
+        """
+        old = getattr(self, "filter_row", None)
+        if old is not None:
+            old.setParent(None)
+            old.deleteLater()
+        self.filter_row = FilterRow(self._table_model, self)
+        self.filter_row.filter_changed.connect(self.apply_filter)
+        self.filter_row.show()
+        self._place_filter_row()
+        self.updateGeometries()
 
     def apply_filter(self, column: str, text: str) -> int:
         """Filter one column and hand back the rows that are left."""

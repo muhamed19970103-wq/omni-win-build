@@ -965,5 +965,12 @@
   "licences.title": "Licences",
   "licences.close": "Close",
   "licences.replace_hint": "Qt's libraries live in a folder called PySide6 next to the program file. To replace them with your own Qt build, swap the files there and start the program again: no rebuild and no key needed.",
-  "shell.engines.sampled": "The result covers the first {used} rows of {total} — not the whole table"
+  "shell.engines.sampled": "The result covers the first {used} rows of {total} — not the whole table",
+  "shell.post_import.headline": "File: {name}",
+  "shell.post_import.sheets": "sheets: {count}",
+  "shell.post_import.rows": "rows: {count}",
+  "shell.post_import.columns": "columns: {count}",
+  "shell.post_import.issues": "issues: {count}",
+  "shell.post_import.no_issues": "no issues",
+  "shell.post_import.not_yet": "not available in this build yet"
 }

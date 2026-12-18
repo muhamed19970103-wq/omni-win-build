@@ -234,3 +234,71 @@ def test_the_heavy_path_aggregates_ten_million_points_without_a_jit() -> None:
     image, numbers = heavy_render(1_000_000)
     assert not image.isNull()
     assert numbers["cells"] > 0
+
+
+def test_the_import_preview_never_prints_none() -> None:
+    """كان: «None» في كل خانة فاضية وفي كل عنوان عمود بلا نص.
+
+    ده أول اللي المستخدم بيشوفه بعد ما يختار الملف. صار: الخانة الفاضية
+    فاضية، والعنوان الفاضي بياخد اسم موضعه، والأرقام بتتنسّق.
+    """
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.import_screen import ImportScreen  # noqa: PLC0415
+
+    create_app([])
+    payload = {
+        "kind": "sheet",
+        "source": "real_office.xlsx",
+        "columns": ("الاسم", None, "المبلغ"),
+        "rows": ((None, "قيد", 1250.5), ("أحمد", None, None)),
+        "row_count": 2,
+        "notes": [],
+        "sheets": ["Sheet1"],
+    }
+    screen = ImportScreen(previewer=lambda *_args, **_kwargs: payload)
+    screen.set_preview(payload)
+    table = screen.table
+    headers = [table.horizontalHeaderItem(index).text() for index in range(table.columnCount())]
+    cells = [
+        table.item(row, column).text() if table.item(row, column) else ""
+        for row in range(table.rowCount())
+        for column in range(table.columnCount())
+    ]
+    assert "None" not in " ".join(headers + cells)
+    assert headers[1] == "column_2"
+    assert cells[0] == ""
+
+
+def test_the_post_import_panel_states_the_import_and_offers_five_actions() -> None:
+    """لوحة «بعد الاستيراد»: الأرقام من الاستيراد، وخمس أدوات بأسمائها."""
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.post_import import PostImportPanel  # noqa: PLC0415
+
+    create_app([])
+    panel = PostImportPanel("light")
+    assert not panel.isVisible()
+    seen: list[str] = []
+    panel.action.connect(seen.append)
+    panel.show_import(source="real_office.xlsx", sheets=2, rows=12066, columns=9, issues=64)
+    assert panel.isVisible()
+    assert "real_office.xlsx" in panel.headline.text()
+    facts = panel.facts.text()
+    assert "12,066" in facts
+    assert "64" in facts
+    buttons = panel.buttons()
+    expected = ["clean", "dedup", "compare", "check", "report"]
+    assert list(buttons) == expected
+    assert [b.text() for b in buttons.values()] == [
+        "نظّف",
+        "شيل تكرار",
+        "قارن",
+        "افحص",
+        "اطلع تقرير",
+    ]
+    buttons["compare"].click()
+    assert seen == ["compare"]
+    panel.set_available("dedup", False, why="قيد التركيب")
+    assert not buttons["dedup"].isEnabled()
+    assert buttons["dedup"].toolTip() == "قيد التركيب"
