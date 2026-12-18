@@ -364,6 +364,12 @@ module = ["plotly.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# مسبار P13-03: numba وllvmlite وdatashader مابيشحنوش stubs، وبيتحمّلوا وقت
+# التشغيل بس (مش جزء من بيئة البوابة) — النداء محصور في `omni/viz/heavy.py`.
+module = ["numba.*", "llvmlite.*", "datashader.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # The optional database drivers ship no stubs; the connector talks to them
 # through a DB-API boundary that is typed on our side.
 module = ["pyodbc.*", "oracledb.*", "psycopg.*", "psycopg2.*", "pymysql.*", "pytds.*"]

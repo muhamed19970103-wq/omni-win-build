@@ -31,13 +31,13 @@ def jit_probe(points: int = PROBE_POINTS) -> str:
         import llvmlite  # noqa: PLC0415
         import numba  # noqa: PLC0415
         import pandas as pd  # noqa: PLC0415
-    except Exception as error:  # noqa: BLE001 - الفشل هو النتيجة
+    except Exception as error:
         return f"jit: unavailable ({type(error).__name__}: {error})"
 
     started = time.perf_counter()
     try:
 
-        @numba.njit(cache=True)  # type: ignore[misc]
+        @numba.njit(cache=True)  # type: ignore[untyped-decorator]
         def total(values: Any) -> float:
             running = 0.0
             for value in values:
@@ -59,8 +59,9 @@ def jit_probe(points: int = PROBE_POINTS) -> str:
         aggregate = canvas.points(frame, "x", "y", ds.count("v"))
         cells = int(np.count_nonzero(np.asarray(aggregate)))
         total_seconds = time.perf_counter() - started
-    except Exception as error:  # noqa: BLE001 - الفشل هو النتيجة
-        return f"jit: failed after {time.perf_counter() - started:.2f}s ({type(error).__name__}: {error})"
+    except Exception as error:
+        elapsed = time.perf_counter() - started
+        return f"jit: failed after {elapsed:.2f}s ({type(error).__name__}: {error})"
 
     return (
         f"jit: numba {numba.__version__} · llvmlite {llvmlite.__version__} · "
