@@ -673,12 +673,16 @@ def _prune_old_exports() -> None:
 def _run(argv: list[str] | None = None) -> int:
     """Build the window and hand control to it."""
     arguments = argv if argv is not None else sys.argv[1:]
-    if "--jit-check" in arguments:
-        # مسبار الاعتمادية الثقيلة (P13-03): بيشتغل قبل أي حاجة من Qt، لأن
-        # اللي بيتقاس هو numba/llvmlite جوه الملف المتجمّد مش الواجهة.
-        from omni.viz.heavy import jit_probe  # noqa: PLC0415 - مسار المسبار بس
+    if "--heavy-check" in arguments or "--jit-check" in arguments:
+        # المسار التقيل (P13-03): ١٠ مليون نقطة ← تجميع numpy ← صورة Qt.
+        # بيشتغل من المثبت نفسه عشان الرقم والصورة يطلعوا من النسخة اللي
+        # محمد بيستخدمها، مش من الشجرة.
+        from omni.viz.heavy import heavy_report  # noqa: PLC0415 - مسار المسبار بس
 
-        sys.stdout.write(jit_probe() + "\n")
+        shot = None
+        if "--shot" in arguments:
+            shot = str(Path(tempfile.gettempdir()) / "omni-heavy.png")
+        sys.stdout.write(heavy_report(shot=shot) + "\n")
         return EXIT_OK
     _load_packs_at_startup()
     _prune_old_exports()

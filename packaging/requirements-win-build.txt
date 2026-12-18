@@ -63,10 +63,9 @@ python-bidi==0.6.12
 
 # ── مسبار الرسوم الثقيلة (P13-03، قرار محمد 18 ديسمبر 2026: Datashader يدخل) ──
 # الدول الثلاثة دول بيتشحنوا في البناء عشان نقيس — قبل أي شغل تاني — هل
-# numba/llvmlite بيشتغلوا جوه تطبيق PyInstaller one-file على ويندوز، وكام
-# بيزوّدوا على المثبت. الـwheels المقيسة: llvmlite 59.70 · datashader 10.72 ·
-# numba 3.83 ميجا. plotly **مش** هنا: قرار الرسوم (أ) — قماشة Qt/QPainter،
+# الرسوم التقيلة بتتجمّع بـnumpy (`np.histogram2d`) وبتترسم على Qt/QPainter.
+# numba/llvmlite/datashader اتشالوا في 0.1.15: numba مش بيشتغل جوه تطبيق
+# PyInstaller متجمّد (`OSError: could not get source code`)، وnumpy بيعمل نفس
+# التجميع في ١.٣٥ ث على ١٠ مليون نقطة مقابل ٠.٧٢ — جوه الضعف، ومن غير
+# ٥٢ ميجا حزم.
 # مفيش WebEngine.
-numba==0.68.1
-llvmlite==0.50.0
-datashader==0.19.1
