@@ -19,6 +19,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.ui.app import main_window
 from omni.ui.grid import DuckTableModel
+from omni.ui.shell.b_shell import SideNav
 
 #: المقاسين اللي محمد بيشتغل عليهم: لابتوبه 1366×768، وشاشة أكبر 1440×900.
 SCREENS = ((1366, 768), (1440, 900))
@@ -77,8 +78,6 @@ def test_no_widget_hangs_over_the_window_edge(width: int, height: int) -> None:
 @pytest.mark.parametrize(("width", "height"), SCREENS)
 def test_the_sidebar_icons_are_not_on_the_window_edge(width: int, height: int) -> None:
     """أيقونات الضلع بتبعد عن حافة النافذة، مش واخداها بالحرف (كانت بتبان مقطوعة)."""
-    from omni.ui.shell.b_shell import SideNav
-
     window = main_window(_model(), dataset_label="دفتر أستاذ تجريبي", theme_name="light")
     window.resize(width, height)
     window.show()
