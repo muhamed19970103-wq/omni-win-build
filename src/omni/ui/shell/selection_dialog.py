@@ -28,6 +28,7 @@ from omni.analysis.selection import (
 )
 from omni.branding.catalog import t
 from omni.ui.components.buttons import Button
+from omni.ui.shell.dialog_bits import buttons_row, field_label, heading, prepare
 
 
 class SelectionDialog(QDialog):
@@ -42,10 +43,10 @@ class SelectionDialog(QDialog):
         self._connection = connection
         self._source = source
         self.result_table: Selection | None = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
+        layout = prepare(self)
+        layout.addWidget(heading(t("shell.dialog.heading.selection"), self))
         row = QHBoxLayout()
+        row.setSpacing(8)
         self.column = QComboBox(self)
         self.column.addItems(columns)
         self.operator = QComboBox(self)
@@ -53,14 +54,21 @@ class SelectionDialog(QDialog):
             self.operator.addItem(label, label)
         self.value = QLineEdit(self)
         self.value.setPlaceholderText(t("shell.selection.value_hint"))
-        for widget in (self.column, self.operator, self.value):
-            row.addWidget(widget, 1)
+        for key, widget in (
+            ("shell.dialog.label.column", self.column),
+            ("shell.dialog.label.operator", self.operator),
+            ("shell.dialog.label.value", self.value),
+        ):
+            cell = QVBoxLayout()
+            cell.setSpacing(2)
+            cell.addWidget(field_label(t(key), self))
+            cell.addWidget(widget)
+            row.addLayout(cell, 1)
         layout.addLayout(row)
         self.summary = QLabel(t("shell.selection.pick"), self)
         self.summary.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
-        buttons = QHBoxLayout()
         self.count_button = Button(
             t("shell.selection.count"), kind="secondary", size="md", parent=self
         )
@@ -70,9 +78,8 @@ class SelectionDialog(QDialog):
         )
         self.export_button.setEnabled(False)
         self.export_button.clicked.connect(self.export)
-        buttons.addWidget(self.count_button)
-        buttons.addWidget(self.export_button)
-        layout.addLayout(buttons)
+        layout.addStretch(1)
+        layout.addLayout(buttons_row(self, self.export_button, self.count_button))
 
     def count(self) -> int:
         """عدّ المطابق، وخلّي التصدير متاح لو فيه صف واحد على الأقل."""

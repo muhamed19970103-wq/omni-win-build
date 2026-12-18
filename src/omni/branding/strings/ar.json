@@ -1070,5 +1070,16 @@
   "shell.scope.needs.month_end_table": "ملف استحقاقات (سجل الأصول بيتقرا من الملف المفتوح)",
   "shell.scope.partial.bank": "الدفاتر بتتقرا من الملف المفتوح — ومحتاجة كشف بنك",
   "shell.scope.partial.month_end": "سجل الأصول بيتقرا من الملف المفتوح — ومحتاجة ملف استحقاقات",
-  "shell.ribbon.more": "المزيد"
+  "shell.ribbon.more": "المزيد",
+  "shell.dialog.heading.selection": "حدّد صفوف بشرط وصدّرهم كجدول جديد",
+  "shell.dialog.label.column": "العمود",
+  "shell.dialog.label.operator": "الشرط",
+  "shell.dialog.label.value": "القيمة",
+  "shell.dialog.label.table": "الجدول التاني",
+  "shell.dialog.label.key": "المفتاح المشترك",
+  "shell.dialog.label.kind": "نوع الدمج",
+  "shell.dialog.cancel": "إلغاء",
+  "shell.dialog.heading.split": "انقل صفوف بقيمة معيّنة لجدول جديد",
+  "shell.dialog.heading.merge": "ادمج الجدول المفتوح مع جدول تاني",
+  "shell.dialog.heading.clean": "أدوات بتغيّر شكل الجدول — كل واحدة بمعاينة وتراجع"
 }

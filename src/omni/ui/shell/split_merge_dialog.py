@@ -12,10 +12,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
-    QHBoxLayout,
     QLabel,
     QLineEdit,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -30,6 +28,7 @@ from omni.analysis.split_merge import (
 )
 from omni.branding.catalog import t
 from omni.ui.components.buttons import Button
+from omni.ui.shell.dialog_bits import buttons_row, field_label, heading, prepare
 
 
 def _label(text: str, parent: QWidget) -> QLabel:
@@ -55,22 +54,21 @@ class SplitDialog(QDialog):
         self._backup: str | None = None
         self.result_table: str | None = None
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
-        layout.addWidget(_label(t("shell.split.pick"), self))
+        layout = prepare(self)
+        layout.addWidget(heading(t("shell.dialog.heading.split"), self))
         self.column = QComboBox(self)
         self.column.addItems(columns)
         self.column.currentTextChanged.connect(lambda _text: self.preview())
+        layout.addWidget(field_label(t("shell.dialog.label.column"), self))
         layout.addWidget(self.column)
         self.value = QLineEdit(self)
         self.value.setPlaceholderText(t("shell.split.value"))
         self.value.textChanged.connect(lambda _text: self.preview())
+        layout.addWidget(field_label(t("shell.dialog.label.value"), self))
         layout.addWidget(self.value)
         self.summary = _label(t("shell.split.pick"), self)
         layout.addWidget(self.summary)
 
-        buttons = QHBoxLayout()
         self.preview_button = Button(
             t("shell.split.preview"), kind="secondary", size="md", parent=self
         )
@@ -81,9 +79,10 @@ class SplitDialog(QDialog):
         self.undo_button = Button(t("shell.split.undo"), kind="ghost", size="md", parent=self)
         self.undo_button.setEnabled(False)
         self.undo_button.clicked.connect(self.undo)
-        for button in (self.preview_button, self.apply_button, self.undo_button):
-            buttons.addWidget(button)
-        layout.addLayout(buttons)
+        layout.addStretch(1)
+        layout.addLayout(
+            buttons_row(self, self.apply_button, self.preview_button, self.undo_button)
+        )
 
     def preview(self) -> Any:
         """احسب الخطة واعرض الأرقام — مفيش نقل في الخطوة دي."""
@@ -156,27 +155,27 @@ class MergeDialog(QDialog):
         self._plan: Any = None
         self.result_table: str | None = None
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
-        layout.addWidget(_label(t("shell.merge.pick"), self))
+        layout = prepare(self)
+        layout.addWidget(heading(t("shell.dialog.heading.merge"), self))
         self.table = QComboBox(self)
         self.table.addItems(tables)
         self.table.currentTextChanged.connect(lambda _text: self._refill_keys())
+        layout.addWidget(field_label(t("shell.dialog.label.table"), self))
         layout.addWidget(self.table)
         self.key = QComboBox(self)
         self.key.addItems(left_columns)
         self.key.currentTextChanged.connect(lambda _text: self.preview())
+        layout.addWidget(field_label(t("shell.dialog.label.key"), self))
         layout.addWidget(self.key)
         self.how = QComboBox(self)
         for kind in JOIN_KINDS:
             self.how.addItem(t(f"shell.merge.kind.{kind}"), kind)
         self.how.currentIndexChanged.connect(lambda _index: self.preview())
+        layout.addWidget(field_label(t("shell.dialog.label.kind"), self))
         layout.addWidget(self.how)
         self.summary = _label(t("shell.merge.pick"), self)
         layout.addWidget(self.summary)
 
-        buttons = QHBoxLayout()
         self.preview_button = Button(
             t("shell.merge.preview"), kind="secondary", size="md", parent=self
         )
@@ -184,9 +183,8 @@ class MergeDialog(QDialog):
         self.apply_button = Button(t("shell.merge.apply"), kind="primary", size="md", parent=self)
         self.apply_button.setEnabled(False)
         self.apply_button.clicked.connect(self.confirm)
-        buttons.addWidget(self.preview_button)
-        buttons.addWidget(self.apply_button)
-        layout.addLayout(buttons)
+        layout.addStretch(1)
+        layout.addLayout(buttons_row(self, self.apply_button, self.preview_button))
 
     def _right_columns(self) -> list[str]:
         """أعمدة الجدول اليمين."""
