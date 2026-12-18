@@ -17,6 +17,7 @@ import os
 
 import duckdb
 import pytest
+from PySide6.QtWidgets import QApplication
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -26,73 +27,80 @@ from omni.ui.grid import DuckTableModel
 from omni.ui.shell import engines_panel
 from omni.ui.shell.engines_panel import EnginesPanel
 
+pytestmark = pytest.mark.usefixtures("app")
 
-@pytest.fixture
+
+@pytest.fixture(scope="module")
 def app():
     """QApplication واحدة للاختبارات دي، لأن التبويب ويدجت حقيقي."""
-    from PySide6.QtWidgets import QApplication
-
     return QApplication.instance() or QApplication([])
 
 
 def _model(groups: int, amount: float, other: float, pairs: int) -> DuckTableModel:
-    """جدول فيه عمود نصي وعمود مبلغ: ٣ صفوف من رقم، و٣ من رقم تاني."""
-    values = ",".join([f"('س', {amount})"] * groups + [f"('ص', {other})"] * pairs)
+    """جدول فيه عمود نصي وعمود مبلغ: صفوف من رقم، وصفوف من رقم تاني."""
     connection = duckdb.connect()
-    connection.execute(
-        "CREATE TABLE src AS SELECT * FROM (SELECT * FROM (VALUES " + values + ") AS t(وصف, مبلغ))"
-    )
+    connection.execute("CREATE TABLE src (وصف VARCHAR, مبلغ DOUBLE)")
+    rows = [("س", amount)] * groups + [("ص", other)] * pairs
+    connection.executemany("INSERT INTO src VALUES (?, ?)", rows)
     return DuckTableModel(connection, "src")
 
 
-def test_a_four_decimal_number_reaches_the_engine_verbatim(app) -> None:
+def _panel() -> EnginesPanel:
+    """التبويب على الجدول اللي فيه 1234.5678 و0.0049."""
+    return EnginesPanel(_model(3, 1234.5678, 0.0049, 3), "light")
+
+
+def test_a_four_decimal_number_reaches_the_engine_verbatim() -> None:
     """الرقم بـ٤ خانات عشرية بيوصل المحرك زي ما هو، والمجموع بيطلع بالحرف.
 
     الضابط السالب: القراءة من نص العرض بترجّع `3703.70` و`0.00`، فالتست بيسقط.
     """
-    panel = EnginesPanel(_model(3, 1234.5678, 0.0049, 3), "light")
+    panel = _panel()
     rows = panel._rows()
     assert [str(row[1]) for row in rows] == ["1234.5678"] * 3 + ["0.0049"] * 3
 
     result = run_engine("aggregate", panel._columns(), rows)
-    assert result.rows[0] == ("س", "3", "3703.7034", "1234.5678"), result.rows[0]
-    assert result.rows[1] == ("ص", "3", "0.0147", "0.0049"), result.rows[1]
+    assert result.rows[0] == ("س", "3", "3703.7034", "1234.5678")
+    assert result.rows[1] == ("ص", "3", "0.0147", "0.0049")
 
 
-def test_a_result_over_part_of_the_table_says_so(app, monkeypatch) -> None:
+def test_a_result_over_part_of_the_table_says_so(monkeypatch) -> None:
     """لما المحرك يشتغل على جزء، الشاشة بتقول كام صف من إجمالي كام."""
     monkeypatch.setattr(engines_panel, "FULL_ROWS", 4)
-    panel = EnginesPanel(_model(3, 1234.5678, 0.0049, 3), "light")
+    panel = _panel()
     key = panel.picker.findData("aggregate")
     assert key >= 0
     panel.picker.setCurrentIndex(key)
     result = panel.run_selected()
     assert result is not None
     shown_notes = panel.notes.text()
-    assert "4" in shown_notes and "6" in shown_notes, shown_notes
+    assert "4" in shown_notes
+    assert "6" in shown_notes
     assert "20,000" not in shown_notes
 
 
-def test_a_result_over_the_whole_table_says_nothing_extra(app) -> None:
+def test_a_result_over_the_whole_table_says_nothing_extra() -> None:
     """الجدول اللي كله اتقرا مفيش عليه سطر تحذير — التحذير مش زينة ثابتة."""
-    panel = EnginesPanel(_model(3, 1234.5678, 0.0049, 3), "light")
+    panel = _panel()
     key = panel.picker.findData("aggregate")
     panel.picker.setCurrentIndex(key)
     assert panel.run_selected() is not None
     assert "صف من إجمالي" not in panel.notes.text()
 
 
-def test_the_exported_file_carries_the_sample_warning(app, monkeypatch, tmp_path) -> None:
+def test_the_exported_file_carries_the_sample_warning(monkeypatch, tmp_path) -> None:
     """الملف المصدَّر بيحمل نفس التحذير، لأن اللي يفتحه بعدين مش شايف الشاشة."""
     monkeypatch.setattr(engines_panel, "FULL_ROWS", 4)
-    panel = EnginesPanel(_model(3, 1234.5678, 0.0049, 3), "light")
+    panel = _panel()
     key = panel.picker.findData("aggregate")
     panel.picker.setCurrentIndex(key)
     assert panel.run_selected() is not None
     target = tmp_path / "result.csv"
     assert panel.export_result(str(target)) is not None
     first = target.read_text(encoding="utf-8-sig").splitlines()[0]
-    assert first.startswith("# ") and "4" in first and "6" in first, first
+    assert first.startswith("# ")
+    assert "4" in first
+    assert "6" in first
 
 
 def test_the_baseline_split_takes_a_float_fraction() -> None:
