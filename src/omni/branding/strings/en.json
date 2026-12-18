@@ -726,6 +726,8 @@
   "shell.cross_source.warn.inferred_shape": "Value {value} on line {line} was guessed to be {field}",
   "shell.cross_source.warn.duplicate_field": "Field {field} appears twice: {first} and {second}; the first was read",
   "shell.dashboard.bookmark_name": "View name",
+  "shell.dashboard.bookmark_empty": "No saved views yet",
+  "shell.dashboard.bookmark_pick": "Pick a saved view",
   "shell.dashboard.bookmark_save": "Save view",
   "shell.dashboard.bookmark_saved": "Saved the view “{name}”",
   "shell.dashboard.bookmark_applied": "Restored the view “{name}”",

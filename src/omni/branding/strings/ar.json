@@ -726,6 +726,8 @@
   "shell.cross_source.warn.inferred_shape": "قيمة {value} في سطر {line} اتقرت بالشمارة على إنها {field}",
   "shell.cross_source.warn.duplicate_field": "الحقل {field} ظاهر مرتين: {first} و{second} — الأول هو اللي اتقرا",
   "shell.dashboard.bookmark_name": "اسم العرض",
+  "shell.dashboard.bookmark_empty": "مفيش عروض محفوظة",
+  "shell.dashboard.bookmark_pick": "اختار عرضًا محفوظًا",
   "shell.dashboard.bookmark_save": "حفظ العرض",
   "shell.dashboard.bookmark_saved": "تم حفظ العرض «{name}»",
   "shell.dashboard.bookmark_applied": "رجع العرض «{name}»",

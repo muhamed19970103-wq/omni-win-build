@@ -1289,13 +1289,23 @@ class DashboardScreen(QWidget):
         return self.apply_bookmark(name) if name else 0
 
     def _rebuild_bookmark_box(self) -> None:
-        """One entry per saved view, the newest last, behind an empty first row."""
+        """عرض محفوظ لكل سطر، والأحدث آخر، ورأس بيقول الحالة مش سطر فاضي.
+
+        الصندوق كان بيفتح على سطر فاضي: صندوق بلا نص ولا اختيارات بيتقري كعنصر
+        بايظ، والقارئ مش عارف هو بيعرض إيه. دلوقتي الرأس بيقول «مفيش عروض محفوظة»
+        والصندوق مقفول لما مفيش عروض، وبيفتح على أول عرض لما فيه.
+        """
         was_blocked = self.bookmark_box.blockSignals(True)
         try:
             self.bookmark_box.clear()
-            self.bookmark_box.addItem("", "")
+            head = t("shell.dashboard.bookmark_empty") if not self._views else t(
+                "shell.dashboard.bookmark_pick"
+            )
+            self.bookmark_box.addItem(head, "")
             for name in self._views:
                 self.bookmark_box.addItem(name, name)
+            self.bookmark_box.setEnabled(bool(self._views))
+            self.bookmark_box.setAccessibleName(head)
         finally:
             self.bookmark_box.blockSignals(was_blocked)
 

@@ -18,6 +18,7 @@ from typing import Any
 import polars as pl
 from PySide6.QtWidgets import (
     QLabel,
+    QSizePolicy,
     QVBoxLayout,
 )
 
@@ -147,6 +148,10 @@ class AnalysisScreen(TokenWidget):
         # ولو التعريف طلع بره الشاشة يبقى القارئ بيدوّر عليه بشريط تمرير.
         self._card.setMinimumHeight(0)
         self._table.setMinimumHeight(0)
+        # لوحة التعريف بارتفاع محتواها دايمًا، والجدول هو اللي ياخد الباقي:
+        # على الشاشة الكبيرة الجدول يتمدد، وعلى الصغيرة الجدول هو اللي يمرّر
+        # جواه، مش الصفحة.
+        self._details.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         # لوحة التعريف بارتفاع محتواها: كل الأعمدة ظاهرة، ومفيش تمرير جوه كارت
         # مقصوص. الحد الأقصى القديم كان بيقصّ الصفوف الأخيرة.
         self._details.setMaximumHeight(16777215)
