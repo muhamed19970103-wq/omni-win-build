@@ -104,3 +104,64 @@ def test_merge_with_a_left_join_keeps_every_left_row() -> None:
     empty = connection.execute(missing).fetchone()
     assert empty is not None
     assert empty[0] == 2
+
+
+def test_the_dialogs_preview_then_run_and_the_result_table_is_ready() -> None:
+    """الحوارات: خطة بالأرقام الأول، بعدها تنفيذ، والنتيجة جدول جديد."""
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.split_merge_dialog import MergeDialog, SplitDialog  # noqa: PLC0415
+
+    create_app([])
+    connection = _invoices()
+    dialog = SplitDialog(connection, "invoices", ["code", "item", "amount", "month"])
+    dialog.column.setCurrentText("month")
+    dialog.value.setText("يناير")
+    plan = dialog.preview()
+    assert plan is not None
+    assert plan.moving == 2
+    # قبل التنفيذ مفيش حاجة اتغيّرت ولا زرار التنفيذ اشتغل لوحده.
+    assert connection.execute("SELECT count(*) FROM invoices").fetchone()[0] == 4
+    target = dialog.confirm()
+    assert target is not None
+    assert connection.execute("SELECT count(*) FROM invoices").fetchone()[0] == 2
+    rows = dialog.undo()
+    assert rows == 4
+    assert connection.execute("SELECT count(*) FROM invoices").fetchone()[0] == 4
+
+    connection.execute("CREATE TABLE months AS SELECT 'يناير' AS month, 'Q1' AS quarter")
+    merge = MergeDialog(connection, "invoices", ["months"], ["code", "item", "amount", "month"])
+    merge.table.setCurrentText("months")
+    merge.key.setCurrentText("month")
+    merged = merge.confirm()
+    assert merged is not None
+    counted = connection.execute(f'SELECT count(*) FROM "{merged}"').fetchone()  # noqa: S608
+    assert counted is not None
+    assert counted[0] == 2
+    # الأصل ما اتغيّرش بالدمج.
+    assert connection.execute("SELECT count(*) FROM invoices").fetchone()[0] == 4
+
+
+def test_the_ribbon_carries_split_and_merge_and_the_result_opens_in_the_grid() -> None:
+    """الزراير في الشريط، والنتيجة بتفتح في نفس مساحة الشغل."""
+    pytest.importorskip("PySide6")
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.window import MainWindow  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    create_app([])
+    connection = _invoices()
+    window = MainWindow(
+        DuckTableModel(connection, "invoices"), dataset_label="demo", with_shell=True
+    )
+    shell = window.shell
+    assert shell is not None
+    keys = set(shell.ribbon.buttons())
+    assert {"split", "merge"} <= keys
+
+    connection.execute("CREATE TABLE copy AS SELECT * FROM invoices WHERE month = 'يناير'")
+    rows = shell.show_table("copy")
+    assert rows == 2
+    # الشبكة بقت بتقرا الجدول الناتج، والأصل زي ما هو.
+    assert window.grid.model().source == "copy"
+    assert connection.execute("SELECT count(*) FROM invoices").fetchone()[0] == 4

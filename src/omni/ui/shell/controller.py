@@ -479,6 +479,9 @@ class Shell(QObject):
             t("shell.ribbon.export_selected"),
             t("shell.ribbon.export_selected_tip"),
         )
+        # فصل/دمج: النتيجة بترجع لنفس مساحة الشغل، مش ملف على الرصيف.
+        table.add_button("split", t("shell.ribbon.split"), t("shell.ribbon.split_tip"))
+        table.add_button("merge", t("shell.ribbon.merge"), t("shell.ribbon.merge_tip"))
         table.add_button(
             "export", t("shell.ribbon.export_excel"), t("shell.ribbon.export_excel_tip")
         )
@@ -748,6 +751,63 @@ class Shell(QObject):
         self.notify(t("shell.selection.exported", table=name, count=f"{rows:,}"), "success")
         return name
 
+    def open_split(self) -> Any:
+        """افصل صفوف بقيمة معيّنة في جدول جديد، والنتيجة تفتح في نفس المساحة."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.split_merge_dialog import SplitDialog  # noqa: PLC0415 - وقت الحاجة
+
+        dialog = SplitDialog(model.connection, model.source, list(model.columns), window)
+        dialog.exec()
+        self._split_dialog = dialog
+        if dialog.result_table:
+            self.show_table(dialog.result_table)
+        return dialog.result_table
+
+    def open_merge(self) -> Any:
+        """ادمج الجدول المفتوح مع جدول تاني على مفتاح، والنتيجة تفتح هنا."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.split_merge_dialog import MergeDialog  # noqa: PLC0415 - وقت الحاجة
+
+        others = [
+            str(row[0])
+            for row in model.connection.execute("SHOW TABLES").fetchall()
+            if str(row[0]) != model.source
+        ]
+        if not others:
+            self.notify(t("shell.merge.no_tables"), "warning")
+            return None
+        dialog = MergeDialog(model.connection, model.source, others, list(model.columns), window)
+        dialog.exec()
+        self._merge_dialog = dialog
+        if dialog.result_table:
+            self.show_table(dialog.result_table)
+        return dialog.result_table
+
+    def show_table(self, name: str) -> int:
+        """افتح جدول ناتج في نفس مساحة الشغل، وخلّي الشاشات تقرا منه."""
+        model = self._grid_model()
+        if model is None:
+            return 0
+        model.reload(name)
+        window = cast(Any, self.window)
+        grid = getattr(window, "grid", None)
+        if grid is not None and hasattr(grid, "rebuild_filter_row"):
+            grid.rebuild_filter_row()
+        rows = int(model.rowCount())
+        self.update_project_bar(
+            {"dataset": name, "rows": rows, "columns": list(getattr(model, "columns", []) or [])}
+        )
+        self._point_screens_at_model()
+        self.show_tab(grid)
+        self.notify(t("shell.split_merge.opened", name=name, rows=f"{rows:,}"), "success")
+        return rows
+
     def open_dedup(self) -> Any:
         """افتح شاشة شيل التكرار على الجدول المفتوح.
 
@@ -815,6 +875,8 @@ class Shell(QObject):
             "export_report": self.export_report,
             "select_export": self.open_selection,
             "export_selected": self.export_selected_rows,
+            "split": self.open_split,
+            "merge": self.open_merge,
             "trial_balance": self.export_trial_balance,
             "account_statement": self.export_account_statement,
             "dashboard_export": self.export_dashboard,
@@ -1903,27 +1965,7 @@ class Shell(QObject):
             self._pending_project = None
             self._restore_view(pending)
             self._restore_decisions(pending)
-        analysis = getattr(self, "analysis", None)
-        model = self._grid_model()
-        if analysis is not None and model is not None:
-            # The analysis screen reads the same view the grid reads, so it can
-            # never describe a different table from the one on screen.
-            analysis.set_source(model.connection, model.source)
-        review = getattr(self, "review_screen", None)
-        if review is not None and model is not None:
-            review.set_model(model)
-        assurance = getattr(self, "assurance", None)
-        if assurance is not None and model is not None:
-            # The engine reads the same view the grid reads.
-            assurance.set_source(model.connection, model.source)
-            # ومشاكل الاستيراد بتتكتب على شاشة الفحص بنصّها، مش تفضل رقم في
-            # لوحة بتتقفل.
-            report = getattr(model, "ingest_report", None) or {}
-            assurance.set_import_issues(report.get("issues") if isinstance(report, dict) else ())
-        cross = getattr(self, "cross_source", None)
-        if cross is not None and model is not None:
-            # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
-            cross.set_connection(model.connection, model.source)
+        self._point_screens_at_model()
         empty = getattr(self.home, "empty", None)
         if empty is not None:
             empty.setVisible(False)
@@ -1941,6 +1983,36 @@ class Shell(QObject):
             self._source_wired = True
         self.refresh_breadcrumbs()
         self.update_kpis()
+
+    def _point_screens_at_model(self) -> int:
+        """خلّي كل شاشة بتقرا الجدول المفتوح تقرا منه فعلًا.
+
+        الشاشات اللي بتتحسب من الجدول (التحليل، المراجعة، الفحص، المقارنة)
+        لازم تتحوّل لنفس المصدر بعد أي تحميل أو أي جدول ناتج (فصل/دمج/تحديد)،
+        وإلا بتفضل بتعرض جدول قديم.
+        """
+        model = self._grid_model()
+        if model is None:
+            return 0
+        analysis = getattr(self, "analysis", None)
+        if analysis is not None:
+            analysis.set_source(model.connection, model.source)
+        review = getattr(self, "review_screen", None)
+        if review is not None:
+            review.set_model(model)
+        assurance = getattr(self, "assurance", None)
+        if assurance is not None:
+            # The engine reads the same view the grid reads.
+            assurance.set_source(model.connection, model.source)
+            # ومشاكل الاستيراد بتتكتب على شاشة الفحص بنصّها، مش تفضل رقم في
+            # لوحة بتتقفل.
+            report = getattr(model, "ingest_report", None) or {}
+            assurance.set_import_issues(report.get("issues") if isinstance(report, dict) else ())
+        cross = getattr(self, "cross_source", None)
+        if cross is not None:
+            # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
+            cross.set_connection(model.connection, model.source)
+        return 1
 
     def load_sample(self, sample_id: str) -> dict[str, Any] | None:
         """Write a sample project to the app's own folder and open its first table."""
