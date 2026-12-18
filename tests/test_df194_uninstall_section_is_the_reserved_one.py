@@ -20,7 +20,8 @@ _SECTION = re.compile(r"^Section\s+(?:\"([^\"]*)\"|(\S+))", re.M)
 
 
 def _sections() -> list[str]:
-    return [first or second for first, second in _SECTION.findall(SCRIPT.read_text(encoding="utf-8"))]
+    text = SCRIPT.read_text(encoding="utf-8")
+    return [first or second for first, second in _SECTION.findall(text)]
 
 
 def test_the_uninstaller_section_is_named_exactly_uninstall() -> None:
@@ -32,5 +33,6 @@ def test_there_is_exactly_one_install_section() -> None:
     names = _sections()
     install_sections = [name for name in names if name != "Uninstall"]
     assert len(install_sections) == 1, (
-        f"عدد سكاشن التثبيت {len(install_sections)}: {install_sections} — أي سكشن زيادة بيتنفّذ وقت التثبيت"
+        f"عدد سكاشن التثبيت {len(install_sections)}: {install_sections} "
+        "— أي سكشن زيادة بيتنفّذ وقت التثبيت"
     )
