@@ -18,12 +18,14 @@ from omni.ui.components.base import TokenFrame
 from omni.ui.components.buttons import Button
 
 #: الأزرار الخمسة، بترتيبها، ومفتاح الأمر اللي كل واحد بيبعته.
+#: الأزرار الخمسة بمفاتيح الكتالوج، مش بنصّ عربي مكتوب في الملف. الكلمات نفسها
+#: ما بتتغيّرش — دي أسماء محمد الحرفية — لكن مصدرها الكتالوج زي أي نص تاني.
 ACTIONS: tuple[tuple[str, str], ...] = (
-    ("clean", "نظّف"),
-    ("dedup", "شيل تكرار"),
-    ("compare", "قارن"),
-    ("check", "افحص"),
-    ("report", "اطلع تقرير"),
+    ("clean", "shell.post_import.clean"),
+    ("dedup", "shell.post_import.dedup"),
+    ("compare", "shell.post_import.compare"),
+    ("check", "shell.post_import.check"),
+    ("report", "shell.post_import.report"),
 )
 
 
@@ -55,8 +57,8 @@ class PostImportPanel(TokenFrame):
         outer.addLayout(top)
         tools = QHBoxLayout()
         tools.setSpacing(6)
-        for key, label in ACTIONS:
-            button = Button(label, kind="ghost", size="sm", parent=self)
+        for key, label_key in ACTIONS:
+            button = Button(t(label_key), kind="ghost", size="sm", parent=self)
             button.clicked.connect(lambda _checked=False, name=key: self.action.emit(name))
             tools.addWidget(button, 0)
             self._buttons[key] = button
