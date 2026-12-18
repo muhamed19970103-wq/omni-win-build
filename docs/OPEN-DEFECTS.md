@@ -2157,6 +2157,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   يعني التحويل مش «استبدال دالة بدالة» — لازم الأول قياس تكافؤ للتخطيط (سطور/بلوكات/ترتيب)
   قبل ما الـengine يتنقل. رجّعت الملفات الأربعة للحالة الخضرا، والطبقة الجديدة
   (`text_dict` · `pages_info`) اتسابت لأنها مضافة ومتقاسة لوحدها (`9 passed`).
+- **حد تاني ظهر في التشغيل** (18 ديسمبر 2026، تشغيل `50197661587`): السويت على ويندوز سقطت على
+  **Timeout** جوه `pdfminer.pdftypes.decode` (فك ضغط zlib). السبب: `text_marks` كانت بتنده `words()`
+  لكل صفحة، و`words()` بتفتح الملف وتمشي على الصفحات من الأول كل مرة، فملف من ألف صفحة بيتقرا
+  ملايين المرات. اتصلح بـ `pages_words()` في الطبقة (مرور واحد على الملف يرجّع كلمات كل الصفحات)
+  + كاش للملف في `extract/signatures.py`. محليًا: `test_extract_signatures` + `test_extract_signature_wiring`
+  + `test_df100_pdf_layer_matches_pymupdf` = **`28 passed`**، و`test_pdf_thousand_pages` + `test_extract_pipeline`
+  + `test_extract_fuzz` = **`40 passed, 1 xfailed`**.
 - الحالة: مفتوح — مسجّل 2026-12-12 · **قرار (ب) 17 ديسمبر · المرحلة (١) خلصت 18 ديسمبر · طبقة `omni.pdf` جاهزة**
 
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
@@ -2942,6 +2949,16 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: العميل بيعدي على صفحات إنجليزي (Next/Install/Cancel) قبل ما يفتح برنامج عربي.
 - **اتصلّح** (17 ديسمبر 2026): `packaging/installer.nsi` بقى MUI2 مع `!insertmacro MUI_LANGUAGE "Arabic"`، والصفحات بقت `MUI_PAGE_DIRECTORY` و`MUI_PAGE_INSTFILES` و`MUI_UNPAGE_CONFIRM` و`MUI_UNPAGE_INSTFILES` بدل `Page directory`/`Page instfiles` الخام. أقسام التثبيت والإزالة بقت نصوص عربية (`$(INSTALL_SECTION)` · `$(UNINSTALL_SECTION)`)، و«البرامج والمميزات» بقى فيه وصف عربي (`Comments`). الحارس: `tests/test_installer_speaks_arabic.py` = **`4 passed`** — تجربة عكسية على الملف القديم: **`3 failed`**؛ و`tests/test_packaging_completeness.py` = `8 passed`.
 - الحالة: اتصلح — 17 ديسمبر 2026 (**غير متحقّق بالتشغيل**: مفيش makensis على جهازي؛ التحقق الحقيقي هو جوب بناء المثبّت على ويندوز، واللي هيقول لو `MUI2` أو ملف اللغة العربية ناقص)
+
+- **السبب الحقيقي للفشل وقت التشغيل** (18 ديسمبر 2026، تشغيل `50192165686`): سطر
+  `Section "$(UNINSTALL_SECTION)"` في `installer.nsi` — نص لغة عربي في مكان اسم سكشن — NSIS قارءه
+  **سكشن تثبيت تاني**، فسكشن الإزالة اشتغل جوّا التثبيت نفسه ومسح المجلد والإدخالات والاختصارات بعد
+  ما نسخها. دليل التشغيل: `setup exit code: 0` · `found dir: C:\Program Files\OmniAnalyzer` ·
+  `registry: no OmniAnalyzer uninstall entry` · `not installed at C:\Program Files\OmniAnalyzer\OmniAnalyzer.exe`.
+  اتصلح لـ `Section "Uninstall"` (الاسم المحجوز)، والحارس
+  `tests/test_df194_uninstall_section_is_the_reserved_one.py` = **`2 passed`** (كونترول سلبي: رجوع السطر القديم
+  = **`2-3 failed`**).
+- الحالة بعد التصحيح: **مستنية تشغيل ويندوز** يخلّص دورة تثبيت/تشغيل/إزالة على المثبّت الجديد.
 
 ## DF-195 [AR-04 · العربي] — حصيلة شاشة المراجعة بجمع مكسور
 - الموضع: src/omni/branding/strings/ar.json:496 و src/omni/ui/shell/review_screen.py:340
