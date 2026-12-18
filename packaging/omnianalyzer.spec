@@ -270,16 +270,6 @@ a = Analysis(
     datas=datas,
     hookspath=[],
     runtime_hooks=[],
-    # مسبار P13-03: numba/llvmlite بيحملوا DLLs ووحدات ديناميكية، وPyInstaller
-    # مش دايمًا بيلقطهم لوحدهم — بنسمّيهم بالنص عشان الفشل يبان في البناء مش
-    # على جهاز محمد.
-    hiddenimports=hiddenimports + [
-        "numba",
-        "numba.core",
-        "llvmlite",
-        "llvmlite.binding",
-        "datashader",
-    ],
     excludes=[
         "paddleocr",
         "paddlepaddle",

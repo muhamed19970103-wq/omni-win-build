@@ -91,6 +91,30 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         module="omni.viz.interactive",
     ),
     Capability(
+        name="viz.heavy.aggregate_points",
+        summary="Bin 10 million points into a grid with numpy, no JIT.",
+        call=heavy.aggregate_points,
+        module="omni.viz.heavy",
+    ),
+    Capability(
+        name="viz.heavy.render_grid",
+        summary="Turn the binned grid into a Qt image in the app's own colours.",
+        call=heavy.render_grid,
+        module="omni.viz.heavy",
+    ),
+    Capability(
+        name="viz.heavy.heavy_render",
+        summary="The whole heavy path: points to grid to image, with timings.",
+        call=heavy.heavy_render,
+        module="omni.viz.heavy",
+    ),
+    Capability(
+        name="viz.heavy.heavy_report",
+        summary="One line of measured numbers for the heavy path.",
+        call=heavy.heavy_report,
+        module="omni.viz.heavy",
+    ),
+    Capability(
         name="viz.heavy.heavy_points",
         summary="Generate the 10-million-point frame the heavy path is measured on.",
         call=heavy.heavy_points,
@@ -98,7 +122,7 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
     ),
     Capability(
         name="viz.heavy.jit_probe",
-        summary="Prove numba and datashader run inside the frozen build, with numbers.",
+        summary="Aggregate 10 million points and draw them from the installed build, with numbers.",
         call=heavy.jit_probe,
         module="omni.viz.heavy",
     ),

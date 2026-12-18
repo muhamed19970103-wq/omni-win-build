@@ -205,3 +205,32 @@ def test_nine_columns_fit_a_laptop_screen_without_scrolling() -> None:
     # جدول عريض فعلًا: السكرول سلوكه الطبيعي.
     wide = [available // 9 * 2 for _ in range(9)]
     assert grid._squeeze_into_view(list(wide)) == wide
+
+
+def test_the_heavy_path_aggregates_ten_million_points_without_a_jit() -> None:
+    """١٠ مليون نقطة ← ٨٣٩٬٩٩٥ خلية، بلا numba.
+
+    الرقم ده مقيس من مسار datashader+numba قبل ما يتشال (١٨ ديسمبر ٢٠٢٦،
+    نفس البذرة ونفس الشبكة ١٢٠٠×٧٠٠): 839,995 خلية. المسار الجديد لازم
+    يوصل لنفس الرقم بالظبط، وإلا يبقى التجميع اتغيّر.
+    """
+    pytest.importorskip("PySide6")
+    import time  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.viz.heavy import (  # noqa: PLC0415 - استيراد وقت الحاجة
+        aggregate_points,
+        heavy_points,
+        heavy_render,
+    )
+
+    create_app([])
+    frame = heavy_points(10_000_000)
+    started = time.perf_counter()
+    counts = aggregate_points(frame["x"], frame["y"])
+    aggregate_seconds = time.perf_counter() - started
+    assert int((counts > 0).sum()) == 839_995
+    assert aggregate_seconds < 4.0, f"aggregate took {aggregate_seconds:.2f}s"
+    image, numbers = heavy_render(1_000_000)
+    assert not image.isNull()
+    assert numbers["cells"] > 0
