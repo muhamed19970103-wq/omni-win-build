@@ -242,6 +242,7 @@ class ReviewScreen(TokenWidget):
         layout.setContentsMargins(pad, pad, pad, pad)
         layout.addWidget(self._card)
         layout.addStretch(1)
+        self._screen_layout = layout
 
     def _build_empty_block(self) -> None:
         """بلوك الطابور الفاضي: عنوان، سطر بيقول منين البنود بتيجي، وطريق للفحص.
@@ -312,10 +313,8 @@ class ReviewScreen(TokenWidget):
             # سطر الحد بلا معنى لما مفيش أعمدة مبالغ: بيتشال بدل ما يبان فاضي.
             self._threshold.setVisible(bool(self._threshold.text().strip()))
         # الكارت بيتمدد مع البنود، وبيقف على قد محتواه لما الطابور فاضي.
-        layout = self.layout()
-        if layout is not None:
-            layout.setStretch(0, 1 if has_items else 0)
-            layout.setStretch(1, 0 if has_items else 1)
+        self._screen_layout.setStretch(0, 1 if has_items else 0)
+        self._screen_layout.setStretch(1, 0 if has_items else 1)
 
     def _rebuild_table(self) -> None:
         """ارسم البنود الظاهرة تحت الفلتر الحالي."""
