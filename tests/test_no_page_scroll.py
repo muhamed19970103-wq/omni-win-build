@@ -16,9 +16,9 @@ import pytest
 pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication
 
-from omni.ui.app import create_app  # noqa: E402 - بعد تخطي غياب PySide6
-from omni.ui.grid import DuckTableModel  # noqa: E402
-from omni.ui.window import MainWindow  # noqa: E402
+from omni.ui.app import create_app
+from omni.ui.grid import DuckTableModel
+from omni.ui.window import MainWindow
 
 
 def _pump(rounds: int = 10) -> None:
