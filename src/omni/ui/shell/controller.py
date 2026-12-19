@@ -3051,8 +3051,32 @@ class Shell(QObject):
             frame = model.connection.execute(f"SELECT * FROM {source}").pl()  # noqa: S608
         except Exception:
             return
-        shown = month_end.load_balance_from_frame(frame, source=str(source))
-        if not shown.usable:
+        # التحليل نفسه على خيط عامل: ٢٠٠ ألف صف = دقايق ببايثون، وممنوع تقف
+        # الشاشة عشانه. الشاشة بتقول «بيتحسب» وبتتحدّث لما يخلص.
+        runner = getattr(self, "_balance_job", None)
+        if runner is None:
+            runner = TaskRunner(self)
+            runner.finished.connect(self._on_balance_ready)
+            self._balance_job = runner
+        if runner.is_running():
+            return
+        self._balance_source = str(source)
+        month_end.set_balance_pending() if hasattr(month_end, "set_balance_pending") else None
+
+        def work(_report: Any, _should_cancel: Any) -> Any:
+            from omni.analysis.trial_balance import analyse_trial_balance  # noqa: PLC0415
+
+            return analyse_trial_balance(frame)
+
+        runner.start(work)
+
+    def _on_balance_ready(self, report: Any) -> None:
+        """الميزان خلص في الخلفية: اعرضه على الشاشة."""
+        month_end = getattr(self, "month_end", None)
+        if month_end is None or report is None:
+            return
+        month_end.set_balance(report, source=str(getattr(self, "_balance_source", "")))
+        if not getattr(report, "usable", False):
             month_end.clear_balance()
 
     def _apply_scope_notes(self, source: str) -> int:
