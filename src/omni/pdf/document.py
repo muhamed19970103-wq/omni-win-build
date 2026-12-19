@@ -178,7 +178,13 @@ class Page:
         return self._document.page_rotation(self._index)
 
     def get_text(self, option: str = "text") -> Any:
-        """`words` أو `dict` — نفس الخيارين اللي المسار بيطلبهم."""
+        """نص الصفحة: `text` (الافتراضي)، أو `words`، أو `dict`.
+
+        الافتراضي كان بيقع: `get_text()` بلا وسيط — وهو أول ما حد بيكتبه —
+        كان بيرمي «خيار غير مدعوم: text»، والاتنين اللي بعده كانوا شغالين بس.
+        """
+        if option == "text":
+            return self._document.page_text(self._index)
         if option == "words":
             return self._document.page_word_tuples(self._index)
         if option == "dict":
@@ -198,6 +204,23 @@ class Page:
         """رسم الصفحة لصورة رمادية بدقة `dpi` (اللون الرمادي هو الوحيد المطلوب)."""
         del colorspace  # الرسم رمادي دايمًا: المسار كله بيطلب رمادي
         return self._document.page_pixmap(self._index, dpi)
+
+
+def is_password_protected(path: str | Path) -> bool:
+    """الملف مقفول بكلمة سر؟ — بنسأل قبل ما نقول «تالف».
+
+    الملف المشفّر بيرمي من الفتح (`PdfReadError`)، فالمسار كان بيقول
+    «OMNI-EXT-012 تالف أو مقفول» ويسيب الاتنين في جملة واحدة. السؤال ده بيرجّع
+    الجواب الصريح من pypdf، واللي بيحدد الرسالة اللي المستخدم بيقراها.
+    """
+    try:
+        from pypdf import PdfReader  # noqa: PLC0415 - عند الطلب
+    except Exception:  # مفيش pypdf: مش هنقول حاجة مش متأكدين منها
+        return False
+    try:
+        return bool(PdfReader(str(path)).is_encrypted)
+    except Exception:
+        return False
 
 
 class PdfDocument:
@@ -356,6 +379,16 @@ class PdfDocument:
             if number == index:
                 return layout
         raise PdfReadError(f"الصفحة {index} مش موجودة في {self.path}")
+
+    @_guarded
+    def page_text(self, index: int) -> str:
+        """نص الصفحة كله كسطر واحد، زي `get_text()` في pdfplumber."""
+        blocks = _layout_text_blocks(self._layout(index), self.page_size(index)[1])
+        return "\n".join(
+            "".join(span.text for span in line.spans)
+            for block in blocks
+            for line in block.lines
+        )
 
     @_guarded
     def page_word_tuples(self, index: int) -> list[tuple[float, float, float, float, str]]:

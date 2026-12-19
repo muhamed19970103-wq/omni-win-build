@@ -13,7 +13,7 @@ from typing import Any
 
 from omni.core.exceptions import OmniError
 from omni.extract.models import BBox, Block, PageLayout, TextLine, Word
-from omni.pdf.document import Page, PdfDocument
+from omni.pdf.document import Page, PdfDocument, is_password_protected
 from omni.pdf.reading import PdfReadError
 
 # A page whose text layer covers less than this many characters is treated as
@@ -66,6 +66,14 @@ def open_document(path: Path) -> PdfDocument:
         document = PdfDocument(source)
         page_count = document.page_count
     except PdfReadError as exc:
+        # المشفّر بيرمي من الفتح، والرسالة كانت بتخلط «تالف» و«مقفول بكلمة سر»
+        # في جملة واحدة. السؤال بيتسأل صريح، والكود بيتقال صح.
+        if is_password_protected(source):
+            raise PdfError(
+                "the PDF is password protected",
+                code="OMNI-EXT-013",
+                context={"path": str(source)},
+            ) from exc
         raise PdfError(
             "the PDF cannot be opened; it may be damaged or password protected",
             code="OMNI-EXT-012",
