@@ -155,7 +155,9 @@ class MainWindow(QMainWindow):
         self.tabs.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         # جدول البيانات جوه قشرة كارت التصميم: رأس 28px بالعنوان وأدواته،
         # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
-        self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
+        # عنوان الكارت فاضي عن قصد: اسم الملف مكتوب تحت الأدوات في لوحة
+        # «بعد الاستيراد». سطرين بنفس الاسم على نفس الشاشة تناقض.
+        self.data_card = Card("", theme_name, header=True, stretch=False)
         # لوحة «بعد الاستيراد»: فوق الجدول، مخفية لحد أول استيراد.
         self.post_import = PostImportPanel(theme_name, self.data_card)
         self.data_card.add(self.post_import)

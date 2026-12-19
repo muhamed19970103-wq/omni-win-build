@@ -1077,11 +1077,30 @@ class Shell(QObject):
         ]
         # قايمة الشيتات: المصنف بيتقرا كله، والقايمة بتنقّل بين شيتاته من غير
         # رجوع لشاشة الاستيراد. بتظهر لما يكون فيه أكتر من شيت.
+        # خانة نص عادية مش قايمة: العميل مش هيعرف إنها بتغيّر الشيت. الليبل
+        # والسهم بيرفعوا الشك، والاتنين في نفس مكان أدوات الكارت.
+        self.sheet_label = QLabel(t("shell.sheets.label"), card)
+        self.sheet_label.setObjectName("sheetSwitcherLabel")
+        self.sheet_label.setVisible(False)
+        card.add_header_widget(self.sheet_label)
         self.sheet_box = QComboBox(card)
         self.sheet_box.setObjectName("sheetSwitcher")
         self.sheet_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.sheet_box.setMinimumWidth(150)
         self.sheet_box.setVisible(False)
+        # السهم جزء من الشكل: من غيره الخانة بتقرا كـ«نص» مش كـ«اختيار».
+        self.sheet_box.setStyleSheet(
+            "QComboBox#sheetSwitcher {"
+            " border: 1px solid palette(mid); border-radius: 6px;"
+            " padding: 2px 8px 2px 22px; background: palette(base); }"
+            "QComboBox#sheetSwitcher::drop-down {"
+            " subcontrol-origin: padding; subcontrol-position: left center;"
+            " width: 20px; border: none; }"
+            "QComboBox#sheetSwitcher::down-arrow {"
+            " image: none; width: 0px; height: 0px;"
+            " border-left: 5px solid transparent; border-right: 5px solid transparent;"
+            " border-top: 6px solid palette(text); margin-left: 6px; }"
+        )
         self.sheet_box.activated.connect(self._on_sheet_chosen)
         card.add_header_widget(self.sheet_box)
         added = 0
@@ -1345,7 +1364,11 @@ class Shell(QObject):
         # القايمة بتظهر لما يكون فيه أكتر من شيت، والتبديل بيمشي على نفس مسار
         # التحميل العادي. لو التحميل مش جاهز (`SHEET_SWITCH_READY`) بتفضل مخفية:
         # زرار بيفتح فراغ ممنوع.
-        box.setVisible(bool(names) and len(names) > 1 and SHEET_SWITCH_READY)
+        shown = bool(names) and len(names) > 1 and SHEET_SWITCH_READY
+        box.setVisible(shown)
+        label = getattr(self, "sheet_label", None)
+        if label is not None:
+            label.setVisible(shown)
         self._sheet_names = names
         self._hidden_sheets = hidden
         return len(names)

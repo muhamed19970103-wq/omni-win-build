@@ -1205,6 +1205,7 @@
   "shell.errors.done": "{total} ملاحظة: {parts} — «رجّع الأصلي» بيرجّع الجدول.",
   "shell.errors.none": "مفيش ملاحظات في {rows} صف: مفيش تكرار، ولا شواذ، ولا عيوب تنسيق.",
   "shell.errors.label": "كشف الأخطاء: {total} ملاحظة",
+  "shell.sheets.label": "الشيت:",
   "shell.sheets.hidden_item": "{name} (مخفي)",
   "shell.sheets.opening": "بفتح شيت «{name}»…",
   "shell.sheets.count": "المصنف فيه {count} شيت"

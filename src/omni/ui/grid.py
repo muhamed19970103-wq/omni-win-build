@@ -1111,12 +1111,32 @@ class VirtualGrid(_MarginView):
         base = sum(widths[index] for index in flexible)
         free = available - sum(fixed.values())
         share = free / base if base else 1.0
+        # سقف العمود الواحد نص المساحة لما يكون فيه أكتر من عمود: عمود نصه
+        # «أ» كان بياخد نص الشاشة والتاني يتزنق. المحتوى الواسع بيتعدّى السقف
+        # لأنه مش مساحة فاضية، هو نص.
+        ceiling = free // 2 if len(flexible) > 1 else free
         spread = list(widths)
         for index in flexible:
-            spread[index] = min(int(widths[index] * share), widths[index] * 2)
+            spread[index] = min(
+                int(widths[index] * share), widths[index] * 2, max(ceiling, widths[index])
+            )
         leftover = available - sum(spread)
+        for _ in range(len(flexible)):
+            if leftover <= 0:
+                break
+            room = [index for index in flexible if spread[index] < max(ceiling, widths[index])]
+            if not room:
+                break
+            each = max(1, leftover // len(room))
+            given = 0
+            for index in room:
+                add = min(each, max(ceiling, widths[index]) - spread[index], leftover - given)
+                if add > 0:
+                    spread[index] += add
+                    given += add
+            leftover -= given
         if leftover > 0:
-            widest = max(flexible, key=lambda index: widths[index])
+            widest = max(flexible, key=lambda index: spread[index])
             spread[widest] += leftover
         return spread
 

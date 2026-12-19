@@ -1205,6 +1205,7 @@
   "shell.errors.done": "{total} findings: {parts} — “Restore original” puts the table back.",
   "shell.errors.none": "No findings in {rows} rows: no duplicates, no outliers, no format issues.",
   "shell.errors.label": "Error scan: {total} findings",
+  "shell.sheets.label": "Sheet:",
   "shell.sheets.hidden_item": "{name} (hidden)",
   "shell.sheets.opening": "Opening sheet “{name}”…",
   "shell.sheets.count": "The workbook has {count} sheets"
