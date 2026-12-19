@@ -19,7 +19,7 @@ def has_rowid(connection: Any, source: str) -> bool:
     """هل الجدول الأساسي ده له `rowid`؟ (الـview لأ)."""
     try:
         connection.execute(f"SELECT rowid FROM {_quote(source)} LIMIT 1").fetchone()  # noqa: S608
-    except Exception:  # noqa: BLE001 - الـview بيرفض rowid، وده مش خطأ
+    except Exception:
         return False
     return True
 
@@ -28,4 +28,22 @@ def row_number_expression(connection: Any, source: str) -> str:
     """التعبير اللي بيرجّع رقم كل صف: `rowid` لو موجود، وإلا رقم الصف بالترتيب."""
     if has_rowid(connection, source):
         return "rowid"
-    return "row_number() over ()"
+    # `ORDER BY ALL` مش تزيين: `row_number() over ()` من غير ترتيب مش مضمون
+    # إنه يدّي نفس الأرقام في استعلامين، والحذف بيستعمل نفس الأرقام.
+    return "row_number() over (ORDER BY ALL)"
+
+
+def drop_relation(connection: Any, name: str) -> None:
+    """يشيل الجدول أو العرض بالاسم، أياً كان نوعه.
+
+    `DROP VIEW IF EXISTS` بيرمي Catalog Error لو الاسم بتاع **جدول**، والعكس.
+    الأدوات بتستبدل المصدر بعد التعديل، فنوعه بيتغيّر من تشغيل للتاني.
+    """
+    row = connection.execute(
+        "SELECT table_type FROM information_schema.tables WHERE table_name = ?", [name]
+    ).fetchone()
+    kind = str(row[0]).upper() if row and row[0] else ""
+    if kind == "VIEW":
+        connection.execute(f"DROP VIEW IF EXISTS {_quote(name)}")
+    else:
+        connection.execute(f"DROP TABLE IF EXISTS {_quote(name)}")

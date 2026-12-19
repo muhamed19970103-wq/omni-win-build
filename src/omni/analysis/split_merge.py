@@ -13,6 +13,8 @@ from typing import Any
 
 import duckdb
 
+from omni.analysis.rowids import drop_relation
+
 #: أنواع الدمج المدعومة، واسمها في SQL.
 JOIN_KINDS: dict[str, str] = {
     "inner": "INNER JOIN",
@@ -166,10 +168,19 @@ def apply_split(
         f"WHERE CAST({_quote(plan.column)} AS VARCHAR) = ?",
         [plan.value],
     )
+    # الأصل المستورد view، و`DELETE` ممنوع عليه («Can only delete from base
+    # table»). بنبني جدول أساسي بالصفوف الباقية ونستبدل بيه الأصل بنفس الاسم.
+    kept = f"{plan.source}__split_kept"
+    connection.execute(f"DROP TABLE IF EXISTS {_quote(kept)}")
     connection.execute(
-        f"DELETE FROM {_quote(plan.source)} WHERE CAST({_quote(plan.column)} AS VARCHAR) = ?",  # noqa: S608
+        f"CREATE TABLE {_quote(kept)} AS SELECT * FROM {_quote(plan.source)} "  # noqa: S608
+        # `IS DISTINCT FROM` بدل `<>`: `NULL <> 'x'` بيرجّع NULL، فالصفوف
+        # الفاضية كانت بتختفي من الأصل ومن غير ما تدخل الجدول الجديد.
+        f"WHERE CAST({_quote(plan.column)} AS VARCHAR) IS DISTINCT FROM ?",
         [plan.value],
     )
+    drop_relation(connection, plan.source)
+    connection.execute(f"ALTER TABLE {_quote(kept)} RENAME TO {_quote(plan.source)}")
     return saved
 
 

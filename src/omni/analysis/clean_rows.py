@@ -192,6 +192,21 @@ def apply_clean(connection: Any, plan: CleanPlan, *, backup: str | None = None) 
     connection.execute(
         f"CREATE TABLE {_quote(name)} AS SELECT * FROM {_quote(plan.source)}"  # noqa: S608
     )
+    # المصدر المستورد بيتسجّل كـview، و`UPDATE`/`DELETE`/`ALTER` ممنوعة عليه
+    # («Can only delete from base table»). بنستبدله بجدول أساسي بنفس الاسم
+    # مرة واحدة قبل أي تعديل، والنسخة الاحتياطية فوق بتفضل للتراجع.
+    from omni.analysis.rowids import has_rowid  # noqa: PLC0415
+
+    if not has_rowid(connection, plan.source):
+        base = f"{plan.source}__clean_base"
+        connection.execute(f"DROP TABLE IF EXISTS {_quote(base)}")
+        connection.execute(
+            f"CREATE TABLE {_quote(base)} AS SELECT * FROM {_quote(plan.source)}"  # noqa: S608
+        )
+        from omni.analysis.rowids import drop_relation  # noqa: PLC0415
+
+        drop_relation(connection, plan.source)
+        connection.execute(f"ALTER TABLE {_quote(base)} RENAME TO {_quote(plan.source)}")
     # ١. قص المسافات
     for column, kind in _columns(connection, plan.source):
         if any(word in kind for word in TEXT_KINDS):

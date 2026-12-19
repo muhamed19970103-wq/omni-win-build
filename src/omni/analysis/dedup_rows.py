@@ -14,6 +14,7 @@ from typing import Any
 import duckdb
 
 from omni.analysis.dedup import exact_groups, fuzzy_matches
+from omni.analysis.rowids import drop_relation
 
 #: أعمدة الخطة: مفتاح المجموعة، ورقم الصف اللي هيفضل، وأرقام اللي هيتشالوا.
 KEEP = "keep_rowid"
@@ -146,11 +147,24 @@ def apply_plan(
     connection.execute(
         f"CREATE TABLE {_quote(name)} AS SELECT * FROM {_quote(plan.source)}"  # noqa: S608
     )
+    # الحذف المباشر ممنوع على الـview («Can only delete from base table»)،
+    # والملف المستورد دايمًا view. بنبني جدول أساسي بالصفوف الباقية ونستبدل
+    # المصدر بيه: الاسم بيفضل زي ما هو، والنسخة الاحتياطية فوق بتفضل للتراجع.
+    from omni.analysis.rowids import row_number_expression  # noqa: PLC0415
+
+    expression = row_number_expression(connection, plan.source)
+    kept = f"{plan.source}__dedup_kept"
     placeholders = ", ".join("?" for _ in plan.drop_rowids)
+    connection.execute(f"DROP TABLE IF EXISTS {_quote(kept)}")
+    # رقم الصف بيتحسب في استعلام فرعي: دالة النافذة ممنوعة في WHERE مباشرة.
     connection.execute(
-        f"DELETE FROM {_quote(plan.source)} WHERE rowid IN ({placeholders})",  # noqa: S608
+        f"CREATE TABLE {_quote(kept)} AS SELECT * EXCLUDE (__omni_row) FROM ("  # noqa: S608
+        f" SELECT *, {expression} AS __omni_row FROM {_quote(plan.source)}"
+        f") WHERE __omni_row NOT IN ({placeholders})",
         list(plan.drop_rowids),
     )
+    drop_relation(connection, plan.source)
+    connection.execute(f"ALTER TABLE {_quote(kept)} RENAME TO {_quote(plan.source)}")
     return name
 
 
