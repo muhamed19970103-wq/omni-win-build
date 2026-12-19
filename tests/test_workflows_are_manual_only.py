@@ -67,6 +67,27 @@ PUSH_TO_MAIN = {
 }
 
 
+#: استثناء واحد: حارس الجولدن على ويندوز. السبب إن الـgolden هو الحارس الوحيد
+#: على تغيير تصميم في ويندوز، وحراسة محدش بيشغّلها مش حراسة (DF-265). الجولة
+#: دي بتقارن بس ومبتولّدش — التوليد `workflow_dispatch` بمدخل `regen` بعد
+#: مراجعة مكتوبة. الزناد مكتوب هنا بالحرف: `push` على `next`/`main`، و
+#: `pull_request` على `main` بس.
+GOLDEN_GUARD = {
+    "goldens-windows.yml": {
+        "push": {"next", "main"},
+        "pull_request": {"main"},
+    }
+}
+
+
+def _branch_filters(block: object) -> set[str]:
+    """الفروع اللي الزناد بيسمع لها، من صيغة الوركفلو نفسها."""
+    if not isinstance(block, dict):
+        return set()
+    branches = block.get("branches") or []
+    return set(branches if isinstance(branches, list) else [branches])
+
+
 def test_every_workflow_is_started_by_a_person() -> None:
     """No push trigger; a bounded Ubuntu PR check, and one nightly fuzz on a clock."""
     automatic: dict[str, set[str]] = {}
@@ -89,6 +110,17 @@ def test_every_workflow_is_started_by_a_person() -> None:
             # A clock, and nothing else: no push, and no pull_request.
             assert len(AUTOMATIC[path.name]) > 20, f"{path.name} is exempted without a reason"
             allowed.add("schedule")
+        if path.name in GOLDEN_GUARD:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            block = document.get("on", document.get(True)) or {}
+            wanted = GOLDEN_GUARD[path.name]
+            assert _branch_filters(block.get("push")) == wanted["push"], (
+                f"{path.name}: push on {_branch_filters(block.get('push'))}"
+            )
+            assert _branch_filters(block.get("pull_request")) == wanted["pull_request"], (
+                f"{path.name}: pull_request on {_branch_filters(block.get('pull_request'))}"
+            )
+            allowed.update({"push", "pull_request"})
         if path.name in PUSH_TO_MAIN:
             assert len(PUSH_TO_MAIN[path.name]) > 20, (
                 f"{path.name} listens to a push without a reason"

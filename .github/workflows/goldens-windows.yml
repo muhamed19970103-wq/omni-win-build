@@ -9,7 +9,7 @@ name: goldens-windows
 #
 # والجوب التاني بيجرد كل skip بسبب مكتوب (`-rs`) عشان نعرف التغطية الحقيقية على
 # ويندوز، مش رقم مطمّن.
-# الجولة الافتراضية **بتقارن بس**: مفيش `OMNI_REGEN_GOLDEN`، فأي فرق
+# الجولة التلقائية (دفع أو PR) **بتقارن بس**: مفيش `OMNI_REGEN_GOLDEN`، فأي فرق
 # بكسل على ويندوز بيسقّط الجوب. التوليد بقى `workflow_dispatch` بمدخل
 # `regen: true`، ومحدش بيشغّله غير بإيده بعد مراجعة مكتوبة للفرق (bbox + نسبة).
 # قبل كده كان كل تشغيل بيولّد الأول وبعدين يقارن، يعني الحارس كان بيثبّت الحالة
@@ -21,6 +21,10 @@ on:
         description: "أعد توليد لقطات ويندوز المرجعية (بعد مراجعة الفرق مكتوبة)"
         type: boolean
         default: false
+  push:
+    branches: [next, main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -30,7 +34,7 @@ env:
 
 jobs:
   goldens:
-    name: Regenerate the shell goldens on Windows
+    name: Compare the shell goldens on Windows (regenerates only on a manual regen run)
     runs-on: windows-2022
     timeout-minutes: 40
     steps:

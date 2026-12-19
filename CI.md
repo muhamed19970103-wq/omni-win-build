@@ -31,7 +31,7 @@ the files themselves so it cannot go stale.
 | `public-build.yml` | `workflow_dispatch` | `suite` · `installer` · `release` |
 | `crash-ab-windows.yml` | `workflow_dispatch` | `crash-plain` · `crash-pumped` |
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
-| `goldens-windows.yml` | `workflow_dispatch` | `goldens` · `skips` · `crash` |
+| `goldens-windows.yml` | `push` (next, main) · `pull_request` (main) · `workflow_dispatch` | `goldens` · `skips` · `crash` |
 | `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
 | `pdf-text-windows.yml` | `workflow_dispatch` | `pdf-text` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
@@ -49,6 +49,7 @@ the files themselves so it cannot go stale.
 | `pull_request` | `pr-checks.yml` | جوب واحد على أوبنتو بمدة محدودة |
 | `pull_request` | `security.yml` | فاحصات (CodeQL + dependency review)، مش رن تست، ومراجعة التبعيات مالهاش طريق غير الـPR نفسه |
 | `schedule` | `nightly.yml` | الفازنج كله (العدد الحالي من `scripts/start_here_numbers.py`) في حدود دقيقة على جهاز واحد، مش عملي على كل PR |
+| `push` على `next`/`main` و`pull_request` على `main` | `goldens-windows.yml` | الـgolden هو الحارس الوحيد على تغيير تصميم في ويندوز، وحراسة محدش بيشغّلها مش حراسة (DF-265). الجولة دي **بتقارن بس** ومبتولّدش: التوليد `workflow_dispatch` بمدخل `regen` بعد مراجعة مكتوبة |
 <!-- automatic:end -->
 
 الأسباب دي مكتوبة كمان في `tests/test_workflows_are_manual_only.py`، والتست بيمنع
