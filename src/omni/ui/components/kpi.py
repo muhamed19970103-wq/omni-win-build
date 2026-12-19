@@ -251,6 +251,9 @@ class KpiCard(ThemedFrame):
     ) -> None:
         """Show another computed value and its delta."""
         empty = value is None
+        # قاعدة محمد: كارت بيقوله «—» معناه مفيش رقم، والكارت ده بيتشال بدل ما
+        # ياخد مساحة ويقول لا شيء. سطر التغيّر كمان بيختفي لو مفيش تغيّر.
+        self.setVisible(not empty)
         self.value.setText(self._shown(value))
         self.value.setProperty("empty", empty)
         self.value.setAccessibleName(self.value.text())
@@ -258,6 +261,7 @@ class KpiCard(ThemedFrame):
         self.delta.setText(
             DASH if delta is None else f"{ARROWS[direction]} {format_percent(delta)}"
         )
+        self.delta.setVisible(delta is not None)
         self.delta.setProperty("direction", direction)
         self.delta.setProperty("tone", tone_for(delta, tone))
         self.delta.setProperty("empty", delta is None)

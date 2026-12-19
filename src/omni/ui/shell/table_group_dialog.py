@@ -59,9 +59,13 @@ class TableGroupDialog(QDialog):
         buttons.addWidget(self.run_button)
         layout.addLayout(buttons)
         self.list.itemChanged.connect(self._clear_error)
+        # الحوار على قد محتواه: قايمة بارتفاع صفوفها (بحد أقصى ٨ صفوف ظاهرة)،
+        # مش صندوق أبيض فاضي حوالين خمس عناصر.
+        rows = max(len(self.columns), 1)
+        self.list.setFixedHeight(min(rows, 8) * 26 + 6)
         self.list.setMinimumWidth(420)
         layout.activate()
-        self.setFixedSize(520, max(320, layout.sizeHint().height() + 24))
+        self.setFixedSize(520, layout.sizeHint().height() + 24)
 
     def _clear_error(self, *_args: Any) -> None:
         """علامة جديدة بتشيل رسالة الخطأ القديمة."""

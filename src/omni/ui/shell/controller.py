@@ -849,6 +849,10 @@ class Shell(QObject):
             t("shell.ribbon.restore_order"),
             t("shell.ribbon.restore_order_tip"),
         )
+        # الشريط على سقفه (1000px على لابتوب)، فأربعة من الخمسة في «المزيد»
+        # في نفس المجموعة، و«ترتيب» ظاهر لأن محمد طلبه زرار. القياس: 906px.
+        for key in ("group", "columns", "cancel_sort", "restore_order"):
+            move.park(key, t("shell.ribbon.more"))
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
         move.add_button("bottom", t("shell.ribbon.last_row"), t("shell.ribbon.bottom_tip"))
 
@@ -1169,7 +1173,7 @@ class Shell(QObject):
         step()
         return True
 
-    def show_table(self, name: str, label: str | None = None) -> int:
+    def show_table(self, name: str, label: str | None = None, switch: bool = True) -> int:
         """افتح جدول ناتج في نفس مساحة الشغل، وخلّي الشاشات تقرا منه.
 
         `label` هو اللي بيتكتب في الشريط؛ من غيره اسم الجدول الداخلي
@@ -1192,7 +1196,8 @@ class Shell(QObject):
             }
         )
         self._point_screens_at_model()
-        self.show_tab(grid)
+        if switch:
+            self.show_tab(grid)
         self.notify(t("shell.split_merge.opened", name=label or name, rows=f"{rows:,}"), "success")
         return rows
 
@@ -1351,7 +1356,8 @@ class Shell(QObject):
         sources: set[str] = getattr(self, "_sorted_sources", set())
         sources.add(target)
         self._sorted_sources = sources
-        self.show_table(target, label or None)
+        # الترتيب والتجميع بيحصلوا والجدول قدام المستخدم: مفيش تنقّل تلقائي.
+        self.show_table(target, label or None, switch=False)
         self.notify(t("shell.sort.done"), "success")
 
     def open_table_clean(self) -> Any:

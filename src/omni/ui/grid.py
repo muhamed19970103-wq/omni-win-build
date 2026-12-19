@@ -438,10 +438,18 @@ class DuckTableModel(QAbstractTableModel):
         return self._row_numbers and column == 0
 
     def column_label(self, column: int) -> str:
-        """The header of a view column."""
+        """The header of a view column.
+
+        الشاشات القديمة (شريط الإجمالي مثلًا) بتسأل عن أعمدة بعد ما الجدول
+        اتغيّر تحت إيديها — التجميع بيرجّع أعمدة أقل. الاسم بيرجع فاضي بدل
+        ما يرمي استثناء في نص الرسم.
+        """
         if self.is_row_number(column):
             return "#"
-        return self._columns[column - self._offset]
+        index = column - self._offset
+        if not 0 <= index < len(self._columns):
+            return ""
+        return self._columns[index]
 
     def data_column(self, column: int) -> int | None:
         """The data column behind a view column, or None for the row number."""
@@ -605,9 +613,9 @@ class FilterRow(QWidget):
             name = model.column_label(column)
             field = QLineEdit(self)
             field.setObjectName("filterField")
-            # الحقل بيفضل بلا كلمة مكتوبة: الكلمة نفسها تحت كل عمود بتتقري
-            # صف ترويسة تاني. الاسم اللي بيفسر الحقل في التلميح وفي قارئ الشاشة.
-            field.setPlaceholderText("")
+            # اسم العمود جوه الخانة: صف الفلتر كان بيبان شريط أبيض فاضي،
+            # والقارئ مش عارف إن دي خانات فلترة أصلًا.
+            field.setPlaceholderText(name)
             field.setToolTip(t("ui.grid.filter_tooltip", name=name))
             field.setAccessibleName(t("ui.grid.filter_accessible", name=name))
             field.setClearButtonEnabled(True)
@@ -849,6 +857,9 @@ class VirtualGrid(_MarginView):
         header.sectionResized.connect(lambda *_args: self._place_filter_row())
         self.horizontalScrollBar().valueChanged.connect(lambda _value: self._place_filter_row())
         self._place_filter_row()
+        # الصف محجوز بارتفاعه في `extra_top`، فلازم يظهر: من غيره المستخدم
+        # شايف شريط أبيض فاضي بعرض الجدول ومش عارف إنه فلترة.
+        self.filter_row.show()
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.total_row = TotalRow(model, self)

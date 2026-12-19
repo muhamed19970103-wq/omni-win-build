@@ -116,6 +116,40 @@ def sorted_table(
     return target
 
 
+#: كلمات في اسم العمود بتقول إنه معرّف، مش كمية: رقم قيد، كود حساب، ID…
+#: جمعها مالوش معنى، فالتجميع بيسيبها بره المقاييس.
+IDENTIFIER_WORDS: Final = ("رقم", "كود", "مسلسل", "id", "no", "code", "number", "#")
+
+
+def _identifier_name(name: str) -> bool:
+    """هل اسم العمود بيقول إنه معرّف."""
+    text = str(name).strip().lower()
+    return any(word in text for word in IDENTIFIER_WORDS)
+
+
+def _unique_columns(connection: Any, source: str, columns: Sequence[str]) -> set[str]:
+    """الأعمدة اللي كل قيمة فيها فريدة — دي معرّفات، مش كميات تتجمع.
+
+    استعلام واحد لكل الأعمدة: العدّ الكلي وعدد القيم المختلفة لكل عمود. عمود
+    عدده الكلي = عدده المختلف معناه كل صف بقيمة مختلفة، فجمعه = مجموع مفاتيح.
+    """
+    if not columns:
+        return set()
+    counts = ", ".join(f"count(DISTINCT {_quote(name)})" for name in columns)
+    query = f"SELECT count(*), {counts} FROM {_quote(source)}"  # noqa: S608
+    row = connection.execute(query).fetchone()
+    if row is None:
+        return set()
+    total = int(row[0])
+    if total <= 1:
+        return set()
+    return {
+        str(name)
+        for name, distinct in zip(columns, row[1:], strict=False)
+        if int(distinct) == total
+    }
+
+
 def grouped_table(
     connection: Any,
     source: str,
@@ -136,11 +170,19 @@ def grouped_table(
     for column in by:
         if column not in known:
             raise SortError(f"العمود «{column}» مش في الجدول")
-    numeric = [
+    candidates = [
         name
         for name, kind in columns
         if name not in by and any(word in kind for word in NUMERIC_KINDS)
     ]
+    # الأعمدة اللي اسمها معرّف بتتشال من غير استعلام؛ والباقي بيتفحص مرة واحدة
+    # على إن قيمه فريدة (يعني مفتاح مش كمية).
+    named_out = [name for name in candidates if _identifier_name(name)]
+    numeric = [name for name in candidates if name not in named_out]
+    if should_cancel is not None and should_cancel():
+        raise SortError("اتلغى")
+    unique = _unique_columns(connection, source, numeric)
+    numeric = [name for name in numeric if name not in unique]
     if should_cancel is not None and should_cancel():
         raise SortError("اتلغى")
     if report is not None:

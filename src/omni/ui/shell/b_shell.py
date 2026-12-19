@@ -486,9 +486,19 @@ class KpiCard(QFrame):
         layout.addWidget(self.value)
         layout.addWidget(self.delta)
 
+    #: علامات الشرطة: كارت بيقوله معناه «مفيش رقم»، ومحمد قاعدته إن الكارت
+    #: اللي بيعرض شرطة بيتشال بدل ما ياخد مساحة ويقول لا شيء.
+    DASHES: tuple[str, ...] = ("—", "–", "-", "")
+
     def set_value(self, value: str, delta: str = "", direction: str = "flat") -> None:
-        """Show a value and its change; ``direction`` is up, down or flat."""
+        """Show a value and its change; a card with no number hides itself."""
+        if str(value).strip() in self.DASHES:
+            self.setVisible(False)
+            return
+        self.setVisible(True)
         self.value.setText(value)
+        # سطر التغيّر ما بيتكتبش لو مفيش تغيّر: شرطة تحت الرقم شكل مش مضبوط.
+        self.delta.setVisible(str(delta).strip() not in self.DASHES)
         self.delta.setText(delta)
         self.delta.setProperty("direction", direction)
         self.delta.setObjectName(

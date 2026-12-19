@@ -28,7 +28,7 @@ def model() -> DuckTableModel:
     frame = pd.DataFrame(
         {
             "الصنف": ["ب", "أ", "ج", "ب"],
-            "المبلغ": [30.0, 10.0, 40.0, 20.0],
+            "المبلغ": [30.0, 10.0, 30.0, 20.0],
         }
     )
     connection = duckdb.connect()
@@ -73,15 +73,15 @@ def test_a_header_click_sorts_the_open_table_and_the_original_comes_back(window)
     shell = window.shell
     shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
     before = _first_cells(window, 1)
-    assert before == ["30.00", "10.00", "40.00", "20.00"], before
+    assert before == ["30.00", "10.00", "30.00", "20.00"], before
 
     shell.sort_open_table("المبلغ", False)
     _wait_shell(window)
-    assert _first_cells(window, 1) == ["10.00", "20.00", "30.00", "40.00"]
+    assert _first_cells(window, 1) == ["10.00", "20.00", "30.00", "30.00"]
 
     shell.sort_open_table("المبلغ", True)
     _wait_shell(window)
-    assert _first_cells(window, 1) == ["40.00", "30.00", "20.00", "10.00"]
+    assert _first_cells(window, 1) == ["30.00", "30.00", "20.00", "10.00"]
 
     assert shell.restore_original_table() is True
     assert _first_cells(window, 1) == before

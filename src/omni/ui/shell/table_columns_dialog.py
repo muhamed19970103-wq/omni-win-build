@@ -54,9 +54,11 @@ class TableColumnsDialog(QDialog):
         buttons.addWidget(self.cancel_button)
         buttons.addWidget(self.run_button)
         layout.addLayout(buttons)
+        rows = max(len(self.columns), 1)
+        self.list.setFixedHeight(min(rows, 8) * 26 + 6)
         self.list.setMinimumWidth(420)
         layout.activate()
-        self.setFixedSize(520, max(320, layout.sizeHint().height() + 24))
+        self.setFixedSize(520, layout.sizeHint().height() + 24)
 
     def visible_columns(self) -> list[str]:
         """الأعمدة اللي عليها علامة، بترتيب الجدول."""

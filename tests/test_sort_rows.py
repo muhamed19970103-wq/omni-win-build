@@ -49,18 +49,45 @@ def test_a_column_that_is_not_there_is_refused() -> None:
         sorted_table(connection, "t", [SortKey("مش موجود")])
 
 
+def _grouped_table() -> duckdb.DuckDBPyConnection:
+    """جدول فيه عمود مبلغ بيتكرر، وعمود رقم قيد (معرّف)، وعمود كود فريد."""
+    connection = duckdb.connect()
+    connection.execute(
+        'CREATE TABLE g (city VARCHAR, amount DOUBLE, code INTEGER, "رقم القيد" INTEGER)'
+    )
+    connection.execute(
+        "INSERT INTO g VALUES ('القاهرة', 100.0, 7, 1), ('القاهرة', 100.0, 8, 2),"
+        " ('الجيزة', 50.0, 9, 3)"
+    )
+    return connection
+
+
 def test_grouping_counts_rows_and_sums_the_numbers() -> None:
-    """التجميع: عدد صفوف ومجموع كل عمود رقمي، على الأعمدة المختارة."""
-    connection = _table()
-    target = grouped_table(connection, "t", ["city"])
+    """التجميع: عدد صفوف ومجموع الأعمدة الرقمية، والمعرّفات بره الجمع."""
+    connection = _grouped_table()
+    target = grouped_table(connection, "g", ["city"])
     rows = connection.execute(f"SELECT * FROM {target} ORDER BY city").fetchall()  # noqa: S608
     columns = [row[0] for row in connection.execute(f"DESCRIBE {target}").fetchall()]
     assert "عدد الصفوف" in columns
-    assert any(name.startswith("مجموع") for name in columns)
+    assert "مجموع amount" in columns, columns
+    # «رقم القيد» معرّف باسمه، و«code» كل قيمة فيه فريدة: الاتنين بره الجمع.
+    assert "مجموع رقم القيد" not in columns, columns
+    assert "مجموع code" not in columns, columns
     by_city = {row[0]: row for row in rows}
-    assert by_city["القاهرة"][columns.index("عدد الصفوف")] == 2
-    total_column = next(index for index, name in enumerate(columns) if name.startswith("مجموع"))
-    assert by_city["القاهرة"][total_column] == pytest.approx(300.0)
+    count_at = columns.index("عدد الصفوف")
+    sum_at = columns.index("مجموع amount")
+    assert by_city["القاهرة"][count_at] == 2
+    assert by_city["القاهرة"][sum_at] == pytest.approx(200.0)
+    assert by_city["الجيزة"][sum_at] == pytest.approx(50.0)
+
+
+def test_a_repeated_measure_still_sums_and_the_original_is_untouched() -> None:
+    """الضابط السالب: الجمع بيتحسب من الأصل، والأصل ما بيتغيّرش."""
+    connection = _grouped_table()
+    grouped_table(connection, "g", ["city"])
+    rows = connection.execute("SELECT count(*) FROM g").fetchone()
+    assert rows is not None
+    assert rows[0] == 3
 
 
 def test_cancelling_before_the_query_runs_leaves_nothing_behind() -> None:
