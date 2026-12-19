@@ -108,8 +108,7 @@ def test_the_unique_rule_only_applies_above_a_thousand_rows() -> None:
     small.execute("CREATE TABLE s (g VARCHAR, amount DOUBLE)")
     small.execute("INSERT INTO s VALUES ('a', 1.0), ('a', 2.0), ('b', 3.0)")
     small_columns = [
-        row[0]
-        for row in small.execute(f"DESCRIBE {grouped_table(small, 's', ['g'])}").fetchall()
+        row[0] for row in small.execute(f"DESCRIBE {grouped_table(small, 's', ['g'])}").fetchall()
     ]
     assert "مجموع amount" in small_columns, small_columns
 
@@ -117,7 +116,6 @@ def test_the_unique_rule_only_applies_above_a_thousand_rows() -> None:
     big.execute("CREATE TABLE b (g VARCHAR, amount DOUBLE)")
     big.execute("INSERT INTO b SELECT 'x' || (i % 10), i * 1.0 FROM range(1, 1002) t(i)")
     big_columns = [
-        row[0]
-        for row in big.execute(f"DESCRIBE {grouped_table(big, 'b', ['g'])}").fetchall()
+        row[0] for row in big.execute(f"DESCRIBE {grouped_table(big, 'b', ['g'])}").fetchall()
     ]
     assert "مجموع amount" not in big_columns, big_columns
