@@ -266,7 +266,8 @@ def _walk(lines: list[StatementRow]) -> tuple[float, float, list[WalkBreak]]:
     with_balance = [line for line in lines if line.balance is not None]
     if not with_balance:
         return 0.0, 0.0, []
-    opening = with_balance[0].balance - with_balance[0].movement
+    first_balance = float(with_balance[0].balance or 0.0)
+    opening = first_balance - with_balance[0].movement
     breaks: list[WalkBreak] = []
     previous = opening
     for line in with_balance:

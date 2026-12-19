@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import polars as pl
 from PySide6.QtCore import Signal
@@ -181,10 +181,10 @@ class BankScreen(TokenWidget):
             self._summary.setText(t("shell.bank.refused", reason=arabic_reason(error)))
             self._status_label.setText("")
             return False
-        frame = table.table
-        report = analyse_bank_statement(
-            frame if isinstance(frame, pl.DataFrame) else pl.from_arrow(frame)
-        )
+        # `ingest` بيرجّع جدول pyarrow، والتحليل بيتكلم polars.
+        raw: Any = table.table
+        frame = cast("pl.DataFrame", raw if isinstance(raw, pl.DataFrame) else pl.from_arrow(raw))
+        report = analyse_bank_statement(frame)
         self._walk = report
         self._rows = []
         self._format = "table"
