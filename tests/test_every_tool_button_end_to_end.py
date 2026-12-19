@@ -28,6 +28,7 @@ from omni.analysis.dedup_rows import restore as restore_dedup
 from omni.analysis.rowids import row_number_expression
 from omni.analysis.split_merge import apply_split, plan_split, restore_split
 from omni.desktop import build_window
+from omni.ui.shell.dedup_dialog import DedupDialog
 from omni.ui.shell.split_merge_dialog import MergeDialog
 
 MESSY = """اسم العميل,المدينة,المبلغ,ملاحظات
@@ -212,3 +213,28 @@ def test_the_row_number_expression_works_on_a_view(imported_view: tuple[object, 
         f"SELECT {expression} FROM {_quoted(source)}"  # noqa: S608 - اسم من التست
     ).fetchall()
     assert [int(row[0]) for row in numbers] == [1, 2, 3, 4, 5]
+
+
+def test_the_dedup_dialog_deletes_the_rows_its_preview_showed(
+    imported_view: tuple[object, str],
+) -> None:
+    """شاشة «شيل تكرار» نفسها: المعاينة تقول كام، والتنفيذ يشيل نفس الصفوف.
+
+    ده المسار اللي المستخدم بيمشي فيه (زرار → معاينة → تنفيذ → تراجع)، مش
+    دوال التحليل لوحدها.
+    """
+    connection, _source = imported_view
+    connection.execute(
+        'CREATE OR REPLACE VIEW "cases" AS SELECT * FROM (VALUES '
+        "('A', 1), ('B', 2), ('A', 1), ('C', 3), ('D', 4), ('E', 5), ('B', 2), ('F', 6)"
+        ') AS t("كود", "قيمة")'
+    )
+    dialog = DedupDialog(connection, "cases", ["كود", "قيمة"])
+    dialog.column.setCurrentText("كود")
+    plan = dialog.preview()
+    assert plan is not None
+    assert len(plan.drop_rowids) == 2
+    assert dialog.confirm()
+    left = connection.execute('SELECT "كود", "قيمة" FROM "cases" ORDER BY "كود"').fetchall()
+    assert left == [("A", 1), ("B", 2), ("C", 3), ("D", 4), ("E", 5), ("F", 6)]
+    assert dialog.undo() == 8
