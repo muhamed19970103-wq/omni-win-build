@@ -375,8 +375,8 @@ def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:
     """جداول الصفحة: كاشف `omni.extract.grid_finder` على خطوط الصفحة وكلماتها.
 
     الكاشف القديم كان `page.find_tables()` من PyMuPDF — آخر مكان في المسار
-    بيمسك مكتبة مش حرة (DF-100). البديل بيقرا نفس الحاجتين من `omni.pdf`:
-    الخطوط المتجهة والكلمات، فمفيش مكتبة زيادة في المسار.
+    بيمسك مكتبة مش حرة (DF-100)، وترخيصها AGPL. البديل بيقرا نفس الحاجتين من
+    `omni.pdf`: الخطوط المتجهة والكلمات، فمفيش مكتبة زيادة في المسار.
 
     صفحة PyMuPDF حقيقية (اختبار، أو مستند اتبنى في الذاكرة) لسه بتشتغل
     بكاشفها: التوقيع محفوظ للي بيستخدمها.
@@ -393,30 +393,10 @@ def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:
         return [
             _FoundTable(bbox=table.bbox, cells=table.cells, header=table.header) for table in found
         ]
-    # الكاشف الجديد بيلقط الجداول اللي ليها خطوط واضحة. الصفحات اللي جدولها
-    # مرسوم بمحاذاة النص بس (أو بخطوط أفقية بلا رأسية، زي جدول ثوابت Shewhart)
-    # لسه محتاجة كاشف PyMuPDF: كاشفه بيقسّم الصفحة لمناطق وبيدوّر في كل واحدة.
-    # لحد ما يتكتب كاشف المناطق ده، الفallback بيمنع فقدان جدول كان بيتلقّط.
-    return _found_tables_with_pymupdf(page, strategy)
-
-
-def _found_tables_with_pymupdf(page: Any, strategy: str) -> list[_FoundTable]:
-    """كاشف PyMuPDF كخطة تانية — للصفحات اللي الكاشف الجديد ما لقاش فيها جدول."""
-    import pymupdf  # noqa: PLC0415 - خطة تانية مؤقتة
-
-    # PyMuPDF بتطبع توصية بتثبيت حزمة تانية على أول استيراد، وده بيلوّث أي
-    # مخرَج منسّق (زي سكربت القياس). بنقفلها هنا قبل أي استخدام.
-    pymupdf.no_recommend_layout()
-
-    document = pymupdf.open(str(page.path))
-    try:
-        target = document[page.index]
-        finder = (
-            target.find_tables() if strategy == "lines" else target.find_tables(strategy=strategy)
-        )
-        return [_copy_table(table) for table in getattr(finder, "tables", [])]
-    finally:
-        document.close()
+    # مفيش خطة تانية بمكتبة تانية: الكاشفين (الخطوط، والمناطق) هما المسار
+    # الوحيد. PyMuPDF اتشالت من الحزمة لأن ترخيصها AGPL — التزام على أي نسخة
+    # بتتوزّع (شوف `docs/legal/THIRD-PARTY-NOTICES.txt` و`docs/OPEN-DEFECTS.md`).
+    return []
 
 
 def detect_page_tables(page: Page, number: int) -> list[TableGrid]:

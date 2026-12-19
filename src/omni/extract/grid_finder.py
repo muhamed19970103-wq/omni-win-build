@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -74,6 +75,13 @@ def _cluster_with(starts: list[float], *, tolerance: float) -> list[float]:
     return _clusters(starts, tolerance)
 
 
+def _rect_coords(rect: Any) -> tuple[float, float, float, float]:
+    """حدود مستطيل، سواء جا `Rect` أو tuple."""
+    if hasattr(rect, "x0"):
+        return float(rect.x0), float(rect.y0), float(rect.x1), float(rect.y1)
+    return float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3])
+
+
 def _coords(point: Any) -> tuple[float, float]:
     """إحداثيا نقطة، سواء جت `Point` أو tuple."""
     if hasattr(point, "x") and hasattr(point, "y"):
@@ -87,7 +95,19 @@ def _segments(drawings: list[Any]) -> tuple[list[_Segment], list[_Segment]]:
     vertical: list[_Segment] = []
     for drawing in drawings:
         for item in drawing.get("items") or ():
-            if not item or item[0] != "l":
+            if not item:
+                continue
+            if item[0] == "re":
+                # المستطيل بيتفكّ لأربع خطوط: نماذج كتير بترسم خلاياها مستطيلات
+                # مش خطوط، ومن غير التفكيك ده الجدول بيضيع كله (form_en).
+                rect = item[1]
+                x0, y0, x1, y1 = _rect_coords(rect)
+                horizontal.append(_Segment(y0, x0, x1))
+                horizontal.append(_Segment(y1, x0, x1))
+                vertical.append(_Segment(x0, y0, y1))
+                vertical.append(_Segment(x1, y0, y1))
+                continue
+            if item[0] != "l":
                 continue
             start, end = item[1], item[2]
             # النقاط بتيجي كـ`Point` (له `.x`/`.y`) أو كـtuple، حسب المصدر.
@@ -275,7 +295,22 @@ MIN_COLUMN_GAP: Final = 6.0
 MIN_MULTI_WORD_SHARE: Final = 0.6
 
 #: نسبة الصفوف اللي لازم العمود يظهر فيها عشان يبقى عمود جدول.
-COLUMN_SHARE: Final = 0.6
+COLUMN_SHARE: Final = 0.3
+
+#: نقاط القيادة (dotted leaders) بتوصل عنوان برقم صفحة: دي قائمة أو فهرس مش
+#: جدول. نفس الحد اللي في `tables.py`، وأي بلوك بيعدّيه بيترفض.
+LEADER_DOTS_MIN: Final = 4
+LEADER_CELL_SHARE_MAX: Final = 0.05
+_LEADER: Final = re.compile(r"\.{%d,}" % LEADER_DOTS_MIN)  # noqa: UP031 - f-string would double the braces
+
+
+def _looks_like_leaders(table: FoundTable) -> bool:
+    """الجدول خلاياه نقاط قيادة؟ يبقى فهرس/قائمة، مش جدول."""
+    cells = [cell for row in table.cells for cell in row if cell]
+    if not cells:
+        return False
+    leaders = sum(1 for cell in cells if _LEADER.search(cell))
+    return leaders / len(cells) > LEADER_CELL_SHARE_MAX
 
 
 def _row_bands(
@@ -355,7 +390,7 @@ def find_text_tables(words: list[Any]) -> list[FoundTable]:
         ]
         ys.append(centres[-1] + 1.0)
         table = _table_from_grid(xs, ys, [word for band in block for word in band])
-        if table is not None:
+        if table is not None and not _looks_like_leaders(table):
             found.append(table)
     found.sort(key=lambda table: (table.bbox[1], table.bbox[0]))
     return found

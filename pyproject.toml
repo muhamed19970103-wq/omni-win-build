@@ -53,12 +53,6 @@ dependencies = [
   "numpy>=1.26,<3",
   "matplotlib>=3.8,<4",
   "python-calamine>=0.2,<1",
-  # Pinned, not ranged: the suite on Linux and the exe on Windows have to
-  # measure the same PyMuPDF. A range let the two drift a whole major apart
-  # while every gate stayed green, because find_tables() changes between
-  # versions. The number here and the one in packaging/requirements-win-build.txt
-  # are held equal by the guard in .github/workflows/ci.yml and windows.yml.
-  "pymupdf==1.28.2",
   "python-docx>=1.1,<2",
   "python-pptx>=0.6.23,<2",
   "msoffcrypto-tool>=5.4,<6",
@@ -101,6 +95,10 @@ db = ["psycopg[binary]>=3.1,<4", "PyMySQL>=1.1,<2", "pyodbc>=5.1,<6", "oracledb>
 # is what the extra installs; the package itself needs none of it.
 notebook = ["ipykernel>=6.29,<8", "nbformat>=5.10,<6", "nbclient>=0.10,<1"]
 dev = [
+  # PyMuPDF **لتطوير بس**: التستات والسكربتات بتستخدمها كمرجع للمقارنة
+  # (`tests/corpus_pdf.py`, `tests/fuzz/*`)، وهي مش في الحزمة ولا في الـexe.
+  # ترخيصها AGPL، فممنوع تدخل مسار الإنتاج أو أي نسخة بتتوزّع (DF-100).
+  "pymupdf==1.28.2",
   "pytest>=8.2,<9",
   "pytest-cov>=5.0,<6",
   # The suite ran 22:18 serially on the runner, against a 30-minute job: one more

@@ -122,19 +122,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: The pinned PyMuPDF is the same in both files
-        # Two pins for one library drift apart the moment one file is edited,
-        # and then the suite measures a different library from the one the
-        # installer ships. This fails instead.
+      - name: PyMuPDF stays out of the shipped set
+        # ترخيص PyMuPDF هو AGPL، والحزمة بتتوزّع كـexe على ويندوز. السطر ده
+        # بيمنع رجوعها لملف البناء: وجودها في `packaging/requirements-win-build.txt`
+        # معناه التزام ترخيص على محمد. وجودها في `pyproject.toml` مسموح
+        # **جوه extra التطوير بس** (التستات بتقارن بيها)، وممنوع في التبعيات
+        # الأساسية اللي بتتحزّم.
         shell: bash
         run: |
-          a=$(grep -oE 'pymupdf==[0-9.]+' pyproject.toml | head -1 | cut -d= -f3)
-          b=$(grep -oE 'pymupdf==[0-9.]+' packaging/requirements-win-build.txt | head -1 | cut -d= -f3)
-          echo "pyproject.toml=${a:-none} packaging/requirements-win-build.txt=${b:-none}"
-          if [ -z "$a" ] || [ "$a" != "$b" ]; then
-            echo "::error::pymupdf is pinned differently: pyproject.toml='${a}' packaging/requirements-win-build.txt='${b}'"
+          if grep -qi 'pymupdf' packaging/requirements-win-build.txt; then
+            echo "::error::pymupdf is back in the Windows build set (AGPL)"
             exit 1
           fi
+          python -c "import tomllib,pathlib,sys; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); rt=' '.join(d['project']['dependencies']).lower(); dev=' '.join(d['project']['optional-dependencies'].get('dev',[])).lower(); sys.exit('::error::pymupdf is a runtime dependency (AGPL ships in the exe)') if 'pymupdf' in rt else None; sys.exit('::error::pymupdf left the dev extra; the tests compare against it') if 'pymupdf' not in dev else print('pymupdf: dev only')"
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
