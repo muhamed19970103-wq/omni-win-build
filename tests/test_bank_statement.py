@@ -162,3 +162,25 @@ def test_the_bank_screen_names_the_broken_row() -> None:
     text = screen._status_label.text()
     assert "صف 6" in text
     assert "300.00" in text
+
+
+def test_the_four_cards_hide_until_a_reconciliation_runs() -> None:
+    """مفيش مطابقة = مفيش أربع كروت: سطر واحد بدلها، مفيش «—» في الشاشة."""
+    pytest.importorskip("PySide6")
+    from pathlib import Path  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    from omni.branding.catalog import t  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
+    from omni.ui.shell.bank_screen import BankScreen  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    source = Path("/tmp/bank-2026.csv")  # noqa: S108 - عيّنة محلية
+    if not source.exists():
+        pytest.skip("the statement sample is not on this machine")
+    create_app([])
+    screen = BankScreen("light")
+    assert screen.open_table_statement(source) is True
+    # `isHidden` مش `isVisible`: الشاشة نفسها مش معروضة في التست، فالابن بيقول
+    # إنه مخفي حتى لو حالته هو ظاهر.
+    assert screen._stats.isHidden() is True
+    assert screen._stats_note.isHidden() is False
+    assert screen._stats_note.text() == t("shell.bank.no_reconcile")

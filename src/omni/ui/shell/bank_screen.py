@@ -117,6 +117,12 @@ class BankScreen(TokenWidget):
 
         self._stats = KpiStrip(self._stat_cards(), mode=theme_name, parent=self._card)
         self._card.body.addWidget(self._stats, 0)
+        # الكروت الأربعة بتبان لما تبقى فيه مطابقة اتعملت. قبل كده بتعرض «—»
+        # على أربع كروت، وده شكل الزرار الميت اللي محمد رفضه.
+        self._stats_note = QLabel(t("shell.bank.no_reconcile"), self._card)
+        self._stats_note.setObjectName("CardSub")
+        self._stats_note.setWordWrap(True)
+        self._card.body.addWidget(self._stats_note, 0)
 
         self._table = DataTable(
             columns=[
@@ -359,8 +365,14 @@ class BankScreen(TokenWidget):
         ]
 
     def _set_stats(self, *, lines: int | None = None, result: Reconciliation | None = None) -> None:
-        """حدّث الأربع أرقام من غير ما تعيد بناء الشريط."""
+        """حدّث الأربع أرقام من غير ما تعيد بناء الشريط.
+
+        مفيش مطابقة = مفيش أربع أرقام: الكروت بتختفي، وسطر واحد بيقول إن
+        المطابقة ما اتعملتش. كارت بيعرض «—» بيوعد برقم مش موجود.
+        """
         self._stats.set_cards(self._stat_cards(lines=lines, result=result))
+        self._stats.setVisible(result is not None)
+        self._stats_note.setVisible(result is None)
 
     def stat_texts(self) -> list[str]:
         """نصوص الأربع أرقام، للاختبار وللصورة."""

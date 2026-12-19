@@ -1134,5 +1134,6 @@
   "shell.analysis.money.month_short": "أكبر شهر {month} {amount}",
   "shell.analysis.profile.show": "اعرض",
   "shell.analysis.profile.hide": "اطوِ",
-  "shell.bank.open_table": "افتح كشف من إكسل"
+  "shell.bank.open_table": "افتح كشف من إكسل",
+  "shell.bank.no_reconcile": "المطابقة مع الدفاتر لسه ما اتعملتش — افتح الدفاتر وطابق"
 }

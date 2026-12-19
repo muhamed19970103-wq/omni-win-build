@@ -1134,5 +1134,6 @@
   "shell.analysis.money.month_short": "biggest month {month} {amount}",
   "shell.analysis.profile.show": "Show",
   "shell.analysis.profile.hide": "Hide",
-  "shell.bank.open_table": "Open a statement from Excel"
+  "shell.bank.open_table": "Open a statement from Excel",
+  "shell.bank.no_reconcile": "The books have not been reconciled yet — open the books and match"
 }
