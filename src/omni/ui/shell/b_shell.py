@@ -193,6 +193,9 @@ class SideNav(QFrame):
 
         self.buttons: dict[str, QPushButton] = {}
         self.badges: dict[str, QLabel] = {}
+        #: صفوف التنقّل نفسها، عشان ترتيبها يتغيّر مع نوع الملف من غير إعادة بناء.
+        self.rows: dict[str, Any] = {}
+        self._nav_start = -1
         for key, label in NAV_ITEMS:
             button = QPushButton(label, self)
             button.setObjectName("NavLink")
@@ -216,7 +219,10 @@ class SideNav(QFrame):
                 badge.setMinimumWidth(20)
                 row.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
                 self.badges[key] = badge
+            if self._nav_start < 0:
+                self._nav_start = layout.count()
             layout.addLayout(row)
+            self.rows[key] = row
             self.buttons[key] = button
         self.select("home")
 
@@ -275,6 +281,40 @@ class SideNav(QFrame):
         layout.addWidget(self.collapse_button)
 
         self._collapsed = False
+
+    def set_order(self, keys: tuple[str, ...]) -> int:
+        """رتّب عناصر التنقّل على ترتيب معيّن، وأي عنصر مش مذكور يفضل في آخره.
+
+        الصفوف بتتجمّع من التخطيط نفسه في كل نداء (مش من قاموس محفوظ)، لأن
+        الصفوف بتتحرك بين النداءات: قاموس قديم كان بيخلّي الترتيب التاني
+        مايأثرش. الصفوف بتتنقل زي ما هي، فمفيش عنصر جديد ومفيش عنصر بيضيع.
+        """
+        layout = self.layout()
+        if layout is None or self._nav_start < 0:
+            return 0
+        rows: dict[str, Any] = {}
+        for index in range(layout.count()):
+            row = layout.itemAt(index).layout()
+            if row is None:
+                continue
+            for key, button in self.buttons.items():
+                if row.indexOf(button) >= 0:
+                    rows[key] = row
+                    break
+        if not rows:
+            return 0
+        order = [key for key in keys if key in rows]
+        order += [key for key in rows if key not in order]
+        for offset, key in enumerate(order):
+            row = rows[key]
+            layout.removeItem(row)
+            layout.insertLayout(self._nav_start + offset, row)
+        # الترتيب بيتغيّر في التخطيط، والرسم بيلحقه بعد ما نطلب إعادة التوزيع.
+        layout.invalidate()
+        layout.activate()
+        self.updateGeometry()
+        self.update()
+        return len(order)
 
     def select(self, key: str) -> None:
         """Show one destination as the current one."""

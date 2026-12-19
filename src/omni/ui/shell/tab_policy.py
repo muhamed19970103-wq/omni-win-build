@@ -93,3 +93,55 @@ def layout_for_choice(kind: ContentKind | None) -> TabLayout:
 
 #: اسم الزرار اللي بيفتح كل التابات — ظاهر في كل الأنواع.
 ALL_TABS_LABEL: Final = "كل التابات"
+
+
+#: صفحات الشريط العلوي الظاهرة — دي اللي محمد بيشوفها قبل أي قائمة.
+RIBBON_PAGES: Final = ("home", "data", "analysis", "review", "reports")
+
+#: عناصر القائمة الجانبية، بنفس ترتيبها الحالي.
+NAV_KEYS: Final = ("home", "dashboards", "data", "import", "quality", "tax", "reviewers")
+
+#: ترتيب الصفحات الظاهرة لكل نوع: الملف بيقدّم الشاشة اللي بتخدمه.
+_PAGE_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
+    # ورقة حسابات: المراجعة والتقارير قبل التحليل.
+    "accounting": ("review", "data", "reports", "analysis", "home"),
+    # ورقة قياس: التحليل والبيانات أولًا.
+    "engineering": ("analysis", "data", "home", "review", "reports"),
+    # كلام: التحليل وبعده البيانات.
+    "text": ("analysis", "data", "home", "review", "reports"),
+    # نص وأرقام: التحليل والمراجعة.
+    "text_numbers": ("analysis", "review", "data", "reports", "home"),
+    # مش متأكد: زي النهاردة.
+    "unsure": RIBBON_PAGES,
+}
+
+#: ترتيب القائمة الجانبية لكل نوع.
+_NAV_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
+    "accounting": ("home", "tax", "quality", "data", "import", "dashboards", "reviewers"),
+    "engineering": ("home", "data", "quality", "import", "dashboards", "tax", "reviewers"),
+    "text": ("home", "data", "import", "quality", "dashboards", "tax", "reviewers"),
+    "text_numbers": ("home", "data", "quality", "tax", "import", "dashboards", "reviewers"),
+    "unsure": NAV_KEYS,
+}
+
+
+def page_order(kind: ContentKind) -> tuple[str, ...]:
+    """ترتيب صفحات الشريط الظاهرة لنوع ملف."""
+    return _PAGE_ORDER[kind]
+
+
+def nav_order(kind: ContentKind) -> tuple[str, ...]:
+    """ترتيب عناصر القائمة الجانبية لنوع ملف."""
+    return _NAV_ORDER[kind]
+
+
+def orders_are_permutations() -> list[str]:
+    """يتأكد إن كل ترتيب هو نفسه المجموعة بترتيب مختلف — مفيش عنصر بيضيع."""
+    problems: list[str] = []
+    for kind, order in _PAGE_ORDER.items():
+        if sorted(order) != sorted(RIBBON_PAGES):
+            problems.append(f"pages:{kind}")
+    for kind, order in _NAV_ORDER.items():
+        if sorted(order) != sorted(NAV_KEYS):
+            problems.append(f"nav:{kind}")
+    return problems

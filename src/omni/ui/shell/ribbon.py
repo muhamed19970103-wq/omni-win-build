@@ -465,6 +465,27 @@ class Ribbon(QWidget):
         """The page the reader is looking at."""
         return self._page_key
 
+    def set_page_order(self, keys: tuple[str, ...]) -> int:
+        """رتّب تابات الصفحات الظاهرة على ترتيب معيّن، وأي تاب مش مذكور يفضل.
+
+        الترتيب بيحصل في صف التابات نفسه (بعد العنصر الأول الثابت)، فالمستخدم
+        بيشوف الملف بيدفع الشاشة اللي بتخدمه لقدام.
+        """
+        moved = 0
+        position = 1  # العنصر الأول في الصف محجوز لـ«كل التابات»
+        for key in keys:
+            tab = self._tabs.get(key)
+            if tab is None:
+                continue
+            current = self._tab_row.indexOf(tab)
+            if current < 0:
+                continue
+            self._tab_row.removeWidget(tab)
+            self._tab_row.insertWidget(position, tab)
+            moved += 1
+            position += 1
+        return moved
+
     def set_page(self, key: str) -> bool:
         """Show one page and mark its tab; a name nobody added changes nothing."""
         page = self._pages.get(key)

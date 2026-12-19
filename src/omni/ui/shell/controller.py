@@ -80,7 +80,13 @@ from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
-from omni.ui.shell.tab_policy import ALL_TABS_LABEL, KIND_LABELS, layout_for_choice
+from omni.ui.shell.tab_policy import (
+    ALL_TABS_LABEL,
+    KIND_LABELS,
+    layout_for_choice,
+    nav_order,
+    page_order,
+)
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
@@ -526,6 +532,26 @@ class Shell(QObject):
         self.kind_chip.setVisible(False)
         self.apply_content_kind("unsure")
 
+    def classify_open_table(self, model: Any) -> str:
+        """نوع محتوى الجدول المفتوح، من صفوفه نفسها.
+
+        بيقرا عيّنة من الجدول (٥٠٠ صف) ويصنّفها. أي فشل قراية معناه «مش
+        متأكد» — مفيش تخمين، ومفيش تعطيل للفتح عشان التصنيف.
+        """
+        try:
+            import polars as pl  # noqa: PLC0415 - عند الحاجة بس
+
+            from omni.analysis.content_kind import classify_frame  # noqa: PLC0415
+
+            source = str(getattr(model, "source", "") or "")
+            if not source:
+                return "unsure"
+            query = f'SELECT * FROM "{source}" LIMIT 500'
+            frame = pl.from_arrow(model.connection.execute(query).arrow())
+            return classify_frame(frame).kind
+        except Exception:
+            return "unsure"
+
     def open_screen(self, key: str) -> bool:
         """افتح شاشة بمفتاحها من التسعة، من أي مكان."""
         screen = getattr(self, "_tab_widgets", {}).get(key)
@@ -542,7 +568,15 @@ class Shell(QObject):
             chip.setText(layout.chip)
             # النوع بيتقال لما يكون فيه ملف مفتوح: شريط بيقول «مفيش ملف مفتوح»
             # وجنبه «الملف ده: محاسبي» تناقض.
-            chip.setVisible(getattr(self, "_project_path", None) is not None)
+            bar = getattr(self.window, "file_context", None)
+            chip.setVisible(bool(getattr(bar, "_loaded", False)))
+        # الصف الظاهر والقائمة الشمال: نفس ترتيب النوع، مش قائمة مخفية.
+        ribbon = getattr(self, "ribbon", None)
+        if ribbon is not None:
+            ribbon.set_page_order(page_order(layout.kind))
+        side = getattr(self, "side_nav", None)
+        if side is not None:
+            side.set_order(nav_order(layout.kind))
         # «كل التابات» بيرتّب على النوع كمان: ده سطح التنقّل اللي بيشوفه المستخدم،
         # فترتيب صفحات مخفية لوحده مش تغيير بيبان.
         button = getattr(self, "all_tabs_button", None)
@@ -2205,6 +2239,9 @@ class Shell(QObject):
                 rows=int(model.rowCount()),
                 columns=len(getattr(model, "columns", []) or []),
             )
+            # الملف هو اللي يحدد الشاشات: النوع بيتقرا من الجدول المفتوح نفسه
+            # لحظة ما يتحمّل، مش بإعداد بيتحفظ ولا بسؤال.
+            self.apply_content_kind(self.classify_open_table(model))
         # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
         # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
         bank = getattr(self, "bank", None)
