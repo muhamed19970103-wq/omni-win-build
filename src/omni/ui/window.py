@@ -692,6 +692,9 @@ class MainWindow(QMainWindow):
             # الشيتات اللي في المصنف، والشيت اللي على الشاشة دلوقتي: الشِل
             # بيبني منها قايمة التنقل بعد الفتح.
             "sheets": [str(name) for name in (prepared.get("sheets") or ())],
+            # الورقات المخفية بتفضل معروفة بعد التبديل كمان: من غيرها القايمة
+            # بتفقد علامة «(مخفي)» والتصدير بيكتب الاسم من غيرها.
+            "hidden_sheets": [str(name) for name in (prepared.get("hidden_sheets") or ())],
             "sheet": prepared.get("sheet"),
             "table": request.table_name,
         }

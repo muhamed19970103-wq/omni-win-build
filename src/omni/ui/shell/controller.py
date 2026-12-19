@@ -205,6 +205,9 @@ class _KindChip(Chip):
 #: تبديل الشيت من القايمة مسلَّم: التحميل التاني اتقاس 0.07 ثانية على مصنف
 #: تلات شيتات، والعيب اللي كان بيوقفه (`apply_load` بتستقبل Arrow وتقيس
 #: `num_rows`) اتصلّح في `window.py`.
+#: أقل عدد شيتات يخلي «صدّر كل الشيتات» متاح.
+MIN_SHEETS_FOR_EXPORT: Final[int] = 2
+
 SHEET_SWITCH_READY: Final = True
 
 #: مفتاح كل شاشة وعنوانها في «كل التابات» — نفس عناوين الشريط بالحرف.
@@ -803,6 +806,11 @@ class Shell(QObject):
             "export", t("shell.ribbon.export_excel"), t("shell.ribbon.export_excel_tip")
         )
         table.add_button(
+            "export_all_sheets",
+            t("shell.ribbon.export_all_sheets"),
+            t("shell.ribbon.export_all_sheets_tip"),
+        )
+        table.add_button(
             "export_report",
             t("shell.ribbon.export_report"),
             t("shell.ribbon.export_report_tip"),
@@ -1071,6 +1079,12 @@ class Shell(QObject):
             (t("shell.ribbon.filter"), lambda: self._on_ribbon_command("filter")),
             (t("shell.ribbon.pin"), lambda: self._on_ribbon_command("pin")),
             (t("shell.ribbon.export_excel"), lambda: self._on_ribbon_command("export")),
+            # «صدّر كل الشيتات» بيظهر بس لما المصنف فيه أكتر من ورقة: زرار
+            # بيفتح فراغ أو بيعمل نفس الحاجة ممنوع.
+            (
+                t("shell.ribbon.export_all_sheets"),
+                lambda: self._on_ribbon_command("export_all_sheets"),
+            ),
             # «نظّف» جنب أدوات الجدول: كان أمر موجود في الكود ومفيش زرار بيفتحه،
             # والرأس هو الصف اللي المستخدم شايفه دايمًا مهما ضاق الشريط.
             (t("shell.ribbon.clean"), lambda: self._on_ribbon_command("clean")),
@@ -1124,6 +1138,10 @@ class Shell(QObject):
             else:
                 button.clicked.connect(lambda _checked=False, run=handler: run())
             card.add_header_widget(button)
+            if text == t("shell.ribbon.export_all_sheets"):
+                # ظاهر بس على مصنف فيه أكتر من ورقة.
+                button.setVisible(False)
+                self.export_all_button = button
             added += 1
         return added
 
@@ -1369,6 +1387,9 @@ class Shell(QObject):
         label = getattr(self, "sheet_label", None)
         if label is not None:
             label.setVisible(shown)
+        export_all = getattr(self, "export_all_button", None)
+        if export_all is not None:
+            export_all.setVisible(shown)
         self._sheet_names = names
         self._hidden_sheets = hidden
         return len(names)
@@ -1700,6 +1721,7 @@ class Shell(QObject):
             "provenance": lambda: self.show_provenance(self.provenance_for_selection()),
             "notices": self._show_left_column,
             "export": self.export_table,
+            "export_all_sheets": self.export_all_sheets,
             "export_report": self.export_report,
             "select_export": self.open_selection,
             "export_selected": self.export_selected_rows,
@@ -1834,6 +1856,61 @@ class Shell(QObject):
             # الأصل هو اللي بيتصدّر، والمشتق جانبه؛ والجملة دي بتقول للمستخدم
             # إن العمود الزيادة محسوب، مش من الملف.
             self.notify(t("shell.controller.export_derived", columns=note(derived)), "info")
+        return target
+
+    def export_all_sheets(self) -> Path | None:
+        """صدّر كل شيتات المصنف في ملف واحد، ورقة لكل شيت.
+
+        الافتراضي في «تصدير Excel» هو الشيت المعروض بس. الخيار ده صريح:
+        بيتكتب ملف واحد، ورقة لكل شيت باسمه الأصلي، والمخفي باسمه و«(مخفي)».
+        مفيش دمج ومفيش ورقة «الكل» — اللي على الشاشة هو اللي بيتصدّر، إلا لما
+        المستخدم يطلب ده بنفسه.
+        """
+        from omni.storage.xlsx_stream import export_tables  # noqa: PLC0415
+
+        window = cast(Any, self.window)
+        names = list(getattr(self, "_sheet_names", []) or [])
+        target_source = self.load_state.get("target")
+        # أقل من ورقتين يعني مفيش حاجة زيادة تتصدّر.
+        if len(names) < MIN_SHEETS_FOR_EXPORT or target_source is None:
+            # زرار مش متاح على ملف مش مصنف: بيقولها بدل ما يفتح فراغ.
+            self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
+            return None
+        hidden = {str(name) for name in (getattr(self, "_hidden_sheets", set()) or set())}
+        label = str(getattr(window, "_dataset_label", "") or t("shell.controller.dataset_fallback"))
+        suggested = str(Path.home() / f"{label} - كل الشيتات.xlsx")
+        chosen, _selected = QFileDialog.getSaveFileName(
+            self.window, t("shell.controller.export_all_title"), suggested, "Excel (*.xlsx)"
+        )
+        if not chosen:
+            return None
+        target = Path(chosen)
+        if target.suffix.lower() != ".xlsx":
+            target = target.with_suffix(".xlsx")
+        connection = window._model.connection
+        parts: list[tuple[str, str]] = []
+        for index, name in enumerate(names):
+            table = f"sheet_export_{index}"
+            prepared = window.prepare_load(target_source, table=table, sheet=name)
+            frame = prepared.get("frame")
+            if frame is None:
+                continue
+            connection.register(table, frame)
+            # اسم الجدول من عندنا (`sheet_export_<رقم>`)، مش من نص المستخدم.
+            query = f"SELECT * FROM {table}"  # noqa: S608
+            parts.append((f"{name} (مخفي)" if name in hidden else str(name), query))
+        if not parts:
+            self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
+            return None
+        result = export_tables(connection, parts, target)
+        message = t(
+            "shell.controller.exported_sheets",
+            sheets=f"{int(result.sheets):,}",
+            rows=f"{int(result.rows):,}",
+            name=target.name,
+        )
+        window.statusBar().showMessage(message)
+        self.notify(message, "success")
         return target
 
     def open_cross_source(self) -> None:

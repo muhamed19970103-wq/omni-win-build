@@ -1793,6 +1793,13 @@ def workbook_table(request: ImportRequest) -> Any:
         for table in result.tables:
             if table.sheet == wanted:
                 return table.table
+        # الورقة المخفية مش في نتيجة الاستيراد الافتراضية (المحرك بيقفل المخفي
+        # عن قصد). طلب ورقة بالاسم طلب صريح، فبنقراها هي كمان بدل ما نقول
+        # «مش موجودة» وهي موجودة في الملف.
+        with_hidden = ingest(request.path, options=IngestOptions(include_hidden=True))
+        for table in with_hidden.tables:
+            if table.sheet == wanted:
+                return table.table
         raise OmniValueError(
             f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: "
             + "، ".join(sorted({table.sheet for table in result.tables})),

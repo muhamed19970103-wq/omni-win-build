@@ -19,8 +19,9 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import openpyxl
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFileDialog
 
 from omni.desktop import build_window
 from omni.ui.app import create_app, main_window
@@ -292,5 +293,48 @@ def test_a_workbook_with_many_sheets_switches_between_them() -> None:
             time.sleep(0.05)
         assert window.grid.model().columns == ["الصنف", "المبلغ"]
         assert window.grid.model().rowCount() == 2
+    finally:
+        window.close()
+
+
+def test_a_hidden_sheet_is_listed_marked_and_exported_with_its_mark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """الورقة المخفية: بتظهر في القايمة بعلامة، بتفتح، وبتتصدّر باسمها وعلامتها."""
+    path = tmp_path / "hidden.xlsx"
+    book = openpyxl.Workbook()
+    shown = book.active
+    shown.title = "ظاهر"
+    shown.append(["a"])
+    shown.append([1])
+    secret = book.create_sheet("سري")
+    secret.append(["b"])
+    secret.append([2])
+    secret.sheet_state = "hidden"
+    book.save(path)
+
+    _app, window, _facts = build_window(["--file", str(path)])
+    try:
+        shell = window.shell
+        items = [shell.sheet_box.itemText(i) for i in range(shell.sheet_box.count())]
+        assert items == ["ظاهر", "سري (مخفي)"]
+        shell._on_sheet_chosen(1)
+        for _ in range(40):
+            QApplication.processEvents()
+            if window.grid.model().columns == ["b"]:
+                break
+            time.sleep(0.05)
+        # الورقة المخفية بتتقرا لما تتطلب بالاسم، مش بتقع بـ«مش موجودة».
+        assert window.grid.model().columns == ["b"]
+        target = tmp_path / "out.xlsx"
+        monkeypatch.setattr(
+            QFileDialog,
+            "getSaveFileName",
+            staticmethod(lambda *_args, **_kwargs: (str(target), "Excel")),
+        )
+        assert shell.export_all_sheets() == target
+        written = openpyxl.load_workbook(target)
+        assert written.sheetnames == ["ظاهر", "سري (مخفي)"]
+        assert [row[0] for row in written["سري (مخفي)"].iter_rows(values_only=True)] == ["b", 2]
     finally:
         window.close()

@@ -22,6 +22,7 @@ import math
 import os
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -240,6 +241,127 @@ def _write_workbook(
     )
 
 
+#: ما يقبله Excel في اسم ورقة: ٣١ حرفًا وأربع علامات ممنوعة.
+SHEET_NAME_MAX: Final[int] = 31
+_SHEET_FORBIDDEN: Final[str] = "[]:*?/\\"
+
+
+def sheet_name(raw: str, index: int, taken: set[str] | None = None) -> str:
+    """اسم ورقة مقبول في Excel، من اسم الشيت الأصلي."""
+    cleaned = "".join(" " if char in _SHEET_FORBIDDEN else char for char in str(raw))
+    cleaned = " ".join(cleaned.split()).strip()[:SHEET_NAME_MAX]
+    if not cleaned:
+        cleaned = f"sheet {index + 1}"
+    used = taken if taken is not None else set()
+    candidate = cleaned
+    suffix = 2
+    while candidate.casefold() in {name.casefold() for name in used}:
+        tail = f" ({suffix})"
+        candidate = cleaned[: SHEET_NAME_MAX - len(tail)] + tail
+        suffix += 1
+    used.add(candidate)
+    return candidate
+
+
+def export_tables(
+    connection: Any,
+    parts: Sequence[tuple[str, str]],
+    target: str | Path,
+    *,
+    batch_rows: int = BATCH_ROWS,
+    right_to_left: bool = True,
+) -> ExportResult:
+    """اكتب كذا استعلام في مصنف واحد، ورقة لكل واحد.
+
+    الورقة بتاخد اسم الجدول اللي اتصدّر (اسم الشيت الأصلي)، والصفوف بتتكتب
+    بالبثّ زي التصدير العادي، فمفيش جدول لازم يتحمّل في الذاكرة كله.
+    """
+    import xlsxwriter
+
+    from omni.commercial.guards import require_export
+
+    require_export()
+    if not parts:
+        raise ExportError("مفيش جداول للتصدير")
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    workbook = xlsxwriter.Workbook(
+        str(target),
+        {"constant_memory": True, "in_memory": False, "strings_to_numbers": False},
+    )
+    formats = {
+        "header": workbook.add_format({"bold": True}),
+        "title": workbook.add_format({"bold": True, "font_size": 14}),
+        "date": workbook.add_format({"num_format": "yyyy-mm-dd"}),
+        "datetime": workbook.add_format({"num_format": "yyyy-mm-dd hh:mm:ss"}),
+    }
+    number_formats: dict[int, Any] = {}
+
+    def number_format(places: int) -> Any:
+        """The workbook format for a column that needs ``places`` decimals."""
+        if places not in number_formats:
+            pattern = "#,##0" if places == 0 else "#,##0." + "0" * places
+            number_formats[places] = workbook.add_format({"num_format": pattern})
+        return number_formats[places]
+
+    rows_written = 0
+    sheets = 0
+    truncated_at = 0
+    taken: set[str] = set()
+    try:
+        for index, (raw_name, sql) in enumerate(parts):
+            cursor = connection.execute(sql)
+            columns = [str(description[0]) for description in cursor.description or []]
+            if not columns:
+                raise ExportError("the query returned no columns to export")
+            places = _whole_column_places(connection, sql, None, batch_rows, columns)
+            worksheet = _new_sheet(
+                workbook,
+                index,
+                columns,
+                "",
+                formats,
+                right_to_left=right_to_left,
+                name=sheet_name(raw_name, index, taken),
+            )
+            sheets += 1
+            next_row = 1
+            cursor = connection.execute(sql)
+            while True:
+                batch = cursor.fetchmany(batch_rows)
+                if not batch:
+                    break
+                for row in batch:
+                    if next_row >= EXCEL_MAX_ROWS:
+                        truncated_at = rows_written
+                        break
+                    _write_cells(
+                        worksheet,
+                        next_row,
+                        row,
+                        formats,
+                        places=places,
+                        number_format=number_format,
+                    )
+                    next_row += 1
+                    rows_written += 1
+                if truncated_at:
+                    break
+            if truncated_at:
+                break
+    finally:
+        workbook.close()
+    return ExportResult(
+        path=target,
+        rows=rows_written,
+        sheets=max(1, sheets),
+        bytes=target.stat().st_size,
+        seconds=time.perf_counter() - started,
+        truncated_at=truncated_at,
+    )
+
+
 def _whole_column_places(
     connection: Any, sql: str, params: Any, batch_rows: int, columns: list[str]
 ) -> list[int]:
@@ -346,9 +468,10 @@ def _new_sheet(
     formats: dict[str, Any],
     *,
     right_to_left: bool = True,
+    name: str | None = None,
 ) -> Any:
     """Create the next worksheet and write its header row."""
-    name = "data" if index == 0 else f"data {index + 1}"
+    name = name or ("data" if index == 0 else f"data {index + 1}")
     worksheet = workbook.add_worksheet(name)
     if right_to_left:
         # ملف عربي من غير علامة RTL بيفتح من الشمال، والعنوان اللي في A1
