@@ -46,8 +46,8 @@ from omni.extract.pdf import file_sha256, open_document, page_layout
 from omni.extract.review import build_review_queue
 from omni.extract.signatures import find_marks
 from omni.extract.tables import detect_page_tables, stitch_multipage, tables_from_words
-from omni.pdf.document import Page, PdfDocument
 from omni.extract.workers import WorkerPool, run_isolated
+from omni.pdf.document import Page, PdfDocument
 
 DOCUMENT_FIELDS: dict[str, tuple[str, ...]] = {
     "invoice": ("invoice_number", "date", "vendor", "customer", "subtotal", "tax", "total"),

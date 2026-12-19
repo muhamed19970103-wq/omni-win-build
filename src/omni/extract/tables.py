@@ -352,8 +352,6 @@ def _retry_is_complete(table: Any, measured: dict[str, float]) -> bool:
     return len(rows) >= (measured["multi_column_lines"] + 1) // 2
 
 
-
-
 @dataclass(frozen=True, slots=True)
 class _FoundTable:
     """جدول كما رجّعه كاشف PyMuPDF، منسوخ في صفوف قبل ما الملف يتقفل."""
@@ -368,11 +366,8 @@ def _copy_table(table: Any) -> _FoundTable:
     header = getattr(table, "header", None)
     names = tuple(_clean_cell(name) for name in (getattr(header, "names", None) or []))
     rows = [[_clean_cell(cell) for cell in row] for row in table.extract() if row]
-    return _FoundTable(
-        bbox=tuple(float(value) for value in table.bbox),
-        cells=rows,
-        header=names,
-    )
+    x0, y0, x1, y1 = (float(value) for value in table.bbox)
+    return _FoundTable(bbox=(x0, y0, x1, y1), cells=rows, header=names)
 
 
 def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:

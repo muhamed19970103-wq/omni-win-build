@@ -403,9 +403,12 @@ module = [
   "docx.*",
   "xlsxwriter.*",
   "psutil.*",
-  # DF-100: pypdfium2 ملفوف على PDFium ومبيشحنش type stubs.
+  # DF-100: مكتبات الطبقة الحرّة. pypdfium2 ملفوف على PDFium ومبيشحنش stubs،
+  # وpdfminer كمان. pypdf بيشحن تلميحات بأنواعه، بس مش مسطّب في بيئة البوابة
+  # (بيتحمّل من /tmp/deps_pdf)، فمypy مش بيلاقيه هنا.
   "pypdfium2.*",
   "pdfminer.*",
+  "pypdf.*",
 ]
 ignore_missing_imports = true
 

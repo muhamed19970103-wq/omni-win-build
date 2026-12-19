@@ -18,16 +18,16 @@ from __future__ import annotations
 import functools
 import io
 import itertools
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from omni.pdf.reading import (
     _MINIMUM_POINTS,
+    PdfReadError,
     _layout_text_blocks,
     _layout_words,
     _walk,
-    PdfReadError,
 )
 
 
@@ -69,7 +69,7 @@ class Point:
 class Rect:
     """مستطيل بالنقاط، بشكل `pymupdf.Rect` (اللي الكود بيستخدمه: العرض والطول)."""
 
-    __slots__ = ("x0", "y0", "x1", "y1")
+    __slots__ = ("x0", "x1", "y0", "y1")
 
     def __init__(self, x0: float, y0: float, x1: float, y1: float) -> None:
         """مستطيل من أربع قيم."""
@@ -187,6 +187,7 @@ class Page:
 
     def get_images(self, full: bool = False) -> list[tuple[Any, ...]]:
         """صور الصفحة — الكود بيستخدم العدد بس، فبندّي عنصر لكل صورة."""
+        del full  # المعامل موجود عشان التوقيع يطابق اللي الكود بينادي بيه
         return [(index,) for index in range(self._document.page_image_count(self._index))]
 
     def get_drawings(self) -> list[_DrawingView]:

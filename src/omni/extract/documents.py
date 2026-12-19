@@ -241,11 +241,15 @@ def _tails(text: str, label: str) -> list[tuple[str, bool, bool]]:
     tails: list[tuple[str, bool, bool]] = []
     position = normalised.find(needle)
     if position >= 0:
-        tails.append((normalised[position + len(needle) :].strip(" :-.=|،\t"), False, arabic_digits))
+        tails.append(
+            (normalised[position + len(needle) :].strip(" :-.=|،\t"), False, arabic_digits)
+        )
     reversed_text = normalised[::-1]
     position = reversed_text.find(needle)
     if position >= 0:
-        tails.append((reversed_text[position + len(needle) :][::-1].strip(" :-.=|،\t"), True, arabic_digits))
+        tails.append(
+            (reversed_text[position + len(needle) :][::-1].strip(" :-.=|،\t"), True, arabic_digits)
+        )
     # OCR of RTL text often reverses the *word* order while keeping each word
     # readable ("20260042 الفاتورة: رقم"). Reversing the token order restores a
     # line the matcher can read.
@@ -255,13 +259,17 @@ def _tails(text: str, label: str) -> list[tuple[str, bool, bool]]:
     squashed_needle = needle.replace(" ", "")
     position = squashed.find(squashed_needle) if squashed_needle else -1
     if position >= 0 and not squashed[position - 1 : position].isalpha():
-        tails.append((squashed[position + len(squashed_needle) :].strip(" :-.=|،\t"), False, arabic_digits))
+        tails.append(
+            (squashed[position + len(squashed_needle) :].strip(" :-.=|،\t"), False, arabic_digits)
+        )
     tokens = normalised.split()
     if len(tokens) > 1:
         word_reversed = " ".join(reversed(tokens))
         position = word_reversed.find(needle)
         if position >= 0:
-            tails.append((word_reversed[position + len(needle) :].strip(" :-.=|،\t"), False, arabic_digits))
+            tails.append(
+                (word_reversed[position + len(needle) :].strip(" :-.=|،\t"), False, arabic_digits)
+            )
     return tails
 
 
@@ -495,14 +503,16 @@ def _coerce(
         # عن أرقام عربية-هندية مكتوبة بالعكس. فلو السطر الأصلي كان بأرقام
         # عربية، بترجع للصيغة دي قبل الحساب — وإلا الحساب بيرجع None وملف
         # فيه الاتجاهين مايتعرضش على المراجع.
-        as_written = to_arabic_indic(raw) if arabic_digits else raw
-        mirrored = reversed_arabic_amount(as_written)
-        if mirrored is None:
+        arabic_source = to_arabic_indic(raw) if arabic_digits else raw
+        first_mirror = reversed_arabic_amount(arabic_source)
+        second_mirror = None
+        if first_mirror is None:
             # العنوان والمبلغ ممكن يبقوا في سطر واحد (طبقة نص واحدة)، وعكس
             # السطر كله مايديش رقم لأن فيه حروف. العكس بيتحسب على المبلغ
             # لوحده، وده نفس اللي كان بيحصل لما المبلغ كان سطر لوحده.
             token = to_arabic_indic(tokens[-1]) if arabic_digits else tokens[-1]
-            mirrored = reversed_arabic_amount(token)
+            second_mirror = reversed_arabic_amount(token)
+        mirrored = first_mirror if first_mirror is not None else second_mirror
         verdict = _document_verdict()
         if written is None:
             return None if mirrored is None else f"{mirrored:.2f}"
@@ -858,7 +868,11 @@ def extract_fields(
             ),
         )
     )
-    if orientation.verdict == "unknown" and orientation.visual_evidence and orientation.logical_evidence:
+    if (
+        orientation.verdict == "unknown"
+        and orientation.visual_evidence
+        and orientation.logical_evidence
+    ):
         # ملف نصّه بالاتجاهين: مفيش قراية بتتقال. القيمة اللي اتطابقت من نص
         # عادي في الصفحة دي بترجع None، لأن الصفحة نفسها فيها المكتوب
         # والمعكوس ومفيش دليل أي واحد فيهم هو الأصل. (اتقاست: ملف فيه نسخة

@@ -684,7 +684,9 @@ def _layout_text_blocks(layout: Any, page_height: float) -> list[TextBlock]:
     for element in _walk(layout):
         if isinstance(element, LTImage):
             x0, y0, x1, y1 = (float(value) for value in element.bbox)
-            blocks.append(TextBlock(kind="image", bbox=(x0, page_height - y1, x1, page_height - y0)))
+            blocks.append(
+                TextBlock(kind="image", bbox=(x0, page_height - y1, x1, page_height - y0))
+            )
         elif isinstance(element, LTTextBox):
             blocks.extend(_text_blocks(element, page_height))
             for line in element:
