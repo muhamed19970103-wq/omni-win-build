@@ -60,8 +60,15 @@ def _quote(name: str) -> str:
 
 
 def _rowids(connection: duckdb.DuckDBPyConnection, source: str) -> list[int]:
-    """Every row id in the table, in table order."""
-    rows = connection.execute(f"SELECT rowid FROM {_quote(source)}").fetchall()  # noqa: S608
+    """Every row id in the table, in table order.
+
+    الجدول المستورد بيتسجّل كـview، والـview مالوش `rowid`: بنستعمل رقم الصف
+    بالترتيب بدل ما الأداة تفشل على كل ملف استيراد.
+    """
+    from omni.analysis.rowids import row_number_expression  # noqa: PLC0415
+
+    expression = row_number_expression(connection, source)
+    rows = connection.execute(f"SELECT {expression} FROM {_quote(source)}").fetchall()  # noqa: S608
     return [int(row[0]) for row in rows]
 
 

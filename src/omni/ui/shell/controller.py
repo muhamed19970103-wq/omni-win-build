@@ -3021,21 +3021,17 @@ class Shell(QObject):
         return 1
 
     def _point_balance_at_model(self, model: Any) -> None:
-        """اعرض ميزان المراجعة من الجدول المفتوح، أو أجّله لو الجدول كبير.
+        """اعرض ميزان المراجعة من الجدول المفتوح، دائمًا على خيط عامل.
 
-        تحليل الميزان بيمشي على كل خلية ببايثون: على ٢٠٠ ألف صف ده دقايق على
-        خيط الواجهة وقت الفتح. الجداول الكبيرة بتتحلّل لما شاشتها تتفتح.
+        تحليل الميزان بيمشي على كل صف ببايثون، وممنوع يشتغل على خيط الواجهة
+        مهما كان حجم الجدول: ٢٠ ألف صف كانوا بياخدوا ٣٠ ثانية والفتح بيقف.
+        الشاشة بتقول «بيتحسب…» وبتتحدّث لما يخلص.
         """
         month_end = getattr(self, "month_end", None)
         if month_end is None or not hasattr(month_end, "load_balance_from_frame"):
             return
-        if int(model.rowCount()) > BALANCE_EAGER_ROWS:
-            self._balance_pending = model.source
-            return
-        frame = model.connection.execute(f"SELECT * FROM {model.source}").pl()  # noqa: S608
-        shown = month_end.load_balance_from_frame(frame, source=model.source)
-        if not shown.usable:
-            month_end.clear_balance()
+        self._balance_pending = model.source
+        self._settle_pending_balance()
 
     def _settle_pending_balance(self) -> None:
         """احسب الميزان اللي اتأجل وقت الفتح، على الجدول المفتوح دلوقتي."""

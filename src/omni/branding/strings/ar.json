@@ -807,6 +807,7 @@
   "shell.accruals.columns.actual": "المسجّل",
   "shell.accruals.columns.difference": "الفرق",
   "shell.balance.title": "ميزان المراجعة",
+  "shell.balance.working": "بيتحسب ميزان المراجعة…",
   "shell.balance.empty": "افتح ملف ميزان المراجعة عشان تعرف مطابق ولا فيه فرق.",
   "shell.balance.open": "افتح ميزان المراجعة",
   "shell.balance.export": "تصدير Excel",

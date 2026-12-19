@@ -807,6 +807,7 @@
   "shell.accruals.columns.actual": "Booked",
   "shell.accruals.columns.difference": "Difference",
   "shell.balance.title": "Trial balance",
+  "shell.balance.working": "Working out the trial balance…",
   "shell.balance.empty": "Open a trial balance file to see whether it balances or carries a difference.",
   "shell.balance.open": "Open trial balance",
   "shell.balance.export": "Export Excel",

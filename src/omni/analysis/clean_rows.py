@@ -79,8 +79,15 @@ def _columns(connection: Any, source: str) -> list[tuple[str, str]]:
 
 
 def _rowids(connection: Any, source: str) -> list[int]:
-    """كل صفوف الجدول بمعرّفها الداخلي."""
-    rows = connection.execute(f"SELECT rowid FROM {_quote(source)}").fetchall()  # noqa: S608
+    """كل صفوف الجدول بمعرّفها: `rowid` للجدول الأساسي، ورقم الصف للـview.
+
+    الجدول المستورد بيتسجّل كـview مالوش `rowid`، فالأداة كانت بتفشل على أي
+    ملف استيراد بـ«Referenced column "rowid" not found».
+    """
+    from omni.analysis.rowids import row_number_expression  # noqa: PLC0415
+
+    expression = row_number_expression(connection, source)
+    rows = connection.execute(f"SELECT {expression} FROM {_quote(source)}").fetchall()  # noqa: S608
     return [int(row[0]) for row in rows]
 
 
@@ -97,8 +104,11 @@ def _empty_rowids(connection: Any, source: str, columns: list[tuple[str, str]]) 
         f"({_quote(name)} IS NULL OR trim(CAST({_quote(name)} AS VARCHAR)) = '')"
         for name, _kind in columns
     )
+    from omni.analysis.rowids import row_number_expression  # noqa: PLC0415
+
+    expression = row_number_expression(connection, source)
     rows = connection.execute(
-        f"SELECT rowid FROM {_quote(source)} WHERE {condition}"  # noqa: S608
+        f"SELECT {expression} FROM {_quote(source)} WHERE {condition}"  # noqa: S608
     ).fetchall()
     return [int(row[0]) for row in rows]
 

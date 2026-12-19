@@ -498,6 +498,19 @@ class MonthEndScreen(TokenWidget):
         self._balance_rows = []
         self._fill_table(self._balance_table, [])
 
+    def set_balance_pending(self) -> None:
+        """الشاشة بتقول إن الميزان بيتحسب دلوقتي، مش إن مفيش ملف.
+
+        التحليل بيمشي على خيط عامل على الجداول الكبيرة؛ من غير السطر ده الشاشة
+        كانت بتفضل على «افتح ملف» لحد ما التحليل يخلص، والمستخدم يفتكر إن مفيش
+        حاجة اتحمّلت.
+        """
+        self._balance = None
+        self._balance_rows = []
+        self._fill_table(self._balance_table, [])
+        self._balance_summary.setText(t("shell.balance.working"))
+        self._balance_note.setText("")
+
     def set_balance(self, report: TrialBalanceReport, *, source: str = "") -> None:
         """اعرض تقرير ميزان المراجعة: سطر المطابقة، وسطر الملاحظات، والجدول."""
         self._balance = report

@@ -432,33 +432,73 @@ def _cell(frame: pl.DataFrame, column: str | None, row: int) -> Any:
 
 def _raw_rows(frame: pl.DataFrame, roles: dict[str, str]) -> tuple[list[BalanceRow], int]:
     """كل صفوف الملف بأرقامها، وعدد الخلايا اللي فيها نص مش رقم."""
-    account = roles["account"]
-    code = roles.get("code")
     balance = roles.get("balance")
     opening = roles.get("opening")
+    # الأعمدة بتتحوّل لقوايم مرة واحدة برّه الحلقة. `_cell` كان بينادي
+    # `to_list()` على العمود كله في كل خلية، فالتكلفة كانت تربيعية: ٣٠ ثانية
+    # على ٢٠ ألف صف. نفس القيم بالحرف، بس الحلقة بقت خطّية.
+    columns: dict[str, list[Any] | None] = {
+        role: (frame.get_column(roles[role]).to_list() if roles.get(role) else None)
+        for role in ("account", "code", "debit", "credit", "balance", "opening")
+    }
+    account_values = columns["account"] or []
+    code_values = columns["code"]
+    # الأعمدة اللي موجودة بس بتتحوّل: العمود الغايب كان بيتنادى عليه
+    # `parse_amount(None)` لكل صف في كل دور.
+    debit_values = columns["debit"]
+    credit_values = columns["credit"]
+    balance_values = columns["balance"]
+    opening_values = columns["opening"]
     rows: list[BalanceRow] = []
     unreadable = 0
-    for index in range(frame.height):
-        name = str(_cell(frame, account, index) or "").strip()
-        code_text = str(_cell(frame, code, index) or "").strip() if code else ""
-        numbers: dict[str, float] = {}
-        for role in ("debit", "credit", "balance", "opening"):
-            raw = _cell(frame, roles.get(role), index)
+    height = frame.height
+    for index in range(height):
+        raw_name = account_values[index] if index < len(account_values) else ""
+        name = raw_name.strip() if isinstance(raw_name, str) else str(raw_name or "").strip()
+        code_text = ""
+        if code_values is not None and index < len(code_values):
+            raw_code = code_values[index]
+            code_text = (
+                raw_code.strip() if isinstance(raw_code, str) else str(raw_code or "").strip()
+            )
+        # جمع الأعمدة الموجودة بس، من غير قاموس لكل صف: الحلقة دي بتتنفّذ على
+        # كل صف في الملف، وأي شغل زايد فيها بيتضرب في عدد الصفوف.
+        debit = credit = stated = 0.0
+        opening_value = 0.0
+        if debit_values is not None:
+            raw = debit_values[index] if index < len(debit_values) else None
             number = parse_amount(raw)
-            if number is None and str(raw or "").strip():
+            if number is None and raw is not None and str(raw).strip():
                 unreadable += 1
-            numbers[role] = 0.0 if number is None else number
-        stated = numbers["balance"]
+            debit = 0.0 if number is None else number
+        if credit_values is not None:
+            raw = credit_values[index] if index < len(credit_values) else None
+            number = parse_amount(raw)
+            if number is None and raw is not None and str(raw).strip():
+                unreadable += 1
+            credit = 0.0 if number is None else number
+        if balance_values is not None:
+            raw = balance_values[index] if index < len(balance_values) else None
+            number = parse_amount(raw)
+            if number is None and raw is not None and str(raw).strip():
+                unreadable += 1
+            stated = 0.0 if number is None else number
+        if opening_values is not None:
+            raw = opening_values[index] if index < len(opening_values) else None
+            number = parse_amount(raw)
+            if number is None and raw is not None and str(raw).strip():
+                unreadable += 1
+            opening_value = 0.0 if number is None else number
         if balance is None:
-            stated = numbers["debit"] - numbers["credit"]
+            stated = debit - credit
         rows.append(
             BalanceRow(
                 name=name,
                 code=code_text,
-                debit=numbers["debit"],
-                credit=numbers["credit"],
+                debit=debit,
+                credit=credit,
                 balance=stated,
-                opening=numbers["opening"] if opening is not None else None,
+                opening=opening_value if opening is not None else None,
             )
         )
     return rows, unreadable
