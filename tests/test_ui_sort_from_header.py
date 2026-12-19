@@ -19,6 +19,7 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import docx
 import openpyxl
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFileDialog
@@ -342,8 +343,6 @@ def test_a_hidden_sheet_is_listed_marked_and_exported_with_its_mark(
 
 def test_a_document_with_a_table_gets_its_own_tables_tab(tmp_path: Path) -> None:
     """مستند فيه جدول: تاب «جداول المستند» بيظهر وبيرسم أعمدة الجدول الحقيقية."""
-    import docx
-
     path = tmp_path / "report.docx"
     document = docx.Document()
     document.add_paragraph("تقرير")
