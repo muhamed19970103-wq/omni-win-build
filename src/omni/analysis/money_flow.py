@@ -19,8 +19,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import statistics
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any, Final
 
@@ -316,13 +316,17 @@ def analyse_money(frame: pl.DataFrame | None, *, direction: str = "expense") -> 
         month = _month_of(dates[index]) if index < len(dates) else None
         kept_months.append(month or "")
     total = sum(values)
+    # النسب على مجموع **الموجب**: المرتجع بيقلّل الصافي، فالقسمة عليه كانت
+    # بتخلّي «أول تلاتة» ١٠٠.٩٪. النصيب هنا نصيب من الإنفاق، والصافي يفضل
+    # هو الإجمالي اللي بيتقال.
+    gross = sum(value for value in values if value > 0) or 0.0
     by_label: dict[str, float] = {}
     count_label: dict[str, int] = {}
     for label, value in zip(kept_labels, values, strict=True):
         key = label or "بلا عنوان"
         by_label[key] = by_label.get(key, 0.0) + value
         count_label[key] = count_label.get(key, 0) + 1
-    lines = _shares(by_label, count_label, total)
+    lines = _shares(by_label, count_label, gross)
     by_month: dict[str, float] = {}
     count_month: dict[str, int] = {}
     for month, value in zip(kept_months, values, strict=True):
@@ -330,7 +334,7 @@ def analyse_money(frame: pl.DataFrame | None, *, direction: str = "expense") -> 
             continue
         by_month[month] = by_month.get(month, 0.0) + value
         count_month[month] = count_month.get(month, 0) + 1
-    month_total = sum(by_month.values())
+    month_gross = sum(value for value in by_month.values() if value > 0) or 0.0
     median = statistics.median(values) if values else 0.0
     return MoneyReport(
         rows=empty.rows,
@@ -343,7 +347,7 @@ def analyse_money(frame: pl.DataFrame | None, *, direction: str = "expense") -> 
             MoneyLine(
                 label=label or "بلا عنوان",
                 amount=value,
-                share=round(value / total * 100, 2) if abs(total) > TOLERANCE else 0.0,
+                share=round(value / gross * 100, 2) if abs(gross) > TOLERANCE else 0.0,
                 rows=1,
             )
             for label, value in sorted(
@@ -353,7 +357,7 @@ def analyse_money(frame: pl.DataFrame | None, *, direction: str = "expense") -> 
         unusual=_unusual(values, kept_labels),
         # الشهور بترتيب الزمن مش بترتيب المبلغ: السلسلة الزمنية هي اللي بتتفهم.
         months=tuple(
-            sorted(_shares(by_month, count_month, month_total), key=lambda line: line.label)
+            sorted(_shares(by_month, count_month, month_gross), key=lambda line: line.label)
         ),
         median=median,
         mean=total / len(values) if values else 0.0,
