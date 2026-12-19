@@ -978,6 +978,7 @@
   "shell.post_import.issues": "مشاكل: {count}",
   "shell.post_import.no_issues": "مفيش مشاكل",
   "shell.post_import.not_yet": "قيد التركيب — مش متاح في النسخة دي",
+  "shell.file_context.internal": "جدول داخلي",
   "shell.file_context.none": "مفيش ملف مفتوح",
   "shell.file_context.name": "الملف: {name}",
   "shell.file_context.rows": "صفوف: {count}",

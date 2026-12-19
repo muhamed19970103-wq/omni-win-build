@@ -532,6 +532,11 @@ class Shell(QObject):
         self.kind_chip.setVisible(False)
         self.apply_content_kind("unsure")
 
+    def file_display_name(self) -> str:
+        """اسم الملف اللي البرنامج شغال عليه، أو «جدول داخلي» لو مش من ملف."""
+        name = getattr(self, "_loaded_file_name", "")
+        return str(name) if name else t("shell.file_context.internal")
+
     def classify_open_table(self, model: Any) -> str:
         """نوع محتوى الجدول المفتوح، من صفوفه نفسها.
 
@@ -2049,6 +2054,10 @@ class Shell(QObject):
         screen happens here, when the read is done.
         """
         target = Path(path)
+        # اسم الملف اللي البرنامج شغال عليه، من الملف نفسه. أي شاشة بتعرض
+        # «الملف: …» بتقرا من هنا — مش من اسم الجدول الداخلي (`src_2`)، اللي
+        # كان بيطلع لمحمد في سطر النطاق وفوقه اسم الملف الصح.
+        self._loaded_file_name = target.name
         prepare = getattr(self.window, "prepare_load", None)
         if prepare is None:
             self.report_problem(t("shell.controller.no_loader"), str(target))
@@ -2238,7 +2247,7 @@ class Shell(QObject):
         bar = getattr(self.window, "file_context", None)
         if bar is not None:
             bar.show_file(
-                source=model.source,
+                source=self.file_display_name(),
                 rows=int(model.rowCount()),
                 columns=len(getattr(model, "columns", []) or []),
             )
@@ -2289,7 +2298,7 @@ class Shell(QObject):
             screen = getattr(self, name, None)
             if screen is None:
                 continue
-            refresh_scope_note(screen, source=source)
+            refresh_scope_note(screen, source=self.file_display_name() if source else "")
             touched += 1
         partial = {
             "bank": t("shell.scope.partial.bank"),
@@ -2309,9 +2318,13 @@ class Shell(QObject):
             if wired and name in partial:
                 # جزء من الشاشة على الملف المفتوح وجزء محتاج مستند تاني:
                 # السطر بيقول الاتنين، مش واحد فيهم.
-                refresh_scope_note(screen, source=source, partial=partial[name])
+                refresh_scope_note(
+                    screen, source=self.file_display_name() if source else "", partial=partial[name]
+                )
                 continue
-            refresh_scope_note(screen, source=source, needs=needs)
+            refresh_scope_note(
+                screen, source=self.file_display_name() if source else "", needs=needs
+            )
             touched += 1
         return touched
 
