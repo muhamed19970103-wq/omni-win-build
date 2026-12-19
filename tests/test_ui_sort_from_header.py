@@ -187,3 +187,33 @@ def test_a_search_with_no_hit_says_so_and_leaves_the_table_alone(window) -> None
     _wait_shell(window)
     assert _first_cells(window, 0) == before
     assert window.grid.model().rowCount() == 4
+
+
+def _total_texts(window) -> list[str]:
+    row = window.grid.total_row
+    return [
+        row.label(column).text().replace("\u200e", "").strip() for column in range(len(row._labels))
+    ]
+
+
+def test_the_total_row_follows_the_table_on_screen(window) -> None:
+    """نتيجة البحث ليها إجمالي محسوب، مش سطر فاضي في الآخر."""
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    shell.run_search("ب")
+    _wait_shell(window)
+    texts = _total_texts(window)
+    assert "الإجمالي" in texts
+    # «ب» مرتين بمبلغ ٣٠ و٢٠ → ٥٠، وعدد الصفوف ٢.
+    assert "50.00" in texts, texts
+
+
+def test_the_total_row_is_hidden_when_the_table_has_no_numbers(window) -> None:
+    """الضابط السالب: جدول نصّي بالكامل مالوش سطر إجمالي."""
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE words AS SELECT 'a' || range AS word FROM range(3)")
+    model = DuckTableModel(connection, "words")
+    window.grid.setModel(model)
+    window.grid._table_model = model
+    window.grid.rebuild_total_row()
+    assert window.grid.total_row.isHidden() is True

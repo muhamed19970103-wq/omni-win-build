@@ -361,7 +361,16 @@ class DuckTableModel(QAbstractTableModel):
                 integral = float(low) == int(low) and float(high) == int(high)
             except (TypeError, ValueError):
                 integral = False
-            if integral and count and distinct == count and (high - low) == (count - 1):
+            # صف واحد (أو صفّين) بيعمل شكل «تسلسل» بأي عمود رقمي: min=value،
+            # max=value، distinct=count. الحكم على إن العمود معرّف بيحتاج
+            # ٣ صفوف على الأقل، وإلا نتيجة بحث بصف واحد بتفقد إجماليها.
+            sequence = (
+                count is not None
+                and count >= MIN_SEQUENCE_ROWS
+                and distinct == count
+                and (high - low) == (count - 1)
+            )
+            if integral and sequence:
                 # 1،2،3… أو 1000،1001،1002…: تسلسل معرّف مش كمية.
                 continue
             measures.append(name)
@@ -643,6 +652,10 @@ class FilterRow(QWidget):
         return placed
 
 
+#: أقل عدد صفوف يبان فيه شكل «تسلسل معرّف»: صف أو صفّين بياخدوا الشكل ده
+#: بأي عمود رقمي، فالحكم عليهم بيشيل إجمالي جدول صغير.
+MIN_SEQUENCE_ROWS: Final = 3
+
 #: كلمات في اسم العمود بتقول إنه معرّف: رقم قيد، كود حساب، سنة… مالهاش مجموع.
 IDENTIFIER_NAME_HINTS: Final = (
     "رقم",
@@ -717,6 +730,8 @@ class TotalRow(QWidget):
             totals = self._model.totals()
         except Exception:  # the sums of a table nothing can read are unknown
             totals = {}
+        # جدول مفيش فيه عمود رقمي: سطر «الإجمالي» بيتشال بدل ما يفضل فاضي.
+        self.setVisible(bool(totals))
         for column, label in self._labels.items():
             if self._model.is_row_number(column):
                 label.setText(self.TITLE)
@@ -1182,6 +1197,21 @@ class VirtualGrid(_MarginView):
             rows,
         ).fetchall()
         return [int(row[0]) for row in found]
+
+    def rebuild_total_row(self) -> dict[str, Any]:
+        """اعمل صف الإجمالي من جديد لأعمدة الجدول اللي بيتعرض دلوقتي.
+
+        الصف بيتبني مرة واحدة بأعمدة أول جدول؛ أي جدول تاني (نتيجة بحث،
+        تجميع، ترتيب) أعمده مختلفة، فالصف كان بيفضل فاضي في آخر الشاشة.
+        """
+        old = getattr(self, "total_row", None)
+        if old is not None:
+            old.setParent(None)
+            old.deleteLater()
+        self.total_row = TotalRow(self._table_model, self)
+        totals = self.total_row.refresh()
+        self._place_pinned()
+        return totals
 
     def rebuild_filter_row(self) -> None:
         """صف الفلتر يتبني تاني على الأعمدة الحالية.

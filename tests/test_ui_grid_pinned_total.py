@@ -162,12 +162,16 @@ def test_the_total_row_sits_under_the_rows(view: VirtualGrid) -> None:
 
 
 def test_a_filter_field_names_its_column_without_cut_text(view: VirtualGrid) -> None:
-    """The field carries no repeated word, and its tooltip names the column it narrows."""
+    """The field says which column it narrows, in full, without a cut word.
+
+    كان الحقل بلا نص خالص، فصف الفلترة كان بيبان شريط أبيض فاضي بعرض الجدول
+    ومحدش يعرف إنه فلترة. القرار (محمد، ١٩ ديسمبر): كل خانة فيها اسم عمودها.
+    """
     model = view.model()
     fields = view.filter_row.fields()
     assert fields, "the fixture has data columns to filter"
     for column, field in fields.items():
-        assert field.placeholderText() == ""
+        assert field.placeholderText() == model.column_label(column)
         assert "…" not in field.placeholderText(), "an ellipsis reads as text that was cut"
         assert model.column_label(column) in field.toolTip()
 

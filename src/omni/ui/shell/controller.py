@@ -1194,6 +1194,9 @@ class Shell(QObject):
         grid = getattr(window, "grid", None)
         if grid is not None and hasattr(grid, "rebuild_filter_row"):
             grid.rebuild_filter_row()
+        # صف الإجمالي بيتبع أعمدة الجدول اللي بيتعرض، مش أعمدة أول جدول.
+        if grid is not None and hasattr(grid, "rebuild_total_row"):
+            grid.rebuild_total_row()
         rows = int(model.rowCount())
         self.update_project_bar(
             {
