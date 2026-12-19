@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -469,7 +470,11 @@ class DashboardScreen(QWidget):
         self._handles: dict[QFrame, ResizeHandle] = {}
         self._selected: QWidget | None = None
         self.element_frames: list[QFrame] = []
-        layout = QVBoxLayout(self)
+        # الصفحة بتتمرّر رأسيًا: أي صف يزيد على الارتفاع المتاح بيبقى تحت
+        # بالتمرير بدل ما الكارت يتقصّ عند حدّ النافذة. الاعتماد على هامش
+        # ٢px كان بيكسر الصفحة عند أول صف جديد.
+        self._body = QWidget(self)
+        layout = QVBoxLayout(self._body)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
 
@@ -694,6 +699,15 @@ class DashboardScreen(QWidget):
         self.gallery.setVisible(False)
         self.chart_card.add(self.gallery)
 
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self._scroll = QScrollArea(self)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setWidget(self._body)
+        outer.addWidget(self._scroll)
+
         self.chart.bar_clicked.connect(self._on_bar)
         self.dimension_box.currentTextChanged.connect(self._on_dimension)
         self.measure_box.currentTextChanged.connect(self._on_measure)
@@ -836,7 +850,6 @@ class DashboardScreen(QWidget):
         )
         # في العمود الواحد الصفحة بقت أطول (الرسم فوق والإعدادات تحته)، فالرسم
         # بياخد أرضية أصغر بدل ما الصفحة تتقص عند حدّ النافذة.
-        self.chart.setMinimumHeight(110 if stacked else 150)
         return True
 
     def _fit_controls(self) -> bool:

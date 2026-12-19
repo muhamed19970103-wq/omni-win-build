@@ -784,8 +784,8 @@ class MainWindow(QMainWindow):
 
     #: أقل عرض بتقعد فيه لوحة الكتالوج مفتوحة. تحته المحتوى بياخد ~502px من
     #: 1024 والنتيجة أعمدة وأزرار مقصوصة — قفل اللوحة أرحم من تصميم مكسور.
-    #: الحد ١٠٠٠px بقرار محمد: تحت كده اللوحة بتطوى نفسها، والزرار بيرجّعها.
-    CATALOG_MIN_WINDOW = 1000
+    #: الحد ١١٠٠px بقرار محمد: على ١٠٠٠ كانت اللوحة ٤٨٥px والكارت بيقعد على ٤٥١ من ٤٤٩.
+    CATALOG_MIN_WINDOW = 1100
 
     def toggle_catalog(self) -> bool:
         """افتح/اقفل لوحة الكتالوج، وارجع هل هي ظاهرة دلوقتي."""
@@ -799,7 +799,7 @@ class MainWindow(QMainWindow):
         return visible
 
     def _fit_catalog_to_width(self) -> bool:
-        """الكتالوج بيتقفل لوحده تحت ١٠٠٠px، وبيرجع لما النافذة تتوسّع."""
+        """الكتالوج بيتقفل لوحده تحت ١١٠٠px، وبيرجع لما النافذة تتوسّع."""
         dock = getattr(self, "catalog_dock", None)
         if dock is None:
             return False
