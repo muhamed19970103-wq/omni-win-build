@@ -116,7 +116,7 @@ class MonthEndScreen(TokenWidget):
         self._accruals: AccrualReport | None = None
         self._balance: TrialBalanceReport | None = None
         #: الصفوف اللي على الجدول بالحرف: التصدير بيكتبها هي نفسها بنفس الترتيب.
-        self._balance_rows: list[list[str]] = []
+        self._balance_rows: list[list[Any]] = []
         self._balance_source = ""
 
         self._assets_card = Card(
@@ -683,7 +683,7 @@ class MonthEndScreen(TokenWidget):
         return self._balance
 
     @property
-    def balance_rows(self) -> list[list[str]]:
+    def balance_rows(self) -> list[list[Any]]:
         """الصفوف اللي على الجدول، بالترتيب — للتصدير وللاختبار."""
         return self._balance_rows
 
