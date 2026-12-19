@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Final
 
 from omni.analysis.anomaly import iqr_flags
@@ -187,9 +188,8 @@ def find_errors(
         ("تكرار", lambda: _duplicate_findings(connection, source, columns)),
     ]
     for column in _numeric_columns(connection, source):
-        steps.append(
-            (f"شواذ {column}", lambda column=column: _outlier_findings(connection, source, column))
-        )
+        # `partial` بدل lambda افتراضية: mypy مش بيعرف يستنتج نوعها.
+        steps.append((f"شواذ {column}", partial(_outlier_findings, connection, source, column)))
 
     for index, (_name, step) in enumerate(steps):
         if should_cancel is not None and should_cancel():
