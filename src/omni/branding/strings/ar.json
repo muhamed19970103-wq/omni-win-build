@@ -1119,5 +1119,6 @@
   "shell.post_import.check": "افحص",
   "shell.post_import.report": "اطلع تقرير",
   "shell.controller.export_derived": "فيه عمود مشتق: {columns} — الأصل زي ما هو، والمشتق جانب منه",
-  "shell.tabs.all_tip": "كل شاشات البرنامج في مكان واحد"
+  "shell.tabs.all_tip": "كل شاشات البرنامج في مكان واحد",
+  "shell.balance.columns.code_short": "رقم"
 }

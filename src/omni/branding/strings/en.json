@@ -1119,5 +1119,6 @@
   "shell.post_import.check": "Check",
   "shell.post_import.report": "Make report",
   "shell.controller.export_derived": "Derived column added: {columns} — the original is unchanged, the derived one sits beside it",
-  "shell.tabs.all_tip": "Every screen in the program, in one place"
+  "shell.tabs.all_tip": "Every screen in the program, in one place",
+  "shell.balance.columns.code_short": "Code"
 }

@@ -53,6 +53,16 @@ from omni.ui.components.data_table import Column, DataTable
 
 __all__ = ["MonthEndScreen"]
 
+#: عرض الكارت اللي تحته الأعمدة المهمة بس بتظهر: رقم الحساب · الحساب · الرصيد.
+#: المدين والدائن مكانهم التصدير والسطر اللي فوق، مش القص عند حافة الشاشة.
+BALANCE_NARROW_WIDTH = 620
+
+#: أعمدة الميزان كاملة، بترتيبها في الشاشة والتصدير.
+BALANCE_COLUMN_KEYS = ("code", "account", "debit", "credit", "balance")
+
+#: الأعمدة اللي تفضل لما الكارت يبقى ضيق.
+BALANCE_NARROW_KEYS = ("code", "account", "balance")
+
 #: أكبر عدد أسباب بتتكتب تحت الجدول.
 REASONS_SHOWN = 3
 
@@ -117,6 +127,8 @@ class MonthEndScreen(TokenWidget):
         self._balance: TrialBalanceReport | None = None
         #: الصفوف اللي على الجدول بالحرف: التصدير بيكتبها هي نفسها بنفس الترتيب.
         self._balance_rows: list[list[Any]] = []
+        #: الكارت ضيق؟ ساعتها الأعمدة المهمة بس (رقم الحساب · الحساب · الرصيد).
+        self._balance_narrow = False
         self._balance_source = ""
 
         self._assets_card = Card(
@@ -510,23 +522,65 @@ class MonthEndScreen(TokenWidget):
         ]
         self._balance_summary.setText(report.headline())
         self._balance_summary.setToolTip(source)
-        self._fill_table(
-            self._balance_table,
-            [
-                {
-                    "code": row[0],
-                    "account": row[1],
-                    "debit": row[2],
-                    "credit": row[3],
-                    "balance": row[4],
-                }
-                for row in self._balance_rows
-            ],
-        )
+        self._fit_balance_columns()
+        self._fill_balance_table()
         self._balance_note.setText(self._balance_notes(report))
         self._balance_reasons.setText(self._balance_reason_text(report))
         self._balance_reasons.setVisible(bool(report.lines and self._balance_reason_text(report)))
         self._balance_export.setEnabled(True)
+
+    @staticmethod
+    def _balance_columns(keys: tuple[str, ...], *, narrow: bool = False) -> list[Column]:
+        """أعمدة الميزان بالمفاتيح المطلوبة، بنفس الترتيب.
+
+        المبالغ أرقام مش نصوص: الصيغة الوحيدة في `omni.format.numbers` بتكتب
+        فاصلة آلاف ونقطة عشرية، والسالب بإشارة على الشمال.
+        """
+        titles = {
+            "code": "shell.balance.columns.code",
+            "account": "shell.balance.columns.account",
+            "debit": "shell.balance.columns.debit",
+            "credit": "shell.balance.columns.credit",
+            "balance": "shell.balance.columns.balance",
+        }
+        columns: list[Column] = []
+        for key in keys:
+            if key == "account":
+                # اسم الحساب بيتاخد مساحة أكبر: «ضريبة القيمة المضافة» مقصوصة
+                # نص كلمة في ميزان مراجعة مش مقبولة.
+                columns.append(Column(key, t(titles[key]), kind="text", align="start", prose=True))
+            elif key == "code":
+                # عمود ضيق: «رقم الحساب» كاملة بتتقص، و«رقم» بتقول نفس الحاجة.
+                title = t("shell.balance.columns.code_short") if narrow else t(titles[key])
+                columns.append(Column(key, title, kind="text", align="start"))
+            else:
+                columns.append(Column(key, t(titles[key]), kind="number", align="end", money=True))
+        return columns
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - اسم Qt
+        """الكارت الضيق بيعرض الأعمدة المهمة بس، بدل ما يمرّر أفقيًا ويقصّها."""
+        super().resizeEvent(event)
+        self._fit_balance_columns()
+
+    def _fit_balance_columns(self) -> None:
+        """اختار أعمدة الميزان على قد عرض الكارت، وبطّل الاختيار لو ما اتغيّرش."""
+        narrow = self._balance_card.width() < BALANCE_NARROW_WIDTH
+        if narrow == self._balance_narrow:
+            return
+        self._balance_narrow = narrow
+        keys = BALANCE_NARROW_KEYS if narrow else BALANCE_COLUMN_KEYS
+        self._balance_table.set_columns(self._balance_columns(keys, narrow=narrow))
+        self._fill_balance_table()
+
+    def _fill_balance_table(self) -> None:
+        """املأ الجدول من الصفوف الكاملة، بالأعمدة اللي ظاهرة دلوقتي."""
+        keys = BALANCE_NARROW_KEYS if self._balance_narrow else BALANCE_COLUMN_KEYS
+        positions = [BALANCE_COLUMN_KEYS.index(key) for key in keys]
+        rows = [
+            {key: row[position] for key, position in zip(keys, positions, strict=True)}
+            for row in self._balance_rows
+        ]
+        self._fill_table(self._balance_table, rows)
 
     @staticmethod
     def _balance_reason_text(report: TrialBalanceReport) -> str:
