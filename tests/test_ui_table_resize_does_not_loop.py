@@ -16,7 +16,6 @@ from PySide6.QtWidgets import QApplication
 
 from omni.ui.app import create_app
 from omni.ui.components.data_table import DataTable
-
 from test_ui_components_table import COLUMNS, _rows
 
 
