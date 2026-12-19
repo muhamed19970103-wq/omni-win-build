@@ -1148,6 +1148,27 @@ class Shell(QObject):
         self.notify(t("shell.split_merge.opened", name=name, rows=f"{rows:,}"), "success")
         return rows
 
+    def open_table_clean(self) -> Any:
+        """تنضيف بيانات الجدول المفتوح: معاينة، تنفيذ بعد الموافقة، وتراجع.
+
+        «نظّف» كان بيوعد بتنضيف بيانات وهو بيمسح فلتر. مسح الفلاتر ليه زرّه في
+        الشريط، والتنضيف الحقيقي بقى هنا: مسافات، أرقام مخزّنة كنص، وصفوف
+        وأعمدة فاضية — وكلها بمعاينة وتراجع.
+        """
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        from omni.ui.shell.table_clean_dialog import TableCleanDialog  # noqa: PLC0415
+
+        dialog = TableCleanDialog(model.connection, model.source, window)
+        dialog.exec()
+        if getattr(dialog, "_backup", None) is not None:
+            model.reload()
+            window.grid.rebuild_filter_row()
+        self._table_clean_dialog = dialog
+        return dialog
+
     def open_dedup(self) -> Any:
         """افتح شاشة شيل التكرار على الجدول المفتوح.
 
