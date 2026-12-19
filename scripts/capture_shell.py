@@ -14,6 +14,8 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from typing import Any
+
 import duckdb
 import pandas as pd
 from PySide6.QtCore import Qt
@@ -87,6 +89,8 @@ def capture_report(out: Path) -> list[tuple[Path, str]]:
             target = out / f"shell-palette-{theme}.png"
             palette.grab().save(str(target))
             written.append((target, _direction(palette)))
+            _capture_dashboard(window, out, theme, written)
+            _capture_all_tabs_menu(window, out, theme, written)
             window.shell.notify("انتهى استيراد: src • 36 صفًا", tone="success")
             if window.shell.notifications is not None:
                 window.shell.notifications.repaint()
@@ -95,6 +99,63 @@ def capture_report(out: Path) -> list[tuple[Path, str]]:
                 written.append((target, _direction(window.shell.notifications)))
         window.close()
     return written
+
+
+def _capture_dashboard(window: Any, out: Path, theme: str, written: list[tuple[Path, str]]) -> None:
+    """لوحة المعلومات بلقطتها: الحقول الثلاثة، الكروت، والرسم.
+
+    الشاشة دي كانت بلا أي حماية بصرية، وكل تعديل في صف الحقول أو طيّ الكتالوج
+    كان بيمرّ من غير ما حد يشوفه. البيانات ثابتة من `_model` فالصورة قابلة
+    للمقارنة على أي جهاز.
+    """
+    shell = window.shell
+    if shell is None or getattr(shell, "dashboard", None) is None:
+        return
+    shell.show_tab(shell.dashboard)
+    window.repaint()
+    for _ in range(6):
+        window.repaint()
+    target = out / f"shell-dashboard-{theme}.png"
+    window.grab().save(str(target))
+    written.append((target, _direction(window)))
+
+
+def _capture_all_tabs_menu(
+    window: Any, out: Path, theme: str, written: list[tuple[Path, str]]
+) -> None:
+    """«كل التابات» مفتوحة: القائمة نافذة منفصلة، فبتتلقط لوحدها وتتلزق.
+
+    `grab()` بيرسم النافذة بس، فالقائمة كانت بتغيب من أي لقطة. اللزق هنا هو
+    نفس اللي بيحصل على الشاشة: القائمة تحت الزر اللي فتحها.
+    """
+    from PIL import Image
+
+    shell = window.shell
+    button = getattr(shell, "all_tabs_button", None) if shell is not None else None
+    if button is None:
+        return
+    menu = button.menu()
+    if menu is None:
+        return
+    menu.popup(button.mapToGlobal(button.rect().bottomLeft()))
+    menu.repaint()
+    target = out / f"shell-menu-{theme}.png"
+    menu.grab().save(str(target.with_suffix(".menu.png")))
+    base = out / f"shell-dashboard-{theme}.png"
+    if not base.exists():
+        base = out / f"shell-home-{theme}.png"
+    with Image.open(base) as picture, Image.open(target.with_suffix(".menu.png")) as popup:
+        canvas = picture.convert("RGBA")
+        corner = button.mapToGlobal(button.rect().bottomLeft())
+        origin = window.mapToGlobal(window.rect().topLeft())
+        left = max(
+            0, min(canvas.size[0] - popup.size[0], corner.x() - origin.x() - popup.size[0] + 60)
+        )
+        canvas.alpha_composite(popup.convert("RGBA"), (left, corner.y() - origin.y()))
+        canvas.convert("RGB").save(target)
+    target.with_suffix(".menu.png").unlink()
+    menu.close()
+    written.append((target, _direction(window)))
 
 
 if __name__ == "__main__":
