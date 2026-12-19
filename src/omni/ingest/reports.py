@@ -172,8 +172,13 @@ def hidden_rows_and_columns(path: Path) -> tuple[int, int]:
         for name in archive.namelist():
             if not (name.startswith("xl/worksheets/") and name.endswith(".xml")):
                 continue
+            raw = _read_part(archive, name)
+            # ورقة مفيهاش أي سمة hidden مش محتاجة تفكيك XML: ٩٫٩ ثانية كانت
+            # بتتصرف في بناء شجرة لكل صف في المصنف عشان نلاقي صفر مخفي.
+            if b"hidden" not in raw:
+                continue
             try:
-                root = ElementTree.fromstring(_read_part(archive, name))
+                root = ElementTree.fromstring(raw)
             except ElementTree.ParseError:
                 continue
             except DefusedXmlException as exc:
