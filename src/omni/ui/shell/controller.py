@@ -32,7 +32,6 @@ from omni.analysis.find_rows import count_rows, search_table
 from omni.analysis.sort_rows import SortKey, grouped_table, sorted_table
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
-from omni.ui.components.qss import sheet_switcher_rules
 from omni.branding.counts import count_of
 from omni.commercial.demo import DemoSession
 from omni.format.reasons import arabic_reason
@@ -54,6 +53,7 @@ from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
 from omni.ui.components.kpi import Kpi, KpiStrip
 from omni.ui.components.labels import text as label_text
+from omni.ui.components.qss import sheet_switcher_rules
 from omni.ui.jobs import JobCancelledError, TaskRunner
 from omni.ui.project_file import (
     Decision,
@@ -87,14 +87,14 @@ from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tab_policy import (
+    TABS,
     all_tabs_label,
     content_kind_label,
-    TABS,
-    zone_label,
     layout_for_choice,
     nav_order,
     page_order,
     tabs_by_zone,
+    zone_label,
 )
 from omni.ui.shell.table_columns_dialog import TableColumnsDialog
 from omni.ui.shell.table_group_dialog import TableGroupDialog

@@ -11,12 +11,11 @@
 
 from __future__ import annotations
 
-from omni.branding.catalog import t
-
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from omni.analysis.content_kind import ContentKind
+from omni.branding.catalog import t
 
 #: كل التابات، بالترتيب الافتراضي النهاردة.
 TABS: Final = (

@@ -271,7 +271,9 @@ def _unusual(values: list[float], labels: list[str]) -> tuple[str, ...]:
     low = q1 - IQR_FACTOR * spread
     for label, value in zip(labels, values, strict=True):
         if value > high or value < low:
-            found.append(f"{label}: {number_text(value, 'money')} خارج المدى ({number_text(low, 'money')} – {number_text(high, 'money')})")
+            amount = number_text(value, "money")
+            span = f"{number_text(low, 'money')} – {number_text(high, 'money')}"
+            found.append(f"{label}: {amount} خارج المدى ({span})")
     return tuple(found)
 
 

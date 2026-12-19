@@ -19,8 +19,6 @@
 
 from __future__ import annotations
 
-from omni.format.numbers import number_text
-
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -46,6 +44,7 @@ from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.core.exceptions import OmniError
+from omni.format.numbers import number_text
 from omni.ingest import ingest
 from omni.reporting.balance_xlsx import write_balance_xlsx
 from omni.ui.components.base import TokenWidget
@@ -660,10 +659,13 @@ class MonthEndScreen(TokenWidget):
                     "asset": finding.asset_id,
                     "rule": finding.title_ar,
                     "basis": t("shell.depreciation.basis_book"),
-                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",
-                    "booked": "" if finding.booked is None else f"{number_text(finding.booked, 'money')}",
+                    # سطر طويل: القيمة من وحدة التنسيق، والتقسيم للقراءة بس.
+                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",  # noqa: E501
+                    "booked": "" if finding.booked is None else f"{number_text(finding.booked, 'money')}",  # noqa: E501
                     "difference": (
-                        "" if finding.difference is None else f"{number_text(finding.difference, 'money')}"
+                        ""
+                        if finding.difference is None
+                        else f"{number_text(finding.difference, 'money')}"
                     ),
                 }
                 for position, finding in enumerate(report.findings, start=1)
@@ -700,10 +702,13 @@ class MonthEndScreen(TokenWidget):
                     "account": finding.account,
                     "period": finding.period,
                     "rule": finding.title_ar,
-                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",
-                    "actual": "" if finding.actual is None else f"{number_text(finding.actual, 'money')}",
+                    # سطر طويل: القيمة من وحدة التنسيق، والتقسيم للقراءة بس.
+                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",  # noqa: E501
+                    "actual": "" if finding.actual is None else f"{number_text(finding.actual, 'money')}",  # noqa: E501
                     "difference": (
-                        "" if finding.difference is None else f"{number_text(finding.difference, 'money')}"
+                        ""
+                        if finding.difference is None
+                        else f"{number_text(finding.difference, 'money')}"
                     ),
                 }
                 for position, finding in enumerate(report.findings, start=1)

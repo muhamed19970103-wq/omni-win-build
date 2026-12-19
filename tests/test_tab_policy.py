@@ -13,10 +13,10 @@ import pytest
 
 from omni.analysis.content_kind import ContentKind
 from omni.ui.shell.tab_policy import (
-    all_tabs_label,
-    content_kind_label,
     TAB_NEEDS,
     TABS,
+    all_tabs_label,
+    content_kind_label,
     layout_for,
     layout_for_choice,
     tabs_by_zone,

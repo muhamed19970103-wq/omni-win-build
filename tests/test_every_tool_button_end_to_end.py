@@ -23,8 +23,7 @@ from PySide6.QtWidgets import QApplication
 from omni.analysis.clean_rows import apply_clean, plan_clean
 from omni.analysis.clean_rows import restore as restore_clean
 from omni.analysis.dedup_rows import apply_plan as apply_dedup
-from omni.analysis.dedup_rows import plan_duplicates
-from omni.analysis.dedup_rows import restore_dedup
+from omni.analysis.dedup_rows import plan_duplicates, restore_dedup
 from omni.analysis.rowids import row_number_expression
 from omni.analysis.split_merge import apply_split, plan_split, restore_split
 from omni.desktop import build_window
