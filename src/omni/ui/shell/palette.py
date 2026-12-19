@@ -19,11 +19,19 @@ def collect_actions(window: QWidget) -> list[QAction]:
         actions = getattr(child, "actions", None)
         if callable(actions):
             candidates.extend(actions())
+    named: set[str] = set()
     for action in candidates:
         key = id(action)
-        if key in seen or action.text().strip() == "":
+        text = action.text().strip()
+        if key in seen or text == "":
             continue
         seen.add(key)
+        # نفس الأمر بيوصل من مكانين: أكشن الاختصار على النافذة، ومدخل «المزيد»
+        # في الشريط. لوحة الأوامر بتعرض اسمًا واحدًا لكل أمر — كان «نسخ»
+        # بيرجّع اتنين بنفس الاسم، والقارئ مش عارف يختار أنهي واحد.
+        if text in named:
+            continue
+        named.add(text)
         found.append(action)
     return found
 
