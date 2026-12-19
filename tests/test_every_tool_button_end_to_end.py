@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import duckdb
+import polars as pl
 import pytest
 
 pytest.importorskip("PySide6")
@@ -23,6 +25,7 @@ from omni.analysis.clean_rows import restore as restore_clean
 from omni.analysis.dedup_rows import apply_plan as apply_dedup
 from omni.analysis.dedup_rows import plan_duplicates
 from omni.analysis.dedup_rows import restore as restore_dedup
+from omni.analysis.rowids import row_number_expression
 from omni.analysis.split_merge import apply_split, plan_split, restore_split
 from omni.desktop import build_window
 from omni.ui.shell.split_merge_dialog import MergeDialog
@@ -129,3 +132,72 @@ def test_merge_joins_on_a_key_on_an_imported_file(tmp_path: Path) -> None:
         assert connection.execute(_count_sql(result)).fetchone()[0] >= 1
     finally:
         window.close()
+
+
+@pytest.fixture
+def imported_view() -> tuple[object, str]:
+    """مصدر زي مسار الاستيراد بالحرف: **view** فوق DataFrame، مش جدول أساسي.
+
+    كل الأعمدة اللي هنا كانت بتفشل على الـview: `rowid` مش موجود، و`DELETE`
+    و`UPDATE` و`ALTER` ممنوعة عليه. التست القديم كان بيمشي على جدول أساسي،
+    فكان بيعدّي على مسار مش موجود عند المستخدم.
+    """
+    connection = duckdb.connect()
+    frame = pl.DataFrame(
+        {
+            "اسم العميل": [" شركة النور ", " شركة النور ", "شركة الهدى", None, "شركة الفجر"],
+            "المدينة": ["القاهرة", "القاهرة", "الجيزة", None, "الإسكندرية"],
+            "المبلغ": [1200, 1200, 800, None, 2500],
+        }
+    )
+    connection.register("imported", frame)  # register = view، زي الاستيراد
+    return connection, "imported"
+
+
+def test_dedup_on_a_view_source(imported_view: tuple[object, str]) -> None:
+    """«شيل تكرار» على view: معاينة → تنفيذ → العدد = اللي المعاينة قالته → تراجع."""
+    connection, source = imported_view
+    plan = plan_duplicates(connection, source, "اسم العميل")
+    assert plan.rows_before == 5
+    assert plan.drop_rowids, "المعاينة مالقيتش مكرر على view"
+    expected = plan.rows_before - len(plan.drop_rowids)
+    backup = apply_dedup(connection, plan)
+    left = connection.execute(_count_sql(source)).fetchone()[0]
+    assert left == expected
+    assert restore_dedup(connection, source, backup) == plan.rows_before
+
+
+def test_clean_on_a_view_source(imported_view: tuple[object, str]) -> None:
+    """«نظّف» على view: بيقص المسافات ويشيل الفاضي، والتراجع بيرجّع الأصل."""
+    connection, source = imported_view
+    plan = plan_clean(connection, source)
+    assert plan.changes > 0
+    backup = apply_clean(connection, plan)
+    rows = connection.execute(_all_sql(source)).fetchall()
+    assert all(
+        not (isinstance(value, str) and value != value.strip()) for row in rows for value in row
+    )
+    assert restore_clean(connection, source, backup) == plan.rows_before
+
+
+def test_split_on_a_view_source(imported_view: tuple[object, str]) -> None:
+    """«فصل جزء» على view: الصفوف تتنقل، والصف الفاضي مايضيعش، والتراجع بيرجّع."""
+    connection, source = imported_view
+    before = connection.execute(_count_sql(source)).fetchone()[0]
+    plan = plan_split(connection, source, "المدينة", "القاهرة")
+    backup = apply_split(connection, plan)
+    moved = connection.execute(_count_sql(plan.target)).fetchone()[0]
+    remaining = connection.execute(_count_sql(source)).fetchone()[0]
+    assert moved >= 1
+    assert remaining == before - moved, "صف ضاع في الفصل"
+    assert restore_split(connection, source, plan.target, backup) == before
+
+
+def test_the_row_number_expression_works_on_a_view(imported_view: tuple[object, str]) -> None:
+    """التعبير اللي بيقول رقم الصف لازم يشتغل على view (DuckDB بيرفض ORDER BY ALL)."""
+    connection, source = imported_view
+    expression = row_number_expression(connection, source)
+    numbers = connection.execute(
+        f"SELECT {expression} FROM {_quoted(source)}"  # noqa: S608 - اسم من التست
+    ).fetchall()
+    assert [int(row[0]) for row in numbers] == [1, 2, 3, 4, 5]

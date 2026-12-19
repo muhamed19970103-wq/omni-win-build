@@ -25,12 +25,21 @@ def has_rowid(connection: Any, source: str) -> bool:
 
 
 def row_number_expression(connection: Any, source: str) -> str:
-    """التعبير اللي بيرجّع رقم كل صف: `rowid` لو موجود، وإلا رقم الصف بالترتيب."""
+    """التعبير اللي بيرجّع رقم كل صف: `rowid` لو موجود، وإلا رقم الصف بالترتيب.
+
+    الترتيب بأسماء الأعمدة نفسها، مش `ORDER BY ALL`: DuckDB بيرفض
+    `ORDER BY ALL` جوه دالة نافذة (`ParserException: Cannot ORDER BY ALL in a
+    window expression`). والترتيب لازم يكون ثابت عشان استعلامين (المعاينة
+    والتنفيذ) يتفقوا على نفس أرقام الصفوف.
+    """
     if has_rowid(connection, source):
         return "rowid"
-    # `ORDER BY ALL` مش تزيين: `row_number() over ()` من غير ترتيب مش مضمون
-    # إنه يدّي نفس الأرقام في استعلامين، والحذف بيستعمل نفس الأرقام.
-    return "row_number() over (ORDER BY ALL)"
+    described = connection.execute(f"DESCRIBE {_quote(source)}").fetchall()
+    columns = [str(row[0]) for row in described if row and row[0]]
+    if not columns:
+        return "row_number() over ()"
+    order = ", ".join(_quote(column) for column in columns)
+    return f"row_number() over (ORDER BY {order})"
 
 
 def drop_relation(connection: Any, name: str) -> None:
