@@ -788,9 +788,20 @@ class _MarginView(QTableView):
         super().wheelEvent(event)
 
     def updateGeometries(self) -> None:  # noqa: N802 - Qt API
-        """Lay out as usual, then push the rows down and up by the extra room."""
-        super().updateGeometries()
-        if self._adjusting or not (self.extra_top or self.extra_bottom):
+        """Lay out as usual, then push the rows down and up by the extra room.
+
+        الحارس `_adjusting` بيغطي `super().updateGeometries()` كمان: النداء ده
+        بيعمل resizeEvent، والـresizeEvent بيرجّع updateGeometries تاني — الحلقة
+        اللي الفريق لقاها بعد فتح/غلق نافذة زرار.
+        """
+        if self._adjusting:
+            return
+        self._adjusting = True
+        try:
+            super().updateGeometries()
+        finally:
+            self._adjusting = False
+        if not (self.extra_top or self.extra_bottom):
             return
         self._adjusting = True
         try:
@@ -1213,6 +1224,9 @@ class VirtualGrid(_MarginView):
         كان بيعمل حلقة: عرض الأعمدة ← شريط تمرير ← resize ← توزيع تاني.
         """
         super().resizeEvent(event)
+        if self._adjusting:
+            # التخطيط جوّه updateGeometries: أي شغل هنا بيرجّع الحلقة.
+            return
         self._place_filter_row()
         self._place_pinned()
 

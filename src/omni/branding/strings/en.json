@@ -1201,6 +1201,7 @@
   "shell.ribbon.export_all_sheets": "Export every sheet",
   "shell.ribbon.export_all_sheets_tip": "One workbook, one sheet per sheet in the file, named after it",
   "shell.controller.export_all_needs_sheets": "Exporting every sheet needs a workbook with more than one sheet",
+  "shell.controller.export_all_skipped": "Skipped {names} — the file was written with the other sheets",
   "shell.controller.exported_sheets": "Wrote {sheets} sheets · {rows} rows to {name}",
   "shell.controller.export_all_title": "Every sheet (*.xlsx)",
   "shell.ribbon.clean": "Tidy",

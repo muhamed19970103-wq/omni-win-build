@@ -1085,9 +1085,8 @@ class Shell(QObject):
                 t("shell.ribbon.export_all_sheets"),
                 lambda: self._on_ribbon_command("export_all_sheets"),
             ),
-            # «نظّف» جنب أدوات الجدول: كان أمر موجود في الكود ومفيش زرار بيفتحه،
-            # والرأس هو الصف اللي المستخدم شايفه دايمًا مهما ضاق الشريط.
-            (t("shell.ribbon.clean"), lambda: self._on_ribbon_command("clean")),
+            # «نظّف» مش هنا: زراره في صف «بعد الاستيراد» تحت الأدوات مباشرة،
+            # واتنين بنفس الاسم جنب بعض كانا بيظهروا للمستخدم.
         ]
         # قايمة الشيتات: المصنف بيتقرا كله، والقايمة بتنقّل بين شيتاته من غير
         # رجوع لشاشة الاستيراد. بتظهر لما يكون فيه أكتر من شيت.
@@ -1118,6 +1117,7 @@ class Shell(QObject):
         self.sheet_box.activated.connect(self._on_sheet_chosen)
         card.add_header_widget(self.sheet_box)
         added = 0
+        _seen_tools: set[str] = set()
         for text, handler in tools:
             button = Button(text, kind="ghost", size="sm", parent=card)
             if handler is None:
@@ -1137,6 +1137,12 @@ class Shell(QObject):
                 button.setMenu(menu)
             else:
                 button.clicked.connect(lambda _checked=False, run=handler: run())
+            if text in _seen_tools:
+                # زرارين بنفس الاسم في نفس الصف: واحد بس اللي بيفضل.
+                button.setParent(None)
+                button.deleteLater()
+                continue
+            _seen_tools.add(text)
             card.add_header_widget(button)
             if text == t("shell.ribbon.export_all_sheets"):
                 # ظاهر بس على مصنف فيه أكتر من ورقة.
@@ -1888,21 +1894,39 @@ class Shell(QObject):
         if target.suffix.lower() != ".xlsx":
             target = target.with_suffix(".xlsx")
         connection = window._model.connection
+        # قراءة واحدة للمصنف كله: كل شيت كان بيتقرا لوحده، وده كان بيعيد قراءة
+        # الملف مرة لكل ورقة (٣ قراءات كاملة على مصنف ٣ ورقات).
+        from omni.ingest.engine import IngestOptions, ingest  # noqa: PLC0415
+
+        tables_by_sheet: dict[str, Any] = {}
+        try:
+            read = ingest(Path(target_source), options=IngestOptions(include_hidden=True))
+            for table in read.tables:
+                tables_by_sheet.setdefault(str(table.sheet), table.table)
+        except Exception:
+            tables_by_sheet = {}
         parts: list[tuple[str, str]] = []
+        skipped: list[str] = []
         for index, name in enumerate(names):
             table = f"sheet_export_{index}"
-            prepared = window.prepare_load(target_source, table=table, sheet=name)
-            frame = prepared.get("frame")
+            frame = tables_by_sheet.get(str(name))
             if frame is None:
+                # ورقة واحدة مش مقروءة مش هتمنع كتابة الملف بالباقي.
+                skipped.append(str(name))
                 continue
             connection.register(table, frame)
-            # اسم الجدول من عندنا (`sheet_export_<رقم>`)، مش من نص المستخدم.
-            query = f"SELECT * FROM {table}"  # noqa: S608
+            query = f"SELECT * FROM {table}"  # noqa: S608 - اسم الجدول من عندنا
             parts.append((f"{name} (مخفي)" if name in hidden else str(name), query))
         if not parts:
             self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
             return None
         result = export_tables(connection, parts, target)
+        if skipped:
+            # الملف اتكتب فعلًا، واللي اتخطى بيتقال بالاسم.
+            self.notify(
+                t("shell.controller.export_all_skipped", names="، ".join(skipped)),
+                "warning",
+            )
         message = t(
             "shell.controller.exported_sheets",
             sheets=f"{int(result.sheets):,}",

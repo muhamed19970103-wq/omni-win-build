@@ -415,3 +415,44 @@ def test_fitting_the_columns_does_not_start_a_resize_loop(tmp_path: Path) -> Non
             window.close()
     finally:
         VirtualGrid.fit_columns = original  # type: ignore[method-assign]
+
+
+def test_laying_out_the_grid_does_not_call_the_column_fit(tmp_path: Path) -> None:
+    """`updateGeometries` بينادي `resizeEvent`؛ ممنوع يرجع لـ`fit_columns`.
+
+    الحلقة اللي الفريق لقاها بعد فتح/غلق نافذة زرار كانت من هنا: التخطيط
+    بيعمل resize، والـresize كان بيرجّع تخطيط تاني.
+    """
+    path = tmp_path / "grid.xlsx"
+    pd.DataFrame({f"c{i}": [i, i + 1] for i in range(5)}).to_excel(path, index=False)
+    calls = {"count": 0}
+    original = VirtualGrid.fit_columns
+
+    def counting(self: VirtualGrid) -> int:
+        calls["count"] += 1
+        return original(self)
+
+    VirtualGrid.fit_columns = counting  # type: ignore[method-assign]
+    try:
+        _app, window, _facts = build_window(["--file", str(path)])
+        try:
+            window.resize(1400, 900)
+            window.show()
+            window.tabs.setCurrentWidget(window.data_card)
+            QApplication.processEvents()
+            before = calls["count"]
+            widths: set[int] = set()
+            for _ in range(5):
+                window.grid.updateGeometries()
+                QApplication.processEvents()
+                widths.add(window.grid.viewport().width())
+            deadline = time.perf_counter() + 0.5
+            while time.perf_counter() < deadline:
+                QApplication.processEvents()
+                widths.add(window.grid.viewport().width())
+            assert calls["count"] == before, "updateGeometries fed the column fit"
+            assert len(widths) == 1, f"viewport oscillated: {sorted(widths)}"
+        finally:
+            window.close()
+    finally:
+        VirtualGrid.fit_columns = original  # type: ignore[method-assign]
