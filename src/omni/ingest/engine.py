@@ -360,7 +360,13 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
     # الملف كامل في الذاكرة بيتقرا بس لو صغير أو محتاج فحص حاوية (تشفير/ماكرو).
     # ملفات النص الكبيرة بتتقرا من المسار مباشرة.
     data = head if size > TEXT_BYTES_IN_MEMORY else source_path.read_bytes()
-    sniffed = sniff(head if size > TEXT_BYTES_IN_MEMORY else data, filename=source_path.name)
+    # الملف الكبير بيوصل للفحص برأسه بس، والمسار بيوصله كامل.
+    big = size > TEXT_BYTES_IN_MEMORY
+    sniffed = sniff(
+        head if big else data,
+        filename=source_path.name,
+        path=source_path if big else None,
+    )
 
     protection = ProtectionReport(encrypted=sniffed.encrypted, method="none")
     read_path = source_path

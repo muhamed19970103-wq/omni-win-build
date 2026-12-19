@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import polars as pl
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
@@ -71,6 +71,28 @@ REVIEW_ROWS = (
     ("عملة غير معلنة في العمود", "متوسطة"),
     ("وحدة قياس مفقودة", "منخفضة"),
 )
+
+
+def _read_sheet(target: Path, table: str, sheet: str) -> Any | None:
+    """ورقة واحدة من المصنف، أو None لو مش مقروءة — من غير ما نبلع الغلط."""
+    try:
+        return workbook_table(ImportRequest(target, table, sheet=sheet))
+    except Exception:
+        return None
+
+
+#: أكبر مصنف بيتحمّل كله عند الفتح؛ الأكبر منه بيتحمّل وقت الطلب.
+PRELOAD_MAX_BYTES: Final[int] = 8 * 1024 * 1024
+
+
+def _other_sheets(target: Path) -> list[str]:
+    """أسماء الورقات في المصنف، من ميتاداتا الملف نفسه (بدون خلايا)."""
+    try:
+        from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
+
+        return [str(name) for name in sheet_visibility(target)]
+    except Exception:  # مصنف مش مقروء للميتاداتا: مفيش ورقات زيادة نحمّلها
+        return []
 
 
 class _CurrentPageTabs(QTabWidget):
@@ -541,7 +563,31 @@ class MainWindow(QMainWindow):
         kind = detect_kind(target)
         frame = None
         if kind in WORKBOOK_KINDS:
-            frame = workbook_table(ImportRequest(target, table, sheet=sheet))
+            # قرار المستخدم: كل ورقة بتتحمّل مرة واحدة عند فتح المصنف، والتبديل
+            # بعد كده بيقرا من الكاش. مفتاح الكاش (الملف، الورقة).
+            cache = getattr(self, "_sheet_frames", None)
+            if cache is None:
+                cache = {}
+                self._sheet_frames = cache
+            key = (str(target), str(sheet or ""))
+            frame = cache.get(key)
+            if frame is None:
+                frame = workbook_table(ImportRequest(target, table, sheet=sheet))
+                cache[key] = frame
+            # التحميل المسبق بيتم على المصنفات الصغيرة بس: قياس على ملف
+            # ١٤٫٧ ميجا (٣ ورقات × ٢٠٠ ألف صف) طلّع ٤٦ ثانية للورقة الواحدة،
+            # يعني فتح المصنف كان هيقف ~٢:٢٠ دقيقة. الملفات الكبيرة بتتحمّل
+            # وقت ما تتطلب.
+            for other in (
+                _other_sheets(target) if target.stat().st_size <= PRELOAD_MAX_BYTES else []
+            ):
+                other_key = (str(target), other)
+                if other_key not in cache:
+                    read = _read_sheet(target, table, other)
+                    # الورقة اللي مش مقروءة بتفضل برّه الكاش: لما المستخدم
+                    # يختارها التحميل بيقراها ويطلّع الرسالة بنفسه.
+                    if read is not None:
+                        cache[other_key] = read
             # `workbook_table` بترجّع جدول Arrow، و`with_derived` بتشتغل على
             # polars (`frame.height`). من غير التحويل ده، فتح ملف تاني أو شيت
             # تاني كان بيرمي `AttributeError: 'pyarrow.lib.Table' object has

@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Final
 
 from omni.core.exceptions import OmniError
@@ -61,6 +62,15 @@ def _zip_parts(data: bytes) -> tuple[str, ...]:
         return ()
 
 
+def _zip_parts_from_path(path: Path) -> tuple[str, ...]:
+    """أجزاء حاوية zip من الملف على القرص، للملفات الكبيرة اللي بتتقرا برأسها."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return tuple(sorted(archive.namelist()))
+    except (zipfile.BadZipFile, NotImplementedError, OSError, EOFError, ValueError):
+        return ()
+
+
 def _ole_parts(data: bytes) -> tuple[str, ...]:
     try:
         import olefile
@@ -88,8 +98,12 @@ def _text_delimiter(sample: str) -> tuple[SourceFormat, str]:
     ), f"consistent delimiter {best!r}"
 
 
-def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
-    """Identify the container format of ``data``."""
+def sniff(data: bytes, *, filename: str | None = None, path: Path | None = None) -> SniffResult:
+    """Identify the container format of ``data``.
+
+    ``path`` هو الملف الكامل لما ``data`` تبقى أول جزء منه بس: ملف ٨ ميجا
+    وطالع بيتقرا برأسه فقط، والـzip المقطوع بيبان «تالف» وهو سليم.
+    """
     if not data:
         raise SniffError("file is empty", code="OMNI-ING-021")
     suffix = (filename or "").lower().rsplit(".", 1)[-1] if filename and "." in filename else ""
@@ -120,6 +134,9 @@ def sniff(data: bytes, *, filename: str | None = None) -> SniffResult:
 
     if data.startswith(ZIP_MAGIC):
         parts = _zip_parts(data)
+        if not parts and path is not None:
+            # الرأس مقطوع: نقرا الفهرس من الملف نفسه بدل ما نقول «تالف».
+            parts = _zip_parts_from_path(path)
         if not parts:
             raise SniffError("حاوية الملف تالفة (zip مقروء)", code="OMNI-ING-022")
         names = set(parts)
