@@ -51,6 +51,21 @@ SOURCES: dict[str, str] = {
         "the name of the source chosen in a linked-comparison box: the file's own name, "
         "or the table's place in the project's list. A name, not a count of anything"
     ),
+    "PostImportFacts": (
+        "the line after an import: how many sheets were read and the open table's "
+        "row and column counts, from the import report and the model"
+    ),
+    "ScopeNote": (
+        "the line naming what a screen reads from: the open table's own name, not a count"
+    ),
+    "FileContextName": (
+        "the file line under the ribbon: the open table's own name as the reader "
+        "chose it, not a count of anything"
+    ),
+    "FileContextFacts": (
+        "the file line under the ribbon: the open table's row count and column "
+        "count, read from the model the file was loaded into"
+    ),
     "cardRange": (
         "the line under the grid: which of the table's own rows are on screen, from "
         "the model's row count and the first and last row the view reports"
