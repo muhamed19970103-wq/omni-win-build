@@ -317,8 +317,14 @@ def formula_cells(path: Path) -> tuple[FormulaCell, ...]:
         for sheet_name, part in _sheet_targets(archive).items():
             if part not in archive.namelist():
                 continue
+            raw = _read_part(archive, part)
+            # ورقة بلا معادلة واحدة مش محتاجة تفكيك XML: البحث عن وسم <f في
+            # البايتات أسرع بكتير من بناء شجرة لكل خلية (١٠ ثواني على ٣ ورقات
+            # × ٢٠٠ ألف صف في ملف مفيهوش معادلات).
+            if b"<f" not in raw:
+                continue
             try:
-                root = ElementTree.fromstring(_read_part(archive, part))
+                root = ElementTree.fromstring(raw)
             except ElementTree.ParseError:
                 continue
             except DefusedXmlException as exc:
