@@ -607,6 +607,9 @@ class MainWindow(QMainWindow):
             raise FileNotFoundError(str(target))
         kind = detect_kind(target)
         frame = None
+        # كاش الورقات بيتعمر جوه فرع المصنفات بس، وملف CSV/Parquet مالوش ورقات:
+        # بدون التهيئة دي كان `cache` بيتقرا وهو مش موجود (UnboundLocalError).
+        cache: dict[Any, Any] = {}
         # الورقة اللي اتفتحت فعلًا، لو مختلفة عن المطلوبة (ورقة غلاف).
         opened_sheet: str | None = None
         if kind in WORKBOOK_KINDS:

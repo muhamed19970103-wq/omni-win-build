@@ -1869,7 +1869,15 @@ def workbook_sheet_and_tables(request: ImportRequest) -> tuple[str, list[Any]]:
             context={"path": str(request.path)},
         )
     wanted = (request.sheet or "").strip()
-    order = ([wanted] if wanted in names else []) + [name for name in names if name != wanted]
+    if wanted and wanted not in names:
+        # اسم مش في المصنف: رسالة بالاسم والورقات اللي فيه. النزول على ورقة
+        # تانية هنا معناه استيراد ورقة المستخدم ما طلبهاش.
+        raise OmniValueError(
+            f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: " + "، ".join(names),
+            code="OMNI-IO-017",
+            context={"path": str(request.path), "sheet": wanted, "sheets": names},
+        )
+    order = [wanted] + [name for name in names if name != wanted] if wanted else list(names)
     for name in order:
         tables = _read_one_sheet(request.path, str(name))
         if tables:
