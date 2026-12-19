@@ -556,6 +556,8 @@ class Shell(QObject):
             # اسم الجدول جاي من الشبكة نفسها، ومهروب بالتنصيص.
             query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))  # noqa: S608
             frame = pl.from_arrow(model.connection.execute(query).arrow())
+            if not isinstance(frame, pl.DataFrame):
+                return "unsure", None
             return classify_frame(frame).kind, profile_frame(frame)
         except Exception:
             return "unsure", None
@@ -596,6 +598,8 @@ class Shell(QObject):
 
             query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))  # noqa: S608
             frame = pl.from_arrow(model.connection.execute(query).arrow())
+            if not isinstance(frame, pl.DataFrame):
+                return "unsure"
             return classify_frame(frame).kind
         except Exception:
             return "unsure"
@@ -1431,7 +1435,7 @@ class Shell(QObject):
         )
         if not chosen_path:
             return None
-        written = screen.export(Path(chosen_path))
+        written: Path | None = screen.export(Path(chosen_path))
         if written is None:
             self.notify(screen.notes.text(), "danger")
             return None

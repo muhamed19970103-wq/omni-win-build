@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -294,7 +294,10 @@ class SideNav(QFrame):
             return 0
         rows: dict[str, Any] = {}
         for index in range(layout.count()):
-            row = layout.itemAt(index).layout()
+            item = layout.itemAt(index)
+            if item is None:
+                continue
+            row = item.layout()
             if row is None:
                 continue
             for key, button in self.buttons.items():
@@ -308,7 +311,8 @@ class SideNav(QFrame):
         for offset, key in enumerate(order):
             row = rows[key]
             layout.removeItem(row)
-            layout.insertLayout(self._nav_start + offset, row)
+            # insertLayout موجودة على QLayout وقت التشغيل، والـstubs ما بتعرفهاش.
+            cast("Any", layout).insertLayout(self._nav_start + offset, row)
         # الترتيب بيتغيّر في التخطيط، والرسم بيلحقه بعد ما نطلب إعادة التوزيع.
         layout.invalidate()
         layout.activate()
