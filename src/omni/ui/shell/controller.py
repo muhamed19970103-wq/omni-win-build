@@ -1169,8 +1169,12 @@ class Shell(QObject):
         step()
         return True
 
-    def show_table(self, name: str) -> int:
-        """افتح جدول ناتج في نفس مساحة الشغل، وخلّي الشاشات تقرا منه."""
+    def show_table(self, name: str, label: str | None = None) -> int:
+        """افتح جدول ناتج في نفس مساحة الشغل، وخلّي الشاشات تقرا منه.
+
+        `label` هو اللي بيتكتب في الشريط؛ من غيره اسم الجدول الداخلي
+        (`src__sorted__grouped`) كان بيوصل للمستخدم على إنه اسم الملف.
+        """
         model = self._grid_model()
         if model is None:
             return 0
@@ -1181,11 +1185,15 @@ class Shell(QObject):
             grid.rebuild_filter_row()
         rows = int(model.rowCount())
         self.update_project_bar(
-            {"dataset": name, "rows": rows, "columns": list(getattr(model, "columns", []) or [])}
+            {
+                "dataset": label or name,
+                "rows": rows,
+                "columns": list(getattr(model, "columns", []) or []),
+            }
         )
         self._point_screens_at_model()
         self.show_tab(grid)
-        self.notify(t("shell.split_merge.opened", name=name, rows=f"{rows:,}"), "success")
+        self.notify(t("shell.split_merge.opened", name=label or name, rows=f"{rows:,}"), "success")
         return rows
 
     def sort_open_table(self, column: str, descending: bool = False) -> Any:
@@ -1213,7 +1221,9 @@ class Shell(QObject):
             self._sort_origin = source
         self._sorted_sources = sorted_sources
         self._sort_column = column
-        runner.finished.connect(lambda target: self._after_sort(str(target)))
+        runner.finished.connect(
+            lambda target: self._after_sort(str(target), t("shell.sort.label", column=column))
+        )
         runner.failed.connect(lambda message: self.notify(message, "danger"))
         runner.cancelled.connect(lambda: self.notify(t("shell.sort.cancelled"), "warning"))
         started = runner.start(
@@ -1274,10 +1284,12 @@ class Shell(QObject):
         self._sorted_sources = sorted_sources
         runner = TaskRunner(window)
         self._sort_runner = runner
-        runner.finished.connect(lambda target: self._after_sort(str(target)))
+        names = "، ".join(keys)
+        runner.finished.connect(
+            lambda target: self._after_sort(str(target), t("shell.group.label", columns=names))
+        )
         runner.failed.connect(lambda message: self.notify(message, "danger"))
         runner.cancelled.connect(lambda: self.notify(t("shell.sort.cancelled"), "warning"))
-        names = "، ".join(keys)
         started = runner.start(
             lambda report, should_cancel: grouped_table(
                 model.connection,
@@ -1334,12 +1346,12 @@ class Shell(QObject):
         self.notify(t("shell.sort.restored"), "success")
         return True
 
-    def _after_sort(self, target: str) -> None:
+    def _after_sort(self, target: str, label: str = "") -> None:
         """بعد ما الترتيب يخلص: اعرض الناتج وقول إنه خلص."""
         sources: set[str] = getattr(self, "_sorted_sources", set())
         sources.add(target)
         self._sorted_sources = sources
-        self.show_table(target)
+        self.show_table(target, label or None)
         self.notify(t("shell.sort.done"), "success")
 
     def open_table_clean(self) -> Any:

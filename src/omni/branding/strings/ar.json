@@ -1175,5 +1175,7 @@
   "shell.columns.pick_one": "لازم يفضل عمود واحد ظاهر على الأقل.",
   "shell.columns.done": "{hidden} عمود مخفي، و{shown} ظاهر.",
   "shell.ribbon.columns": "اختيار أعمدة",
-  "shell.ribbon.columns_tip": "اختار الأعمدة اللي تظهر على الشاشة"
+  "shell.ribbon.columns_tip": "اختار الأعمدة اللي تظهر على الشاشة",
+  "shell.sort.label": "مرتّب على «{column}»",
+  "shell.group.label": "مجمّع على «{columns}»"
 }

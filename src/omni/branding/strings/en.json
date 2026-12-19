@@ -1175,5 +1175,7 @@
   "shell.columns.pick_one": "At least one column has to stay visible.",
   "shell.columns.done": "{hidden} columns hidden, {shown} showing.",
   "shell.ribbon.columns": "Choose columns",
-  "shell.ribbon.columns_tip": "Choose which columns show on screen"
+  "shell.ribbon.columns_tip": "Choose which columns show on screen",
+  "shell.sort.label": "Sorted by “{column}”",
+  "shell.group.label": "Grouped by “{columns}”"
 }
