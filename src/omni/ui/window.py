@@ -341,10 +341,6 @@ class MainWindow(QMainWindow):
         # في اللوحات بتتقطع. الحساب هنا بيمشي على عناصر التخطيط نفسها، فأي شريط
         # جديد يدخل من غير ما حد يفتكر يعدّل الدالة.
         ribbon = getattr(self.shell, "ribbon", None) if getattr(self, "shell", None) else None
-        # الشريط بيتكيّف مع العرض المتاح قبل ما يتقاس: قياسه قبل التكيّف بيرجّع
-        # عرضه الكامل، فيقفل الحلقة على نفسه ويطلّع تمرير أفقي من غير سبب.
-        if ribbon is not None and available > 0:
-            ribbon.fit_to_width(available)
         total = 0
         widest = 0
         for index in range(layout.count()):
@@ -437,18 +433,25 @@ class MainWindow(QMainWindow):
             # شريط التمرير الرأسي بياخد من العرض، فبنخصمه قبل ما نحسب: من غيره
             # كان الشريط الأفقي بيظهر على 12pt و16pt من غير ما المحتوى يحتاجه.
             available -= scroll.verticalScrollBar().sizeHint().width()
-        # قياسان مقصودان: الأول بيكيّف الشريط مع العرض المتاح، والتاني بيقيس
-        # بعد التكيّف. قياس واحد بياخد الشريط قبل ما ينزّل أوامره في «المزيد»،
-        # فيحسب المحتوى أوسع من المساحة ويطلّع شريط أفقي مالوش لازمة.
-        self._needed_content_size(available)
-        needed_width, needed_height = self._needed_content_size(available)
+        _needed_width, needed_height = self._needed_content_size(available)
         wanted = max(viewport.height(), needed_height)
-        # العرض: المساحة المتاحة، إلا لو المحتوى محتاج أوسع — ساعتها بياخد
-        # اللي محتاجه ويطلّع شريط أفقي بدل ما يتقص.
-        width = max(available, needed_width)
+        # العرض = المساحة المتاحة بعد خصم شريط التمرير الرأسي. محاولة تخلّيه
+        # ياخد أدنى عرض الصفحة لما الصفحة تحتاجه كانت بتقفل حلقة: عرض المحتوى
+        # بيحدد عرض الصفحة، والصفحة بتحدد أدنى عرض المحتوى — وQt كان بياخد
+        # `RecursionError` في `QWidget::resizeEvent` وهو بيمشي على الشاشات.
+        width = available
         wanted_size = (width, wanted)
-        if getattr(self, "_last_fit_size", None) == wanted_size:
+        # تاريخ قصير للمقاسات اللي اتجرّبت، مش آخر مقاس بس: العرض بقى بيعتمد
+        # على أدنى عرض الصفحة، والصفحة بتتقاس من عرض المحتوى — فحالتين ممكن
+        # تتبادلا (أ ← ب ← أ) وتلفّ إعادة التخطيط بلا نهاية. ده اللي كان بيرمي
+        # `RecursionError` في `QWidget::resizeEvent` أثناء مسح الشاشات.
+        history = getattr(self, "_fit_history", None)
+        if history is None:
+            history = self._fit_history = []
+        if wanted_size in history:
             return wanted
+        history.append(wanted_size)
+        del history[:-8]
         self._last_fit_size = wanted_size
         if content.height() != wanted or content.width() != width:
             content.resize(width, wanted)

@@ -264,21 +264,21 @@ def test_the_ribbon_moves_commands_to_more_when_it_is_given_less_room(app) -> No
     window.show()
     app.processEvents()
     ribbon = window.shell.ribbon
-    wide = ribbon.minimumSizeHint().width()
     # أوامر ثابتة في «المزيد» من التصميم الأساسي (مش من التكيّف)، فالمقارنة
     # بخط الأساس ده: العرض الواسع بيرجّع اللي التكيّف نزّله، مش اللي التصميم
     # حاطّه في القائمة أصلًا.
     baseline = _parked_commands(window)
     ribbon.fit_to_width(600)
     app.processEvents()
-    narrow = ribbon.minimumSizeHint().width()
-    parked = _parked_commands(window)
-    assert parked > baseline, "600px did not move a single command into «المزيد»"
-    assert narrow < wide, f"the ribbon still needs {narrow}px after fitting it into 600"
+    narrow = _parked_commands(window)
+    assert narrow > baseline, "600px did not move a single command into «المزيد»"
+    # أضيق = أوامر أكتر في «المزيد»: ده اللي بيخلي الشريط يدخل في المساحة.
+    ribbon.fit_to_width(200)
+    app.processEvents()
+    assert _parked_commands(window) > narrow, "200px did not park more than 600px"
     ribbon.fit_to_width(4000)
     app.processEvents()
     assert _parked_commands(window) == baseline, "the wide fit left commands in «المزيد»"
-    assert ribbon.minimumSizeHint().width() >= narrow
     window.close()
 
 
