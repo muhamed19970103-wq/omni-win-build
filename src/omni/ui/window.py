@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import polars as pl
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.analysis.derived import Derived, with_derived
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.commercial.state import state_root
@@ -136,6 +138,8 @@ class MainWindow(QMainWindow):
         self._project_menu: QMenu | None = None
         self._model = model
         self._dataset_label = dataset_label
+        #: الأعمدة المشتقة اللي اتضافت للملف المفتوح (نوع + وحدة)، وفاضية لو مفيش.
+        self.derived_columns: list[Derived] = []
         self._catalog_root: QTreeWidgetItem | None = None
         self.grid = VirtualGrid(model, self)
         # عرض الأعمدة على قد محتواها أول ما الجدول يتفتح: العميل «مؤسسة أسيوط
@@ -539,6 +543,28 @@ class MainWindow(QMainWindow):
             preview(ImportRequest(target, table, sheet=sheet), limit=1)
         return {"target": target, "table": table, "sheet": sheet, "frame": frame}
 
+    def _add_derived(self, connection: Any, table: str, rows: int) -> list[Derived]:
+        """عمود رقمي مشتق فوق جدول اتحمّل من غير إطار جاهز في الذاكرة.
+
+        الملف اللي بيتقرا في DuckDB مباشرة (CSV/Parquet كبير) مبيعدّيش على
+        ``frame``، فبنقراه هنا — تحت حد الصفوف — ونضيف العمود ونعيد تسجيل نفس
+        الاسم. الأصل زي ما هو، والمشتق جانب منه.
+        """
+        if rows <= 0:
+            return []
+        try:
+            # اسم الجدول جاي من المستورد نفسه، مش من نص المستخدم.
+            query = f"SELECT * FROM {table}"  # noqa: S608
+            frame = pl.from_arrow(connection.execute(query).arrow())
+            if not isinstance(frame, pl.DataFrame):
+                return []
+            enriched, added = with_derived(frame)
+            if added:
+                connection.register(table, enriched)
+        except Exception:  # ملف غريب: الجدول بيفضل زي ما هو، مفيش عمود زيادة
+            return []
+        return added
+
     def _show_post_import(self, target: Path, prepared: dict[str, Any], rows: int) -> None:
         """لوحة «بعد الاستيراد» بأرقام الاستيراد نفسه.
 
@@ -574,11 +600,17 @@ class MainWindow(QMainWindow):
             memory_mb=max(256, budget.limit_bytes // (1024 * 1024) // 2),
             spill=state_root() / "spill",
         )
+        derived: list[Derived] = []
         if frame is not None:
+            # العمود المشتق بيتحسب على الإطار قبل التسجيل: بعد كده الجدول
+            # والرسم والتحليل بيشوفوه عمود عادي، والأصل ما اتغيّرش.
+            frame, derived = with_derived(frame)
             connection.register(request.table_name, frame)
             rows = int(frame.num_rows)
         else:
             rows = execute(request, connection, storage=folder)
+            derived = self._add_derived(connection, request.table_name, rows)
+        self.derived_columns = derived
         self._model.attach_budget(budget)
         self._model.reload(request.table_name)
         # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
@@ -614,6 +646,7 @@ class MainWindow(QMainWindow):
             "dataset": self._dataset_label,
             "rows": rows,
             "columns": len(self._model.columns),
+            "derived": [item.to_dict() for item in derived],
             "source": str(target),
         }
 

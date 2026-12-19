@@ -1094,5 +1094,6 @@
   "shell.post_import.dedup": "شيل تكرار",
   "shell.post_import.compare": "قارن",
   "shell.post_import.check": "افحص",
-  "shell.post_import.report": "اطلع تقرير"
+  "shell.post_import.report": "اطلع تقرير",
+  "shell.controller.export_derived": "فيه عمود مشتق: {columns} — الأصل زي ما هو، والمشتق جانب منه"
 }

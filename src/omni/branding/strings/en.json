@@ -1094,5 +1094,6 @@
   "shell.post_import.dedup": "Remove duplicates",
   "shell.post_import.compare": "Compare",
   "shell.post_import.check": "Check",
-  "shell.post_import.report": "Make report"
+  "shell.post_import.report": "Make report",
+  "shell.controller.export_derived": "Derived column added: {columns} — the original is unchanged, the derived one sits beside it"
 }

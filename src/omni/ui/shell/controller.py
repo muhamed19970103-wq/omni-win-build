@@ -548,6 +548,7 @@ class Shell(QObject):
             import polars as pl  # noqa: PLC0415 - عند الحاجة بس
 
             from omni.analysis.content_kind import classify_frame  # noqa: PLC0415
+            from omni.analysis.derived import without_derived  # noqa: PLC0415
             from omni.analysis.profile import profile_frame  # noqa: PLC0415
 
             source = str(getattr(model, "source", "") or "")
@@ -558,7 +559,9 @@ class Shell(QObject):
             frame = pl.from_arrow(model.connection.execute(query).arrow())
             if not isinstance(frame, pl.DataFrame):
                 return "unsure", None
-            return classify_frame(frame).kind, profile_frame(frame)
+            # النوع بيتقال على أعمدة الملف، مش على العمود المشتق اللي إحنا ضفناه.
+            original = without_derived(frame)
+            return classify_frame(original).kind, profile_frame(original)
         except Exception:
             return "unsure", None
 
@@ -589,6 +592,7 @@ class Shell(QObject):
             import polars as pl  # noqa: PLC0415 - عند الحاجة بس
 
             from omni.analysis.content_kind import classify_frame  # noqa: PLC0415
+            from omni.analysis.derived import without_derived  # noqa: PLC0415
 
             source = str(getattr(model, "source", "") or "")
             if not source:
@@ -600,7 +604,7 @@ class Shell(QObject):
             frame = pl.from_arrow(model.connection.execute(query).arrow())
             if not isinstance(frame, pl.DataFrame):
                 return "unsure"
-            return classify_frame(frame).kind
+            return classify_frame(without_derived(frame)).kind
         except Exception:
             return "unsure"
 
@@ -1261,6 +1265,13 @@ class Shell(QObject):
             t("shell.controller.exported", rows=f"{rows:,}", name=target.name)
         )
         self.notify(t("shell.controller.exported", rows=f"{rows:,}", name=target.name), "success")
+        from omni.analysis.derived import note  # noqa: PLC0415
+
+        derived = getattr(window, "derived_columns", None) or []
+        if derived:
+            # الأصل هو اللي بيتصدّر، والمشتق جانبه؛ والجملة دي بتقول للمستخدم
+            # إن العمود الزيادة محسوب، مش من الملف.
+            self.notify(t("shell.controller.export_derived", columns=note(derived)), "info")
         return target
 
     def open_cross_source(self) -> None:

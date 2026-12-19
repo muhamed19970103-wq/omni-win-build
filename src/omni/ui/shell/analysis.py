@@ -387,6 +387,10 @@ class AnalysisScreen(TokenWidget):
                 )
             )
         self._data_columns = [str(name) for name in frame.columns]
+        # الصفوف القديمة بعرض الملف القديم: لو الأعمدة اتغيّرت (ملف تاني، أو
+        # عمود مشتق جديد) لازم تتمسح قبل ما الجدول يعيد الرسم، وإلا الصف
+        # بستة قيم بيتقري على عشرة أعمدة.
+        self._table.set_rows([])
         self._table.set_columns(columns)
         self._table.set_rows(
             [[row_number, *list(values)] for row_number, values in enumerate(frame.rows(), start=1)]
