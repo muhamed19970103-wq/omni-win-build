@@ -106,9 +106,12 @@ class Card(TokenFrame):
         # الترتيب بيتبع اتجاه الكارت: في العربي العنوان أول (فيتحط على اليمين)
         # والأدوات آخر، وفي الإنجليزي العكس. تبديل ثابت كان هيكسر واجهة منهم.
         if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
-            head.addWidget(self.heading)
-            head.addStretch(1)
+            # في العربي القراءة بتبدأ يمين: الأدوات على اليمين تحت التابات،
+            # والعنوان على الشمال. كان العكس، فالأزرار كانت مزنوقة في آخر
+            # الشمال بعيد عن عين القارئ.
             head.addLayout(self.head_left)
+            head.addStretch(1)
+            head.addWidget(self.heading)
         else:
             head.addLayout(self.head_left)
             head.addStretch(1)
@@ -122,7 +125,7 @@ class Card(TokenFrame):
         self.heading.setVisible(bool(title))
 
     def add_header_widget(self, widget: QWidget) -> QWidget:
-        """Put a control at the left end of the header and hand it back."""
+        """Put a control in the header's tool cluster and hand it back."""
         if self.head_left is None:
             raise RuntimeError("this card has no header row; pass header=True")
         self.head_left.addWidget(widget)

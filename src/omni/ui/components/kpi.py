@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPaintEvent, QPen
@@ -391,8 +391,6 @@ class KpiStrip(ThemedWidget):
         # عرض الكارت في الكتالوج = (مساحة المحتوى − 40) ÷ 5، فالكارت مايتمدّدش
         # لما يبقى لوحده: خمس خانات في الصف، والخانات الفاضية بتفضل خلفية الشريط
         # مش كارت عريض فاضي.
-        for _ in range(max(0, _STRIP_SLOTS - len(cards))):
-            self._layout.addStretch(1)
         for measure in cards:
             widget = KpiCard(
                 measure.title,
@@ -403,8 +401,30 @@ class KpiStrip(ThemedWidget):
                 self.mode,
                 self,
             )
-            self._layout.addWidget(widget, 1)
+            self._layout.addWidget(widget, 0)
             self._cards.append(widget)
+        # فراغ واحد في آخر الصف بدل خانة محجوزة لكل كارت مش ظاهر: الكروت
+        # الباقية بتقعد بعرضها، والمساحة الفاضية تبقى خلفية مش مكان كارت.
+        self._layout.addStretch(1)
+        self._fit_cards()
+
+    def _fit_cards(self) -> int:
+        """عرض الكارت = خانة من خمس خانات، والباقي فراغ — مش كارت متمدّد."""
+        visible = [card for card in self._cards if not card.isHidden()]
+        if not visible:
+            return 0
+        gap = design.metric("kpi_card_gap")
+        margins = self._layout.contentsMargins()
+        room = self.width() - margins.left() - margins.right() - gap * (_STRIP_SLOTS - 1)
+        width = max(120, room // _STRIP_SLOTS)
+        for card in visible:
+            card.setFixedWidth(width)
+        return len(visible)
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        """أي تغيير في العرض بيعيد توزيع عرض الكروت الظاهرة."""
+        super().resizeEvent(event)
+        self._fit_cards()
 
     def set_theme(self, mode: str) -> None:
         """Repaint every card in another mode."""

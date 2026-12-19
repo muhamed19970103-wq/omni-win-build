@@ -118,6 +118,9 @@ def sorted_table(
 
 #: كلمات في اسم العمود بتقول إنه معرّف، مش كمية: رقم قيد، كود حساب، ID…
 #: جمعها مالوش معنى، فالتجميع بيسيبها بره المقاييس.
+#: عدد الصفوف اللي فوقه قاعدة «القيم الفريدة = مفتاح» بتشتغل.
+UNIQUE_RULE_MIN_ROWS: Final = 1000
+
 IDENTIFIER_WORDS: Final = ("رقم", "كود", "مسلسل", "id", "no", "code", "number", "#")
 
 
@@ -141,7 +144,10 @@ def _unique_columns(connection: Any, source: str, columns: Sequence[str]) -> set
     if row is None:
         return set()
     total = int(row[0])
-    if total <= 1:
+    # تحت ١٠٠٠ صف، «كل قيمة فريدة» مش دليل إن العمود مفتاح: ملف ٨ صفوف فيه
+    # مبالغ مختلفة كلها، ولو شيلناها التجميع بيضيّع مبالغ حقيقية. القاعدة
+    # بتشتغل فوق الحد ده بس، والاسم بيفضل يحكم على أي حجم.
+    if total <= UNIQUE_RULE_MIN_ROWS:
         return set()
     return {
         str(name)
