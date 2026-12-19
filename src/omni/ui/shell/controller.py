@@ -5,12 +5,13 @@ from __future__ import annotations
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Final, cast
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialog,
     QDockWidget,
     QFileDialog,
@@ -200,6 +201,9 @@ class _KindChip(Chip):
         """ضغطة واحدة تفتح اختيار النوع."""
         self._menu.popup(event.globalPosition().toPoint())
 
+
+#: تبديل الشيت من القايمة: مش مسلَّم لسه (شوف `_fill_sheet_switcher`).
+SHEET_SWITCH_READY: Final = False
 
 #: مفتاح كل شاشة وعنوانها في «كل التابات» — نفس عناوين الشريط بالحرف.
 _TAB_TITLES: tuple[tuple[str, str], ...] = (
@@ -1069,6 +1073,15 @@ class Shell(QObject):
             # والرأس هو الصف اللي المستخدم شايفه دايمًا مهما ضاق الشريط.
             (t("shell.ribbon.clean"), lambda: self._on_ribbon_command("clean")),
         ]
+        # قايمة الشيتات: المصنف بيتقرا كله، والقايمة بتنقّل بين شيتاته من غير
+        # رجوع لشاشة الاستيراد. بتظهر لما يكون فيه أكتر من شيت.
+        self.sheet_box = QComboBox(card)
+        self.sheet_box.setObjectName("sheetSwitcher")
+        self.sheet_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.sheet_box.setMinimumWidth(150)
+        self.sheet_box.setVisible(False)
+        self.sheet_box.activated.connect(self._on_sheet_chosen)
+        card.add_header_widget(self.sheet_box)
         added = 0
         for text, handler in tools:
             button = Button(text, kind="ghost", size="sm", parent=card)
@@ -1306,6 +1319,46 @@ class Shell(QObject):
             self.notify(t("shell.sort.no_column"), "warning")
             return None
         return column
+
+    def _fill_sheet_switcher(self, facts: dict[str, Any]) -> int:
+        """عمر قايمة الشيتات من الحقائق، وخليها ظاهرة لما يكون فيه أكتر من شيت."""
+        box = getattr(self, "sheet_box", None)
+        if box is None:
+            return 0
+        names = [str(name) for name in (facts.get("sheets") or ())]
+        hidden = {str(name) for name in (facts.get("hidden_sheets") or ())}
+        current = str(facts.get("sheet") or "")
+        box.blockSignals(True)
+        box.clear()
+        for name in names:
+            box.addItem(t("shell.sheets.hidden_item", name=name) if name in hidden else name)
+        if current:
+            position = box.findText(current)
+            if position < 0:
+                marked = t("shell.sheets.hidden_item", name=current)
+                position = box.findText(marked)
+            if position >= 0:
+                box.setCurrentIndex(position)
+        box.blockSignals(False)
+        # التبديل لسه مش مضمون: `load_path` بيرفض وهو شايف تحميل شغال، وإعادة
+        # التحميل على نافذة فيها جدول بتعلّق في `processEvents`. القايمة مش
+        # بتظهر لحد ما ده يتصلّح — زرار بيفتح فراغ ممنوع.
+        box.setVisible(bool(names) and len(names) > 1 and SHEET_SWITCH_READY)
+        self._sheet_names = names
+        self._hidden_sheets = hidden
+        return len(names)
+
+    def _on_sheet_chosen(self, index: int) -> None:
+        """شيت تاني من القايمة: افتحه بنفس مسار التحميل، والجدول بيتغيّر."""
+        names = list(getattr(self, "_sheet_names", []) or [])
+        if not (0 <= index < len(names)):
+            return
+        target = self.load_state.get("target")
+        if target is None:
+            return
+        table = str(self.load_state.get("table") or "src")
+        self.notify(t("shell.sheets.opening", name=names[index]), "info")
+        self.load_path(target, table=table, sheet=names[index])
 
     def find_errors_open_table(self) -> Any:
         """زر «كشف الأخطاء»: يفحص الجدول المفتوح ويفتح جدول الملاحظات.
@@ -2713,6 +2766,13 @@ class Shell(QObject):
 
     def _after_load(self, facts: dict[str, Any]) -> None:
         """Everything the window does once a table is in front of the user."""
+        # قايمة الشيتات بتتعمر من الحقائق نفسها، من أي مسار فتح (شاشة أو CLI).
+        # ومسار سطر الأوامر مابيملاش `load_state`، فبناخد الملف من الحقائق عشان
+        # تبديل الشيت يلاقي الملف اللي يتقرا منه.
+        if facts.get("source") and not self.load_state.get("target"):
+            self.load_state["target"] = Path(str(facts["source"]))
+            self.load_state.setdefault("table", str(facts.get("table") or "src"))
+        self._fill_sheet_switcher(facts)
         started = self.load_state.get("started")
         if started is not None:
             self.load_state["elapsed_ms"] = (time.perf_counter() - started) * 1000.0

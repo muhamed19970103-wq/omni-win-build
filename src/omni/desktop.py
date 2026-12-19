@@ -328,10 +328,23 @@ def build_window(argv: list[str] | None = None) -> tuple[Any, Any, dict[str, Any
 
     connection = duckdb.connect()
     demo: DemoSession | None = None
+    sheet_names: list[str] = []
+    hidden_sheets: list[str] = []
     if arguments.file is not None:
         if not arguments.file.is_file():
             raise SystemExit(f"الملف غير موجود: {arguments.file}")
         label, source = _load_file(connection, arguments.file, arguments.sheet)
+        # أسماء الشيتات من ميتاداتا المصنف، عشان قايمة التنقل تتعمر على مسار
+        # سطر الأوامر كمان (الاختصار و«افتح بـ» بيدخلوا من هنا).
+        if arguments.file.suffix.lower() in {".xlsx", ".xlsm", ".xlsb", ".ods"}:
+            try:
+                from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
+
+                visible = sheet_visibility(arguments.file)
+                sheet_names = list(visible)
+                hidden_sheets = [name for name, shown in visible.items() if not shown]
+            except Exception:  # ميتاداتا مش مقروءة: مفيش قايمة، مش انهيار
+                sheet_names, hidden_sheets = [], []
     elif arguments.demo:
         demo = open_demo_project(tempfile.mkdtemp(prefix="omni-demo-"), arguments.sample)
         first = demo.root / demo.files[0]
@@ -370,6 +383,10 @@ def build_window(argv: list[str] | None = None) -> tuple[Any, Any, dict[str, Any
                 "dataset": label,
                 "rows": window.grid.model().rowCount(),
                 "columns": window.grid.model().columnCount(),
+                "source": source,
+                "sheets": sheet_names,
+                "hidden_sheets": hidden_sheets,
+                "sheet": arguments.sheet or (sheet_names[0] if sheet_names else None),
             }
         )
     manifest_env = os.environ.get("OMNI_UPDATE_MANIFEST")

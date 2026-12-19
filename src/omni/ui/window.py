@@ -544,7 +544,27 @@ class MainWindow(QMainWindow):
             # A text file is read by DuckDB itself when it is registered, so the
             # only check that belongs here is the one that explains a broken file.
             preview(ImportRequest(target, table, sheet=sheet), limit=1)
-        return {"target": target, "table": table, "sheet": sheet, "frame": frame}
+        # أسماء الشيتات من ميتاداتا المصنف نفسها (بدون قراءة الخلايا)، عشان
+        # قايمة التنقل تتعمر من غير ما نقرا الملف مرتين.
+        names: list[str] = []
+        hidden: list[str] = []
+        if kind in WORKBOOK_KINDS:
+            try:
+                from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
+
+                visible = sheet_visibility(target)
+                names = list(visible)
+                hidden = [name for name, shown in visible.items() if not shown]
+            except Exception:  # مصنف مش مقروء للميتاداتا: قايمة فاضية، مش انهيار
+                names, hidden = [], []
+        return {
+            "target": target,
+            "table": table,
+            "sheet": sheet or (names[0] if names else None),
+            "frame": frame,
+            "sheets": names,
+            "hidden_sheets": hidden,
+        }
 
     def _add_derived(self, connection: Any, table: str, rows: int) -> list[Derived]:
         """عمود رقمي مشتق فوق جدول اتحمّل من غير إطار جاهز في الذاكرة.
@@ -651,6 +671,11 @@ class MainWindow(QMainWindow):
             "columns": len(self._model.columns),
             "derived": [item.to_dict() for item in derived],
             "source": str(target),
+            # الشيتات اللي في المصنف، والشيت اللي على الشاشة دلوقتي: الشِل
+            # بيبني منها قايمة التنقل بعد الفتح.
+            "sheets": [str(name) for name in (prepared.get("sheets") or ())],
+            "sheet": prepared.get("sheet"),
+            "table": request.table_name,
         }
 
     def _free_table(self, base: str) -> str:
