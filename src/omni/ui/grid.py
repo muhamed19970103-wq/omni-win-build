@@ -1017,10 +1017,23 @@ class VirtualGrid(_MarginView):
         كل عمود كان واقف على عرض افتراضي واحد. الالتفاف ممنوع — الصف ارتفاعه
         26px ثابت — فالحل عرض أوسع، بحد أقصى عشان العمود ما يبلعش الشاشة.
         """
+        if getattr(self, "_fitting", False):
+            # fit_columns بيغيّر عرض الأعمدة، وتغيير العرض بيغيّر ظهور شريط
+            # التمرير، وظهوره بيرجّع resizeEvent اللي بينادي fit_columns تاني:
+            # الشاشة كانت بتلف للأبد (viewpoint 829 ↔ 817، ٤٠ نداء متتالي).
+            return 0
         model = self._table_model
         columns = model.columnCount()
         if columns <= 0:
             return 0
+        self._fitting = True
+        try:
+            return self._fit_columns_now(model, columns)
+        finally:
+            self._fitting = False
+
+    def _fit_columns_now(self, model: Any, columns: int) -> int:
+        """الحساب نفسه، تحت الحارس."""
         font = self.font()
         metrics = QFontMetrics(font)
         rows = min(COLUMN_SAMPLE_ROWS, model.rowCount())
@@ -1097,7 +1110,13 @@ class VirtualGrid(_MarginView):
         اللي بياخدها بتتخصم من أعمدة المحتوى.
         """
         total = sum(widths)
-        available = self.viewport().width()
+        # العرض الثابت: بنطرح عرض شريط التمرير الرأسي دايمًا، ظاهر أو لأ، عشان
+        # ظهوره ما يغيّرش النتيجة فيدخلنا في حلقة.
+        bar = self.verticalScrollBar()
+        reserved = bar.sizeHint().width() if bar is not None else 0
+        available = max(
+            0, self.viewport().width() - (0 if bar is not None and bar.isVisible() else reserved)
+        )
         if not widths or total <= 0 or available <= total:
             return widths
         fixed = {
@@ -1188,10 +1207,14 @@ class VirtualGrid(_MarginView):
         self._place_pinned()
 
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
-        """Re-place the filter row when the view changes size, and re-spread the columns."""
+        """Re-place the filter row when the view changes size.
+
+        الأعمدة ماب تتوزّعش هنا: التوزيع بعد الاستيراد مرة واحدة. ربطه بالـresize
+        كان بيعمل حلقة: عرض الأعمدة ← شريط تمرير ← resize ← توزيع تاني.
+        """
         super().resizeEvent(event)
         self._place_filter_row()
-        self.fit_columns()
+        self._place_pinned()
 
     def selected_rowids(self) -> list[int]:
         """أرقام الصفوف المحددة بالماوس، من الجدول الأساسي مش من الصفحة.

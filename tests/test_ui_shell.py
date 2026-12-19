@@ -226,10 +226,14 @@ def test_a_window_without_a_shell_is_unchanged() -> None:
     """
     plain = main_window(model(), dataset_label="بدون شل", with_shell=False)
     assert plain.shell is None
+    # «جداول المستند» تاب جديد بيظهر بس لما المستند فيه جداول، فبيقعد في
+    # القايمة مخفي على أي ملف تاني — مفيش تاب بيفتح فراغ.
     assert [plain.tabs.tabText(index) for index in range(plain.tabs.count())] == [
         "البيانات",
         "المحرّكات",
+        "جداول المستند",
     ]
+    assert plain.tabs.isTabVisible(plain._document_tables_tab) is False
     plain.close()
 
 

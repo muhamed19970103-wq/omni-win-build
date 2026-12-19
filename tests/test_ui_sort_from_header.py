@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 
 from omni.desktop import build_window
 from omni.ui.app import create_app, main_window
-from omni.ui.grid import DuckTableModel
+from omni.ui.grid import DuckTableModel, VirtualGrid
 
 
 def model() -> DuckTableModel:
@@ -376,3 +376,42 @@ def test_a_workbook_does_not_get_a_document_tables_tab(tmp_path: Path) -> None:
         assert window.tabs.isTabVisible(window._document_tables_tab) is False
     finally:
         window.close()
+
+
+def test_fitting_the_columns_does_not_start_a_resize_loop(tmp_path: Path) -> None:
+    """توزيع الأعمدة بعد الاستيراد بيتنادى مرة، مش في حلقة مع شريط التمرير.
+
+    العيب: `resizeEvent` كان بينادي `fit_columns`، وتغيير عرض الأعمدة بيغيّر
+    ظهور شريط التمرير (١٢ بكسل)، وظهوره بيرجّع `resizeEvent` تاني — الشاشة
+    كانت بتتجمّد للأبد على ملف ٨×٨ بشيت واحد.
+    """
+    path = tmp_path / "single8.xlsx"
+    pd.DataFrame({f"c{i}": [i * j for j in range(8)] for i in range(8)}).to_excel(path, index=False)
+
+    calls = {"count": 0}
+    original = VirtualGrid.fit_columns
+
+    def counting(self: VirtualGrid) -> int:
+        calls["count"] += 1
+        return original(self)
+
+    VirtualGrid.fit_columns = counting  # type: ignore[method-assign]
+    try:
+        _app, window, _facts = build_window(["--file", str(path)])
+        try:
+            window.resize(1400, 900)
+            window.show()
+            window.tabs.setCurrentWidget(window.data_card)
+            widths: set[int] = set()
+            deadline = time.perf_counter() + 1.0
+            while time.perf_counter() < deadline:
+                QApplication.processEvents()
+                widths.add(window.grid.viewport().width())
+            assert calls["count"] <= 2, f"fit_columns ran {calls['count']} times"
+            # عرض الشبكة مابيتأرجحش: قيمة واحدة بعد ما التخطيط يستقر.
+            assert len(widths) == 1, f"viewport oscillated: {sorted(widths)}"
+            assert window.grid.model().rowCount() == 8
+        finally:
+            window.close()
+    finally:
+        VirtualGrid.fit_columns = original  # type: ignore[method-assign]
