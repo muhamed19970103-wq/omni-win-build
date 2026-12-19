@@ -315,6 +315,64 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(self._fit_content_to_viewport)
         self._fit_content_to_viewport()
 
+    def _needed_content_size(self, available: int = 0) -> tuple[int, int]:
+        """أدنى مقاس للمحتوى (عرض، ارتفاع) من التاب الحالي، مش من رقم مخزّن.
+
+        نفس الحساب بيرجّع الاتنين: الطول من مجموع عناصر التخطيط، والعرض من
+        أعرض عنصر فيهم. العرض بيهم لأن ضغط المحتوى تحت أعرض عنصر مش بيطلّع
+        تمرير، بيقصّ المحتوى بصمت — وده اللي كان بيقطع آخر صف في اللوحات.
+        """
+        page = self.tabs.currentWidget()
+        page_hint = page.minimumSizeHint() if page is not None else QSize(0, 0)
+        bar = self.tabs.tabBar()
+        bar_h = bar.sizeHint().height() if bar is not None else 0
+        tabs_w = max(page_hint.width(), self.tabs.minimumSizeHint().width())
+        content = self.centralWidget()
+        widget = content.widget() if isinstance(content, QScrollArea) else None
+        layout = widget.layout() if widget is not None else None
+        if layout is None:
+            ribbon = getattr(self.shell, "ribbon", None) if getattr(self, "shell", None) else None
+            ribbon_h = ribbon.minimumSizeHint().height() if ribbon is not None else 0
+            return tabs_w, ribbon_h + bar_h + page_hint.height()
+        # كل حاجة فوق التابات جزء من الارتفاع المطلوب، مش الشريط بس: شريط
+        # المؤشرات (KpiStrip) كان ساقط من الحساب، فالمحتوى كان بيتحسب أقصر من
+        # أدنى ارتفاع تخطيطه بـ٢٩px على 1366×768، وQt كان بيعوّض الفرق بالضغط
+        # على التابات — يعني الصفحة كانت بتتقص تحت أدنى ارتفاعها والصفوف الأخيرة
+        # في اللوحات بتتقطع. الحساب هنا بيمشي على عناصر التخطيط نفسها، فأي شريط
+        # جديد يدخل من غير ما حد يفتكر يعدّل الدالة.
+        ribbon = getattr(self.shell, "ribbon", None) if getattr(self, "shell", None) else None
+        # الشريط بيتكيّف مع العرض المتاح قبل ما يتقاس: قياسه قبل التكيّف بيرجّع
+        # عرضه الكامل، فيقفل الحلقة على نفسه ويطلّع تمرير أفقي من غير سبب.
+        if ribbon is not None and available > 0:
+            ribbon.fit_to_width(available)
+        total = 0
+        widest = 0
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None:
+                continue
+            child = item.widget()
+            if child is self.tabs:
+                total += bar_h + page_hint.height()
+                widest = max(widest, tabs_w)
+            elif child is not None:
+                hint = child.minimumSizeHint()
+                total += hint.height()
+                # الشريط مستثنى من العرض: هو اللي بيتكيّف مع المساحة (بينزّل
+                # أوامر «المزيد»)، واللي بيطلّع التمرير الأفقي هو صفحة أعرض من
+                # المساحة — مش الشريط. اختبار التكيّف نفسه في
+                # test_the_guard_notices_when_the_ribbon_stops_adapting.
+                if child is not ribbon:
+                    widest = max(widest, hint.width())
+            else:
+                hint = item.sizeHint()
+                total += hint.height()
+                widest = max(widest, hint.width())
+        margins = layout.contentsMargins()
+        total += margins.top() + margins.bottom() + layout.spacing() * max(0, layout.count() - 1)
+        widest += margins.left() + margins.right()
+        return widest, total
+
     def _needed_content_height(self) -> int:
         """أدنى ارتفاع للمحتوى محسوبًا من التاب الحالي، مش من رقم مخزّن.
 
@@ -322,13 +380,39 @@ class MainWindow(QMainWindow):
         كان بيفضل على ارتفاع أطول صفحة. الحساب هنا من الشريط + شريط التابات +
         الصفحة الحالية مباشرة.
         """
-        ribbon = getattr(self.shell, "ribbon", None) if getattr(self, "shell", None) else None
-        ribbon_h = ribbon.minimumSizeHint().height() if ribbon is not None else 0
         page = self.tabs.currentWidget()
         page_h = page.minimumSizeHint().height() if page is not None else 0
         bar = self.tabs.tabBar()
         bar_h = bar.sizeHint().height() if bar is not None else 0
-        return ribbon_h + bar_h + page_h
+        content = self.centralWidget()
+        widget = content.widget() if isinstance(content, QScrollArea) else None
+        layout = widget.layout() if widget is not None else None
+        if layout is None:
+            ribbon = getattr(self.shell, "ribbon", None) if getattr(self, "shell", None) else None
+            ribbon_h = ribbon.minimumSizeHint().height() if ribbon is not None else 0
+            return ribbon_h + bar_h + page_h
+        # كل حاجة فوق التابات جزء من الارتفاع المطلوب، مش الشريط بس: شريط
+        # المؤشرات (KpiStrip) كان ساقط من الحساب، فالمحتوى كان بيتحسب أقصر من
+        # أدنى ارتفاع تخطيطه بـ٢٩px على 1366×768، وQt كان بيعوّض الفرق بالضغط
+        # على التابات — يعني الصفحة كانت بتتقص تحت أدنى ارتفاعها والصفوف الأخيرة
+        # في اللوحات بتتقطع. الحساب هنا بيمشي على عناصر التخطيط نفسها، فأي شريط
+        # جديد يدخل من غير ما حد يفتكر يعدّل الدالة.
+        total = 0
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None:
+                continue
+            child = item.widget()
+            if child is self.tabs:
+                total += bar_h + page_h
+            elif child is not None:
+                total += child.minimumSizeHint().height()
+            else:
+                total += item.sizeHint().height()
+        margins = layout.contentsMargins()
+        return (
+            total + margins.top() + margins.bottom() + layout.spacing() * max(0, layout.count() - 1)
+        )
 
     def _fit_content_to_viewport(self, _index: int = -1) -> int:
         """خلّي المحتوى على مقاس المساحة المتاحة، أو على أدنى ارتفاعه.
@@ -348,13 +432,26 @@ class MainWindow(QMainWindow):
         if content is None:
             return 0
         viewport = scroll.viewport().size()
-        wanted = max(viewport.height(), self._needed_content_height())
-        wanted_size = (viewport.width(), wanted)
+        available = viewport.width()
+        if self._needed_content_height() > viewport.height():
+            # شريط التمرير الرأسي بياخد من العرض، فبنخصمه قبل ما نحسب: من غيره
+            # كان الشريط الأفقي بيظهر على 12pt و16pt من غير ما المحتوى يحتاجه.
+            available -= scroll.verticalScrollBar().sizeHint().width()
+        # قياسان مقصودان: الأول بيكيّف الشريط مع العرض المتاح، والتاني بيقيس
+        # بعد التكيّف. قياس واحد بياخد الشريط قبل ما ينزّل أوامره في «المزيد»،
+        # فيحسب المحتوى أوسع من المساحة ويطلّع شريط أفقي مالوش لازمة.
+        self._needed_content_size(available)
+        needed_width, needed_height = self._needed_content_size(available)
+        wanted = max(viewport.height(), needed_height)
+        # العرض: المساحة المتاحة، إلا لو المحتوى محتاج أوسع — ساعتها بياخد
+        # اللي محتاجه ويطلّع شريط أفقي بدل ما يتقص.
+        width = max(available, needed_width)
+        wanted_size = (width, wanted)
         if getattr(self, "_last_fit_size", None) == wanted_size:
             return wanted
         self._last_fit_size = wanted_size
-        if content.height() != wanted or content.width() != viewport.width():
-            content.resize(viewport.width(), wanted)
+        if content.height() != wanted or content.width() != width:
+            content.resize(width, wanted)
         return wanted
 
     def build_project_menu(self) -> QMenu | None:

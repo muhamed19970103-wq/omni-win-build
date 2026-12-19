@@ -101,9 +101,10 @@ _MODE_COMPARE: Final[str] = "compare"
 #: نص واجهة، فمش بتتكتب هنا.
 _PAGE_COLUMNS: Final[tuple[str, ...]] = PAGE_COLUMNS
 
-#: أقل ارتفاع يفضل للجدول الأساسي. 72 بيسيب سطرين ظاهرين على 1366×785 مع
-#: كل الخانات والسطور التانية؛ الشبكة بتكبر لوحدها لما النافذة تكبر.
-_MIN_TABLE_HEIGHT: Final[int] = 72
+#: أقل ارتفاع يفضل للجدول الأساسي: 60 = صفّين من صفوف الشبكة (٣٠px للصف)،
+#: وهي أقل مساحة بيبان فيها الجدول جدولًا على 1366×768. كان ٧٢ فكان بيزاحم
+#: لوحة التفاصيل لحد ما صف اللوحة يتقطع من نصّه. الشبكة بتكبر لوحدها مع النافذة.
+_MIN_TABLE_HEIGHT: Final[int] = 60
 
 #: أقل عدد صفوف كاملة بتعرضها لوحة التفاصيل قبل السكرول.
 _DETAIL_ROWS: Final[int] = 2
@@ -1133,14 +1134,21 @@ class CrossSourceScreen(QWidget):
         box = detail.parentWidget() or detail
         chrome = box.height() - detail.viewport().height()
         # الحد الأدنى للوحة على قد صفوف كاملة، وإلا السبليتر بيرجّعها لنص صف.
-        detail.setMinimumHeight(row * _DETAIL_ROWS)
         fit = (total - _MIN_TABLE_HEIGHT - chrome) // row
         cap = (int(total * _DETAIL_SHARE) - chrome) // row
-        rows = max(_DETAIL_ROWS, min(fit, cap))
+        # صفّين لو المساحة سامحة، وصف كامل واحد لو ما سامحتش. «صف ونص» أسوأ من
+        # صف واحد بيبان كامل: آخر صف مقطوع يعني المستخدم مش عارف إن تحته باقي،
+        # والباقي بيتوصل بالسكرول جوه اللوحة.
+        rows = max(1, min(fit, max(cap, 1)))
         want = chrome + rows * row
         table_height = total - want
         if table_height < _MIN_TABLE_HEIGHT:
             return
+        # الحد الأدنى على اللوحة والصندوق (سطر العنوان + اللوحة) بالظبط على
+        # الصفوف الكاملة؛ صفّين ثابتين كانوا بيخلّوا السبليتر يرفض النزول لصف
+        # واحد فالصف يتقطع.
+        detail.setMinimumHeight(rows * row)
+        box.setMinimumHeight(want)
         self._linked_split.setSizes([table_height, want])
 
     def linked(self) -> LinkedReconciliation | None:

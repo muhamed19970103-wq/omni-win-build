@@ -160,10 +160,12 @@ def test_the_detail_panel_is_adjustable_and_every_row_is_reachable() -> None:
         detail = screen._linked_detail
         card = screen._card
         assert detail.rowCount() == 9
-        # مفيش صف مقصوص عند حد اللوحة: آخر صف ظاهر بيبان كامل.
+        # مفيش صف مقصوص عند حد اللوحة: آخر صف ظاهر بيبان كامل. مش شرط يبقى
+        # فيه صفّين — على 1366×768 المساحة بتسمح بصف كامل واحد، والباقي
+        # بيتوصل بالسكرول جوه اللوحة؛ اللي ممنوع هو صف مقصوص من نصّه.
         viewport = detail.viewport().height()
         last_visible = detail.rowAt(viewport - 1)
-        assert last_visible >= 1
+        assert last_visible >= 0, "اللوحة فاضية، فمفيش صف ظاهر خالص"
         assert detail.visualItemRect(detail.item(last_visible, 0)).bottom() <= viewport
         inside = detail.mapTo(card, detail.rect().bottomLeft()).y() <= card.rect().bottom()
         assert inside, "لوحة التفاصيل طالعة بره الكارت، يعني صفوفها الأخيرة مش ممكن توصلها"

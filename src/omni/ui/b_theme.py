@@ -43,6 +43,7 @@ __all__ = [
     "register_fonts",
     "set_mode",
     "sheet_families",
+    "sheet_for",
     "switch_profile",
     "toggle",
     "tokens",
@@ -463,6 +464,23 @@ def apply_design(
     return sheet
 
 
+@lru_cache(maxsize=4)
+def sheet_for(mode: str) -> str:
+    """الستايل الكامل لوضع واحد: اللي `apply` بيحطه بالحرف.
+
+    الستايل الشغال هو حالة عامة على التطبيق كله، فأي تست بيغيّره بيسيبه وراه
+    للتست اللي بعده. المقارنة بالسطر ده هي اللي بتقول إن التطبيق خرج عن وضعه
+    الافتراضي، من غير ما نعيد تلوين الشجرة كلها في كل تست.
+    """
+    builders = {
+        "light": light_theme,
+        "dark": dark_theme,
+        "high_contrast": high_contrast_theme,
+    }
+    components = component_stylesheet(builders[_check(mode)]())
+    return qss(mode) + chrome_qss(mode) + components
+
+
 def apply(app: QApplication, mode: str = "light", *, profile: dict[str, Any] | None = None) -> str:
     """Paint the whole application in one mode, and remember the choice."""
     _check(mode)
@@ -476,13 +494,7 @@ def apply(app: QApplication, mode: str = "light", *, profile: dict[str, Any] | N
     # widgets fall back to a flat default look.
     # الطقم بيمشي مع الوضع: الوضع الثالث كان بياخد طقم الفاتح، فشريط التابس
     # والكارت والشريط التاني كانوا بيطلعوا أسطح بيضا في نص شاشة غامقة.
-    builders = {
-        "light": light_theme,
-        "dark": dark_theme,
-        "high_contrast": high_contrast_theme,
-    }
-    components = component_stylesheet(builders[mode]())
-    sheet = qss(mode) + chrome_qss(mode) + components
+    sheet = sheet_for(mode)
     began = time.perf_counter()
     app.setStyleSheet(sheet)
     painted = time.perf_counter()
