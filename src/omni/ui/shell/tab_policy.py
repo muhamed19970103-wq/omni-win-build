@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from omni.analysis.content_kind import ContentKind
 
@@ -28,6 +28,39 @@ TABS: Final = (
     "month_end",
     "tax",
 )
+
+#: علاقة التاب بالملف المفتوح — الخريطة اللي بتحدد مصير كل تاب:
+#: ``file`` التاب بيشتغل على الملف (من غيره بيقول «افتح ملف»)،
+#: ``feed`` خطوة بتغذّي الملف (بتستورد أو تستكمل بياناته، وبتشتغل من غيره)،
+#: ``tool`` أداة مش على الملف خالص — مكانها «أدوات».
+TabNeed = Literal["file", "feed", "tool"]
+
+#: الخريطة نفسها: تسعة تابات، كل واحد ليه منطقة واحدة بس.
+TAB_NEEDS: Final[dict[str, TabNeed]] = {
+    # بتقرا من الجدول المفتوح
+    "dashboards": "file",
+    "analysis": "file",
+    "review": "file",
+    "assurance": "file",
+    "tax": "file",
+    # خطوة بتغذّي الملف: كشف البنك بيتستورد، والمقارنة بتضيف مصدر،
+    # والإقفال الشهري بيكمّل بيانات الشهر.
+    "cross_source": "feed",
+    "bank": "feed",
+    "month_end": "feed",
+    # مش على الملف: دليل المراجعين.
+    "reviewers": "tool",
+}
+
+#: اسم كل منطقة كما يظهر في «كل التابات».
+ZONE_LABELS: Final[dict[TabNeed, str]] = {
+    "file": "على الملف المفتوح",
+    "feed": "بتغذّي الملف",
+    "tool": "أدوات",
+}
+
+#: ترتيب المناطق في القائمة.
+ZONE_ORDER: Final[tuple[TabNeed, ...]] = ("file", "feed", "tool")
 
 #: اسم النوع كما يظهر لمحمد.
 KIND_LABELS: Final[dict[ContentKind, str]] = {
@@ -123,6 +156,26 @@ _NAV_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
     "text_numbers": ("home", "data", "quality", "tax", "import", "dashboards", "reviewers"),
     "unsure": NAV_KEYS,
 }
+
+
+def zone_for(tab: str) -> TabNeed:
+    """منطقة التاب: على الملف، ولا خطوة بتغذّيه، ولا أداة مستقلة."""
+    return TAB_NEEDS[tab]
+
+
+def tabs_by_zone(order: tuple[str, ...]) -> dict[TabNeed, tuple[str, ...]]:
+    """التابات مقسومة على المناطق، بترتيب النوع اللي جاي من ``order``."""
+    grouped: dict[TabNeed, list[str]] = {zone: [] for zone in ZONE_ORDER}
+    for tab in order:
+        grouped[TAB_NEEDS[tab]].append(tab)
+    return {zone: tuple(tabs) for zone, tabs in grouped.items()}
+
+
+def zone_problems() -> list[str]:
+    """كل تاب من التسعة له منطقة، ومفيش تاب في الخريطة مش من التابات."""
+    problems = [f"tab:{tab}" for tab in TABS if tab not in TAB_NEEDS]
+    problems += [f"extra:{tab}" for tab in TAB_NEEDS if tab not in TABS]
+    return problems
 
 
 def page_order(kind: ContentKind) -> tuple[str, ...]:

@@ -83,9 +83,12 @@ from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tab_policy import (
     ALL_TABS_LABEL,
     KIND_LABELS,
+    TABS,
+    ZONE_LABELS,
     layout_for_choice,
     nav_order,
     page_order,
+    tabs_by_zone,
 )
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
@@ -514,10 +517,8 @@ class Shell(QObject):
         self.all_tabs_button.setToolTip("كل شاشات البرنامج في مكان واحد")
         self.all_tabs_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.all_tabs_button)
-        for key, title in _TAB_TITLES:
-            action = menu.addAction(title)
-            action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
         self.all_tabs_button.setMenu(menu)
+        self._rebuild_all_tabs_menu()
 
         ribbon = getattr(self, "ribbon", None)
         if ribbon is not None:
@@ -531,6 +532,35 @@ class Shell(QObject):
             bar.chip_row.addWidget(self.kind_chip)
         self.kind_chip.setVisible(False)
         self.apply_content_kind("unsure")
+
+    def _rebuild_all_tabs_menu(self) -> int:
+        """«كل التابات» مقسومة على مناطقها: على الملف · بتغذّي الملف · أدوات.
+
+        التاب اللي بيشتغل على الملف ولسه مفيش ملف بيتقال جنبه «محتاج ملف» بدل
+        ما يفتح فراغ. القائمة بتتبني من الخريطة نفسها، مش من قائمة مكتوبة بالإيد.
+        """
+        button = getattr(self, "all_tabs_button", None)
+        menu = button.menu() if button is not None else None
+        if menu is None:
+            return 0
+        menu.clear()
+        titles = dict(_TAB_TITLES)
+        order = getattr(self, "_tab_layout", None)
+        order = order.order if order is not None else TABS
+        loaded = bool(getattr(self, "_loaded_file_name", ""))
+        count = 0
+        for zone, tabs in tabs_by_zone(tuple(order)).items():
+            if not tabs:
+                continue
+            menu.addSection(ZONE_LABELS[zone])
+            for key in tabs:
+                title = titles.get(key, key)
+                if zone == "file" and not loaded:
+                    title = f"{title} — محتاج ملف"
+                action = menu.addAction(title)
+                action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
+                count += 1
+        return count
 
     def file_display_name(self) -> str:
         """اسم الملف اللي البرنامج شغال عليه، أو «جدول داخلي» لو مش من ملف."""
@@ -634,15 +664,10 @@ class Shell(QObject):
         if side is not None:
             side.set_order(nav_order(layout.kind))
         # «كل التابات» بيرتّب على النوع كمان: ده سطح التنقّل اللي بيشوفه المستخدم،
-        # فترتيب صفحات مخفية لوحده مش تغيير بيبان.
-        button = getattr(self, "all_tabs_button", None)
-        if button is not None:
-            menu = button.menu()
-            menu.clear()
-            for key in layout.order:
-                title = dict(_TAB_TITLES).get(key, key)
-                action = menu.addAction(title)
-                action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
+        # فترتيب صفحات مخفية لوحده مش تغيير بيبان. والقائمة نفسها مقسومة على
+        # مناطق: على الملف · بتغذّي الملف · أدوات.
+        self._tab_layout = layout
+        self._rebuild_all_tabs_menu()
         tabs = getattr(self, "_tabs", None)
         widgets = getattr(self, "_tab_widgets", {})
         if tabs is None or not widgets:
@@ -2265,6 +2290,8 @@ class Shell(QObject):
             # Picking a cell is the user asking for its source: that opens it.
             grid.clicked.connect(lambda *_: opener())
             self._source_wired = True
+        # ملف جديد: «محتاج ملف» بتتشال من «كل التابات» في نفس اللحظة.
+        self._rebuild_all_tabs_menu()
         self.refresh_breadcrumbs()
         self.update_kpis()
 

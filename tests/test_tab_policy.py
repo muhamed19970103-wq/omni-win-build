@@ -7,15 +7,20 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from omni.analysis.content_kind import ContentKind
 from omni.ui.shell.tab_policy import (
     ALL_TABS_LABEL,
     KIND_LABELS,
+    TAB_NEEDS,
     TABS,
     layout_for,
     layout_for_choice,
+    tabs_by_zone,
+    zone_for,
 )
 
 KINDS: tuple[ContentKind, ...] = ("accounting", "engineering", "text", "text_numbers", "unsure")
@@ -81,3 +86,61 @@ def test_the_type_is_written_next_to_the_file_bar(kind: ContentKind) -> None:
 def test_the_all_tabs_button_has_one_name() -> None:
     """اسم زرار «كل التابات» واحد في كل الأنواع."""
     assert ALL_TABS_LABEL == "كل التابات"
+
+
+def test_every_tab_has_exactly_one_zone() -> None:
+    """خريطة التابات: التسعة كلهم لهم منطقة، ومفيش تاب في الخريطة مش موجود."""
+    from omni.ui.shell.tab_policy import zone_problems  # noqa: PLC0415
+
+    assert zone_problems() == []
+    assert set(TAB_NEEDS) == set(TABS)
+
+
+def test_zones_split_the_same_nine_tabs_for_every_kind() -> None:
+    """أي نوع: التلات مناطق بيلمّوا التسعة بلا زيادة ولا نقصان."""
+    from omni.ui.shell.tab_policy import layout_for  # noqa: PLC0415
+
+    for kind in ("accounting", "engineering", "text", "text_numbers", "unsure"):
+        grouped = tabs_by_zone(layout_for(kind).order)
+        together = [tab for tabs in grouped.values() for tab in tabs]
+        assert sorted(together) == sorted(TABS), kind
+
+
+def test_a_tab_that_reads_the_file_is_never_a_tool() -> None:
+    """الضابط السالب: «التحليل» بيقرا الملف، فمش أداة ولا خطوة بتغذّي."""
+    assert zone_for("analysis") == "file"
+    assert zone_for("bank") == "feed"
+    assert zone_for("reviewers") == "tool"
+
+
+def test_the_menu_groups_tabs_and_says_when_a_file_is_needed() -> None:
+    """«كل التابات» بتتعرض بثلاث مناطق، و«محتاج ملف» بتظهر قبل أي استيراد."""
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QMenu  # noqa: PLC0415
+
+    from omni.ui.app import create_app  # noqa: PLC0415
+    from omni.ui.shell.controller import Shell  # noqa: PLC0415
+
+    _app = QApplication.instance() or create_app([])
+    shell = Shell.__new__(Shell)
+    menu = QMenu()
+
+    class _Button:
+        """زرار «كل التابات» بلا واجهة: القائمة اللي الدالة بتبنيها هي المهمة."""
+
+        def menu(self) -> QMenu:
+            return menu
+
+        def set_menu(self, _menu: QMenu) -> None:
+            return None
+
+    button = _Button()
+    shell.all_tabs_button = button
+    shell._loaded_file_name = ""
+    count = Shell._rebuild_all_tabs_menu(shell)
+    assert count == 9
+    titles = [action.text() for action in menu.actions() if not action.isSeparator()]
+    assert any("محتاج ملف" in title for title in titles)
+    sections = [action.text() for action in menu.actions() if action.isSeparator()]
+    assert len(sections) == 3
