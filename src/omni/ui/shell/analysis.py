@@ -13,7 +13,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
 import polars as pl
 from PySide6.QtWidgets import (
@@ -28,9 +28,12 @@ from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.cards import Card
-from omni.ui.components.data_table import Column, DataTable
+from omni.ui.components.data_table import Column, DataTable, _as_number
 
 __all__ = ["AnalysisScreen"]
+
+#: هامش كارت «تعريف الأعمدة» حول الجدول والعناوين (نفس محتوى الكارت).
+NOTE_PADDING: Final = 28
 
 #: أقل عدد قيم يسمح بحساب حدود IQR؛ أقل من ذلك لا يكفي لحكم على شاذ.
 MIN_FENCE_VALUES = 4
@@ -136,6 +139,9 @@ class AnalysisScreen(TokenWidget):
         self._details.add(self._anomaly_label)
         self._details.add(self._ranking_label)
 
+        # الصفحة بتتمرّر رأسيًا: على ٩٠٠px كارت التعريف بيتزنق تحت حاجته
+        # (٢٥١ من ٣٧٧)، فيرسم عناوينه فوق جدول الأعمدة — تراكب نص. بالتمرير
+        # كل كارت بياخد ارتفاعه، ومفيش عنصر بيرسم فوق عنصر.
         self._layout = QVBoxLayout(self)
         # الهوامش الرأسية أصغر من الأفقية: ١٢px فوق و١٢ تحت كانوا بيدفعوا
         # الصفحة ١٢px فوق مساحة التاب على ١٠٢٤×٧٦٨، والفرق مش باين للعين.
@@ -160,8 +166,49 @@ class AnalysisScreen(TokenWidget):
         self._details.setMaximumHeight(16777215)
         self._layout.addWidget(self._details, 0)
 
+        self._refit_page()
+
         if frame is not None:
             self.set_frame(frame)
+
+    @staticmethod
+    def _top_of(frame: Any, column: Any) -> str:
+        """أكثر قيمة ظهورًا في العمود — للأرقام كمان، مش للنص بس.
+
+        التوصيف كان بيسيب «الأكثر تكرارًا = —» لكل عمود رقمي، مع إن نفس
+        القيمة مطبوعة في العمود النصي اللي جانبه. الأرقام بتتقرا بنفس الصيغة
+        اللي الجدول بيعرض بيها، عشان 12.0 ما تطلعش «12.0» جنب «12».
+        """
+        if column.top_values:
+            return str(column.top_values[0][0])
+        if column.kind not in {"numeric", "money"}:
+            return "—"
+        try:
+            counts = frame.get_column(column.name).drop_nulls().value_counts(sort=True)
+        except Exception:  # عمود مش قابل للعد: بيتساب «—» مش صفر
+            return "—"
+        if counts.height == 0:
+            return "—"
+        value = counts[0, 0]
+        number = _as_number(value)
+        return f"{number:g}" if number is not None else str(value)
+
+    def _note_labels(self) -> tuple[Any, ...]:
+        """عناوين القراءة التحليلية اللي تحت جدول الأعمدة."""
+        return (self._correlation_label, self._anomaly_label, self._ranking_label)
+
+    def _refit_page(self) -> int:
+        """بلّغ النافذة إن ارتفاع الصفحة اتغيّر، فتعيد قياس التمرير.
+
+        لوحة «تعريف الأعمدة» بتكبر بعد ما البيانات توصل (٣٧٧px بدل ٢٥١)، والنافذة
+        كانت بتفضل على المقاس القديم فبتضغط الكارت لحد ما عناوينه ترسم فوق
+        جدول الأعمدة. النداء ده بيخلّي تمرير الصفحة يعرف الارتفاع الجديد.
+        """
+        window = self.window()
+        fit = getattr(window, "_fit_content_to_viewport", None)
+        if fit is None:
+            return 0
+        return int(fit())
 
     # -- ما تعرضه الشاشة، للاختبار وللقراءة -------------------------------
 
@@ -252,7 +299,7 @@ class AnalysisScreen(TokenWidget):
                 ),
                 f"{column.null_share:.0%}",
                 str(column.distinct),
-                column.top_values[0][0] if column.top_values else "—",
+                self._top_of(frame, column),
             )
             for column in profile.profiles
         ]
@@ -266,6 +313,17 @@ class AnalysisScreen(TokenWidget):
         )
         self._ranking_label.setText(self._rank(profile))
         self._rebuild_table()
+        # الكارت بياخد أدنى ارتفاعه الحقيقي بعد ما الأعمدة اتعرّفت: من غيره
+        # التخطيط بيضغطه (٢٥١ من ٣٧٧) وعناوينه ترسم فوق جدول الأعمدة.
+        # القيد على تخطيط الكارت نفسه: `Card.minimumSizeHint` بيرجّع ١٤٣px بس
+        # لأن الجدول جوّاه بيقدر ينضغط، والتخطيط بيضغطه لعناوين فوق الصفوف.
+        # SetMinimumSize بيخلّي الكارت يساوي أدنى احتياج أطفاله فعلًا.
+        self._details.setMinimumHeight(
+            self._profile.height()
+            + sum(label.sizeHint().height() for label in self._note_labels())
+            + NOTE_PADDING
+        )
+        self._refit_page()
         return len(self._rows)
 
     def set_priority(self, kinds: tuple[str, ...]) -> int:
