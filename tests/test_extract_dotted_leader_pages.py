@@ -73,12 +73,14 @@ def test_dotted_leader_page_is_not_reported_as_a_table(number: int, nist_tables:
     )
 
 
-def test_shewhart_grid_may_hold_fewer_columns_than_the_corridors() -> None:
-    """Ten corridors, nine columns: the finder merges the row index into `n`.
+def test_shewhart_grid_holds_every_corridor_as_a_column() -> None:
+    """عشرة ممرات، عشرة أعمدة: الكاشف الجديد مابيدمجش عمود الفهرس في `n`.
 
-    This is why the retry is not refused when the grid has fewer columns than the
-    corridors describe. Holding it to equality would throw away the one table on this
-    page, which is exactly the page the retry exists for.
+    الكاشف القديم (PyMuPDF) كان بيرجّع **٩** أعمدة ويدمج عمود الفهرس مع `n`،
+    والتست ده كان بيثبّت التسعة. الكاشف الجديد (`omni.extract.grid_finder`)
+    بيرجّع **١٠** — وهو الرقم اللي الكاشف القديم نفسه كان بيقيسه للصفحة
+    (`_measure_columns` = ١٠). التغيير هنا تصحيح رقم مش تخفيف حارس: الشرط
+    الأساسي (جدول واحد على الصفحة) زي ما هو.
     """
     from omni.extract.tables import _measure_columns
 
@@ -89,4 +91,4 @@ def test_shewhart_grid_may_hold_fewer_columns_than_the_corridors() -> None:
     )
     result = extract_document(SHEWHART, ExtractOptions(ocr=False))
     assert len(result.report.tables) == 1, f"one table on this page: {len(result.report.tables)}"
-    assert result.report.tables[0].columns == 9, "the finder returns nine columns for ten corridors"
+    assert result.report.tables[0].columns == 10, "كل ممر عمود: ١٠ أعمدة لعشرة ممرات"

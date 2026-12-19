@@ -57,16 +57,21 @@ class _Segment:
     end: float
 
 
-def _clusters(values: list[float]) -> list[float]:
+def _clusters(values: list[float], tolerance: float = RULE_TOLERANCE) -> list[float]:
     """إحداثيات متقاربة بتتلم في حدّ واحد، بترتيب تصاعدي."""
     ordered = sorted(values)
     groups: list[list[float]] = []
     for value in ordered:
-        if groups and abs(value - groups[-1][-1]) <= RULE_TOLERANCE:
+        if groups and abs(value - groups[-1][-1]) <= tolerance:
             groups[-1].append(value)
         else:
             groups.append([value])
     return [sum(group) / len(group) for group in groups]
+
+
+def _cluster_with(starts: list[float], *, tolerance: float) -> list[float]:
+    """تجميع مواضع الأعمدة بتسامح مخصّص."""
+    return _clusters(starts, tolerance)
 
 
 def _coords(point: Any) -> tuple[float, float]:
@@ -250,31 +255,107 @@ def find_ruled_tables(drawings: list[Any], words: list[Any]) -> list[FoundTable]
     return found
 
 
-def find_text_tables(words: list[Any]) -> list[FoundTable]:
-    """الجداول اللي بلا خطوط: أعمدة بفجوات المحاذاة وصفوف بمراكز السطور.
+#: تسامح تجميع السطور والكلمات في عمود واحد.
+ROW_TOLERANCE: Final = 3.0
 
-    دي طريقة كاشف «text» في PyMuPDF: الكلمات بتتقسم لأعمدة لو فيه فجوة واضحة
-    بينها، وبتتجمع في صفوف بمركز السطر. أقل من ٣ صفوف أو عمودين = مش جدول.
+#: أقل عدد صفوف في جدول بمحاذاة النص.
+MIN_TEXT_ROWS: Final = 3
+
+#: نسبة الأعمدة المشتركة بين صفين عشان يبقوا في نفس الجدول.
+SHARED_COLUMN_SHARE: Final = 0.5
+
+#: تسامح تجميع مواضع الأعمدة: أعمدة الجدول بتفصلها مسافات أكبر من كده بكتير،
+#: والتسامح الضيّق كان بيقسّم عمود واحد لاتنين (١٢ عمود بدل ٩ في جدول Shewhart).
+COLUMN_TOLERANCE: Final = 12.0
+
+#: أقل مسافة بين عمودين عشان يبقوا عمودين مش كلمة مقطوعة.
+MIN_COLUMN_GAP: Final = 6.0
+
+#: أقل نسبة صفوف فيها أكتر من كلمة عشان البلوك يبقى جدول.
+MIN_MULTI_WORD_SHARE: Final = 0.6
+
+#: نسبة الصفوف اللي لازم العمود يظهر فيها عشان يبقى عمود جدول.
+COLUMN_SHARE: Final = 0.6
+
+
+def _row_bands(
+    words: list[tuple[float, float, float, str]],
+) -> list[list[tuple[float, float, float, str]]]:
+    """الكلمات مقسومة سطور: كل سطر كلماته مرتّبة من الشمال لليمين."""
+    ordered = sorted(words, key=lambda word: (word[2], word[0]))
+    bands: list[list[tuple[float, float, float, str]]] = []
+    for word in ordered:
+        if bands and abs(word[2] - bands[-1][0][2]) <= ROW_TOLERANCE:
+            bands[-1].append(word)
+        else:
+            bands.append([word])
+    return [sorted(band, key=lambda word: word[0]) for band in bands]
+
+
+def _anchors(band: list[tuple[float, float, float, str]]) -> list[float]:
+    """مواضع بداية الكلمات في سطر، بعد لمّ المتقارب."""
+    return _clusters([word[0] for word in band])
+
+
+def _shares(one: list[float], other: list[float]) -> bool:
+    """الصفين ليهم نفس الأعمدة؟ (نسبة مشتركة كافية)"""
+    if not one or not other:
+        return False
+    shared = sum(1 for value in one if any(abs(value - peer) <= ROW_TOLERANCE for peer in other))
+    return shared >= SHARED_COLUMN_SHARE * min(len(one), len(other))
+
+
+def find_text_tables(words: list[Any]) -> list[FoundTable]:
+    """الجداول اللي بلا خطوط: صفوف متتالية بتشترك في نفس مواضع الأعمدة.
+
+    الطريقة: الكلمات بتتقسم سطور، وكل سطر بيتحوّل لمواضع بدايات كلماته. الصفوف
+    اللي بتشترك في نفس المواضع (بنسبة كافية) بتتلم في بلوك، والبلوك اللي فيه
+    ٣ صفوف وعمودين على الأقل بيتحوّل لجدول.
+
+    كلام عادي مش جدول: بدايات كلماته بتتغيّر من سطر لسطر، فمفيش بلوك بيتكوّن.
     """
     rows = _word_rows(words)
-    if len(rows) < 3:
+    if len(rows) < MIN_TEXT_ROWS:
         return []
-    row_centres = _clusters([word[2] for word in rows])
-    if len(row_centres) < 3:
-        return []
-    spans = sorted((word[0], word[1]) for word in rows)
-    columns: list[tuple[float, float]] = []
-    for start, end in spans:
-        if columns and start - columns[-1][1] <= WORD_GAP:
-            columns[-1] = (columns[-1][0], max(columns[-1][1], end))
+    bands = _row_bands(rows)
+    blocks: list[list[list[tuple[float, float, float, str]]]] = []
+    for band in bands:
+        anchors = _anchors(band)
+        if blocks and _shares(anchors, _anchors(blocks[-1][-1])):
+            blocks[-1].append(band)
         else:
-            columns.append((start, end))
-    if len(columns) < 2:
-        return []
-    xs = [columns[0][0]] + [end for _start, end in columns]
-    ys = [min(word[2] for word in rows) - 1.0] + [
-        (row_centres[index] + row_centres[index + 1]) / 2 for index in range(len(row_centres) - 1)
-    ]
-    ys.append(max(word[2] for word in rows) + 1.0)
-    table = _table_from_grid(xs, ys, rows)
-    return [table] if table is not None else []
+            blocks.append([band])
+    found: list[FoundTable] = []
+    for block in blocks:
+        if len(block) < MIN_TEXT_ROWS:
+            continue
+        multi = sum(1 for band in block if len(_anchors(band)) >= 2)
+        if multi < MIN_MULTI_WORD_SHARE * len(block):
+            continue
+        columns = _cluster_with(
+            starts=[anchor for band in block for anchor in _anchors(band)],
+            tolerance=COLUMN_TOLERANCE,
+        )
+        if len(columns) < 2:
+            continue
+        if (
+            min(columns[index + 1] - columns[index] for index in range(len(columns) - 1))
+            < MIN_COLUMN_GAP
+        ):
+            continue
+        left = min(word[0] for band in block for word in band) - 1.0
+        right = max(word[1] for band in block for word in band) + 1.0
+        xs = [left] + [
+            (columns[index] + columns[index + 1]) / 2 for index in range(len(columns) - 1)
+        ]
+        xs.append(right)
+        centres = [band[0][2] for band in block]
+        ys = [centres[0] - 1.0] + [
+            (centres[index] + centres[index + 1]) / 2 for index in range(len(centres) - 1)
+        ]
+        ys.append(centres[-1] + 1.0)
+        table = _table_from_grid(xs, ys, [word for band in block for word in band])
+        if table is not None:
+            found.append(table)
+    found.sort(key=lambda table: (table.bbox[1], table.bbox[0]))
+    return found
