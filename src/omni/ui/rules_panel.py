@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
@@ -27,7 +27,10 @@ __all__ = ["RulesPanel", "outcome_line"]
 STATUS_AR: dict[str, str] = {
     "passed": "عدّت",
     "violated": "مخالفة",
-    "skipped": "خارج السريان",
+    # «القاعدة مش منطبقة» أصدق من «خارج السريان»: القاعدة سليمة، بس الملف أو
+    # التاريخ أو الاختصاص مالهمش علاقة بيها، والقارئ لازم يفرّق بين ده وبين
+    # مخالفة حقيقية.
+    "skipped": "القاعدة مش منطبقة",
     "error": "تعذّر التقييم",
 }
 
@@ -39,6 +42,28 @@ SEVERITY_AR: dict[str, str] = {
 }
 
 
+#: فوق العدد ده العربي بيستعمل صيغة الجمع («٣ قواعد»).
+DUAL_COUNT: Final = 2
+
+#: سبب عدم الانطباق بالعربي، من تفصيل المحرك.
+REASON_AR: dict[str, str] = {
+    "not in force on": "مش سارية في تاريخ التقييم",
+    "jurisdiction does not match": "اختصاص مختلف",
+    "missing input": "عمود ناقص في الملف",
+}
+
+
+def reason_ar(detail: str) -> str:
+    """ترجمة تفصيل المحرك لسبب مقروء، ومن غيره التفصيل زي ما هو."""
+    text = str(detail or "").strip()
+    if not text:
+        return ""
+    for prefix, words in REASON_AR.items():
+        if text.startswith(prefix):
+            return words
+    return text
+
+
 def outcome_line(outcome: RuleOutcome) -> str:
     """سطر واحد لقاعدة واحدة: اسمها، وحالتها، ورسالتها، ووسمها لو مش معتمدة."""
     parts = [outcome.rule_id, STATUS_AR.get(str(outcome.status), str(outcome.status))]
@@ -46,6 +71,11 @@ def outcome_line(outcome: RuleOutcome) -> str:
         parts.append(SEVERITY_AR.get(outcome.severity.value, outcome.severity.value))
     if outcome.message_ar:
         parts.append(outcome.message_ar)
+    elif outcome.status == "skipped":
+        # سطر «القاعدة مش منطبقة» لازم يقول ليه، مش يسيب القارئ يخمّن.
+        reason = reason_ar(outcome.detail)
+        if reason:
+            parts.append(reason)
     line = " · ".join(parts)
     # الوسم على أي نتيجة قاعدة لم تُراجع، مهما كانت حالتها: اللي عدّت برضه مش
     # معتمدة لو القاعدة نفسها ماتراجعتش.
@@ -70,6 +100,12 @@ class RulesPanel(QFrame):
         # اللي تحت مش نتايج الفحص نفسه.
         self.title = QLabel(t("shell.assurance.rules.title"), self)
         self.title.setObjectName("rulePanelTitle")
+        # سطر واحد بيقول إن فيه قواعد مش منطبقة على الملف ده، وكام واحدة —
+        # قبل كده كانت الحالة مدفونة في سطر كل قاعدة لوحدها.
+        self.not_applicable = QLabel("", self)
+        self.not_applicable.setObjectName("ruleNotApplicable")
+        self.not_applicable.setWordWrap(True)
+        self.not_applicable.setVisible(False)
         self.banner = QLabel("", self)
         self.banner.setObjectName("ruleApprovalBanner")
         self.banner.setWordWrap(True)
@@ -85,6 +121,7 @@ class RulesPanel(QFrame):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(8)
         column.addWidget(self.title)
+        column.addWidget(self.not_applicable)
         column.addWidget(self.banner)
         column.addWidget(self.body, 1)
         self._rows: list[QLabel] = []
@@ -118,6 +155,7 @@ class RulesPanel(QFrame):
         محتاج يشوف اللي عدّت برضه عشان يعرف إن القاعدة اشتغلت.
         """
         self._set_banner(evaluation.approval_flag if not evaluation.is_approved else "")
+        self._set_not_applicable(evaluation.skipped)
         self._clear_rows()
         for outcome in evaluation.outcomes:
             self._add_row(outcome_line(outcome))
@@ -166,6 +204,36 @@ class RulesPanel(QFrame):
         """أعد حساب الارتفاع لما العرض يتغيّر، لأن السطور بتلف على العرض."""
         super().resizeEvent(event)
         self._fit_height()
+
+    def _set_not_applicable(self, skipped: tuple[RuleOutcome, ...]) -> int:
+        """سطر «القاعدة مش منطبقة»: العدد والأسباب، أو لا سطر لو كل القواعد منطبقة."""
+        reasons: list[str] = []
+        for outcome in skipped:
+            reason = reason_ar(outcome.detail)
+            if reason and reason not in reasons:
+                reasons.append(reason)
+        if not skipped:
+            self.not_applicable.setText("")
+            self.not_applicable.setVisible(False)
+            return 0
+        count = len(skipped)
+        noun = (
+            t("shell.rules.not_applicable.few", count=count)
+            if count > DUAL_COUNT
+            else (
+                t("shell.rules.not_applicable.one")
+                if count == 1
+                else t("shell.rules.not_applicable.two")
+            )
+        )
+        tail = t("shell.rules.not_applicable.reason", reasons="، ".join(reasons)) if reasons else ""
+        self.not_applicable.setText(f"{noun}{tail}")
+        self.not_applicable.setVisible(True)
+        return count
+
+    def not_applicable_text(self) -> str:
+        """السطر اللي بيقول كام قاعدة مش منطبقة — فاضي لما كلها منطبقة."""
+        return self.not_applicable.text()
 
     def _set_banner(self, text: str) -> None:
         self.banner.setText(text)

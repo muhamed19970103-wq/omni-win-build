@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -229,3 +230,44 @@ def test_both_sheets_paint_the_flag_and_leave_the_host_flat() -> None:
         assert colour in banner, f"{mode}: البانر مش بلون الخطر"
         assert "font-weight: bold" in banner, f"{mode}: الوسم مش بولد"
         assert "QScrollArea#rulesHost" in sheet, f"{mode}: الحاوية من غير ستايل"
+
+
+@pytest.mark.usefixtures("app")
+def test_a_rule_that_does_not_apply_says_so_with_its_reason() -> None:
+    """سطر القاعدة اللي مش منطبقة بيقول ليه، مش «خارج السريان» بس."""
+    panel = RulesPanel()
+    skipped = replace(
+        _outcome("EG-VAT-004", "skipped", approved=True),
+        detail="not in force on 2026-12-10",
+    )
+    evaluation = _evaluation(skipped, _outcome("EG-VAT-005", "passed", approved=True))
+    panel.show_evaluation(evaluation)
+    lines = panel.row_texts()
+    assert "القاعدة مش منطبقة" in lines[0], lines
+    assert "مش سارية في تاريخ التقييم" in lines[0], lines
+    assert "القاعدة مش منطبقة" not in lines[1], "القاعدة اللي عدّت اتكتبت مش منطبقة"
+
+
+@pytest.mark.usefixtures("app")
+def test_the_summary_line_counts_the_rules_that_do_not_apply() -> None:
+    """سطر واحد فوق القايمة يقول كام قاعدة مش منطبقة وليه."""
+    panel = RulesPanel()
+    skipped = [
+        replace(
+            _outcome(f"EG-VAT-10{i}", "skipped", approved=True),
+            detail="jurisdiction does not match",
+        )
+        for i in range(3)
+    ]
+    panel.show_evaluation(_evaluation(*skipped, _outcome("EG-VAT-200", "passed", approved=True)))
+    text = panel.not_applicable_text()
+    assert "3" in text, text
+    assert "اختصاص مختلف" in text, text
+
+
+@pytest.mark.usefixtures("app")
+def test_no_summary_line_when_every_rule_applies() -> None:
+    """الضابط السالب: كل القواعد منطبقة → مفيش سطر."""
+    panel = RulesPanel()
+    panel.show_evaluation(_evaluation(_outcome("EG-VAT-001", "passed", approved=True)))
+    assert panel.not_applicable_text() == ""

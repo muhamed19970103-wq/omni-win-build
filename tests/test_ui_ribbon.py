@@ -120,10 +120,10 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # key by key with `ribbon.buttons()` above, so the number is a record of what
     # the ribbon carries, not the thing being tested: every one of the 35 was
     # pressed and sent its key.
-    # 41: find_rows joined the move group when the search over every row landed
-    # (the box only saw the page on screen). Pressed above like the rest, so it
-    # sends its key too.
-    assert len(fired) == 41
+    # 43: clean (the tidy dialog had no ribbon entry at all) and dedup (a direct
+    # way to the duplicate remover, instead of only inside that dialog) joined
+    # the move group. Both are pressed above, so they send their keys too.
+    assert len(fired) == 43
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:
@@ -281,3 +281,19 @@ def test_the_ribbon_takes_its_sizes_from_the_tokens(window) -> None:
     assert ribbon.tab_strip.height() == design["ribbon_tabs_h"]
     assert ribbon.body.height() == design["ribbon_body_h"]
     assert ribbon.height() == design["ribbon_tabs_h"] + design["ribbon_body_h"]
+
+
+def test_the_tidy_command_has_a_visible_button(window) -> None:
+    """«نظّف» مفتاح موجود في الكود، فلازم يبقى له زرار ظاهر مش مدفون.
+
+    العيب اللي الاختبار ده بيمسكه: `clean` كان في خريطة الأوامر ومفيش زرار
+    في أي مكان بينده عليه، فحوار التنظيف ما كانش بيتفتح من الشريط خالص.
+    """
+    from PySide6.QtWidgets import QPushButton  # noqa: PLC0415 - وقت الحاجة
+
+    from omni.branding.catalog import t as translate  # noqa: PLC0415 - وقت الحاجة
+
+    card = window.data_card
+    texts = [str(button.text()) for button in card.findChildren(QPushButton)]
+    assert translate("shell.ribbon.clean") in texts, texts
+    assert "clean" in window.shell.ribbon.buttons(), "المفتاح نفسه اتشال من الشريط"

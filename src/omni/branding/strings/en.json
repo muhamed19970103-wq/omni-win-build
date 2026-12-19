@@ -1189,5 +1189,13 @@
   "shell.find.label": "Search results for “{query}”",
   "shell.find.job": "Search for “{query}”",
   "shell.ribbon.find_rows": "Search rows",
-  "shell.ribbon.find_rows_tip": "Look for a word in every column and every row"
+  "shell.ribbon.find_rows_tip": "Look for a word in every column and every row",
+  "shell.rules.not_applicable.one": "One rule does not apply to this file",
+  "shell.rules.not_applicable.two": "Two rules do not apply to this file",
+  "shell.rules.not_applicable.few": "{count} rules do not apply to this file",
+  "shell.rules.not_applicable.reason": " — reason: {reasons}",
+  "shell.ribbon.clean": "Tidy",
+  "shell.ribbon.clean_tip": "Cleaning tools: remove duplicates, split, merge, real clean-up",
+  "shell.ribbon.dedup": "Remove duplicates",
+  "shell.ribbon.dedup_tip": "Remove duplicate rows with a preview and an undo"
 }

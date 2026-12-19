@@ -1189,5 +1189,13 @@
   "shell.find.label": "نتيجة البحث عن «{query}»",
   "shell.find.job": "بحث عن «{query}»",
   "shell.ribbon.find_rows": "ابحث في الصفوف",
-  "shell.ribbon.find_rows_tip": "دوّر على كلمة في كل أعمدة الجدول وكل صفوفه"
+  "shell.ribbon.find_rows_tip": "دوّر على كلمة في كل أعمدة الجدول وكل صفوفه",
+  "shell.rules.not_applicable.one": "قاعدة واحدة مش منطبقة على الملف ده",
+  "shell.rules.not_applicable.two": "قاعدتين مش منطبقتين على الملف ده",
+  "shell.rules.not_applicable.few": "{count} قواعد مش منطبقة على الملف ده",
+  "shell.rules.not_applicable.reason": " — السبب: {reasons}",
+  "shell.ribbon.clean": "نظّف",
+  "shell.ribbon.clean_tip": "أدوات التنظيف: شيل التكرار، فصل، دمج، وتنضيف حقيقي",
+  "shell.ribbon.dedup": "شيل التكرار",
+  "shell.ribbon.dedup_tip": "شيل الصفوف المكررة بمعاينة وتراجع"
 }

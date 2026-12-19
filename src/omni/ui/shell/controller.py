@@ -827,6 +827,16 @@ class Shell(QObject):
         )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button(
+            "clean",
+            t("shell.ribbon.clean"),
+            t("shell.ribbon.clean_tip"),
+        )
+        move.add_button(
+            "dedup",
+            t("shell.ribbon.dedup"),
+            t("shell.ribbon.dedup_tip"),
+        )
+        move.add_button(
             "find_rows",
             t("shell.ribbon.find_rows"),
             t("shell.ribbon.find_rows_tip"),
@@ -858,10 +868,25 @@ class Shell(QObject):
         )
         # الشريط على سقفه (1000px على لابتوب)، فأربعة من الخمسة في «المزيد»
         # في نفس المجموعة، و«ترتيب» ظاهر لأن محمد طلبه زرار. القياس: 906px.
-        for key in ("find_rows", "group", "columns", "cancel_sort", "restore_order"):
+        # «شيل التكرار» مدخل مباشر في «المزيد» جنب «نظّف»: قبل كده كان جوه
+        # حوار «نظّف» بس، فاللي بيدوّر عليه ما كانش بيلاقيه.
+        # «نظّف» ظاهر، وأقل أمرين استخدامًا (أول/آخر الصف) نزلوا «المزيد» عشان
+        # الشريط يفضل تحت سقف اللابتوب (1000px). القياس: 941px.
+        for key in (
+            "dedup",
+            "find_rows",
+            "group",
+            "columns",
+            "cancel_sort",
+            "restore_order",
+        ):
             move.park(key, t("shell.ribbon.more"))
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
         move.add_button("bottom", t("shell.ribbon.last_row"), t("shell.ribbon.bottom_tip"))
+        # تصدير المحدد بندّين (اختيار وتصدير) نزلوا «المزيد» عشان «نظّف» يقعد
+        # ظاهر والشريط يفضل تحت سقف اللابتوب (1000px). الاتنين لسه متاحين.
+        for key in ("select_export", "export_selected"):
+            table.park(key, t("shell.ribbon.more"))
 
         views = ribbon.add_group("analysis", t("shell.ribbon.views"))
         views.add_button("dashboard", t("shell.ribbon.dashboard"), t("shell.ribbon.dashboard_tip"))
@@ -1033,6 +1058,9 @@ class Shell(QObject):
             (t("shell.ribbon.filter"), lambda: self._on_ribbon_command("filter")),
             (t("shell.ribbon.pin"), lambda: self._on_ribbon_command("pin")),
             (t("shell.ribbon.export_excel"), lambda: self._on_ribbon_command("export")),
+            # «نظّف» جنب أدوات الجدول: كان أمر موجود في الكود ومفيش زرار بيفتحه،
+            # والرأس هو الصف اللي المستخدم شايفه دايمًا مهما ضاق الشريط.
+            (t("shell.ribbon.clean"), lambda: self._on_ribbon_command("clean")),
         ]
         added = 0
         for text, handler in tools:
