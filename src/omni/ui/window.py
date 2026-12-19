@@ -315,7 +315,7 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(self._fit_content_to_viewport)
         self._fit_content_to_viewport()
 
-    def _needed_content_size(self, available: int = 0) -> tuple[int, int]:
+    def _needed_content_size(self) -> tuple[int, int]:
         """أدنى مقاس للمحتوى (عرض، ارتفاع) من التاب الحالي، مش من رقم مخزّن.
 
         نفس الحساب بيرجّع الاتنين: الطول من مجموع عناصر التخطيط، والعرض من
@@ -433,7 +433,7 @@ class MainWindow(QMainWindow):
             # شريط التمرير الرأسي بياخد من العرض، فبنخصمه قبل ما نحسب: من غيره
             # كان الشريط الأفقي بيظهر على 12pt و16pt من غير ما المحتوى يحتاجه.
             available -= scroll.verticalScrollBar().sizeHint().width()
-        _needed_width, needed_height = self._needed_content_size(available)
+        _needed_width, needed_height = self._needed_content_size()
         wanted = max(viewport.height(), needed_height)
         # العرض = المساحة المتاحة بعد خصم شريط التمرير الرأسي. محاولة تخلّيه
         # ياخد أدنى عرض الصفحة لما الصفحة تحتاجه كانت بتقفل حلقة: عرض المحتوى
