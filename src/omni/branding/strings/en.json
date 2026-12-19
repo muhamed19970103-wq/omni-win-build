@@ -612,6 +612,7 @@
   "shell.review.threshold": "{column}: mean {mean}, limit {limit} (x{multiple})",
   "shell.review.threshold.none": "No amount column to measure an unusual value against.",
   "shell.review.title": "Review",
+  "shell.document_tables.choose": "Table:",
   "shell.document_tables.none": "This document holds no table",
   "shell.document.table_title": "Table {number} ({rows} rows × {columns} columns)",
   "shell.document.shape": "The document holds {tables} tables and {paragraphs} paragraphs",
