@@ -537,6 +537,46 @@ class Shell(QObject):
         name = getattr(self, "_loaded_file_name", "")
         return str(name) if name else t("shell.file_context.internal")
 
+    def open_table_profile(self, model: Any) -> tuple[Any, Any]:
+        """نوع الجدول المفتوح وتوصيف أعمدته، من صفوفه نفسها.
+
+        بيقرا عيّنة (٥٠٠ صف) مرة واحدة، والتصنيف والافتراضيات بيقروا منها
+        الاتنين. أي فشل قراية معناه «مش متأكد» وتوصيف فاضي — مفيش تخمين،
+        ومفيش تعطيل للفتح عشان التصنيف.
+        """
+        try:
+            import polars as pl  # noqa: PLC0415 - عند الحاجة بس
+
+            from omni.analysis.content_kind import classify_frame  # noqa: PLC0415
+            from omni.analysis.profile import profile_frame  # noqa: PLC0415
+
+            source = str(getattr(model, "source", "") or "")
+            if not source:
+                return "unsure", None
+            # noqa التالي: اسم الجدول جاي من الشبكة نفسها، ومهروب بالتنصيص.
+            query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))
+            frame = pl.from_arrow(model.connection.execute(query).arrow())
+            return classify_frame(frame).kind, profile_frame(frame)
+        except Exception:
+            return "unsure", None
+
+    def apply_screen_defaults(self, model: Any, kind: Any, profile: Any) -> None:
+        """كل تاب يفتح على الحاجة المفيدة لنوع الملف، مش نفس الحاجة للكل."""
+        from omni.ui.shell.tab_policy import defaults_for  # noqa: PLC0415
+
+        priority = defaults_for(kind).get("priority", ())
+        analysis = getattr(self, "analysis", None)
+        if analysis is not None and priority and hasattr(analysis, "set_priority"):
+            analysis.set_priority(priority)
+        dashboard = getattr(self, "dashboard", None)
+        if dashboard is None or not hasattr(dashboard, "set_defaults"):
+            return
+        money = [item.name for item in getattr(profile, "profiles", ()) if item.kind == "money"]
+        numeric = [str(name) for name in getattr(model, "numeric_columns", lambda: [])()]
+        texts = [str(name) for name in getattr(model, "columns", []) if str(name) not in numeric]
+        measure = (money or numeric or [""])[0]
+        dashboard.set_defaults(texts[0] if texts else "", measure)
+
     def classify_open_table(self, model: Any) -> str:
         """نوع محتوى الجدول المفتوح، من صفوفه نفسها.
 
@@ -2253,7 +2293,9 @@ class Shell(QObject):
             )
             # الملف هو اللي يحدد الشاشات: النوع بيتقرا من الجدول المفتوح نفسه
             # لحظة ما يتحمّل، مش بإعداد بيتحفظ ولا بسؤال.
-            self.apply_content_kind(self.classify_open_table(model))
+            kind, profile = self.open_table_profile(model)
+            self.apply_content_kind(kind)
+            self.apply_screen_defaults(model, kind, profile)
         # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
         # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
         bank = getattr(self, "bank", None)

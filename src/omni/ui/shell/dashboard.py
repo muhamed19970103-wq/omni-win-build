@@ -858,6 +858,20 @@ class DashboardScreen(QWidget):
         self._measure = self.measure_box.currentText()
         return self.refresh()
 
+    def set_defaults(self, dimension: str = "", measure: str = "") -> int:
+        """اختار البعد والمقياس اللي نوع الملف بيدور عليهما.
+
+        ورقة حسابات بتتقاس بالمبلغ على الحساب، وورقة قياس بالأرقام على المادة.
+        الاختيار بيحصل من أعمدة الجدول نفسه؛ أي اسم مش موجود مايتغيّرش.
+        """
+        if dimension and self.dimension_box.findText(dimension) >= 0:
+            self.dimension_box.setCurrentText(dimension)
+        if measure and self.measure_box.findText(measure) >= 0:
+            self.measure_box.setCurrentText(measure)
+        self._dimension = self.dimension_box.currentText()
+        self._measure = self.measure_box.currentText()
+        return int(self.refresh())
+
     def set_theme(self, mode: str) -> None:
         """Paint the chart and the grips in the window's mode."""
         self._theme = mode

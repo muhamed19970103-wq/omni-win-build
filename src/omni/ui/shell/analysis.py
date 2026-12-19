@@ -268,6 +268,21 @@ class AnalysisScreen(TokenWidget):
         self._rebuild_table()
         return len(self._rows)
 
+    def set_priority(self, kinds: tuple[str, ...]) -> int:
+        """قدّم في جدول التوصيف أنواع الأعمدة اللي تهم نوع الملف.
+
+        المحاسبي بيبدأ بالمبالغ، والهندسي بالأرقام والوحدات، والنص بالنص.
+        الترتيب بيغيّر اللي القارئ بيشوفه أولًا، ومابيشيلش عمود.
+        """
+        if not kinds or not self._rows:
+            return 0
+        order = {kind: index for index, kind in enumerate(kinds)}
+        # النوع المخزّن في الصف نص عربي معروض؛ بنقارن بمفتاحه الإنجليزي.
+        keys = dict(self._kinds)
+        self._rows.sort(key=lambda row: order.get(keys.get(row[0], "other"), len(order)))
+        self._rebuild_table()
+        return len(self._rows)
+
     def _numeric_columns(self, profile: Any) -> list[str]:
         """أسماء الأعمدة الرقمية، بترتيب ظهورها في الجدول."""
         return [column.name for column in profile.profiles if column.kind in {"numeric", "money"}]

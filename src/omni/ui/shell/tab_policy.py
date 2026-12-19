@@ -145,3 +145,23 @@ def orders_are_permutations() -> list[str]:
         if sorted(order) != sorted(NAV_KEYS):
             problems.append(f"nav:{kind}")
     return problems
+
+
+#: الافتراضي جوه كل تاب لكل نوع: إيه اللي يتقدّم، وإيه اللي يتقاس بيه.
+_DEFAULTS: Final[dict[ContentKind, dict[str, tuple[str, ...]]]] = {
+    # ورقة حسابات: المبالغ أولًا، والبعد هو الحساب.
+    "accounting": {"priority": ("money", "numeric", "date", "text")},
+    # ورقة قياس: الأرقام والوحدات أولًا، والبعد هو المادة/المواصفة.
+    "engineering": {"priority": ("numeric", "money", "text", "date")},
+    # كلام: النص أولًا.
+    "text": {"priority": ("text", "date", "numeric", "money")},
+    # نص وأرقام: النص والأرقام مع بعض.
+    "text_numbers": {"priority": ("text", "numeric", "money", "date")},
+    # مش متأكد: ترتيب الأعمدة زي ما هي.
+    "unsure": {},
+}
+
+
+def defaults_for(kind: ContentKind) -> dict[str, tuple[str, ...]]:
+    """الافتراضي جوه التابات لنوع ملف: أي نوع عمود يتقدّم."""
+    return _DEFAULTS[kind]
