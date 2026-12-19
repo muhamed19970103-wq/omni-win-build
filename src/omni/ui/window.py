@@ -131,6 +131,9 @@ class MainWindow(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setWindowTitle(f"OmniAnalyzer — {dataset_label}")
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        # أقل عرض مقبول للنافذة بقرار محمد: ٩٠٠px. تحته الشاشات بتتزنق أكتر من
+        # قدرتها على الترتيب، والقرار مش «نصغّر أكتر» بل «مانسمحش بيه».
+        self.setMinimumWidth(900)
         self._theme_name = theme_name
         self._protection_note = ""
         self._memory_note = ""
@@ -781,7 +784,8 @@ class MainWindow(QMainWindow):
 
     #: أقل عرض بتقعد فيه لوحة الكتالوج مفتوحة. تحته المحتوى بياخد ~502px من
     #: 1024 والنتيجة أعمدة وأزرار مقصوصة — قفل اللوحة أرحم من تصميم مكسور.
-    CATALOG_MIN_WINDOW = 1200
+    #: الحد ١٠٠٠px بقرار محمد: تحت كده اللوحة بتطوى نفسها، والزرار بيرجّعها.
+    CATALOG_MIN_WINDOW = 1000
 
     def toggle_catalog(self) -> bool:
         """افتح/اقفل لوحة الكتالوج، وارجع هل هي ظاهرة دلوقتي."""
@@ -795,7 +799,7 @@ class MainWindow(QMainWindow):
         return visible
 
     def _fit_catalog_to_width(self) -> bool:
-        """الكتالوج بيتقفل لوحده تحت ١٢٠٠px، وبيرجع لما النافذة تتوسّع."""
+        """الكتالوج بيتقفل لوحده تحت ١٠٠٠px، وبيرجع لما النافذة تتوسّع."""
         dock = getattr(self, "catalog_dock", None)
         if dock is None:
             return False

@@ -32,6 +32,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -443,6 +444,14 @@ class DashboardScreen(QWidget):
 
     MIN_ELEMENT_WIDTH = MIN_ELEMENT_WIDTH
 
+    #: تحت العرض ده الشاشة بتتحوّل عمود واحد: الرسم فوق ولوحة الإعدادات تحته.
+    #: الشريط الضيق (رسم ٣٠٠px وإعدادات ٣٠٠px جانب بعض) مش رسم مقروء.
+    SINGLE_COLUMN_WIDTH = 700
+
+    #: تحت العرض ده الحقول الثلاثة بتقف تحت بعض: في سطر واحد في ٥٠٠px الحقول
+    #: بتتراكب على عناوينها (شوف صورة ١٠٠٠px) والقارئ مش بيعرف يقرا أي واحد.
+    STACKED_CONTROLS_WIDTH = 660
+
     def __init__(  # noqa: PLR0915 - one screen, built once
         self, model: Any = None, theme_name: str = "light", parent: Any = None
     ) -> None:
@@ -490,7 +499,8 @@ class DashboardScreen(QWidget):
             self.aggregation_box.addItem(label, key)
         # الحقول الثلاثة في سطر لوحدها: في سطر العنوان كانت بتتزنق لحد ما
         # الصندوق يتقص لنص كلمة («ال») والقارئ مايشوفش على أي بعد الرسم شغال.
-        controls_row = QHBoxLayout()
+        controls_row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._controls_stacked = False
         controls_row.setSpacing(8)
         for field, caption in (
             (self.dimension_box, t("shell.dashboard.group_by")),
@@ -498,12 +508,14 @@ class DashboardScreen(QWidget):
             (self.aggregation_box, t("shell.dashboard.operation")),
         ):
             field_box = QHBoxLayout()
+            field_box.setSpacing(6)
             caption_label = QLabel(caption, self)
             caption_label.setObjectName("muted")
             field_box.addWidget(caption_label)
             field_box.addWidget(field)
             controls_row.addLayout(field_box)
         controls_row.addStretch(1)
+        self.controls_row = controls_row
         self.export_png_button = QPushButton(t("shell.dashboard.export_png"), self)
         self.export_png_button.setObjectName("dashExportPng")
         self.export_svg_button = QPushButton(t("shell.dashboard.export_svg"), self)
@@ -630,7 +642,8 @@ class DashboardScreen(QWidget):
         # اللوحة بتزحزح الشبكة: الرسم بيفضل مرن والمحتوى بيضيق بمقدار عرض اللوحة،
         # بدل ما اللوحة تطفّي على الكروت.
         self.property_panel = self._build_property_panel()
-        self.stage = QHBoxLayout()
+        self.stage = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._stacked = False
         self.stage.setSpacing(8)
         self.stage.addWidget(self.chart_card, 1)
         self.stage.addWidget(self.property_panel)
@@ -808,9 +821,43 @@ class DashboardScreen(QWidget):
             handle.raise_()
         return wanted
 
+    def _fit_stage(self) -> bool:
+        """الرسم والإعدادات جانب بعض على الواسع، وفوق بعض تحت ٧٠٠px.
+
+        الشريط الضيق (رسم وإعدادات جنب بعض في ٦٤٠px) بيدّي رسم ٣٠٠px، والقارئ
+        مش بيقدر يقرا محوره. الاتجاه بيتغيّر من غير ما نعيد بناء أي عنصر.
+        """
+        stacked = self.width() < self.SINGLE_COLUMN_WIDTH
+        if stacked == getattr(self, "_stacked", False):
+            return False
+        self._stacked = stacked
+        self.stage.setDirection(
+            QBoxLayout.Direction.TopToBottom if stacked else QBoxLayout.Direction.LeftToRight
+        )
+        # في العمود الواحد الصفحة بقت أطول (الرسم فوق والإعدادات تحته)، فالرسم
+        # بياخد أرضية أصغر بدل ما الصفحة تتقص عند حدّ النافذة.
+        self.chart.setMinimumHeight(110 if stacked else 150)
+        return True
+
+    def _fit_controls(self) -> bool:
+        """الحقول الثلاثة في سطر على الواسع، وتحت بعض تحت ٦٢٠px."""
+        row = getattr(self, "controls_row", None)
+        if row is None:
+            return False
+        stacked = self.width() < self.STACKED_CONTROLS_WIDTH
+        if stacked == getattr(self, "_controls_stacked", False):
+            return False
+        self._controls_stacked = stacked
+        row.setDirection(
+            QBoxLayout.Direction.TopToBottom if stacked else QBoxLayout.Direction.LeftToRight
+        )
+        return True
+
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
         """Keep every grip at its element's corner, and the engine picture at the card's size."""
         super().resizeEvent(event)
+        self._fit_stage()
+        self._fit_controls()
         for frame, handle in self._handles.items():
             if handle.isVisible():
                 self._move_handle(frame, handle)

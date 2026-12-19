@@ -688,7 +688,7 @@ class Shell(QObject):
         view.add_button("theme", t("shell.ribbon.theme"), t("shell.ribbon.theme_tip"))
         view.add_button("copy", t("shell.ribbon.copy_cell"), t("shell.ribbon.copy_cell_tip"))
         view.add_button("search", t("shell.ribbon.search"), t("shell.ribbon.search_tip"))
-        # الكتالوج بيتقفل لوحده تحت ١٢٠٠px؛ الزرار بيرجّعه في أي وقت.
+        # الكتالوج بيتقفل لوحده تحت ١٠٠٠px؛ الزرار بيرجّعه في أي وقت.
         view.add_button("catalog", t("shell.ribbon.catalog"), t("shell.ribbon.catalog_tip"))
 
         table = ribbon.add_group("data", t("shell.ribbon.table"))
