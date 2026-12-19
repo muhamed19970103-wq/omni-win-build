@@ -199,14 +199,19 @@ def test_n6_the_window_stays_inside_the_screen_after_show(app) -> None:
 def test_the_content_scroll_has_no_horizontal_bar(app) -> None:
     """حارس منطقة التمرير: النافذة بتفتح على مقاس الشاشة، ومفيش بار أفقي.
 
-    منطقة التمرير اتعملت في N6 عشان النافذة تنزل تحت حد التخطيط (1396×820)
-    من غير ما تقصّ صف. وسياسة العرض `Ignored` على التبويبات هي اللي منعت البار
-    الأفقي (كان `h_max = 35` لأن `QTabWidget.minimumSizeHint` = 876 والمتاح
-    841). مفيش تست كان بيحرس الاتنين دول، فأي تعديل بيرجّع البار بيمرّ صامت.
+    القاعدة اللي بيشوفها المستخدم: على 1366×768 وعلى 1920×1080 التابات بتدخل
+    في المساحة كلها بلا أي تمرير — لا رأسي ولا أفقي. التمرير الرأسي مسموح بس
+    لما المساحة تقلّ عن اللي التخطيط محتاجه، وده بيتثبت على 16pt في نفس المقاس (الضابط
+    السالب: من غيره ممكن حد يشيل التمرير من الكود ويقصّ المحتوى بدل ما يمرّره).
+
+    منطقة التمرير نفسها اتعملت في N6 عشان النافذة تنزل تحت حد التخطيط
+    (1396×820) من غير ما تقصّ صف؛ والتكيّف في الشريط (أوامر «المزيد») شبكة
+    أمان للخط الكبير أو النافذة الضيقة، وميكانيزمه متثبت لوحده في التست اللي
+    تحت — مش من مقاس النافذة، لأن على المقاسات الحالية الشريط بيدخل بلا تكيّف.
     """
     from omni.desktop import initial_window_size  # noqa: PLC0415 - the open path helper
 
-    for screen, needs_vertical in (((1366, 768), True), ((1920, 1080), False)):
+    for screen, needs_vertical in (((1366, 768), False), ((1920, 1080), False)):
         window = main_window(model(), dataset_label="مجموعة تجريبية")
         width, height = initial_window_size(screen)
         window.resize(width, height)
@@ -224,22 +229,64 @@ def test_the_content_scroll_has_no_horizontal_bar(app) -> None:
         else:
             assert vertical == 0, f"content still scrolls on {screen}: {vertical}"
         window.close()
+    # الضابط السالب: نفس المقاس بخط أكبر من اللي التخطيط بيدخله، فالتمرير
+    # الرأسي لازم يرجع — وإلا يبقى التمرير اتشال من الكود والمحتوى بيتقصّ.
+    from PySide6.QtGui import QFont  # noqa: PLC0415 - the font under test
 
-
-def test_the_guard_notices_when_the_width_policy_goes_away(app) -> None:
-    """التحكم السالب: رجّع سياسة العرض القديمة، والبار الأفقي لازم يرجع."""
-    from PySide6.QtWidgets import QSizePolicy  # noqa: PLC0415 - the policy under test
-
-    from omni.desktop import initial_window_size  # noqa: PLC0415
-
+    font = QFont(app.font())
+    font.setPointSize(16)
+    app.setFont(font)
     window = main_window(model(), dataset_label="مجموعة تجريبية")
-    window.tabs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
     width, height = initial_window_size((1366, 768))
     window.resize(width, height)
     window.show()
     app.processEvents()
-    assert window.content_scroll.horizontalScrollBar().maximum() > 0, (
-        "removing the width policy did not bring the horizontal bar back, "
-        "so the guard above proves nothing"
-    )
+    scroll = window.content_scroll
+    down = 0
+    for index in range(window.tabs.count()):
+        window.tabs.setCurrentWidget(window.tabs.widget(index))
+        app.processEvents()
+        down = max(down, scroll.verticalScrollBar().maximum())
+    assert down > 0, "nothing scrolls at 16pt either, so the guard above proves nothing"
     window.close()
+
+
+def test_the_ribbon_moves_commands_to_more_when_it_is_given_less_room(app) -> None:
+    """ميكانيزم التكيّف نفسه: عرض ضيق بينزّل أوامر «المزيد»، وواسع بيرجّعها.
+
+    التست ده بينادي `fit_to_width` بعرض صناعي، مش بيستنى نافذة ضيقة: على
+    1366×768 الشريط بيدخل بلا تكيّف، فاختبار التكيّف من مقاس النافذة كان
+    بيعدّي من غير ما يلمس الميكانيزم. ولو العرض الضيق ما نزّلش حاجة، أو العرض
+    الواسع ما رجّعهاش، يبقى التكيّف مكسور ومحدش هيعرف غير لما الخط يكبر.
+    """
+    window = main_window(model(), dataset_label="مجموعة تجريبية")
+    window.resize(1366, 768)
+    window.show()
+    app.processEvents()
+    ribbon = window.shell.ribbon
+    # أوامر ثابتة في «المزيد» من التصميم الأساسي (مش من التكيّف)، فالمقارنة
+    # بخط الأساس ده: العرض الواسع بيرجّع اللي التكيّف نزّله، مش اللي التصميم
+    # حاطّه في القائمة أصلًا.
+    baseline = _parked_commands(window)
+    ribbon.fit_to_width(600)
+    app.processEvents()
+    narrow = _parked_commands(window)
+    assert narrow > baseline, "600px did not move a single command into «المزيد»"
+    # أضيق = أوامر أكتر في «المزيد»: ده اللي بيخلي الشريط يدخل في المساحة.
+    ribbon.fit_to_width(200)
+    app.processEvents()
+    assert _parked_commands(window) > narrow, "200px did not park more than 600px"
+    ribbon.fit_to_width(4000)
+    app.processEvents()
+    assert _parked_commands(window) == baseline, "the wide fit left commands in «المزيد»"
+    window.close()
+
+
+def _parked_commands(window) -> int:
+    """كام أمر نزل «المزيد» بدل ما يقعد في صف الشريط."""
+    ribbon = window.shell.ribbon
+    total = 0
+    for page_key in ribbon.pages():
+        for group in ribbon.groups(page_key):
+            total += len(group.buttons()) - len(group.row_keys())
+    return total

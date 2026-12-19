@@ -27,6 +27,7 @@ from omni.analysis.split_merge import (
     restore_split,
 )
 from omni.branding.catalog import t
+from omni.format.reasons import arabic_reason
 from omni.ui.components.buttons import Button
 from omni.ui.shell.dialog_bits import buttons_row, field_label, heading, prepare
 
@@ -94,7 +95,7 @@ class SplitDialog(QDialog):
         try:
             plan = plan_split(self._connection, self._source, self.column.currentText(), value)
         except SplitMergeError as error:
-            self.summary.setText(t("shell.split.failed", reason=str(error)))
+            self.summary.setText(t("shell.split.failed", reason=arabic_reason(error)))
             self.apply_button.setEnabled(False)
             self._plan = None
             return None
@@ -117,7 +118,7 @@ class SplitDialog(QDialog):
         try:
             self._backup = apply_split(self._connection, self._plan)
         except SplitMergeError as error:
-            self.summary.setText(t("shell.split.failed", reason=str(error)))
+            self.summary.setText(t("shell.split.failed", reason=arabic_reason(error)))
             return None
         self.result_table = self._plan.target
         self.summary.setText(t("shell.split.done", target=self.result_table))
@@ -214,7 +215,7 @@ class MergeDialog(QDialog):
         try:
             plan = plan_merge(self._connection, self._left, right, key, how=how)
         except SplitMergeError as error:
-            self.summary.setText(t("shell.merge.failed", reason=str(error)))
+            self.summary.setText(t("shell.merge.failed", reason=arabic_reason(error)))
             self.apply_button.setEnabled(False)
             self._plan = None
             return None
@@ -237,7 +238,7 @@ class MergeDialog(QDialog):
         try:
             self.result_table = apply_merge(self._connection, self._plan)
         except SplitMergeError as error:
-            self.summary.setText(t("shell.merge.failed", reason=str(error)))
+            self.summary.setText(t("shell.merge.failed", reason=arabic_reason(error)))
             return None
         self.summary.setText(t("shell.merge.done", target=self.result_table))
         self.apply_button.setEnabled(False)

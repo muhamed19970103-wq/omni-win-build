@@ -97,6 +97,31 @@ def _closed_windows_are_destroyed_between_tests() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _the_application_is_left_on_its_default_screen_state() -> Iterator[None]:
+    """الشاشة بترجع لخط التطبيق ووضع «فاتح» بعد كل تست.
+
+    الخط والستايل الشغال حالة عامة على `QApplication`: تست بيقيس على خط 16pt،
+    أو بيجرّب الوضع الداكن، أو بيفضي الستايل (`app.setStyleSheet("")`) بيسيب
+    الحالة دي للتست اللي بعده. الأثر مش في التست اللي غيّر: تست بيقيس عرض النص
+    المرسوم مقابل عرض الخانة بيفشل بعد تركيبات معيّنة وبينجح لوحده، والفشل
+    بيظهر ويختفي حسب ترتيب التشغيل — يعني تسليم على CI أحمر عشوائي.
+
+    الإرجاع نفسه في `tests/screen_state.py` عشان تست يثبته.
+    """
+    yield
+    try:
+        from PySide6.QtWidgets import QApplication  # noqa: PLC0415
+
+        from screen_state import reset_screen_state  # noqa: PLC0415
+    except ImportError:  # a machine without Qt runs no UI test at all
+        return
+    application = QApplication.instance()
+    if application is None:
+        return
+    reset_screen_state(application)
+
+
+@pytest.fixture(autouse=True)
 def _no_licence_gate_leaks_between_tests() -> Iterator[None]:
     """A window built by one test installs its licence; the next test starts open."""
     from omni.commercial import active  # noqa: PLC0415

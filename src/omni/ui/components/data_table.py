@@ -1020,6 +1020,12 @@ class DataTable(ThemedWidget):
         # أثر التثبيت مش المساحة المتاحة، والحلقة بتلف على نفسها.
         self._free_height = 0
         self._last_width = 0
+        # حارس ضد اللف: `setFixedHeight` جوه `resizeEvent` بيولّد `resizeEvent`
+        # تاني، ولما الرقم المطلوب بيتغيّر مع الارتفاع نفسه (تذييل أو صف مجاميع
+        # بيكبروا مع الجدول) اللف ما بيقفش — طلع `RecursionError` في
+        # `QWidget::resizeEvent` وهو بيمشي على كل الشاشات، والبرنامج بيتجمّد.
+        self._snapping = False
+        self._snapped_height = -1
         # جدول بياكل ارتفاع محتواه بالظبط (صفوف كاملة + التذييل) بدل ما ياخد
         # المساحة المتاحة. الشاشة الرئيسية بتستخدمه جوه `QScrollArea`، فالنافذة
         # هي اللي بتتمرّر لما المحتوى أكبر منها، والجدول ما بيقيسش مساحة أصلاً
@@ -1420,6 +1426,16 @@ class DataTable(ThemedWidget):
         self._snap_view_height()
 
     def _snap_view_height(self) -> None:
+        """الشبكة تاخد كل المساحة الباقية في الكارت."""
+        if self._snapping:
+            return
+        self._snapping = True
+        try:
+            self._snap_view_height_once()
+        finally:
+            self._snapping = False
+
+    def _snap_view_height_once(self) -> None:
         """الشبكة تاخد كل المساحة الباقية في الكارت.
 
         لما الصفوف أقل من المساحة، الشبكة بتتمدد وتاخد الباقي كله — قبل كده
@@ -1446,7 +1462,10 @@ class DataTable(ThemedWidget):
             if self.empty.isVisible():
                 chrome += self.empty.height()
             wanted_total = wanted + chrome
-            if row_h > 0 and self.height() != wanted_total:
+            # نفس الرقم المطلوب تاني = الحالة استقرت؛ طلبه مرة كمان بيعيد
+            # التخطيط بلا سبب. الرقم بيتغيّر بس لما الصفوف أو الكروم تتغيّر.
+            if row_h > 0 and self.height() != wanted_total and wanted_total != self._snapped_height:
+                self._snapped_height = wanted_total
                 self.setFixedHeight(wanted_total)
             self._refresh_range()
             return

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.branding.catalog import t
 from omni.ui import b_theme
 
 __all__ = ["Ribbon", "RibbonGroup", "RibbonMenu"]
@@ -110,6 +111,14 @@ class RibbonMenu(QToolButton):
         """Every command in the menu, by key."""
         return dict(self._items)
 
+    def drop(self, key: str) -> bool:
+        """شيل أمر من القائمة (لما زراره يرجع للصف)."""
+        item = self._items.pop(key, None)
+        if item is None:
+            return False
+        self._menu.removeAction(item._action)
+        return True
+
 
 class RibbonGroup(QWidget):
     """A caption at the bottom and the buttons that belong to it above."""
@@ -120,6 +129,10 @@ class RibbonGroup(QWidget):
         self.setObjectName("ribbonGroup")
         self._buttons: dict[str, RibbonButton] = {}
         self._menus: dict[str, RibbonMenu] = {}
+        #: ترتيب الأوامر كما أضافها الشِل، عشان الرجوع من «المزيد» يرجّعها مكانها.
+        self._order: list[str] = []
+        #: أي أمر اتنقل لقائمة «المزيد» في هذا المجموعة.
+        self._parked: dict[str, bool] = {}
         self._row = QHBoxLayout()
         # هوامش ومسافات أضيق: الشريط كله كان بيطلب ٨٢٩px، ومساحة المحتوى على
         # ١٠٢٤px بعد قفل الكتالوج ٨٠٨px — يعني ٢١px كانت بتطلّع تمرير أفقي.
@@ -138,6 +151,8 @@ class RibbonGroup(QWidget):
         """Add one command to the group."""
         button = RibbonButton(key, title, tooltip, self)
         self._buttons[key] = button
+        self._order.append(key)
+        self._parked[key] = False
         self._row.addWidget(button)
         return button
 
@@ -147,6 +162,66 @@ class RibbonGroup(QWidget):
         self._menus[key] = menu
         self._row.addWidget(menu)
         return menu
+
+    def row_keys(self) -> list[str]:
+        """مفاتيح الأزرار اللي لسه في الصف، بترتيب ظهورها."""
+        return [
+            key
+            for key in self._buttons
+            if self._buttons[key].isVisible() or not self._parked.get(key)
+        ]
+
+    def park(self, key: str, menu_title: str) -> Any:
+        """انقل زرار من الصف لقائمة «المزيد» في نفس المجموعة.
+
+        الزرار بيتشال من الصف (مش بيتخفي بس) عشان عرض المجموعة ينزل فعلًا،
+        والقائمة بتتولد أول مرة محتاجة. بيرجّع عنصر القائمة الجديد.
+        """
+        button = self._buttons.get(key)
+        if button is None:
+            return None
+        self._row.removeWidget(button)
+        button.hide()
+        menu = self._menus.get("more")
+        if menu is None:
+            menu = self.add_menu(menu_title, "more")
+        item = menu.add_button(key, button.text(), button.toolTip())
+        self._parked[key] = True
+        return item
+
+    def unpark(self, key: str) -> bool:
+        """رجّع زرار من «المزيد» للصف، في مكانه الأصلي (قبل القائمة)."""
+        if not self._parked.get(key):
+            return False
+        button = self._buttons.get(key)
+        menu = self._menus.get("more")
+        if button is None or menu is None:
+            return False
+        menu.drop(key)
+        # المكان الأصلي: قبل أول زرار في الصف بييجي بعده في ترتيب الإضافة،
+        # وإلا قبل القائمة. الفهرس بيتحسب من الصف الحالي مش من الترتيب الكامل.
+        later = set(self._order[self._order.index(key) + 1 :]) if key in self._order else set()
+        index = self._row.count()
+        for position in range(self._row.count()):
+            entry = self._row.itemAt(position)
+            item = entry.widget() if entry is not None else None
+            if isinstance(item, RibbonButton) and item.key in later:
+                index = position
+                break
+            if isinstance(item, RibbonMenu):
+                index = position
+                break
+        self._row.insertWidget(index, button)
+        button.show()
+        self._parked[key] = False
+        if not menu.buttons():
+            self._row.removeWidget(menu)
+            menu.hide()
+        return True
+
+    def parked_keys(self) -> list[str]:
+        """مفاتيح الأوامر اللي اتنقلت لـ«المزيد» دلوقتي."""
+        return [key for key, parked in self._parked.items() if parked]
 
     def button(self, key: str) -> Any:
         """The button carrying one key, in the row or in a menu."""
@@ -188,6 +263,10 @@ class Ribbon(QWidget):
         self._pages: dict[str, QWidget] = {}
         self._rows: dict[str, QHBoxLayout] = {}
         self._page_key = ""
+        #: منع إعادة الدخول: توزيع الأوامر بيغيّر التخطيط، والتخطيط بيطلب مقاس.
+        self._fitting = False
+        #: آخر عرض اتوزّعت عليه الأوامر، عشان التوزيع ما يتكرّرش بلا تغيير.
+        self._fitted_width = -1
         self.tab_strip = QWidget(self)
         self.tab_strip.setObjectName("RibbonTabs")
         self.tab_strip.setFixedHeight(int(metrics["ribbon_tabs_height"]))
@@ -205,6 +284,128 @@ class Ribbon(QWidget):
         layout.setSpacing(0)
         layout.addWidget(self.tab_strip)
         layout.addWidget(self.body)
+
+    def fit_to_width(self, available: int) -> int:
+        """نزّل أوامر «المزيد» أو رجّعها عشان الشريط يقعد في العرض المتاح.
+
+        الشريط ثابت العرض: عرضه الأدنى بيكبر مع حجم الخط (٨٢٩px عند 9pt و١٢٧٧px
+        عند 16pt)، فكان بيوسّع الصفحة كلها ويطلّع تمرير أفقي. هنا الأوامر
+        الأقل استخدامًا (آخر الأزرار في آخر مجموعة) بتنزل «المزيد» بالعرض،
+        وبترجع مكانها لما المساحة تسمح. مفيش أمر بيتشال.
+
+        القياس بهوامش أمان (``SLACK``): النزول بيحصل عند أي زيادة، والرجوع
+        بيحصل بس لما فيه مساحة زايدة، فالتبديل ما بيرنّش بين الحالتين.
+        """
+        if available <= 0:
+            return 0
+        # كل الصفحات، مش الصفحة المعروضة بس: جسم الشريط `QStackedWidget` بياخد
+        # أدنى عرض أكبر صفحة فيه، فصفحة واحدة عريضة بتوسّع الشريط كله.
+        for page in self._pages.values():
+            self._fit_page(page, available)
+        return self.width()
+
+    def _fit_page(self, page: QWidget, available: int) -> None:
+        """وزّع أوامر صفحة واحدة بين صفها وقائمة «المزيد» حسب العرض المتاح."""
+        groups = list(page.findChildren(RibbonGroup))
+        if not groups:
+            return
+        # مرحلتان منفصلتان: نزّل لحد ما يدخل، وبعدها رجّع لحد ما المساحة تخلص.
+        # حلقة واحدة بتعمل الاثنين بترنّح بين الحالتين وتقف على «كل حاجة نازلة».
+        for _attempt in range(96):
+            if self._measure(page) <= available:
+                break
+            if not self._park_one(groups):
+                return
+        for _attempt in range(96):
+            key = self._unpark_one(groups)
+            if key is None:
+                return
+            if self._measure(page) > available - self.SLACK:
+                # رجّعه تاني: المساحة مش كفاية، والحد الأمان اتحافظ عليه.
+                self._park_one_key(groups, key)
+                return
+
+    #: مساحة أمان بالبكسل قبل ما أمر يرجع من «المزيد» للصف.
+    SLACK = 12
+
+    @staticmethod
+    def _measure(page: QWidget) -> int:
+        """أدنى عرض الصفحة بعد تفعيل تخطيطها (من غير ما نستنى دورة أحداث)."""
+        return page.minimumSizeHint().width()
+
+    def _park_one_key(self, groups: list[RibbonGroup], key: str) -> bool:
+        """نزّل أمرًا بعينه لـ«المزيد» (لما الرجوع يبيّن إن المساحة مش كفاية)."""
+        for group in groups:
+            if key in group.buttons() and group.park(key, t("shell.ribbon.more")):
+                self._connect_parked(group, key)
+                return True
+        return False
+
+    def _needed_width(self, groups: list[RibbonGroup]) -> int:
+        """عرض الصفحة المحسوب من الأزرار الظاهرة، بلا انتظار تخطيط.
+
+        `minimumSizeHint` بيرجّع رقم قديم لحد ما التخطيط يتفعّل، فحلقة التوزيع
+        كانت بتنزل أوامر أكتر من اللازم (١٢pt نزّل لحد ٤٤٦px والمساحة ٨٤٤).
+        الجمع هنا مباشر من مقاسات الأزرار والقوائم.
+        """
+        total = 0
+        for group in groups:
+            row = 0
+            items = 0
+            for position in range(group._row.count()):
+                entry = group._row.itemAt(position)
+                widget = entry.widget() if entry is not None else None
+                if widget is None or not widget.isVisibleTo(group):
+                    continue
+                row += widget.sizeHint().width() + 2
+                items += 1
+            total += row + 12 if items else 0
+        return total + 12
+
+    def _park_one(self, groups: list[RibbonGroup]) -> bool:
+        """انقل آخر أمر متاح من آخر مجموعة لقائمة «المزيد»."""
+        for group in reversed(groups):
+            for key in reversed(group.row_keys()):
+                if group.park(key, t("shell.ribbon.more")):
+                    self._connect_parked(group, key)
+                    return True
+        return False
+
+    def _unpark_one(self, groups: list[RibbonGroup]) -> str | None:
+        """رجّع أمر واحد من «المزيد» للصف، بالعكس من ترتيب النزول.
+
+        بيرجّع مفتاح الأمر اللي رجع (أو لا شيء)، عشان اللي استدعاه يقدر يرجّعه
+        تاني لو المساحة طلعت مش كفاية.
+        """
+        for group in groups:
+            parked = group.parked_keys()
+            # آخر أمر نزل هو أول أمر يرجع.
+            if parked and group.unpark(parked[-1]):
+                return parked[-1]
+        return None
+
+    def _connect_parked(self, group: RibbonGroup, key: str) -> None:
+        """أمر انتقل لـ«المزيد» لازم يبعت نفس الأمر اللي الزرار بيبعته."""
+        item = group.buttons().get(key)
+        if item is not None:
+            item.clicked.connect(lambda name=key: self.command.emit(name))
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        """أي تغيير عرض بيعيد توزيع الأوامر بين الصف و«المزيد»."""
+        super().resizeEvent(event)
+        if self._fitting:
+            return
+        # التوزيع بيحصل مرة واحدة لكل عرض جديد. القياس نفسه بيبلّغ عن حاجة
+        # اتغيّرت، فتكراره على نفس العرض كان بيحرّك الصف بكسلات بلا سبب.
+        width = self.width()
+        if width == self._fitted_width:
+            return
+        self._fitting = True
+        try:
+            self.fit_to_width(width)
+            self._fitted_width = width
+        finally:
+            self._fitting = False
 
     def add_page(self, key: str, title: str) -> QWidget:
         """Add a tab and the page that belongs to it, and hand the page back."""

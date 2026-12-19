@@ -113,7 +113,14 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # two statements became reachable from the window (DF-134: the statement
     # screens existed and no button opened them). Both are pressed above, so
     # they are wired to the command line like the rest.
-    assert len(fired) == 30
+    # 35: five more commands arrived after that guard was set — catalog (the
+    # catalog panel's own button, when it started closing itself under 1200px),
+    # select_export and export_selected (exporting the selected rows), and split
+    # and merge (the two clean-up dialogs in the data page). The list is compared
+    # key by key with `ribbon.buttons()` above, so the number is a record of what
+    # the ribbon carries, not the thing being tested: every one of the 35 was
+    # pressed and sent its key.
+    assert len(fired) == 35
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:
