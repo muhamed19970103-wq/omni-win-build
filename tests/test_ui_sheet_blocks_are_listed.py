@@ -22,7 +22,7 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.core.exceptions import OmniValueError
-from omni.imports.service import ImportRequest, workbook_table
+from omni.imports.service import ImportRequest, workbook_sheet_and_tables, workbook_table
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
 
@@ -126,9 +126,44 @@ def test_a_title_only_first_sheet_does_not_make_the_file_unreadable(tmp_path: Pa
     assert table.num_rows == 1
 
 
-def test_asking_for_a_title_only_sheet_says_what_is_wrong(tmp_path: Path) -> None:
-    """طلب ورقة العنوان بالاسم بيقول «فيها عنوان بس»، مش «مش موجودة»."""
-    path = title_only_first_sheet_workbook(tmp_path / "غلاف.xlsx")
+def one_cell_cover_workbook(path: Path) -> Path:
+    """غلافه خلية واحدة بس، وورقة تانية فيها ١٠ صفوف — السيناريو اللي وقع."""
+    workbook = openpyxl.Workbook()
+    cover = workbook.active
+    cover.title = "غلاف"
+    cover.append(["تقرير"])
+    data = workbook.create_sheet("بيانات")
+    data.append(["البند", "القيمة"])
+    for row in range(10):
+        data.append([f"صف {row}", row])
+    workbook.save(path)
+    return path
+
+
+def test_a_one_cell_cover_falls_through_to_the_data_sheet(tmp_path: Path) -> None:
+    """الملف بيفتح على ورقة البيانات، والشاشة بتقول إنها بدّلت الغلاف."""
+    window = window_with_table()
+    window.shell.load_path(one_cell_cover_workbook(tmp_path / "غلاف.xlsx"))
+    window.shell.wait_for_load()
+    assert window.shell.load_state.get("error") is None
+    assert window.grid.model().rowCount() == 10
+    text = window.post_import.notes.text()
+    assert "غلاف" in text, text
+    assert "بيانات" in text, text
+    window.close()
+
+
+def test_a_workbook_of_covers_only_says_so_and_lists_the_sheets(tmp_path: Path) -> None:
+    """كل الورقات أغلفة: رسالة مفهومة فيها أسماء الورقات، مش استثناء خام."""
+    workbook = openpyxl.Workbook()
+    workbook.active.title = "غلاف 1"
+    workbook.active.append(["أ"])
+    second = workbook.create_sheet("غلاف 2")
+    second.append(["ب"])
+    path = tmp_path / "أغلفة.xlsx"
+    workbook.save(path)
     with pytest.raises(OmniValueError) as raised:
-        workbook_table(ImportRequest(path, "t", sheet="قيد الفتح"))
-    assert raised.value.code == "OMNI-IO-018"
+        workbook_sheet_and_tables(ImportRequest(path, "t"))
+    assert raised.value.code == "OMNI-IO-019"
+    assert "غلاف 1" in str(raised.value)
+    assert "غلاف 2" in str(raised.value)

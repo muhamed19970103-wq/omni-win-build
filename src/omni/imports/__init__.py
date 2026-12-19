@@ -14,6 +14,7 @@ from omni.imports.service import (
     execute,
     plan,
     preview,
+    workbook_sheet_and_tables,
     workbook_table,
     workbook_tables,
 )
@@ -27,6 +28,7 @@ __all__ = [
     "execute",
     "plan",
     "preview",
+    "workbook_sheet_and_tables",
     "workbook_table",
     "workbook_tables",
 ]

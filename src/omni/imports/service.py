@@ -1832,118 +1832,63 @@ def _tables_of(result: Any, wanted: str) -> list[Any]:
     return [table.table for table in result.tables if str(table.sheet) == wanted]
 
 
+def _read_one_sheet(path: Path, name: str) -> list[Any]:
+    """جداول ورقة واحدة بالاسم، وبتتقرا مرة واحدة.
+
+    الورقة المخفية معروفة من ميتاداتا المصنف، فبنطلبها بـ``include_hidden`` من
+    أول مرة بدل ما نقراها مرتين (مرة بلا نتيجة ومرة بالمخفي مسموح).
+    """
+    include_hidden = False
+    try:
+        from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
+
+        include_hidden = not sheet_visibility(path).get(str(name), True)
+    except Exception:  # ميتاداتا مش مقروءة: المسار العادي
+        include_hidden = False
+    try:
+        result = ingest(path, options=IngestOptions(only_sheet=name, include_hidden=include_hidden))
+    except OmniValueError:
+        return []
+    return _tables_of(result, str(name))
+
+
+def workbook_sheet_and_tables(request: ImportRequest) -> tuple[str, list[Any]]:
+    """الورقة اللي هتتفتح فعلًا، وجداولها.
+
+    ورقة الغلاف (عنوان بس بلا جدول) مالهاش جداول، وكانت بتوقف الملف كله عند
+    ``OMNI-IO-018`` أو تقول «تعذّر قراءة المصنف». الورقة المطلوبة بتتجرّب
+    الأول، وبعدها اللي بعدها بالترتيب لحد أول ورقة فيها جدول — والمستخدم
+    بيتقاله اسم الورقة اللي اتفتحت بدل اللي طلبها. لو مفيش ولا ورقة فيها جدول،
+    الرسالة بتقول كده وبتعرض أسماء الورقات.
+    """
+    names = _workbook_sheet_names(request.path)
+    if not names:
+        raise OmniValueError(
+            FAILURE_HINTS["xlsx"],
+            code="OMNI-IO-008",
+            context={"path": str(request.path)},
+        )
+    wanted = (request.sheet or "").strip()
+    order = ([wanted] if wanted in names else []) + [name for name in names if name != wanted]
+    for name in order:
+        tables = _read_one_sheet(request.path, str(name))
+        if tables:
+            return str(name), tables
+    raise OmniValueError(
+        "مفيش ورقة فيها جدول بيانات في الملف ده. الورقات اللي فيه: " + "، ".join(names),
+        code="OMNI-IO-019",
+        context={"path": str(request.path), "sheets": names},
+    )
+
+
 def workbook_tables(request: ImportRequest) -> list[Any]:
     """Read one sheet of a workbook into Arrow tables: one per block found.
 
     A sheet holding a month per block comes back as several tables. The reader
     used to hand back the first of them as if it were the sheet: on a real
     accounting workbook that showed 36 rows of a 591-row sheet and said nothing.
-    Reading is the slow half of opening a large workbook and it needs nothing
-    but the file, so it is kept apart from registering the table: the screen can
-    run this on a worker thread and stay answerable while it happens.
     """
-    # ورقة مطلوبة بالاسم: بنقراها هي بس. قراءة المصنف كله وبناء جداول كل
-    # ورقة كان بيدفع تمن الورقات اللي مش هتتعرض.
-    wanted = (request.sheet or "").strip()
-    # مفيش ورقة مطلوبة: اللي هيتعرض هو الأولى، فبنقراها هي بس. قراءة المصنف
-    # كله لبناء جداول مش هتتعرض كانت بتضاعف زمن الفتح.
-    if not wanted:
-        # الورقة الأولى ممكن تكون ورقة عنوان (سطر واحد بلا جدول): الملف كله
-        # كان بيتقال عليه «تعذّر قراءة المصنف» وهو سليم. بنمشي على الورقات
-        # بالترتيب لحد أول واحدة فيها جدول.
-        names = _workbook_sheet_names(request.path)
-        if not names:
-            raise OmniValueError(
-                FAILURE_HINTS["xlsx"],
-                code="OMNI-IO-008",
-                context={"path": str(request.path)},
-            )
-        for name in names:
-            attempt = ingest(request.path, options=IngestOptions(only_sheet=name))
-            if attempt.tables:
-                return _tables_of(attempt, name)
-        raise OmniValueError(
-            FAILURE_HINTS["xlsx"],
-            code="OMNI-IO-008",
-            context={"path": str(request.path)},
-        )
-    wanted_sheet = wanted
-    # ورقة مخفية مطلوبة بالاسم: القراءة الافتراضية بتستثني المخفي، فالطلب كان
-    # بيتقرا مرتين (مرة بلا نتيجة ومرة بـinclude_hidden). الورقة معروفة من
-    # ميتاداتا المصنف، فبنقراها مرة واحدة.
-    include_hidden = False
-    try:
-        from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
-
-        include_hidden = not sheet_visibility(request.path).get(str(wanted_sheet), True)
-    except Exception:  # ميتاداتا مش مقروءة: بنمشي على المسار العادي
-        include_hidden = False
-    result = ingest(
-        request.path,
-        options=IngestOptions(only_sheet=wanted_sheet, include_hidden=include_hidden),
-    )
-    if not result.tables and wanted:
-        # الورقة المطلوبة مش موجودة في القراءة الافتراضية: إما مخفية أو اسم
-        # غلط. بنجرّب المخفي قبل ما نقول «مش موجودة».
-        with_hidden = ingest(
-            request.path,
-            options=IngestOptions(include_hidden=True, only_sheet=wanted_sheet),
-        )
-        found = _tables_of(with_hidden, wanted)
-        if found:
-            return found
-        names = _workbook_sheet_names(request.path)
-        if wanted in names:
-            # الورقة موجودة بس مفيش فيها جدول بيانات: رسالة تانية خالص من
-            # «مش موجودة»، وإلا المستخدم بيدوّر على ورقة قدامه.
-            raise OmniValueError(
-                f"الورقة «{wanted}» فيها عنوان بس ومفيش جدول بيانات فيها",
-                code="OMNI-IO-018",
-                context={"path": str(request.path), "sheet": wanted, "sheets": names},
-            )
-        raise OmniValueError(
-            f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: " + "، ".join(names),
-            code="OMNI-IO-017",
-            context={"path": str(request.path), "sheet": wanted, "sheets": names},
-        )
-    if not result.tables:
-        # No sheet at all means the engine could not read the file: a workbook
-        # with an empty sheet still comes back with one table.
-        raise OmniValueError(
-            FAILURE_HINTS["xlsx"],
-            code="OMNI-IO-008",
-            context={"path": str(request.path)},
-        )
-    if wanted:
-        # The preview reads the sheet the reader picked; the import used to take
-        # the first table in the file, so a workbook opened on «Purchases» showed
-        # purchases and loaded sales, and nothing said so.
-        found = _tables_of(result, wanted)
-        if found:
-            return found
-        # الورقة المخفية مش في نتيجة الاستيراد الافتراضية (المحرك بيقفل المخفي
-        # عن قصد). طلب ورقة بالاسم طلب صريح، فبنقراها هي كمان بدل ما نقول
-        # «مش موجودة» وهي موجودة في الملف.
-        with_hidden = ingest(
-            request.path,
-            options=IngestOptions(include_hidden=True, only_sheet=wanted_sheet),
-        )
-        found = _tables_of(with_hidden, wanted)
-        if found:
-            return found
-        raise OmniValueError(
-            f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: "
-            + "، ".join(sorted({str(table.sheet) for table in result.tables})),
-            code="OMNI-IO-017",
-            context={
-                "path": str(request.path),
-                "sheet": wanted,
-                "sheets": sorted({str(table.sheet) for table in result.tables}),
-            },
-        )
-    # مفيش ورقة مطلوبة: اللي هيتعرض هو الورقة الأولى، **بكل بلوكاتها** — البلوك
-    # الأول لوحده كان بيقف مكان الورقة كلها.
-    return _tables_of(result, str(result.tables[0].sheet))
+    return workbook_sheet_and_tables(request)[1]
 
 
 def workbook_table(request: ImportRequest) -> Any:

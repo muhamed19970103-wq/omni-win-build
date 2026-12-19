@@ -39,6 +39,7 @@ from omni.imports import (
     detect_kind,
     execute,
     preview,
+    workbook_sheet_and_tables,
     workbook_tables,
 )
 from omni.lineage.graph import LineageGraph
@@ -587,7 +588,7 @@ class MainWindow(QMainWindow):
             self.prepare_load(path, table=table, sheet=sheet, block=block)
         )
 
-    def prepare_load(
+    def prepare_load(  # noqa: PLR0912 - قراءة ملف: فرع لكل صيغة
         self,
         path: str | Path,
         table: str = "src",
@@ -606,6 +607,8 @@ class MainWindow(QMainWindow):
             raise FileNotFoundError(str(target))
         kind = detect_kind(target)
         frame = None
+        # الورقة اللي اتفتحت فعلًا، لو مختلفة عن المطلوبة (ورقة غلاف).
+        opened_sheet: str | None = None
         if kind in WORKBOOK_KINDS:
             # قرار المستخدم: كل ورقة بتتحمّل مرة واحدة عند فتح المصنف، والتبديل
             # بعد كده بيقرا من الكاش. مفتاح الكاش (الملف، الورقة).
@@ -619,12 +622,21 @@ class MainWindow(QMainWindow):
             # قراءة تانية.
             blocks = cache.get(key)
             if blocks is None:
-                blocks = workbook_tables(ImportRequest(target, table, sheet=sheet))
+                # الورقة المطلوبة ممكن تكون غلاف (عنوان بس): القارئ بيرجّع الورقة
+                # اللي فيها جدول فعلًا، والشاشة بتقول للمستخدم إنها بدّلت.
+                resolved, blocks = workbook_sheet_and_tables(
+                    ImportRequest(target, table, sheet=sheet)
+                )
+                if str(resolved) != str(sheet or ""):
+                    opened_sheet = str(resolved)
                 cache[key] = blocks
+                cache[(str(target), str(resolved))] = blocks
             if not isinstance(blocks, list):
                 blocks = [blocks]
             index = min(max(1, int(block or 1)), len(blocks))
             frame = blocks[index - 1]
+            if opened_sheet is None:
+                opened_sheet = str(sheet or "")
             # الصغيرة بتتحمّل هنا على طول؛ الكبيرة في الخيط العامل بعد ما
             # الشاشة تظهر. قياس: ٣ ورقات × ٢٠٠ ألف صف متزامنة كانت بتوقف
             # النافذة دقايق.
@@ -675,7 +687,9 @@ class MainWindow(QMainWindow):
             "target": target,
             "table": table,
             "hidden_rows": hidden_rows,
-            "sheet": sheet or (names[0] if names else None),
+            "sheet": opened_sheet or sheet or (names[0] if names else None),
+            "requested_sheet": sheet or (names[0] if names else None),
+            "sheet_substituted": bool(opened_sheet and str(opened_sheet) != str(sheet or "")),
             "frame": frame,
             "sheets": names,
             "hidden_sheets": hidden,
@@ -746,6 +760,14 @@ class MainWindow(QMainWindow):
                     "shell.post_import.hidden_note",
                     count=len(hidden),
                     with_rows=with_rows,
+                )
+            )
+        if prepared.get("sheet_substituted"):
+            lines.append(
+                t(
+                    "shell.post_import.sheet_substituted",
+                    wanted=str(prepared.get("requested_sheet") or ""),
+                    opened=str(prepared.get("sheet") or ""),
                 )
             )
         blocks = int(prepared.get("sheet_blocks") or 1)
