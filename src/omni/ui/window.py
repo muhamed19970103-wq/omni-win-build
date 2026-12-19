@@ -315,6 +315,21 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(self._fit_content_to_viewport)
         self._fit_content_to_viewport()
 
+    def _needed_content_height(self) -> int:
+        """أدنى ارتفاع للمحتوى محسوبًا من التاب الحالي، مش من رقم مخزّن.
+
+        `content.minimumSizeHint()` بيرجّع قيمة قديمة بعد تبديل التاب، فالمحتوى
+        كان بيفضل على ارتفاع أطول صفحة. الحساب هنا من الشريط + شريط التابات +
+        الصفحة الحالية مباشرة.
+        """
+        ribbon = getattr(self.shell, "ribbon", None) if getattr(self, "shell", None) else None
+        ribbon_h = ribbon.minimumSizeHint().height() if ribbon is not None else 0
+        page = self.tabs.currentWidget()
+        page_h = page.minimumSizeHint().height() if page is not None else 0
+        bar = self.tabs.tabBar()
+        bar_h = bar.sizeHint().height() if bar is not None else 0
+        return ribbon_h + bar_h + page_h
+
     def _fit_content_to_viewport(self, _index: int = -1) -> int:
         """خلّي المحتوى على مقاس المساحة المتاحة، أو على أدنى ارتفاعه.
 
@@ -333,7 +348,7 @@ class MainWindow(QMainWindow):
         if content is None:
             return 0
         viewport = scroll.viewport().size()
-        wanted = max(viewport.height(), content.minimumSizeHint().height())
+        wanted = max(viewport.height(), self._needed_content_height())
         wanted_size = (viewport.width(), wanted)
         if getattr(self, "_last_fit_size", None) == wanted_size:
             return wanted
