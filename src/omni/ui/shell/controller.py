@@ -1208,7 +1208,7 @@ class Shell(QObject):
         # الأصل الحقيقي بيتسجّل مرة واحدة: لو المستخدم رتّب تاني، المصدر بقى
         # الجدول المرتّب، والرجوع لازم يوصل للجدول اللي اتفتح في الأول.
         source = str(getattr(model, "source", "") or "")
-        sorted_sources = getattr(self, "_sorted_sources", set())
+        sorted_sources: set[str] = getattr(self, "_sorted_sources", set())
         if source and source not in sorted_sources:
             self._sort_origin = source
         self._sorted_sources = sorted_sources
@@ -1268,7 +1268,7 @@ class Shell(QObject):
             self.notify(t("shell.sort.busy"), "warning")
             return None
         source = str(getattr(model, "source", "") or "")
-        sorted_sources = getattr(self, "_sorted_sources", set())
+        sorted_sources: set[str] = getattr(self, "_sorted_sources", set())
         if source and source not in sorted_sources:
             self._sort_origin = source
         self._sorted_sources = sorted_sources
@@ -1336,7 +1336,7 @@ class Shell(QObject):
 
     def _after_sort(self, target: str) -> None:
         """بعد ما الترتيب يخلص: اعرض الناتج وقول إنه خلص."""
-        sources = getattr(self, "_sorted_sources", set())
+        sources: set[str] = getattr(self, "_sorted_sources", set())
         sources.add(target)
         self._sorted_sources = sources
         self.show_table(target)

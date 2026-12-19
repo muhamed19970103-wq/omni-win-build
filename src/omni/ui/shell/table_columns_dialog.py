@@ -63,7 +63,7 @@ class TableColumnsDialog(QDialog):
         picked: list[str] = []
         for row in range(self.list.count()):
             item = self.list.item(row)
-            if item is not None and item.checkState() == Qt.CheckState.Checked:
+            if item.checkState() == Qt.CheckState.Checked:
                 picked.append(str(item.text()))
         return picked
 
