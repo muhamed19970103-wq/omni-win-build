@@ -163,7 +163,9 @@ def refuse_an_expanding_archive(path: Path) -> None:
         return  # not a readable container: the workbook reader refuses it on its own
 
 
-def read_workbook(path: Path, *, source: Path | None = None) -> list[RawSheet]:
+def read_workbook(
+    path: Path, *, source: Path | None = None, only: str | None = None
+) -> list[RawSheet]:
     """Read every sheet of a workbook container.
 
     ``source`` is the file actually opened when the original was decrypted to a
@@ -183,7 +185,8 @@ def read_workbook(path: Path, *, source: Path | None = None) -> list[RawSheet]:
         ) from exc
     visibility = _visible_map(path)
     sheets: list[RawSheet] = []
-    for index, name in enumerate(workbook.sheet_names):
+    wanted = [name for name in workbook.sheet_names if only is None or str(name) == only]
+    for index, name in enumerate(wanted):
         try:
             sheet = workbook.get_sheet_by_name(name)
             # ``to_python()`` builds the whole sheet as a list of lists inside the

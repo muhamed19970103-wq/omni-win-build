@@ -139,6 +139,9 @@ class IngestOptions:
     #: cells, and an amount column whose sample is whole numbers would otherwise be
     #: read as integers. Naming the column here keeps it decimal whatever the sample.
     decimal_columns: tuple[str, ...] = ()
+    #: ورقة واحدة بالاسم: الطلب الصريح لورقة مش محتاج يقرا ولا يبني جداول
+    #: الورقات التانية (فتح شيت واحد في مصنف ٣ ورقات كان بيدفع تمن التلاتة).
+    only_sheet: str | None = None
 
 
 def _clean_headers(row: list[Any]) -> list[str]:
@@ -443,7 +446,7 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
             )
             sheets = [raw_sheet]
         else:
-            sheets = read_workbook(source_path, source=read_path)
+            sheets = read_workbook(source_path, source=read_path, only=opts.only_sheet)
 
         macros = macro_report(source_path, data)
         hidden_names, very_hidden = hidden_sheets(source_path)

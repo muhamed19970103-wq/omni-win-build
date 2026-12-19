@@ -1814,6 +1814,16 @@ def _execute_text(
     return rows
 
 
+def _workbook_sheet_names(path: Path) -> list[str]:
+    """أسماء الورقات من ميتاداتا المصنف، للرسالة اللي بتقول الورقة مش موجودة."""
+    try:
+        from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
+
+        return [str(name) for name in sheet_visibility(path)]
+    except Exception:
+        return []
+
+
 def workbook_table(request: ImportRequest) -> Any:
     """Read a workbook into one Arrow table, without touching a connection.
 
@@ -1821,7 +1831,33 @@ def workbook_table(request: ImportRequest) -> Any:
     but the file, so it is kept apart from registering the table: the screen can
     run this on a worker thread and stay answerable while it happens.
     """
-    result = ingest(request.path, options=IngestOptions())
+    # ورقة مطلوبة بالاسم: بنقراها هي بس. قراءة المصنف كله وبناء جداول كل
+    # ورقة كان بيدفع تمن الورقات اللي مش هتتعرض.
+    wanted = (request.sheet or "").strip()
+    # مفيش ورقة مطلوبة: اللي هيتعرض هو الأولى، فبنقراها هي بس. قراءة المصنف
+    # كله لبناء جداول مش هتتعرض كانت بتضاعف زمن الفتح.
+    if not wanted:
+        names = _workbook_sheet_names(request.path)
+        wanted_sheet = names[0] if names else None
+    else:
+        wanted_sheet = wanted
+    result = ingest(request.path, options=IngestOptions(only_sheet=wanted_sheet))
+    if not result.tables and wanted:
+        # الورقة المطلوبة مش موجودة في القراءة الافتراضية: إما مخفية أو اسم
+        # غلط. بنجرّب المخفي قبل ما نقول «مش موجودة».
+        with_hidden = ingest(
+            request.path,
+            options=IngestOptions(include_hidden=True, only_sheet=wanted_sheet),
+        )
+        for table in with_hidden.tables:
+            if table.sheet == wanted:
+                return table.table
+        names = _workbook_sheet_names(request.path)
+        raise OmniValueError(
+            f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: " + "، ".join(names),
+            code="OMNI-IO-017",
+            context={"path": str(request.path), "sheet": wanted, "sheets": names},
+        )
     if not result.tables:
         # No sheet at all means the engine could not read the file: a workbook
         # with an empty sheet still comes back with one table.
@@ -1830,7 +1866,6 @@ def workbook_table(request: ImportRequest) -> Any:
             code="OMNI-IO-008",
             context={"path": str(request.path)},
         )
-    wanted = (request.sheet or "").strip()
     if wanted:
         # The preview reads the sheet the reader picked; the import used to take
         # the first table in the file, so a workbook opened on «Purchases» showed
@@ -1841,7 +1876,10 @@ def workbook_table(request: ImportRequest) -> Any:
         # الورقة المخفية مش في نتيجة الاستيراد الافتراضية (المحرك بيقفل المخفي
         # عن قصد). طلب ورقة بالاسم طلب صريح، فبنقراها هي كمان بدل ما نقول
         # «مش موجودة» وهي موجودة في الملف.
-        with_hidden = ingest(request.path, options=IngestOptions(include_hidden=True))
+        with_hidden = ingest(
+            request.path,
+            options=IngestOptions(include_hidden=True, only_sheet=wanted_sheet),
+        )
         for table in with_hidden.tables:
             if table.sheet == wanted:
                 return table.table
