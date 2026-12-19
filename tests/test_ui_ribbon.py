@@ -120,10 +120,10 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # key by key with `ribbon.buttons()` above, so the number is a record of what
     # the ribbon carries, not the thing being tested: every one of the 35 was
     # pressed and sent its key.
-    # 43: clean (the tidy dialog had no ribbon entry at all) and dedup (a direct
-    # way to the duplicate remover, instead of only inside that dialog) joined
-    # the move group. Both are pressed above, so they send their keys too.
-    assert len(fired) == 43
+    # 44: find_errors joined the move group when the general error scanner
+    # landed (duplicates, outliers and format issues in one findings table).
+    # Pressed above like the rest, so it sends its key too.
+    assert len(fired) == 44
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:
