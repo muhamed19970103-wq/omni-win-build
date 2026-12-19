@@ -2949,6 +2949,11 @@ class Shell(QObject):
         # «مفيش ملف مفتوح» وجدول مفتوح على الشاشة.
         bar = getattr(self.window, "file_context", None)
         if bar is not None:
+            # تاب «جداول المستند» بيتحدّد من الملف اللي اتفتح فعلًا، من نفس
+            # المسار اللي بيغذّي شريط الملف — مش من مسار تحميل بعينه.
+            shown = self.load_state.get("target")
+            if shown is not None and hasattr(self.window, "show_document_tables"):
+                self.window.show_document_tables(Path(shown))
             bar.show_file(
                 source=self.file_display_name(),
                 rows=int(model.rowCount()),

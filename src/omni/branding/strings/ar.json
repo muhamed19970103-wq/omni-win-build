@@ -612,6 +612,8 @@
   "shell.review.threshold": "{column}: المتوسط {mean} والحد {limit} (×{multiple})",
   "shell.review.threshold.none": "مفيش عمود مبلغ يتحسب عليه حد الشذوذ.",
   "shell.review.title": "المراجعة",
+  "shell.document_tables.none": "لا يوجد جدول في المستند ده",
+  "shell.document.table_title": "جدول {number} ({rows} صف × {columns} عمود)",
   "shell.document.shape": "المستند فيه {tables} جدول، {paragraphs} فقرة",
   "shell.ribbon.accept": "قبول",
   "shell.ribbon.accept_tip": "اقبل قيمة الصف المختار",

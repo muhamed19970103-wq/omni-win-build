@@ -338,3 +338,42 @@ def test_a_hidden_sheet_is_listed_marked_and_exported_with_its_mark(
         assert [row[0] for row in written["سري (مخفي)"].iter_rows(values_only=True)] == ["b", 2]
     finally:
         window.close()
+
+
+def test_a_document_with_a_table_gets_its_own_tables_tab(tmp_path: Path) -> None:
+    """مستند فيه جدول: تاب «جداول المستند» بيظهر وبيرسم أعمدة الجدول الحقيقية."""
+    import docx
+
+    path = tmp_path / "report.docx"
+    document = docx.Document()
+    document.add_paragraph("تقرير")
+    table = document.add_table(rows=2, cols=3)
+    for row_index, values in enumerate([["البند", "المبلغ", "ملاحظة"], ["إيجار", "5000", "شهري"]]):
+        for column_index, value in enumerate(values):
+            table.cell(row_index, column_index).text = value
+    document.save(path)
+
+    _app, window, _facts = build_window(["--file", str(path)])
+    try:
+        assert window.tabs.isTabVisible(window._document_tables_tab) is True
+        assert window.document_tables.chooser.count() == 1
+        model = window.document_tables.view.model()
+        assert model.rowCount() == 1
+        assert [model.headerData(c, Qt.Orientation.Horizontal) for c in range(3)] == [
+            "البند",
+            "المبلغ",
+            "ملاحظة",
+        ]
+    finally:
+        window.close()
+
+
+def test_a_workbook_does_not_get_a_document_tables_tab(tmp_path: Path) -> None:
+    """ملف مش مستند: التاب مخفي — تاب بيفتح فراغ ممنوع."""
+    path = tmp_path / "plain.xlsx"
+    pd.DataFrame({"a": [1, 2]}).to_excel(path, index=False)
+    _app, window, _facts = build_window(["--file", str(path)])
+    try:
+        assert window.tabs.isTabVisible(window._document_tables_tab) is False
+    finally:
+        window.close()

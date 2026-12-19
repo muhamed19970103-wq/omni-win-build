@@ -57,6 +57,7 @@ from omni.ui.licenses_ui import LicencesDialog
 from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
 from omni.ui.shell import Shell
+from omni.ui.shell.document_tables import DocumentTables, tables_of
 from omni.ui.shell.engines_panel import EnginesPanel
 from omni.ui.shell.file_context import FileContextBar
 from omni.ui.shell.post_import import PostImportPanel
@@ -212,6 +213,11 @@ class MainWindow(QMainWindow):
         # engineering · datasci · security …). مش بيلمس أي تبويب موجود.
         self.engines = EnginesPanel(self._model, theme_name, self)
         self.tabs.addTab(self.engines, "المحرّكات")
+        # تاب «جداول المستند»: بيظهر بس لما المستند فيه جداول، وبيعرض كل جدول
+        # بأعمدته الحقيقية بدل سطر نص فيه `|`. العرض القديم بيفضل زي ما هو.
+        self.document_tables = DocumentTables(self)
+        self._document_tables_tab = self.tabs.addTab(self.document_tables, "جداول المستند")
+        self.tabs.setTabVisible(self._document_tables_tab, False)
         # التخطيط جوّه التبويبات بيفرض حدًا أدنى ~1396×820 على النافذة، وQt
         # بيطبّقه عند `show()`، فالنافذة كانت بتفتح أكبر من شاشة 1366×768.
         # تصغير الحد الأدنى للعناصر نزّل النافذة لكنه ضغط اللوحة اللي تحت لحد ما
@@ -703,6 +709,7 @@ class MainWindow(QMainWindow):
         # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
         self.grid.rebuild_filter_row()
         self._show_post_import(target, prepared, rows)
+        self.show_document_tables(target)
         self.file_context.show_file(
             source=target.name,
             rows=rows,
@@ -749,6 +756,33 @@ class MainWindow(QMainWindow):
         if len(facts["sheets"]) > 1:
             self.preload_sheets_in_background(prepared)
         return facts
+
+    def show_document_tables(self, target: Path) -> int:
+        """املأ تاب «جداول المستند»، واظهره بس لما المستند فيه جدول واحد على الأقل.
+
+        التاب مخفي على أي ملف تاني (جدول بيانات، PDF، نص) — تاب بيفتح فراغ
+        ممنوع زي أي زرار.
+        """
+        panel = getattr(self, "document_tables", None)
+        tab = getattr(self, "_document_tables_tab", None)
+        if panel is None or tab is None:
+            return 0
+        suffix = target.suffix.lower()
+        if suffix not in {".docx", ".pptx"}:
+            panel.show_tables([])
+            self.tabs.setTabVisible(tab, False)
+            return 0
+        try:
+            from omni.readers.ooxml import read_docx, read_pptx  # noqa: PLC0415
+
+            outline = read_docx(target) if suffix == ".docx" else read_pptx(target)
+        except Exception:  # مستند مش مقروء: التاب بيفضل مخفي، والفتح نفسه بيقول
+            panel.show_tables([])
+            self.tabs.setTabVisible(tab, False)
+            return 0
+        count = panel.show_tables(tables_of(outline))
+        self.tabs.setTabVisible(tab, count > 0)
+        return count
 
     def preload_sheets_in_background(self, prepared: dict[str, Any]) -> None:
         """حمّل باقي ورقات المصنف في الخيط العامل، والشاشة شغالة.
