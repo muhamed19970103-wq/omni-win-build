@@ -203,7 +203,8 @@ class RibbonGroup(QWidget):
         later = set(self._order[self._order.index(key) + 1 :]) if key in self._order else set()
         index = self._row.count()
         for position in range(self._row.count()):
-            item = self._row.itemAt(position).widget()
+            entry = self._row.itemAt(position)
+            item = entry.widget() if entry is not None else None
             if isinstance(item, RibbonButton) and item.key in later:
                 index = position
                 break
@@ -352,7 +353,8 @@ class Ribbon(QWidget):
             row = 0
             items = 0
             for position in range(group._row.count()):
-                widget = group._row.itemAt(position).widget()
+                entry = group._row.itemAt(position)
+                widget = entry.widget() if entry is not None else None
                 if widget is None or not widget.isVisibleTo(group):
                     continue
                 row += widget.sizeHint().width() + 2
