@@ -37,7 +37,8 @@ def test_the_plan_counts_what_will_change_without_touching_the_data() -> None:
     plan = plan_clean(connection, "t")
     assert plan.rows_before == 3
     assert plan.trim_cells >= 4
-    assert plan.empty_rows == (2,)
+    # الأرقام بقت `__rid` (يبدأ من ١) بدل `rowid` (يبدأ من ٠): نفس الصف الثالث.
+    assert plan.empty_rows == (3,)
     assert plan.empty_columns == ("note",)
     assert "amount" in plan.number_columns
     assert plan.rows_after == 2

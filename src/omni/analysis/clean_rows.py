@@ -50,6 +50,8 @@ class CleanPlan:
     number_columns: tuple[str, ...]
     empty_rows: tuple[int, ...]
     empty_columns: tuple[str, ...]
+    #: الجدول الأساسي اللي فيه `__rid` اللي المعاينة والتنفيذ بيتفقوا عليه.
+    base: str = ""
 
     @property
     def changes(self) -> int:
@@ -104,11 +106,8 @@ def _empty_rowids(connection: Any, source: str, columns: list[tuple[str, str]]) 
         f"({_quote(name)} IS NULL OR trim(CAST({_quote(name)} AS VARCHAR)) = '')"
         for name, _kind in columns
     )
-    from omni.analysis.rowids import row_number_expression  # noqa: PLC0415
-
-    expression = row_number_expression(connection, source)
     rows = connection.execute(
-        f"SELECT {expression} FROM {_quote(source)} WHERE {condition}"  # noqa: S608
+        f"SELECT __rid FROM {_quote(source)} WHERE {condition}"  # noqa: S608
     ).fetchall()
     return [int(row[0]) for row in rows]
 
@@ -165,15 +164,21 @@ def plan_clean(connection: Any, source: str) -> CleanPlan:
     columns = _columns(connection, source)
     if not columns:
         raise CleanError("الجدول مش فيه أعمدة")
-    counted = connection.execute(f"SELECT count(*) FROM {_quote(source)}").fetchone()  # noqa: S608
+    from omni.analysis.rowids import materialise_with_id  # noqa: PLC0415
+
+    # المعاينة بتقرا من جدول أساسي فيه `__rid`، والتنفيذ بيحذف بنفس `__rid`:
+    # أرقام محسوبة على ترتيب والتنفيذ على ترتيب تاني بتحذف صفوف غلط.
+    base = materialise_with_id(connection, source)
+    counted = connection.execute(f"SELECT count(*) FROM {_quote(base)}").fetchone()  # noqa: S608
     rows_before = int(counted[0]) if counted else 0
     return CleanPlan(
         source=source,
         rows_before=rows_before,
-        trim_cells=_trim_cells(connection, source, columns),
-        number_columns=tuple(_number_columns(connection, source, columns)),
-        empty_rows=tuple(_empty_rowids(connection, source, columns)),
-        empty_columns=tuple(_empty_columns(connection, source, columns)),
+        trim_cells=_trim_cells(connection, base, columns),
+        number_columns=tuple(_number_columns(connection, base, columns)),
+        empty_rows=tuple(_empty_rowids(connection, base, columns)),
+        empty_columns=tuple(_empty_columns(connection, base, columns)),
+        base=base,
     )
 
 
@@ -184,7 +189,12 @@ def _backup_name(source: str) -> str:
 
 
 def apply_clean(connection: Any, plan: CleanPlan, *, backup: str | None = None) -> str:
-    """نفّذ الخطة بعد حفظ نسخة كاملة، وارجع اسم النسخة اللي التراجع بيستخدمها."""
+    """نفّذ الخطة بعد حفظ نسخة كاملة، وارجع اسم النسخة اللي التراجع بيستخدمها.
+
+    الشغل كله على الجدول الأساسي اللي فيه `__rid` (نفس اللي المعاينة قرأت منه)،
+    وفي الآخر المصدر بيتبني منه بنفس الاسم. كده الحذف والتعديل على نفس المعرّف
+    اللي الخطة عرضته، ومفيش `UPDATE`/`DELETE` على view.
+    """
     if plan.changes == 0:
         raise CleanError("مفيش حاجة تتنضّف: الجدول نضيف")
     name = backup or _backup_name(plan.source)
@@ -192,45 +202,40 @@ def apply_clean(connection: Any, plan: CleanPlan, *, backup: str | None = None) 
     connection.execute(
         f"CREATE TABLE {_quote(name)} AS SELECT * FROM {_quote(plan.source)}"  # noqa: S608
     )
-    # المصدر المستورد بيتسجّل كـview، و`UPDATE`/`DELETE`/`ALTER` ممنوعة عليه
-    # («Can only delete from base table»). بنستبدله بجدول أساسي بنفس الاسم
-    # مرة واحدة قبل أي تعديل، والنسخة الاحتياطية فوق بتفضل للتراجع.
-    from omni.analysis.rowids import has_rowid  # noqa: PLC0415
+    from omni.analysis.rowids import materialise_with_id  # noqa: PLC0415
 
-    if not has_rowid(connection, plan.source):
-        base = f"{plan.source}__clean_base"
-        connection.execute(f"DROP TABLE IF EXISTS {_quote(base)}")
-        connection.execute(
-            f"CREATE TABLE {_quote(base)} AS SELECT * FROM {_quote(plan.source)}"  # noqa: S608
-        )
-        from omni.analysis.rowids import drop_relation  # noqa: PLC0415
-
-        drop_relation(connection, plan.source)
-        connection.execute(f"ALTER TABLE {_quote(base)} RENAME TO {_quote(plan.source)}")
+    base = plan.base or materialise_with_id(connection, plan.source)
     # ١. قص المسافات
-    for column, kind in _columns(connection, plan.source):
+    for column, kind in _columns(connection, base):
         if any(word in kind for word in TEXT_KINDS):
-            # أسماء الجداول والأعمدة مقتبسة بـ`_quote`، والقيم مش داخلة في النص.
             connection.execute(
-                f"UPDATE {_quote(plan.source)} SET {_quote(column)} = trim({_quote(column)}) "  # noqa: S608
+                f"UPDATE {_quote(base)} SET {_quote(column)} = trim({_quote(column)}) "  # noqa: S608
                 f"WHERE {_quote(column)} IS NOT NULL"
             )
     # ٢. أرقام مخزّنة كنص → عمود رقمي (الفاصلة بتتشال قبل التحويل)
     for column in plan.number_columns:
         connection.execute(
-            f"ALTER TABLE {_quote(plan.source)} ALTER COLUMN {_quote(column)} TYPE DOUBLE "
+            f"ALTER TABLE {_quote(base)} ALTER COLUMN {_quote(column)} TYPE DOUBLE "
             f"USING TRY_CAST(replace(replace(trim({_quote(column)}), ',', ''), '٬', '') AS DOUBLE)"
         )
-    # ٣. صفوف فاضية
+    # ٣. صفوف فاضية — بالمعرّف اللي المعاينة عرضته
     if plan.empty_rows:
         placeholders = ", ".join("?" for _ in plan.empty_rows)
         connection.execute(
-            f"DELETE FROM {_quote(plan.source)} WHERE rowid IN ({placeholders})",  # noqa: S608
+            f"DELETE FROM {_quote(base)} WHERE __rid IN ({placeholders})",  # noqa: S608
             list(plan.empty_rows),
         )
     # ٤. أعمدة فاضية
     for column in plan.empty_columns:
-        connection.execute(f"ALTER TABLE {_quote(plan.source)} DROP COLUMN {_quote(column)}")
+        connection.execute(f"ALTER TABLE {_quote(base)} DROP COLUMN {_quote(column)}")
+    # المصدر بيتبني من الجدول الأساسي بعد التنضيف، بنفس الاسم.
+    from omni.analysis.rowids import drop_relation  # noqa: PLC0415
+
+    drop_relation(connection, plan.source)
+    connection.execute(
+        f"CREATE TABLE {_quote(plan.source)} AS SELECT * EXCLUDE (__rid) FROM {_quote(base)}"  # noqa: S608
+    )
+    connection.execute(f"DROP TABLE IF EXISTS {_quote(base)}")
     return name
 
 

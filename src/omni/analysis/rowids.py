@@ -56,3 +56,19 @@ def drop_relation(connection: Any, name: str) -> None:
         connection.execute(f"DROP VIEW IF EXISTS {_quote(name)}")
     else:
         connection.execute(f"DROP TABLE IF EXISTS {_quote(name)}")
+
+
+def materialise_with_id(connection: Any, source: str) -> str:
+    """جدول أساسي فيه معرّف ثابت `__rid`، من أي مصدر (view أو جدول).
+
+    المعاينة والتنفيذ لازم يشتغلوا على **نفس** المعرّف: حساب الأرقام في استعلام
+    والتنفيذ على الترتيب الفيزيائي في استعلام تاني بيدّي صفوف مختلفة، وده كان
+    بيحذف صفوف غلط والعدد يفضل صح.
+    """
+    base = f"{source}__base"
+    drop_relation(connection, base)
+    connection.execute(
+        f"CREATE TABLE {_quote(base)} AS SELECT *, row_number() over () AS __rid "  # noqa: S608
+        f"FROM {_quote(source)}"
+    )
+    return base

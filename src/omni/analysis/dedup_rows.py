@@ -14,7 +14,7 @@ from typing import Any
 import duckdb
 
 from omni.analysis.dedup import exact_groups, fuzzy_matches
-from omni.analysis.rowids import drop_relation
+from omni.analysis.rowids import drop_relation, materialise_with_id
 
 #: أعمدة الخطة: مفتاح المجموعة، ورقم الصف اللي هيفضل، وأرقام اللي هيتشالوا.
 KEEP = "keep_rowid"
@@ -36,6 +36,8 @@ class DedupPlan:
     groups: int
     rows_before: int
     drop_rowids: tuple[int, ...]
+    #: الجدول الأساسي اللي فيه `__rid` اللي المعاينة والتنفيذ بيتفقوا عليه.
+    base: str = ""
 
     @property
     def rows_after(self) -> int:
@@ -89,13 +91,17 @@ def plan_duplicates(
     """
     if mode not in {"exact", "fuzzy"}:
         raise DedupError(f"وضع غير معروف: {mode}")
-    rowids = _rowids(connection, source)
-    if not rowids:
-        return DedupPlan(source, column, mode, 0, 0, ())
-    values = connection.execute(
-        f"SELECT CAST({_quote(column)} AS VARCHAR) FROM {_quote(source)}"  # noqa: S608
+    from omni.analysis.rowids import materialise_with_id  # noqa: PLC0415
+
+    # المعرّف والقيم من نفس المسح على نفس الجدول: مفيش رقمين لصف واحد.
+    base = materialise_with_id(connection, source)
+    scanned = connection.execute(
+        f"SELECT __rid, CAST({_quote(column)} AS VARCHAR) FROM {_quote(base)}"  # noqa: S608
     ).fetchall()
-    texts = ["" if row[0] is None else str(row[0]) for row in values]
+    rowids = [int(row[0]) for row in scanned]
+    if not rowids:
+        return DedupPlan(source, column, mode, 0, 0, (), base=base)
+    texts = ["" if row[1] is None else str(row[1]) for row in scanned]
     if mode == "exact":
         groups = exact_groups(texts)
     else:
@@ -105,7 +111,9 @@ def plan_duplicates(
     for group in groups:
         ordered = sorted(group)
         drop.extend(rowids[index] for index in ordered[1:])
-    return DedupPlan(source, column, mode, len(groups), len(rowids), tuple(sorted(set(drop))))
+    return DedupPlan(
+        source, column, mode, len(groups), len(rowids), tuple(sorted(set(drop))), base=base
+    )
 
 
 def _groups_from_pairs(pairs: Any, size: int) -> tuple[tuple[int, ...], ...]:
@@ -147,24 +155,20 @@ def apply_plan(
     connection.execute(
         f"CREATE TABLE {_quote(name)} AS SELECT * FROM {_quote(plan.source)}"  # noqa: S608
     )
-    # الحذف المباشر ممنوع على الـview («Can only delete from base table»)،
-    # والملف المستورد دايمًا view. بنبني جدول أساسي بالصفوف الباقية ونستبدل
-    # المصدر بيه: الاسم بيفضل زي ما هو، والنسخة الاحتياطية فوق بتفضل للتراجع.
-    from omni.analysis.rowids import row_number_expression  # noqa: PLC0415
-
-    expression = row_number_expression(connection, plan.source)
-    kept = f"{plan.source}__dedup_kept"
+    # الحذف على المعرّف اللي الخطة عرضته، في الجدول الأساسي نفسه: صف واحد
+    # برقم واحد، مفيش إعادة حساب للترتيب في التنفيذ.
+    base = plan.base or materialise_with_id(connection, plan.source)
     placeholders = ", ".join("?" for _ in plan.drop_rowids)
-    connection.execute(f"DROP TABLE IF EXISTS {_quote(kept)}")
-    # رقم الصف بيتحسب في استعلام فرعي: دالة النافذة ممنوعة في WHERE مباشرة.
     connection.execute(
-        f"CREATE TABLE {_quote(kept)} AS SELECT * EXCLUDE (__omni_row) FROM ("  # noqa: S608
-        f" SELECT *, {expression} AS __omni_row FROM {_quote(plan.source)}"
-        f") WHERE __omni_row NOT IN ({placeholders})",
+        f"DELETE FROM {_quote(base)} WHERE __rid IN ({placeholders})",  # noqa: S608
         list(plan.drop_rowids),
     )
+    # المصدر بيتبني من الجدول الأساسي بعد الحذف، والاسم بيفضل زي ما هو.
     drop_relation(connection, plan.source)
-    connection.execute(f"ALTER TABLE {_quote(kept)} RENAME TO {_quote(plan.source)}")
+    connection.execute(
+        f"CREATE TABLE {_quote(plan.source)} AS SELECT * EXCLUDE (__rid) FROM {_quote(base)}"  # noqa: S608
+    )
+    connection.execute(f"DROP TABLE IF EXISTS {_quote(base)}")
     return name
 
 

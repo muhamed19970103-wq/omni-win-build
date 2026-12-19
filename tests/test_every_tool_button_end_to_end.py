@@ -155,20 +155,29 @@ def imported_view() -> tuple[object, str]:
 
 
 def test_dedup_on_a_view_source(imported_view: tuple[object, str]) -> None:
-    """«شيل تكرار» على view: معاينة → تنفيذ → العدد = اللي المعاينة قالته → تراجع."""
-    connection, source = imported_view
-    plan = plan_duplicates(connection, source, "اسم العميل")
-    assert plan.rows_before == 5
-    assert plan.drop_rowids, "المعاينة مالقيتش مكرر على view"
-    expected = plan.rows_before - len(plan.drop_rowids)
+    """«شيل تكرار» على view: **المحتوى** الناتج هو المتوقع صفًا صفًا، مش العدد بس.
+
+    العيب اللي الفريق لقاه: المعاينة كانت بتحسب الأرقام بترتيب، والتنفيذ بيحذف
+    على ترتيب تاني، فاتشال الصف الفريد وفضل المكرر — والعدد كان صح.
+    """
+    connection, _source = imported_view
+    connection.execute(
+        'CREATE OR REPLACE VIEW "cases" AS SELECT * FROM (VALUES '
+        "('A', 1), ('B', 2), ('A', 1), ('C', 3), ('D', 4), ('E', 5), ('B', 2), ('F', 6)"
+        ') AS t("كود", "قيمة")'
+    )
+    plan = plan_duplicates(connection, "cases", "كود")
+    assert plan.rows_before == 8
+    assert len(plan.drop_rowids) == 2, "المعاينة لازم تقول إن صفين هيتشالوا"
     backup = apply_dedup(connection, plan)
-    left = connection.execute(_count_sql(source)).fetchone()[0]
-    assert left == expected
-    assert restore_dedup(connection, source, backup) == plan.rows_before
+    left = connection.execute('SELECT "كود", "قيمة" FROM "cases" ORDER BY "كود"').fetchall()
+    # أول صف من كل مكرر بيفضل، وكل صف فريد بيفضل: ٦ صفوف بالظبط.
+    assert left == [("A", 1), ("B", 2), ("C", 3), ("D", 4), ("E", 5), ("F", 6)]
+    assert restore_dedup(connection, "cases", backup) == plan.rows_before
 
 
 def test_clean_on_a_view_source(imported_view: tuple[object, str]) -> None:
-    """«نظّف» على view: بيقص المسافات ويشيل الفاضي، والتراجع بيرجّع الأصل."""
+    """«نظّف» على view: بيقص المسافات ويشيل الفاضي، **والمحتوى** مطابق للمتوقع."""
     connection, source = imported_view
     plan = plan_clean(connection, source)
     assert plan.changes > 0
@@ -177,6 +186,8 @@ def test_clean_on_a_view_source(imported_view: tuple[object, str]) -> None:
     assert all(
         not (isinstance(value, str) and value != value.strip()) for row in rows for value in row
     )
+    # الصفوف الفاضية (الاسم والمبلغ None) مشيت، والباقي فضل بترتيبه.
+    assert [row[0] for row in rows] == ["شركة النور", "شركة النور", "شركة الهدى", "شركة الفجر"]
     assert restore_clean(connection, source, backup) == plan.rows_before
 
 
