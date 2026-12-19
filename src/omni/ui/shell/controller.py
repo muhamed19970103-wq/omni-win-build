@@ -599,11 +599,11 @@ class Shell(QObject):
             layout = getattr(self, "_content_layout", None)
             if layout is not None:
                 chip.setText(layout.chip)
-            return chip.text()
+            return str(chip.text())
         from omni.analysis.document_kind import label_for  # noqa: PLC0415
 
         chip.setText(f"الملف ده: {label_for(classification)}")
-        return chip.text()
+        return str(chip.text())
 
     def open_table_profile(self, model: Any) -> tuple[Any, Any]:
         """نوع الجدول المفتوح وتوصيف أعمدته، من صفوفه نفسها.

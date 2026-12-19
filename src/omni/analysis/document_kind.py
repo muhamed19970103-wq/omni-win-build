@@ -169,11 +169,17 @@ SIGNATURE: Final[dict[DocumentKind, tuple[str, ...]]] = {
 #: وزن كلمة مميزة في الترجيح.
 SIGNATURE_WEIGHT: Final = 2
 
+#: أقل نسبة خلايا رقمية عشان الملف يبقى مستند محاسبي مش جدول نص.
+MIN_NUMERIC_SHARE: Final = 0.2
+
 #: أقل عدد كلمات نوع لازم تتطابق عشان النوع يتقال.
 MIN_HITS: Final = 2
 
 #: لازم النوع يكسب التاني بفارق كده، وإلا «مش معروف».
 MIN_LEAD: Final = 1
+
+#: أقصر كلمة تتحسب بعد شيل «ال» (أقصر من كده زي «ال» نفسها).
+MIN_BARE_LENGTH: Final = 4
 
 #: عدد الخلايا اللي بتتقري عشان نميّز الأرقام من النص.
 CELL_SAMPLE: Final = 200
@@ -222,7 +228,10 @@ def _tokens(name: str) -> list[str]:
     words = [word for word in re.split(r"[^\w\u0600-\u06ff]+", folded) if word]
     # الاسم الكامل بعد شيل «ال» من كل كلمة: «الرصيد الجاري» لازم يطابق «رصيد جاري».
     bare = [
-        " ".join(word[2:] if word.startswith("ال") and len(word) > 3 else word for word in words)
+        " ".join(
+            word[2:] if word.startswith("ال") and len(word) >= MIN_BARE_LENGTH else word
+            for word in words
+        )
     ]
     return [folded, *bare, *words]
 
@@ -237,7 +246,8 @@ def _header_hits(columns: list[str], vocabulary: tuple[str, ...]) -> list[str]:
     for column in columns:
         pieces = _tokens(column)
         bare = {
-            piece[2:] if piece.startswith("ال") and len(piece) > 3 else piece for piece in pieces
+            piece[2:] if piece.startswith("ال") and len(piece) >= MIN_BARE_LENGTH else piece
+            for piece in pieces
         }
         for word in vocabulary:
             if word in pieces or word in bare:
@@ -247,7 +257,7 @@ def _header_hits(columns: list[str], vocabulary: tuple[str, ...]) -> list[str]:
 
 
 def _signature_hit(columns: list[str], kind: DocumentKind) -> bool:
-    """العمود فيه كلمة بتفرّق النوع ده عن أقرب نوع ليه؟"""
+    """العمود فيه كلمة بتفرّق النوع ده عن أقرب نوع ليه."""
     words = SIGNATURE.get(kind, ())
     if not words:
         return False
@@ -291,7 +301,7 @@ def classify_document(frame: pl.DataFrame | None) -> DocClassification:
     best_kind, best_hits = ranked[0]
     runner_up = weights[ranked[1][0]] if len(ranked) > 1 else 0
     # ملف بلا رقم واحد مش ميزان مراجعة ولا كشف بنك، مهما كانت عناوينه.
-    if _numeric_share(frame) < 0.2:
+    if _numeric_share(frame) < MIN_NUMERIC_SHARE:
         return DocClassification(
             kind="unknown",
             hits=weights[best_kind],
