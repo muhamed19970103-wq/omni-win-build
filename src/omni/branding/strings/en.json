@@ -1197,5 +1197,12 @@
   "shell.ribbon.clean": "Tidy",
   "shell.ribbon.clean_tip": "Cleaning tools: remove duplicates, split, merge, real clean-up",
   "shell.ribbon.dedup": "Remove duplicates",
-  "shell.ribbon.dedup_tip": "Remove duplicate rows with a preview and an undo"
+  "shell.ribbon.dedup_tip": "Remove duplicate rows with a preview and an undo",
+  "shell.ribbon.find_errors": "Find errors",
+  "shell.ribbon.find_errors_tip": "Scan the whole table: duplicate rows, outliers and format issues in one table",
+  "shell.errors.job": "Find errors",
+  "shell.errors.running": "Scanning the whole table…",
+  "shell.errors.done": "{total} findings: {parts} — “Restore original” puts the table back.",
+  "shell.errors.none": "No findings in {rows} rows: no duplicates, no outliers, no format issues.",
+  "shell.errors.label": "Error scan: {total} findings"
 }

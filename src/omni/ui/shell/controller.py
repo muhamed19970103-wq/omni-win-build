@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.analysis.error_finder import find_errors
 from omni.analysis.find_rows import count_rows, search_table
 from omni.analysis.sort_rows import SortKey, grouped_table, sorted_table
 from omni.assurance.engine import Severity, summarise
@@ -832,6 +833,11 @@ class Shell(QObject):
             t("shell.ribbon.clean_tip"),
         )
         move.add_button(
+            "find_errors",
+            t("shell.ribbon.find_errors"),
+            t("shell.ribbon.find_errors_tip"),
+        )
+        move.add_button(
             "dedup",
             t("shell.ribbon.dedup"),
             t("shell.ribbon.dedup_tip"),
@@ -873,6 +879,7 @@ class Shell(QObject):
         # «نظّف» ظاهر، وأقل أمرين استخدامًا (أول/آخر الصف) نزلوا «المزيد» عشان
         # الشريط يفضل تحت سقف اللابتوب (1000px). القياس: 941px.
         for key in (
+            "find_errors",
             "dedup",
             "find_rows",
             "group",
@@ -1300,6 +1307,64 @@ class Shell(QObject):
             return None
         return column
 
+    def find_errors_open_table(self) -> Any:
+        """زر «كشف الأخطاء»: يفحص الجدول المفتوح ويفتح جدول الملاحظات.
+
+        الكشف قراية بس: ما بيعدّلش صف ولا خلية، فـ«رجّع الأصلي» بيرجّع الشاشة
+        للجدول اللي كان قبل الكشف.
+        """
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            self.notify(t("shell.sort.no_table"), "warning")
+            return None
+        running = getattr(self, "_sort_runner", None)
+        if running is not None and running.is_running():
+            self.notify(t("shell.sort.busy"), "warning")
+            return None
+        source = str(getattr(model, "source", "") or "")
+        sorted_sources = getattr(self, "_sorted_sources", set())
+        if source and source not in sorted_sources:
+            self._sort_origin = source
+        self._sorted_sources = sorted_sources
+        runner = TaskRunner(window)
+        self._sort_runner = runner
+        runner.finished.connect(self._after_find_errors)
+        runner.failed.connect(lambda message: self.notify(message, "danger"))
+        runner.cancelled.connect(lambda: self.notify(t("shell.sort.cancelled"), "warning"))
+        started = runner.start(
+            lambda report, should_cancel: find_errors(
+                model.connection,
+                model.source,
+                report=report,
+                should_cancel=should_cancel,
+            )
+        )
+        if started:
+            if self.jobs is not None:
+                self.jobs.track(t("shell.errors.job"), runner)
+            self.notify(t("shell.errors.running"), "info")
+        return started
+
+    def _after_find_errors(self, report: Any) -> None:
+        """بعد الكشف: سطر الحصيلة، وبعده جدول الملاحظات."""
+        total = int(getattr(report, "total", 0) or 0)
+        table = str(getattr(report, "table", "") or "")
+        if not table:
+            return
+        if total == 0:
+            self.notify(
+                t("shell.errors.none", rows=f"{int(getattr(report, 'rows', 0)):,}"), "success"
+            )
+            return
+        counts = dict(getattr(report, "counts", {}) or {})
+        parts = " · ".join(f"{count:,} {kind}" for kind, count in counts.items())
+        sources: set[str] = getattr(self, "_sorted_sources", set())
+        sources.add(table)
+        self._sorted_sources = sources
+        self.show_table(table, t("shell.errors.label", total=f"{total:,}"), switch=False)
+        self.notify(t("shell.errors.done", total=f"{total:,}", parts=parts), "warning")
+
     def search_open_table(self) -> Any:
         """زر «ابحث في الصفوف»: نص واحد، وكل الصفوف، بره خيط الواجهة."""
         window = cast(Any, self.window)
@@ -1571,6 +1636,7 @@ class Shell(QObject):
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
             "tax_screen": lambda: self.show_tab(getattr(self, "tax", None)),
             "tax_export": self.export_tax,
+            "find_errors": self.find_errors_open_table,
             "find_rows": self.search_open_table,
             "group": self.group_open_table,
             "columns": self.choose_columns,

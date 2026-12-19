@@ -1197,5 +1197,12 @@
   "shell.ribbon.clean": "نظّف",
   "shell.ribbon.clean_tip": "أدوات التنظيف: شيل التكرار، فصل، دمج، وتنضيف حقيقي",
   "shell.ribbon.dedup": "شيل التكرار",
-  "shell.ribbon.dedup_tip": "شيل الصفوف المكررة بمعاينة وتراجع"
+  "shell.ribbon.dedup_tip": "شيل الصفوف المكررة بمعاينة وتراجع",
+  "shell.ribbon.find_errors": "كشف الأخطاء",
+  "shell.ribbon.find_errors_tip": "افحص الجدول كله: صفوف مكررة، قيم شاذة، وعيوب تنسيق — في جدول واحد",
+  "shell.errors.job": "كشف الأخطاء",
+  "shell.errors.running": "بفحص الجدول كله…",
+  "shell.errors.done": "{total} ملاحظة: {parts} — «رجّع الأصلي» بيرجّع الجدول.",
+  "shell.errors.none": "مفيش ملاحظات في {rows} صف: مفيش تكرار، ولا شواذ، ولا عيوب تنسيق.",
+  "shell.errors.label": "كشف الأخطاء: {total} ملاحظة"
 }

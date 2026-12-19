@@ -217,3 +217,45 @@ def test_the_total_row_is_hidden_when_the_table_has_no_numbers(window) -> None:
     window.grid._table_model = model
     window.grid.rebuild_total_row()
     assert window.grid.total_row.isHidden() is True
+
+
+def test_a_clean_table_reports_no_findings_and_stays_open(window) -> None:
+    """الضابط السالب: جدول بلا ملاحظات → الجدول زي ما هو، ومفيش جدول نتائج."""
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    assert shell.find_errors_open_table() is True
+    _wait_shell(window)
+    assert _header(window) == ["الصنف", "المبلغ"]
+
+
+def test_finding_errors_opens_a_findings_table_with_kind_row_and_detail() -> None:
+    """جدول فيه ملاحظات: النتيجة جدول بنوع وصف وعمود وتفصيل، والأصل ما بيتغيّرش."""
+    frame = pd.DataFrame(
+        {
+            "name": ["أ", "أ", "ب", "ج", "د", "هـ"],
+            "amount": [100.0, 100.0, 120.0, 110.0, 115.0, 9000.0],
+        }
+    )
+    connection = duckdb.connect()
+    connection.register("dirty", frame)
+    win = main_window(DuckTableModel(connection, "dirty"), dataset_label="ملاحظات", with_shell=True)
+    try:
+        shell = win.shell
+        shell._after_load({"dataset": "ملاحظات", "rows": 6})
+        assert shell.find_errors_open_table() is True
+        _wait_shell(win)
+        table_model = win.grid.model()
+        headers = [
+            str(table_model.headerData(section, Qt.Orientation.Horizontal))
+            for section in range(
+                int(getattr(table_model, "data_offset", 0)), table_model.columnCount()
+            )
+        ]
+        assert "النوع" in headers, headers
+        assert "الصف" in headers, headers
+        assert "التفصيل" in headers, headers
+        assert table_model.rowCount() >= 2, "المفروض يطلع صف مكرر وقيمة شاذة على الأقل"
+        assert shell.restore_original_table() is True
+        assert win.grid.model().rowCount() == 6
+    finally:
+        win.close()
