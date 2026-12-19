@@ -475,23 +475,35 @@ class DashboardScreen(QWidget):
         self.measure_box.setObjectName("dashMeasure")
         self.aggregation_box = QComboBox(self)
         self.aggregation_box.setObjectName("dashAggregation")
+        for box in (self.dimension_box, self.measure_box, self.aggregation_box):
+            # الستايل بيرسم الإطار بس ومبيساهمش في عرض المحتوى، فالصندوق كان
+            # بيقعد بعرض «ال» بس والنص بيتقص: القارئ مش شايف على أي بعد وأي
+            # مقياس الرسم شغال. العرض هنا من النص نفسه.
+            box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+            box.setMinimumContentsLength(12)
+            box.setMinimumWidth(150)
         for label, key in (
             (t("shell.dashboard.sum"), "sum"),
             (t("shell.dashboard.avg"), "avg"),
             (t("shell.dashboard.count"), "count"),
         ):
             self.aggregation_box.addItem(label, key)
-        for widget, caption in (
+        # الحقول الثلاثة في سطر لوحدها: في سطر العنوان كانت بتتزنق لحد ما
+        # الصندوق يتقص لنص كلمة («ال») والقارئ مايشوفش على أي بعد الرسم شغال.
+        controls_row = QHBoxLayout()
+        controls_row.setSpacing(8)
+        for field, caption in (
             (self.dimension_box, t("shell.dashboard.group_by")),
             (self.measure_box, t("shell.dashboard.measure")),
             (self.aggregation_box, t("shell.dashboard.operation")),
         ):
-            box = QHBoxLayout()
+            field_box = QHBoxLayout()
             caption_label = QLabel(caption, self)
             caption_label.setObjectName("muted")
-            box.addWidget(caption_label)
-            box.addWidget(widget)
-            header.addLayout(box)
+            field_box.addWidget(caption_label)
+            field_box.addWidget(field)
+            controls_row.addLayout(field_box)
+        controls_row.addStretch(1)
         self.export_png_button = QPushButton(t("shell.dashboard.export_png"), self)
         self.export_png_button.setObjectName("dashExportPng")
         self.export_svg_button = QPushButton(t("shell.dashboard.export_svg"), self)
@@ -542,6 +554,7 @@ class DashboardScreen(QWidget):
         self._rebuild_bookmark_box()
         tools_row.addStretch(1)
         layout.addLayout(header)
+        layout.addLayout(controls_row)
         layout.addLayout(tools_row)
 
         self.cards_row = QHBoxLayout()
