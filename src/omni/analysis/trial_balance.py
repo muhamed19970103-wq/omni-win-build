@@ -11,24 +11,74 @@
 4. **مقارنة بفترة:** رصيد أول المدة مقابل آخر المدة لما العمودين موجودين، مع
    أكبر الحركات وأكبرها نسبة.
 
+**الشكل المرجعي هو تصدير Odoo** — مكتب المحاسب شغال على Odoo، فأول ملف ميزان
+هيوصل غالبًا من هناك. وده معناه تلات حاجات بيتعامل معاها الملف ده:
+
+- عناوين عربية وإنجليزية جنب بعض (``رقم الحساب``/``Code`` · ``اسم الحساب``/``Account`` ·
+  ``مدين``/``Debit`` · ``دائن``/``Credit`` · ``الرصيد``/``Balance``).
+- أرقام مكتوبة زي ما Odoo بيكتبها: فواصل آلاف، والسالب بين قوسين ``(1,234.00)``،
+  وبفاصلة عشرية عربية ``1٬234٫56``، وأرقام عربية ``١٢٣٤``.
+- **صف إجمالي في الآخر** مش حساب: بيتشال من الحسابات، وبيتقارن بالمحسوب عشان
+  يبان لو التصدير نفسه ناقص صف.
+
 كل الأرقام هنا محسوبة من الجدول نفسه، والوحدات زي ما هي (مش بنحوّل عملة).
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Final
 
 import polars as pl
 
-#: أسماء الأعمدة المحتملة لكل دور. الأول المطابق بيكسب.
+#: أسماء الأعمدة المحتملة لكل دور. الأول المطابق بيكسب، وبعده الأطول.
 ROLE_NAMES: Final[dict[str, tuple[str, ...]]] = {
-    "account": ("اسم الحساب", "الحساب", "كود الحساب", "رقم الحساب", "account", "account name"),
-    "debit": ("مدين", "debit", "dr"),
-    "credit": ("دائن", "credit", "cr"),
+    "account": (
+        "اسم الحساب",
+        "الحساب",
+        "account",
+        "account name",
+        "اسم الحساب/account",
+    ),
+    "code": (
+        "رقم الحساب",
+        "كود الحساب",
+        "رمز الحساب",
+        "code",
+        "account code",
+        "account_code",
+    ),
+    "debit": ("مدين", "debit", "dr", "debit balance"),
+    "credit": ("دائن", "credit", "cr", "credit balance"),
     "balance": ("الرصيد", "رصيد", "balance", "closing balance", "رصيد آخر المدة"),
     "opening": ("رصيد أول المدة", "رصيد افتتاحي", "opening balance", "opening"),
 }
+
+#: كلمات صف الإجمالي زي ما بتطلع من Odoo ومن التصديرات اليدوية.
+TOTAL_WORDS: Final[tuple[str, ...]] = (
+    "الاجمالي",
+    "إجمالي",
+    "اجمالي",
+    "المجموع",
+    "مجموع",
+    "total",
+    "totals",
+    "grand total",
+    "sum",
+)
+
+#: أرقام عربية وفارسية → لاتينية، عشان التحويل لرقم ميفشلش.
+_ARABIC_DIGITS: Final = str.maketrans(
+    "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+    "01234567890123456789",
+)
+
+#: حروف عربية بتتكتب بأكتر من شكل، والتوحيد بيخلي المطابقة تشتغل.
+_LETTER_FOLD: Final = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه", "ـ": ""})
+
+#: عدد أرقام المجموعة الأخيرة اللي بتخلي الفاصلة فاصلة آلاف.
+THOUSANDS_DIGITS: Final = 3
 
 #: حد الشاذ: مضاعف المدى الربيعي.
 IQR_FACTOR: Final = 1.5
@@ -38,6 +88,9 @@ MIN_ACCOUNTS_FOR_FENCE: Final = 5
 
 #: الفرق اللي بيتقال إنه «مطابق» — نص وحدة عملة.
 MATCH_TOLERANCE: Final = 0.01
+
+#: أعمدة الإجمالي اللي بتتقارن بالصف المكتوب في الملف.
+RECONCILED: Final[tuple[str, ...]] = ("debit", "credit", "balance")
 
 
 #: نوع الحساب من اسمه: أصل · التزام · مصروف · إيراد · حق ملكية.
@@ -52,6 +105,8 @@ ACCOUNT_TYPES: Final[dict[str, tuple[str, ...]]] = {
         "بنك",
         "صندوق",
         "مدينون",
+        "عملاء",
+        "ذمم مدينة",
         "مخزون",
         "asset",
         "cash",
@@ -65,6 +120,10 @@ ACCOUNT_TYPES: Final[dict[str, tuple[str, ...]]] = {
         "خصوم",
         "دائنون",
         "موردون",
+        "ذمم دائنة",
+        "ضريبة القيمة المضافة",
+        "ضرائب",
+        "ضريبة",
         "قروض",
         "liability",
         "payable",
@@ -115,6 +174,75 @@ NATURAL_SIDE: Final[dict[str, str]] = {
 }
 
 
+def parse_amount(value: Any) -> float | None:  # noqa: PLR0912 - بيفك صيغ كتير
+    """رقم من خلية كما بيكتبها Odoo أو إكسل، أو ``None`` لو مش رقم.
+
+    بيفهم: ``1,234.56`` · ``(1,234.56)`` سالب · ``1٬234٫56`` عربي ·
+    ``١٢٣٤٫٥`` أرقام عربية · ``1234-`` سالب في الآخر · ``1.234,56`` أوروبي.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        number = float(value)
+        return None if math.isnan(number) or math.isinf(number) else number
+    text = str(value).translate(_ARABIC_DIGITS).strip()
+    if not text:
+        return None
+    negative = False
+    if text.startswith("(") and text.endswith(")"):
+        negative = True
+        text = text[1:-1].strip()
+    if text.endswith("-"):
+        negative = True
+        text = text[:-1].strip()
+    if text.startswith("-"):
+        negative = True
+        text = text[1:].strip()
+    elif text.startswith("+"):
+        text = text[1:].strip()
+    cleaned = "".join(char for char in text if char.isdigit() or char in ".,٬٫")
+    cleaned = cleaned.replace("٬", ",").replace("٫", ".")
+    if not any(char.isdigit() for char in cleaned):
+        return None
+    if "." in cleaned and "," in cleaned:
+        # الأخير هو الفاصل العشري، والتاني فاصل آلاف.
+        if cleaned.rfind(".") > cleaned.rfind(","):
+            cleaned = cleaned.replace(",", "")
+        else:
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+    elif "," in cleaned:
+        head, _, tail = cleaned.rpartition(",")
+        cleaned = (
+            cleaned.replace(",", "")
+            if head and len(tail) == THOUSANDS_DIGITS
+            else cleaned.replace(",", ".")
+        )
+    try:
+        number = float(cleaned)
+    except ValueError:  # pragma: no cover - الحماية من نص غريب بعد التنضيف
+        return None
+    return -number if negative else number
+
+
+def _fold(text: Any) -> str:
+    """نص موحّد للمقارنة: حروف عربية موحّدة، حروف صغيرة، ومسافات واحدة."""
+    folded = str(text or "").translate(_LETTER_FOLD).lower()
+    return " ".join(folded.split())
+
+
+@dataclass(frozen=True)
+class BalanceRow:
+    """صف واحد كما هو في الملف، بأرقامه المحوّلة وعلامة «صف إجمالي»."""
+
+    name: str
+    code: str
+    debit: float
+    credit: float
+    balance: float
+    opening: float | None = None
+    is_total: bool = False
+
+
 @dataclass(frozen=True)
 class AccountLine:
     """سطر حساب واحد: أرقامه من الملف، والحكم عليه مكتوب بسببه."""
@@ -126,15 +254,21 @@ class AccountLine:
     side: str
     account_type: str
     reasons: tuple[str, ...] = ()
+    code: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """الوصف زي ما بيتصدّر بالحروف."""
         return {
+            "رقم الحساب": self.code,
             "الحساب": self.name,
             "مدين": round(self.debit, 2),
             "دائن": round(self.credit, 2),
             "الرصيد": round(self.balance, 2),
-            "الجانب": "مدين" if self.side == "debit" else "دائن",
+            "الجانب": "مدين"
+            if self.side == "debit"
+            else "دائن"
+            if self.side == "credit"
+            else "صفر",
             "النوع": self.account_type,
             "ملاحظات": " · ".join(self.reasons),
         }
@@ -192,6 +326,13 @@ class TrialBalanceReport:
     unusual: tuple[str, ...] = ()
     period: dict[str, Any] = field(default_factory=dict)
     lines: tuple[AccountLine, ...] = ()
+    #: صف الإجمالي كما كتبه الملف (مش محسوب هنا)، ونتيجة مقارنته بالمحسوب.
+    file_totals: dict[str, float] = field(default_factory=dict)
+    reconcile: dict[str, Any] = field(default_factory=dict)
+    #: عدد صفوف الإجمالي اللي اتشالت من الحسابات.
+    excluded_rows: int = 0
+    #: خلايا فيها نص مش رقم، فمتحسبتش — بتتقال عشان الرقم الناقص يبان.
+    unreadable: int = 0
 
     @property
     def usable(self) -> bool:
@@ -210,6 +351,10 @@ class TrialBalanceReport:
             "unusual": list(self.unusual),
             "period": dict(self.period),
             "lines": [line.to_dict() for line in self.lines],
+            "file_totals": dict(self.file_totals),
+            "reconcile": dict(self.reconcile),
+            "excluded_rows": self.excluded_rows,
+            "unreadable": self.unreadable,
         }
 
     def headline(self) -> str:
@@ -217,63 +362,172 @@ class TrialBalanceReport:
         if self.balance is None:
             return "مفيش أعمدة مدين ودائن، فمفيش مطابقة تتقال."
         if self.balance.balanced:
-            return (
+            sentence = (
                 f"الميزان مطابق: مدين {self.balance.debit_total:,.2f} "
                 f"= دائن {self.balance.credit_total:,.2f}."
             )
-        return (
-            f"الميزان مش مطابق: الفرق {self.balance.difference:,.2f} "
-            f"(مدين {self.balance.debit_total:,.2f} · دائن {self.balance.credit_total:,.2f})."
-        )
+        else:
+            sentence = (
+                f"الميزان مش مطابق: الفرق {self.balance.difference:,.2f} "
+                f"(مدين {self.balance.debit_total:,.2f} · دائن {self.balance.credit_total:,.2f})."
+            )
+        return sentence + self.reconcile_sentence()
+
+    def reconcile_sentence(self) -> str:
+        """سطر مقارنة صف الإجمالي المكتوب في الملف بالمحسوب من الصفوف."""
+        if not self.reconcile:
+            return ""
+        if self.reconcile.get("matches"):
+            return " الإجمالي في الملف مطابق للمحسوب من الصفوف."
+        parts = [
+            f"{label} في الملف {self.file_totals.get(role, 0.0):,.2f} "
+            f"والمحسوب {self.reconcile['fields'][role]['computed']:,.2f}"
+            for role, label in (("debit", "مدين"), ("credit", "دائن"))
+            if role in self.reconcile.get("fields", {})
+            and abs(self.reconcile["fields"][role]["difference"]) > MATCH_TOLERANCE
+        ]
+        detail = " · ".join(parts) if parts else "فرق في الرصيد"
+        return f" الإجمالي في الملف مش مطابق للمحسوب: {detail}."
 
 
-def _find_role(columns: list[str], role: str) -> str | None:
-    """اسم العمود اللي بيقوم بالدور ده، أو None."""
-    names = ROLE_NAMES[role]
-    folded = {column.strip().lower(): column for column in columns}
-    for name in names:
-        match = folded.get(name.lower())
-        if match is not None:
-            return match
-    # مطابقة جزئية أخيرة: «مدين (ج.م)» لازم تلاقي «مدين».
-    for name in names:
-        for column in columns:
-            if name.lower() in column.strip().lower():
-                return column
-    return None
+def _assign_roles(columns: list[str]) -> dict[str, str]:
+    """دور كل عمود: مطابقة تامة الأول لكل الأدوار، وبعدين مطابقة جزئية بالأطول.
+
+    المطابقة التامة الأول بتمنع «رقم الحساب» إنه يتقرا كـ«الحساب»، وده كان
+    بيخلي اسم الحساب يبقى رقم في تصدير Odoo.
+    """
+    folded = {_fold(column): column for column in columns}
+    roles: dict[str, str] = {}
+    taken: set[str] = set()
+    for role, names in ROLE_NAMES.items():
+        for name in names:
+            hit = folded.get(_fold(name))
+            if hit is not None and hit not in taken:
+                roles[role] = hit
+                taken.add(hit)
+                break
+    for role, names in ROLE_NAMES.items():
+        if role in roles:
+            continue
+        best: str | None = None
+        best_length = 0
+        for name in names:
+            for column in columns:
+                if column in taken:
+                    continue
+                if _fold(name) in _fold(column) and len(name) > best_length:
+                    best = column
+                    best_length = len(name)
+        if best is not None:
+            roles[role] = best
+            taken.add(best)
+    return roles
 
 
-def _numeric(frame: pl.DataFrame, column: str | None) -> list[float]:
-    """قيم العمود كأرقام، واللي مش رقم بيتساب بره الحساب."""
+def _cell(frame: pl.DataFrame, column: str | None, row: int) -> Any:
+    """قيمة خلية، أو ``None`` لو العمود مش موجود."""
     if column is None:
-        return []
-    values: list[float] = []
-    for value in frame.get_column(column).to_list():
-        if value is None:
-            continue
-        try:
-            values.append(float(value))
-        except (TypeError, ValueError):
-            continue
-    return values
+        return None
+    return frame.get_column(column).to_list()[row]
 
 
-def _balance_check(
-    frame: pl.DataFrame, debit: str, credit: str, balance: str | None
-) -> BalanceCheck:
+def _raw_rows(frame: pl.DataFrame, roles: dict[str, str]) -> tuple[list[BalanceRow], int]:
+    """كل صفوف الملف بأرقامها، وعدد الخلايا اللي فيها نص مش رقم."""
+    account = roles["account"]
+    code = roles.get("code")
+    balance = roles.get("balance")
+    opening = roles.get("opening")
+    rows: list[BalanceRow] = []
+    unreadable = 0
+    for index in range(frame.height):
+        name = str(_cell(frame, account, index) or "").strip()
+        code_text = str(_cell(frame, code, index) or "").strip() if code else ""
+        numbers: dict[str, float] = {}
+        for role in ("debit", "credit", "balance", "opening"):
+            raw = _cell(frame, roles.get(role), index)
+            number = parse_amount(raw)
+            if number is None and str(raw or "").strip():
+                unreadable += 1
+            numbers[role] = 0.0 if number is None else number
+        stated = numbers["balance"]
+        if balance is None:
+            stated = numbers["debit"] - numbers["credit"]
+        rows.append(
+            BalanceRow(
+                name=name,
+                code=code_text,
+                debit=numbers["debit"],
+                credit=numbers["credit"],
+                balance=stated,
+                opening=numbers["opening"] if opening is not None else None,
+            )
+        )
+    return rows, unreadable
+
+
+def _words(text: Any) -> list[str]:
+    """كلمات الخلية، بعد ما الفواصل بين اللغتين (``Total/الإجمالي``) تبقى مسافات."""
+    folded = _fold(text)
+    for separator in ("/", "|", "·", ":", "-", "_"):
+        folded = folded.replace(separator, " ")
+    return [word for word in folded.split() if word]
+
+
+def _looks_total(row: BalanceRow) -> bool:
+    """الصف ده صف إجمالي مكتوب في الملف، بالاسم أو بالكود."""
+    return any(word in TOTAL_WORDS for text in (row.name, row.code) for word in _words(text))
+
+
+def _is_exact_total(row: BalanceRow) -> bool:
+    """كل كلمة في اسمه أو كوده كلمة إجمالي: ``Total/الإجمالي`` مثلًا."""
+    for text in (row.name, row.code):
+        words = _words(text)
+        if words and all(word in TOTAL_WORDS for word in words):
+            return True
+    return False
+
+
+def _split_totals(rows: list[BalanceRow]) -> tuple[list[BalanceRow], list[BalanceRow]]:
+    """افصل صفوف الإجمالي عن الحسابات.
+
+    صف الإجمالي اللي اسمه «إجمالي» بالظبط بيتشال دايمًا. أما صف اسمه زي
+    «إجمالي المبيعات» (حساب حقيقي) فبيتشال بس لو أرقامه هي مجموع باقي
+    الصفوف — عشان حساب اسمه فيه كلمة إجمالي ما يختفيش من الميزان.
+    """
+    candidates = [row for row in rows if _looks_total(row)]
+    if not candidates:
+        return rows, []
+    accounts = [row for row in rows if row not in candidates]
+    sums = {
+        role: sum(getattr(row, role) for row in accounts) for role in ("debit", "credit", "balance")
+    }
+    totals: list[BalanceRow] = []
+    kept: list[BalanceRow] = []
+    for row in candidates:
+        exact = _is_exact_total(row)
+        matches = all(
+            abs(getattr(row, role) - sums[role]) <= MATCH_TOLERANCE
+            for role in ("debit", "credit")
+            if abs(sums[role]) > MATCH_TOLERANCE or abs(getattr(row, role)) > MATCH_TOLERANCE
+        )
+        if exact or matches:
+            totals.append(row)
+        else:
+            kept.append(row)
+    del kept  # الصفوف اللي شبه الإجمالي ومش إجمالي بترجع مكانها في ترتيبها
+    total_ids = {id(row) for row in totals}
+    return [row for row in rows if id(row) not in total_ids], totals
+
+
+def _balance_check(rows: list[BalanceRow], has_balance: bool) -> BalanceCheck:
     """مجموع المدين والدائن، وعدد الصفوف اللي رصيدها مش مدين − دائن."""
-    debits = _numeric(frame, debit)
-    credits = _numeric(frame, credit)
-    debit_total = sum(debits)
-    credit_total = sum(credits)
+    debit_total = sum(row.debit for row in rows)
+    credit_total = sum(row.credit for row in rows)
     difference = debit_total - credit_total
     off = 0
-    if balance is not None and len(debits) == len(credits) == len(_numeric(frame, balance)):
-        balances = _numeric(frame, balance)
+    if has_balance:
         off = sum(
-            1
-            for one, other, stated in zip(debits, credits, balances, strict=True)
-            if abs((one - other) - stated) > MATCH_TOLERANCE
+            1 for row in rows if abs((row.debit - row.credit) - row.balance) > MATCH_TOLERANCE
         )
     return BalanceCheck(
         debit_total=debit_total,
@@ -284,28 +538,22 @@ def _balance_check(
     )
 
 
-def _sides(frame: pl.DataFrame, debit: str, credit: str, account: str) -> SideTotals:
+def _sides(rows: list[BalanceRow]) -> SideTotals:
     """عدد الحسابات على كل جانب، والحسابات اللي إشارتها غريبة."""
     abnormal: list[str] = []
     debit_accounts = 0
     credit_accounts = 0
     zero_accounts = 0
-    debits = _numeric(frame, debit)
-    credits = _numeric(frame, credit)
-    names = [str(value) for value in frame.get_column(account).to_list()]
-    for index, name in enumerate(names):
-        one = debits[index] if index < len(debits) else 0.0
-        other = credits[index] if index < len(credits) else 0.0
-        if abs(one) <= MATCH_TOLERANCE and abs(other) <= MATCH_TOLERANCE:
+    for row in rows:
+        if abs(row.debit) <= MATCH_TOLERANCE and abs(row.credit) <= MATCH_TOLERANCE:
             zero_accounts += 1
             continue
-        if one > 0:
+        if row.debit > 0:
             debit_accounts += 1
-        if other > 0:
+        if row.credit > 0:
             credit_accounts += 1
-        # حساب على الجانبين في نفس الصف: إشارة محتاجة مراجعة.
-        if one > 0 and other > 0:
-            abnormal.append(name)
+        if row.debit > MATCH_TOLERANCE and row.credit > MATCH_TOLERANCE:
+            abnormal.append(row.name)
     return SideTotals(
         debit_accounts=debit_accounts,
         credit_accounts=credit_accounts,
@@ -316,20 +564,18 @@ def _sides(frame: pl.DataFrame, debit: str, credit: str, account: str) -> SideTo
 
 def _account_type(name: str) -> str:
     """نوع الحساب من اسمه، أو «unknown» لما الاسم مايقولش."""
-    folded = str(name).strip().lower()
+    folded = _fold(name)
     best = "unknown"
     best_length = 0
     for kind, words in ACCOUNT_TYPES.items():
         for word in words:
-            if word in folded and len(word) > best_length:
+            if _fold(word) in folded and len(word) > best_length:
                 best = kind
                 best_length = len(word)
     return best
 
 
-def _lines(
-    frame: pl.DataFrame, account: str, debit: str, credit: str, balance: str | None
-) -> tuple[AccountLine, ...]:
+def _lines(rows: list[BalanceRow], has_balance: bool) -> tuple[AccountLine, ...]:
     """سطر لكل حساب: أرقامه من الملف، وكل ملاحظة بسببها.
 
     الملاحظات اللي بتتقال (وكلها بسبب مكتوب):
@@ -338,15 +584,10 @@ def _lines(
     - رصيد سالب في حساب أصل.
     - حساب بلا اسم.
     """
-    names = [str(value) for value in frame.get_column(account).to_list()]
-    debits = _numeric(frame, debit)
-    credits = _numeric(frame, credit)
-    balances = _numeric(frame, balance) if balance is not None else []
+    del has_balance  # الرصيد محسوب في الصف نفسه لما العمود مش موجود
     lines: list[AccountLine] = []
-    for index, name in enumerate(names):
-        one = debits[index] if index < len(debits) else 0.0
-        other = credits[index] if index < len(credits) else 0.0
-        stated = balances[index] if index < len(balances) else one - other
+    for row in rows:
+        stated = row.balance
         side = (
             "debit"
             if stated > MATCH_TOLERANCE
@@ -354,11 +595,11 @@ def _lines(
             if stated < -MATCH_TOLERANCE
             else "zero"
         )
-        kind = _account_type(name)
+        kind = _account_type(row.name)
         reasons: list[str] = []
-        if not name.strip():
+        if not row.name.strip():
             reasons.append("حساب بلا اسم")
-        if one > MATCH_TOLERANCE and other > MATCH_TOLERANCE:
+        if row.debit > MATCH_TOLERANCE and row.credit > MATCH_TOLERANCE:
             reasons.append("حركة على الجانبين في نفس الصف")
         natural = NATURAL_SIDE.get(kind)
         if natural is not None and side not in {"zero", natural}:
@@ -370,9 +611,10 @@ def _lines(
             reasons.append("رصيد سالب في حساب أصل")
         lines.append(
             AccountLine(
-                name=name,
-                debit=one,
-                credit=other,
+                name=row.name,
+                code=row.code,
+                debit=row.debit,
+                credit=row.credit,
                 balance=stated,
                 side=side,
                 account_type=kind,
@@ -382,20 +624,14 @@ def _lines(
     return tuple(lines)
 
 
-def _unusual(frame: pl.DataFrame, balance: str | None, account: str) -> tuple[str, ...]:
+def _unusual(rows: list[BalanceRow], has_balance: bool) -> tuple[str, ...]:
     """البنود غير العادية: صفر بحركة، أو رصيد بعيد عن باقي الحسابات، أو بلا اسم."""
     found: list[str] = []
-    names = [str(value) for value in frame.get_column(account).to_list()]
-    for name in names:
-        if not name.strip() or name.strip().lower() in {"none", "nan", "null"}:
-            found.append("حساب بلا اسم")
-            break
-    if balance is None:
+    if any(not row.name.strip() or _fold(row.name) in {"none", "nan", "null"} for row in rows):
+        found.append("حساب بلا اسم")
+    if not has_balance or len(rows) < MIN_ACCOUNTS_FOR_FENCE:
         return tuple(found)
-    values = _numeric(frame, balance)
-    if len(values) < MIN_ACCOUNTS_FOR_FENCE:
-        return tuple(found)
-    ordered = sorted(values)
+    ordered = sorted(row.balance for row in rows)
     middle = len(ordered) // 2
     lower = ordered[:middle]
     upper = ordered[middle:]
@@ -404,22 +640,20 @@ def _unusual(frame: pl.DataFrame, balance: str | None, account: str) -> tuple[st
     spread = q3 - q1
     low_fence = q1 - IQR_FACTOR * spread
     high_fence = q3 + IQR_FACTOR * spread
-    for name, value in zip(names, values, strict=False):
-        if value < low_fence or value > high_fence:
-            found.append(f"{name}: {value:,.2f} خارج المدى ({low_fence:,.2f} – {high_fence:,.2f})")
+    for row in rows:
+        if row.balance < low_fence or row.balance > high_fence:
+            found.append(
+                f"{row.name}: {row.balance:,.2f} خارج المدى ({low_fence:,.2f} – {high_fence:,.2f})"
+            )
     return tuple(found)
 
 
-def _period_compare(
-    frame: pl.DataFrame, opening: str | None, balance: str | None
-) -> dict[str, Any]:
+def _period_compare(rows: list[BalanceRow]) -> dict[str, Any]:
     """مقارنة أول المدة بآخرها لما العمودين موجودين."""
-    if opening is None or balance is None:
+    if not rows or any(row.opening is None for row in rows):
         return {}
-    first = _numeric(frame, opening)
-    last = _numeric(frame, balance)
-    if not first or len(first) != len(last):
-        return {}
+    first = [float(row.opening or 0.0) for row in rows]
+    last = [row.balance for row in rows]
     moves = [round(b - a, 2) for a, b in zip(first, last, strict=True)]
     # النسبة لكل حساب: التغيير ÷ أول المدة، والفاضي بيفضل فاضي (مش قسمة على صفر).
     percents = [
@@ -438,6 +672,35 @@ def _period_compare(
     }
 
 
+def _reconcile(rows: list[BalanceRow], totals: list[BalanceRow]) -> tuple[dict[str, float], dict]:
+    """قارن صف الإجمالي المكتوب في الملف بالمحسوب من الحسابات."""
+    if not totals:
+        return {}, {}
+    file_total = totals[-1]
+    computed = {
+        "debit": sum(row.debit for row in rows),
+        "credit": sum(row.credit for row in rows),
+        "balance": sum(row.balance for row in rows),
+    }
+    fields = {
+        role: {
+            "file": round(getattr(file_total, role), 2),
+            "computed": round(computed[role], 2),
+            "difference": round(getattr(file_total, role) - computed[role], 2),
+        }
+        for role in RECONCILED
+    }
+    return (
+        {role: round(getattr(file_total, role), 2) for role in RECONCILED},
+        {
+            "fields": fields,
+            "matches": all(
+                abs(field["difference"]) <= MATCH_TOLERANCE for field in fields.values()
+            ),
+        },
+    )
+
+
 def analyse_trial_balance(frame: pl.DataFrame | None) -> TrialBalanceReport:
     """تقرير ميزان المراجعة من الجدول المفتوح.
 
@@ -447,31 +710,27 @@ def analyse_trial_balance(frame: pl.DataFrame | None) -> TrialBalanceReport:
     if frame is None or frame.height == 0:
         return TrialBalanceReport(rows=0, columns=(), roles={}, balance=None, sides=None)
     columns = [str(name) for name in frame.columns]
-    roles: dict[str, str] = {}
-    for role in ROLE_NAMES:
-        found = _find_role(columns, role)
-        if found is not None:
-            roles[role] = found
-    report = TrialBalanceReport(
-        rows=int(frame.height),
-        columns=tuple(columns),
-        roles=roles,
-        balance=None,
-        sides=None,
+    roles = _assign_roles(columns)
+    empty = TrialBalanceReport(
+        rows=int(frame.height), columns=tuple(columns), roles=roles, balance=None, sides=None
     )
-    if not report.usable:
-        return report
-    debit = roles["debit"]
-    credit = roles["credit"]
-    account = roles["account"]
-    balance = roles.get("balance")
+    if not empty.usable:
+        return empty
+    raw, unreadable = _raw_rows(frame, roles)
+    accounts, totals = _split_totals(raw)
+    has_balance = "balance" in roles
+    file_totals, reconcile = _reconcile(accounts, totals)
     return TrialBalanceReport(
-        rows=report.rows,
-        columns=report.columns,
+        rows=empty.rows,
+        columns=empty.columns,
         roles=roles,
-        balance=_balance_check(frame, debit, credit, balance),
-        sides=_sides(frame, debit, credit, account),
-        unusual=_unusual(frame, balance, account),
-        period=_period_compare(frame, roles.get("opening"), balance),
-        lines=_lines(frame, account, debit, credit, balance),
+        balance=_balance_check(accounts, has_balance),
+        sides=_sides(accounts),
+        unusual=_unusual(accounts, has_balance),
+        period=_period_compare(accounts),
+        lines=_lines(accounts, has_balance),
+        file_totals=file_totals,
+        reconcile=reconcile,
+        excluded_rows=len(totals),
+        unreadable=unreadable,
     )

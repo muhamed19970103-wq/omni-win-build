@@ -26,6 +26,11 @@ from typing import Any
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QLabel, QVBoxLayout
 
+from omni.analysis.trial_balance import (
+    TYPE_LABELS,
+    TrialBalanceReport,
+    analyse_trial_balance,
+)
 from omni.assurance.accruals import (
     AccrualReport,
     accruals_from_table,
@@ -44,12 +49,28 @@ from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.core.exceptions import OmniError
 from omni.ingest import ingest
+from omni.reporting.balance_xlsx import write_balance_xlsx
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 
 __all__ = ["MonthEndScreen"]
+
+#: الأعمدة اللي بتفضل نص في الإكسل (كود الحساب بأصفاره، والأسماء، والسبب).
+BALANCE_TEXT_COLUMNS = (0, 1, 2, 6, 7)
+
+#: عناوين ملف الإكسل: نفس ترتيب أعمدة الشاشة بالحرف.
+BALANCE_EXPORT_HEADERS = (
+    "shell.balance.columns.code",
+    "shell.balance.columns.account",
+    "shell.balance.columns.kind",
+    "shell.balance.columns.debit",
+    "shell.balance.columns.credit",
+    "shell.balance.columns.balance",
+    "shell.balance.columns.side",
+    "shell.balance.columns.reason",
+)
 
 
 class _FrameTable:
@@ -89,12 +110,18 @@ class MonthEndScreen(TokenWidget):
     #: مجموع الملاحظات بعد كل فحص، حتى تُحدَّث بطاقات الأرقام في الشِل.
     scan_finished = Signal(int)
 
-    def __init__(self, theme_name: str = "light", parent: Any = None) -> None:
+    def __init__(  # noqa: PLR0915 - الشاشة بتضم تلات كارتين في مكان واحد
+        self, theme_name: str = "light", parent: Any = None
+    ) -> None:
         """شاشتين فاضيتين تقولان إنهما مستنيتين ملف، ثم تُملآن بـ`load_*`."""
         super().__init__(theme_name, parent)
         self.setObjectName("monthEndScreen")
         self._depreciation: DepreciationReport | None = None
         self._accruals: AccrualReport | None = None
+        self._balance: TrialBalanceReport | None = None
+        #: الصفوف اللي على الجدول بالحرف: التصدير بيكتبها هي نفسها بنفس الترتيب.
+        self._balance_rows: list[list[str]] = []
+        self._balance_source = ""
 
         self._assets_card = Card(
             t("shell.depreciation.title"), theme_name, self, stretch=False, header=True
@@ -191,10 +218,59 @@ class MonthEndScreen(TokenWidget):
         self._accruals_card.body.addWidget(self._accruals_signoff, 0)
         self._accruals_card.body.addWidget(self._accruals_table, 1)
 
+        # ميزان المراجعة تالت كارت في نفس التاب: الإهلاك والاستحقاقات أرصدة
+        # آخر الشهر، والميزان هو اللي بيتقفل بيه الشهر. تاب جديد كان هيزوّد
+        # تاب على محمد وهو طالب أقل تابات، فالكارت هنا.
+        self._balance_card = Card(
+            t("shell.balance.title"), theme_name, self, stretch=False, header=True
+        )
+        self._balance_summary = QLabel(t("shell.balance.empty"), self._balance_card)
+        self._balance_summary.setObjectName("CardSub")
+        self._balance_summary.setWordWrap(True)
+        self._balance_note = QLabel("", self._balance_card)
+        self._balance_note.setObjectName("CardSub")
+        self._balance_note.setWordWrap(True)
+        self._balance_open = Button(t("shell.balance.open"), "primary", parent=self._balance_card)
+        self._balance_open.clicked.connect(self.choose_balance)
+        self._balance_card.add_header_widget(self._balance_open)
+        self._balance_table = DataTable(
+            columns=[
+                Column("code", t("shell.balance.columns.code"), kind="text", align="start"),
+                Column("account", t("shell.balance.columns.account"), kind="text", align="start"),
+                Column("kind", t("shell.balance.columns.kind"), kind="text", align="start"),
+                Column("debit", t("shell.balance.columns.debit"), kind="text", align="end"),
+                Column("credit", t("shell.balance.columns.credit"), kind="text", align="end"),
+                Column("balance", t("shell.balance.columns.balance"), kind="text", align="end"),
+                Column("side", t("shell.balance.columns.side"), kind="text", align="center"),
+                Column("reason", t("shell.balance.columns.reason"), kind="text", align="start"),
+            ],
+            rows=[],
+            mode=theme_name,
+            page_size=50,
+            parent=self._balance_card,
+        )
+        self._balance_export = Button(
+            t("shell.balance.export"), "secondary", parent=self._balance_card
+        )
+        self._balance_export.clicked.connect(self.choose_balance_export)
+        self._balance_card.add_header_widget(self._balance_export)
+        self._balance_card.body.addWidget(self._balance_summary, 0)
+        self._balance_card.body.addWidget(self._balance_note, 0)
+        self._balance_card.body.addWidget(self._balance_table, 1)
+
+        # الجداول بتظهر أول ما يبقى فيها صفوف: كارت مستني ملف بيعرض سطره
+        # وزراره، مش منطقة جدول فاضية بشريط صفحات.
+        for table in (self._assets_table, self._accruals_table, self._balance_table):
+            table.setVisible(False)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self._assets_card, 3)
+        # الأوزان بتدي الميزان أكبر مساحة: هو اللي بياخد بيانات الملف المفتوح،
+        # والكارتين التانيين بيقروا ملفاتهم لوحدهم. على ٩٠٠px كانت بطاقة
+        # الميزان بتعرض صف واحد بس، وده مش «نفس ترتيب الشاشة».
+        layout.addWidget(self._assets_card, 2)
         layout.addWidget(self._accruals_card, 2)
+        layout.addWidget(self._balance_card, 5)
         self.show_signoff_notes()
 
     # --------------------------------------------------------------- sign-off
@@ -237,7 +313,7 @@ class MonthEndScreen(TokenWidget):
         label = self._assets_summary if assets else self._accruals_summary
         table = self._assets_table if assets else self._accruals_table
         label.setText(f"{error.message} — {error.code}")
-        table.set_rows([])
+        self._fill_table(table, [])
         self.scan_finished.emit(self._finding_count())
 
     def _ask(self, title: str) -> Path | None:
@@ -305,12 +381,163 @@ class MonthEndScreen(TokenWidget):
         self.set_accruals(report, source=path.name)
         return report
 
+    @staticmethod
+    def _fill_table(table: Any, rows: list[dict[str, Any]]) -> None:
+        """املأ الجدول، واخفيه وهو فاضي: كارت مستني ملف مش محتاج منطقة جدول.
+
+        التذييل بيقول اللي على الشاشة فعلًا، فبعد ما الجدول يظهر وياخد مساحته
+        بيتنادى تحديث المدى: من غير النداء ده كان التذييل يقول «١٠ من ١٠»
+        والصفوف المرسومة ٦، أو العكس.
+        """
+        table.setVisible(bool(rows))
+        table.set_rows(rows)
+        if rows:
+            table.set_page_size(table.footer.page_size.currentData())
+
+    # ------------------------------------------------------- trial balance
+
+    def choose_balance(self) -> None:
+        """اسأل عن ملف ميزان المراجعة، واعرضه لو اختار."""
+        path = self._ask(t("shell.balance.open"))
+        if path is not None:
+            self.load_balance(path)
+
+    def choose_balance_export(self) -> None:
+        """اسأل عن مكان ملف الإكسل، واكتب الصفوف اللي على الشاشة."""
+        path, _filter = QFileDialog.getSaveFileName(
+            self, t("shell.balance.export"), "trial-balance.xlsx", "*.xlsx"
+        )
+        if path:
+            self.export_balance(Path(path))
+
+    def load_balance(self, path: Path) -> TrialBalanceReport | None:
+        """اقرأ ميزان المراجعة من ملف، واعرض المطابقة وسطر لكل حساب."""
+        try:
+            result = ingest(path)
+            [table] = result.tables
+        except (OmniError, ValueError) as error:
+            self._show_balance_error(error)
+            return None
+        report = analyse_trial_balance(table.table)
+        self.set_balance(report, source=path.name)
+        return report
+
+    def load_balance_from_frame(self, frame: Any, *, source: str = "") -> TrialBalanceReport:
+        """اعرض ميزان المراجعة من الجدول المفتوح في البرنامج."""
+        report = analyse_trial_balance(frame)
+        self.set_balance(report, source=source)
+        return report
+
+    def clear_balance(self) -> None:
+        """رجّع البطاقة لحالة «افتح ملف» لما الجدول المفتوح مش ميزان مراجعة."""
+        self._balance = None
+        self._balance_rows = []
+        self._fill_table(self._balance_table, [])
+        self._balance_summary.setText(t("shell.balance.empty"))
+        self._balance_note.setText("")
+
+    def _show_balance_error(self, error: Any) -> None:
+        """الملف اللي مش مقروء بيقول سببه، وجدوله بيفضل فاضي."""
+        message = getattr(error, "message", str(error))
+        code = getattr(error, "code", "")
+        self._balance_summary.setText(f"{message} — {code}" if code else message)
+        self._balance_note.setText("")
+        self._balance_rows = []
+        self._fill_table(self._balance_table, [])
+
+    def set_balance(self, report: TrialBalanceReport, *, source: str = "") -> None:
+        """اعرض تقرير ميزان المراجعة: سطر المطابقة، وسطر الملاحظات، والجدول."""
+        self._balance = report
+        self._balance_source = source
+        if not report.usable:
+            self._balance_summary.setText(t("shell.balance.not_a_balance"))
+            self._balance_note.setText(
+                t("shell.balance.found_columns", columns=" · ".join(report.columns))
+            )
+            self._balance_rows = []
+            self._fill_table(self._balance_table, [])
+            return
+        self._balance_rows = [
+            [
+                line.code,
+                line.name,
+                TYPE_LABELS.get(line.account_type, TYPE_LABELS["unknown"]),
+                f"{line.debit:,.2f}",
+                f"{line.credit:,.2f}",
+                f"{line.balance:,.2f}",
+                t("shell.balance.side.debit")
+                if line.side == "debit"
+                else t("shell.balance.side.credit")
+                if line.side == "credit"
+                else t("shell.balance.side.zero"),
+                " · ".join(line.reasons),
+            ]
+            for line in report.lines
+        ]
+        self._balance_summary.setText(report.headline())
+        self._balance_summary.setToolTip(source)
+        self._fill_table(
+            self._balance_table,
+            [
+                {
+                    "code": row[0],
+                    "account": row[1],
+                    "kind": row[2],
+                    "debit": row[3],
+                    "credit": row[4],
+                    "balance": row[5],
+                    "side": row[6],
+                    "reason": row[7],
+                }
+                for row in self._balance_rows
+            ],
+        )
+        self._balance_note.setText(self._balance_notes(report))
+        self._balance_export.setEnabled(True)
+
+    def _balance_notes(self, report: TrialBalanceReport) -> str:
+        """سطر الملاحظات: صف الإجمالي، الخلايا اللي مش أرقام، ومقارنة الفترة."""
+        parts: list[str] = []
+        if report.excluded_rows:
+            parts.append(t("shell.balance.total_row", rows=report.excluded_rows))
+        if report.unreadable:
+            parts.append(t("shell.balance.unreadable", cells=report.unreadable))
+        if report.period:
+            parts.append(
+                t(
+                    "shell.balance.period",
+                    change=f"{report.period['change']:,.2f}",
+                    moved=report.period["moved_rows"],
+                )
+            )
+        if report.unusual:
+            parts.append(report.unusual[0])
+        return " · ".join(parts)
+
+    def export_balance(self, path: str | Path) -> Path | None:
+        """اكتب نفس صفوف الشاشة بنفس ترتيبها في ملف إكسل."""
+        if self._balance is None or not self._balance_rows:
+            self._balance_note.setText(t("shell.balance.export_empty"))
+            return None
+        written = write_balance_xlsx(
+            [t(key) for key in BALANCE_EXPORT_HEADERS],
+            self._balance_rows,
+            path,
+            caption=t("shell.balance.sheet"),
+            # كود الحساب واسمه والنوع والجانب والسبب نصوص؛ المدين والدائن
+            # والرصيد أرقام يقدر العميل يجمّعها.
+            text_columns=BALANCE_TEXT_COLUMNS,
+        )
+        self._balance_note.setText(t("shell.balance.export_done", name=written.name))
+        return written
+
     # ----------------------------------------------------------------- display
 
     def set_depreciation(self, report: DepreciationReport, *, source: str = "") -> None:
         """اعرض تقرير إهلاك جاهزًا — نفس المسار اللي `load_assets` بيستخدمه."""
         self._depreciation = report
-        self._assets_table.set_rows(
+        self._fill_table(
+            self._assets_table,
             [
                 {
                     "index": position,
@@ -324,7 +551,7 @@ class MonthEndScreen(TokenWidget):
                     ),
                 }
                 for position, finding in enumerate(report.findings, start=1)
-            ]
+            ],
         )
         self._assets_summary.setToolTip(source)
         if report.clean:
@@ -348,7 +575,8 @@ class MonthEndScreen(TokenWidget):
     def set_accruals(self, report: AccrualReport, *, source: str = "") -> None:
         """اعرض تقرير استحقاقات جاهزًا — نفس المسار اللي `load_accruals` بيستخدمه."""
         self._accruals = report
-        self._accruals_table.set_rows(
+        self._fill_table(
+            self._accruals_table,
             [
                 {
                     "index": position,
@@ -363,7 +591,7 @@ class MonthEndScreen(TokenWidget):
                     ),
                 }
                 for position, finding in enumerate(report.findings, start=1)
-            ]
+            ],
         )
         self._accruals_summary.setToolTip(source)
         if report.clean:
@@ -401,6 +629,16 @@ class MonthEndScreen(TokenWidget):
     def depreciation(self) -> DepreciationReport | None:
         """آخر تقرير إهلاك اتعرض، أو `None` قبل أول فحص."""
         return self._depreciation
+
+    @property
+    def balance(self) -> TrialBalanceReport | None:
+        """آخر ميزان مراجعة اتعرض، أو `None` قبل أول فتح."""
+        return self._balance
+
+    @property
+    def balance_rows(self) -> list[list[str]]:
+        """الصفوف اللي على الجدول، بالترتيب — للتصدير وللاختبار."""
+        return self._balance_rows
 
     @property
     def accruals(self) -> AccrualReport | None:

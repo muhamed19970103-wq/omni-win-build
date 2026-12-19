@@ -2393,6 +2393,14 @@ class Shell(QObject):
             self._month_end_assets = (
                 month_end.load_assets_from_table(model.connection, model.source) is not None
             )
+        # الميزان: لو الجدول المفتوح ميزان مراجعة بيتعرض في بطاقته، ولو مش
+        # ميزان البطاقة تفضل على حالها («افتح ملف») بدل ما تقول لكل ملف
+        # «ده مش ميزان» — الملف مش لازم يعتذر عن إنه مش حاجة تانية.
+        if month_end is not None and hasattr(month_end, "load_balance_from_frame"):
+            frame = model.connection.execute(f"SELECT * FROM {model.source}").pl()  # noqa: S608
+            shown = month_end.load_balance_from_frame(frame, source=model.source)
+            if not shown.usable:
+                month_end.clear_balance()
         self._apply_scope_notes(model.source)
         return 1
 

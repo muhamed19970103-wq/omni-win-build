@@ -9,7 +9,7 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from omni.analysis.trial_balance import analyse_trial_balance
+from omni.analysis.trial_balance import analyse_trial_balance, parse_amount
 
 
 def _balanced() -> pl.DataFrame:
@@ -138,3 +138,115 @@ def test_every_number_comes_from_a_row() -> None:
     assert report.balance.debit_total == pytest.approx(
         sum(float(value) for value in frame.get_column("مدين").to_list())
     )
+
+
+# --------------------------------------------------------------- شكل Odoo
+
+
+def _odoo() -> pl.DataFrame:
+    """تصدير Odoo بعناوينه الإنجليزية، وأرقامه بفواصل آلاف وأقواس للسالب."""
+    return pl.DataFrame(
+        {
+            "Code": ["101000", "102000", "201000", "301000", "401000"],
+            "Account": ["Cash", "Bank", "Vendors", "Capital", "Sales"],
+            "Debit": ["5,000.00", "12,000.00", "0.00", "0.00", "0.00"],
+            "Credit": ["0.00", "0.00", "8,000.00", "7,000.00", "2,000.00"],
+            "Balance": ["5,000.00", "12,000.00", "(8,000.00)", "(7,000.00)", "(2,000.00)"],
+            "Total": ["17,000.00", "", "17,000.00", "", ""],
+        }
+    )
+
+
+def test_an_odoo_export_is_read_with_its_english_headers() -> None:
+    """أعمدة Odoo الإنجليزية (Code · Account · Debit · Credit · Balance) كفاية."""
+    report = analyse_trial_balance(_odoo().drop("Total"))
+    assert report.usable is True
+    assert report.roles["account"] == "Account"
+    assert report.roles["code"] == "Code"
+    assert report.roles["debit"] == "Debit"
+    assert report.balance is not None
+    assert report.balance.debit_total == pytest.approx(17000.0)
+    assert report.balance.credit_total == pytest.approx(17000.0)
+    assert report.balance.balanced is True
+
+
+def test_amounts_written_the_odoo_way_are_read() -> None:
+    """فواصل آلاف · السالب بين قوسين · الفاصلة العربية · الأرقام العربية."""
+    assert parse_amount("1,234.50") == pytest.approx(1234.50)
+    assert parse_amount("(1,234.00)") == pytest.approx(-1234.00)
+    assert parse_amount("1٬234٫56") == pytest.approx(1234.56)
+    assert parse_amount("١٢٣٤") == pytest.approx(1234.0)
+    assert parse_amount("1.234,56") == pytest.approx(1234.56)
+    assert parse_amount("1234-") == pytest.approx(-1234.0)
+    assert parse_amount("") is None
+    assert parse_amount("—") is None
+
+
+def test_a_code_column_does_not_become_the_account_name() -> None:
+    """«رقم الحساب» كود، مش اسم: الاسم من «اسم الحساب» والكود بيتحفظ في السطر."""
+    frame = pl.DataFrame(
+        {
+            "رقم الحساب": ["101000", "102000"],
+            "اسم الحساب": ["الصندوق", "البنك"],
+            "مدين": [100.0, 200.0],
+            "دائن": [0.0, 0.0],
+            "الرصيد": [100.0, 200.0],
+        }
+    )
+    report = analyse_trial_balance(frame)
+    assert report.roles["account"] == "اسم الحساب"
+    assert report.roles["code"] == "رقم الحساب"
+    assert [line.name for line in report.lines] == ["الصندوق", "البنك"]
+    assert [line.code for line in report.lines] == ["101000", "102000"]
+
+
+def test_the_total_row_is_not_an_account_and_is_compared_to_the_sum() -> None:
+    """صف الإجمالي بيتشال من الحسابات، وبيتقارن بالمحسوب ويقول إنه مطابق."""
+    frame = pl.DataFrame(
+        {
+            "اسم الحساب": ["الصندوق", "البنك", "الإجمالي"],
+            "مدين": ["1,000.00", "2,000.00", "3,000.00"],
+            "دائن": ["0.00", "0.00", "0.00"],
+            "الرصيد": ["1,000.00", "2,000.00", "3,000.00"],
+        }
+    )
+    report = analyse_trial_balance(frame)
+    assert report.excluded_rows == 1
+    assert [line.name for line in report.lines] == ["الصندوق", "البنك"]
+    assert report.balance is not None
+    assert report.balance.debit_total == pytest.approx(3000.0)
+    assert report.reconcile["matches"] is True
+    assert "مطابق للمحسوب" in report.headline()
+
+
+def test_a_total_row_that_disagrees_is_reported_with_both_numbers() -> None:
+    """إجمالي الملف مختلف عن المحسوب: الرقمين بيتقالوا، والفرق بيتقال."""
+    frame = pl.DataFrame(
+        {
+            "اسم الحساب": ["الصندوق", "البنك", "Total"],
+            "مدين": ["1,000.00", "2,000.00", "3,500.00"],
+            "دائن": ["0.00", "0.00", "0.00"],
+            "الرصيد": ["1,000.00", "2,000.00", "3,500.00"],
+        }
+    )
+    report = analyse_trial_balance(frame)
+    assert report.excluded_rows == 1
+    assert report.reconcile["matches"] is False
+    sentence = report.reconcile_sentence()
+    assert "3,500.00" in sentence
+    assert "3,000.00" in sentence
+
+
+def test_an_account_whose_name_holds_the_word_total_is_kept() -> None:
+    """حساب اسمه «إجمالي المبيعات» وأرقامه أرقامه هو: يفضل حساب مش إجمالي."""
+    frame = pl.DataFrame(
+        {
+            "اسم الحساب": ["الصندوق", "إجمالي المبيعات"],
+            "مدين": ["1,000.00", "0.00"],
+            "دائن": ["0.00", "700.00"],
+            "الرصيد": ["1,000.00", "(700.00)"],
+        }
+    )
+    report = analyse_trial_balance(frame)
+    assert report.excluded_rows == 0
+    assert [line.name for line in report.lines] == ["الصندوق", "إجمالي المبيعات"]
