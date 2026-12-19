@@ -1868,7 +1868,20 @@ def workbook_tables(request: ImportRequest) -> list[Any]:
             context={"path": str(request.path)},
         )
     wanted_sheet = wanted
-    result = ingest(request.path, options=IngestOptions(only_sheet=wanted_sheet))
+    # ورقة مخفية مطلوبة بالاسم: القراءة الافتراضية بتستثني المخفي، فالطلب كان
+    # بيتقرا مرتين (مرة بلا نتيجة ومرة بـinclude_hidden). الورقة معروفة من
+    # ميتاداتا المصنف، فبنقراها مرة واحدة.
+    include_hidden = False
+    try:
+        from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
+
+        include_hidden = not sheet_visibility(request.path).get(str(wanted_sheet), True)
+    except Exception:  # ميتاداتا مش مقروءة: بنمشي على المسار العادي
+        include_hidden = False
+    result = ingest(
+        request.path,
+        options=IngestOptions(only_sheet=wanted_sheet, include_hidden=include_hidden),
+    )
     if not result.tables and wanted:
         # الورقة المطلوبة مش موجودة في القراءة الافتراضية: إما مخفية أو اسم
         # غلط. بنجرّب المخفي قبل ما نقول «مش موجودة».

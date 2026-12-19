@@ -109,6 +109,10 @@ def _hidden_row_counts(
 #: أكبر مصنف بيتحمّل كله عند الفتح؛ الأكبر منه بيتحمّل وقت الطلب.
 PRELOAD_MAX_BYTES: Final[int] = 8 * 1024 * 1024
 
+#: أكتر عدد ورقات بيتحمّل مقدمًا. فوقه، الورقة بتتقرا لما المستخدم يختارها:
+#: ٢٦ ورقة عند الفتح = ٢٥٫٩٥ ثانية، وورقة واحدة = ١٫٠٦ ثانية.
+PRELOAD_MAX_SHEETS: Final[int] = 8
+
 
 def _other_sheets(target: Path) -> list[str]:
     """أسماء الورقات في المصنف، من ميتاداتا الملف نفسه (بدون خلايا)."""
@@ -624,9 +628,16 @@ class MainWindow(QMainWindow):
             # الصغيرة بتتحمّل هنا على طول؛ الكبيرة في الخيط العامل بعد ما
             # الشاشة تظهر. قياس: ٣ ورقات × ٢٠٠ ألف صف متزامنة كانت بتوقف
             # النافذة دقايق.
-            for other in (
-                _other_sheets(target) if target.stat().st_size <= PRELOAD_MAX_BYTES else []
-            ):
+            # مصنف كبير (أكتر من PRELOAD_MAX_SHEETS ورقة) بيتقرا بالورقة عند
+            # الطلب: قراءة ٢٦ ورقة عند الفتح كانت ٢٥٫٩٥ ثانية على ملف ٦٦٧ كيلو،
+            # وقراءة ورقة واحدة ١٫٠٦ ثانية. الفتح بيستنى الورقة اللي المستخدم
+            # طلبها بس، والباقي وقت ما يختارها.
+            other_names = _other_sheets(target)
+            eager = (
+                target.stat().st_size <= PRELOAD_MAX_BYTES
+                and len(other_names) <= PRELOAD_MAX_SHEETS
+            )
+            for other in (other_names if eager else []):
                 other_key = (str(target), other)
                 if other_key not in cache:
                     read = _read_sheet(target, table, other)
@@ -823,13 +834,20 @@ class MainWindow(QMainWindow):
             "sheet": prepared.get("sheet"),
             # الورقة دي فيها كام جدول، وبتحسب إيه دلوقتي: القايمة بتعرض بلوكات
             # الورقة الحالية من الرقمين دول، والسطر بيكتبهم للمستخدم.
+            # الورقات اللي اتقرت فعلًا: القايمة بتقول «بيتحمّل» على الباقي،
+            # ما تسيبش المستخدم يفتكر إن الورقة فاضية وهي لسه ما اتقرتش.
+            "cached_sheets": [
+                str(name)
+                for (cached_target, name) in getattr(self, "_sheet_frames", {})
+                if cached_target == str(target)
+            ],
             "sheet_blocks": int(prepared.get("sheet_blocks") or 1),
             "sheet_block": int(prepared.get("sheet_block") or 1),
             "table": request.table_name,
         }
         # الحقائق محفوظة عشان القايمة تتحدّث لما التحميل الخلفي يخلص.
         self._load_facts = facts
-        if len(facts["sheets"]) > 1:
+        if 1 < len(facts["sheets"]) <= PRELOAD_MAX_SHEETS:
             self.preload_sheets_in_background(prepared)
         return facts
 

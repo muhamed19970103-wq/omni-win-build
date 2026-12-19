@@ -1222,5 +1222,6 @@
   "shell.sheets.count": "المصنف فيه {count} شيت",
   "shell.sheets.block_item": "{name} — جدول {index} من {count}",
   "shell.post_import.hidden_note": "فيه {count} شيت مخفي — تفتحهم من القايمة (منهم {with_rows} فيهم بيانات، مش داخلين التحليل الافتراضي)",
-  "shell.post_import.blocks_note": "الورقة دي فيها {count} جداول — بتشوف {index} من {count}، والباقي من القايمة"
+  "shell.post_import.blocks_note": "الورقة دي فيها {count} جداول — بتشوف {index} من {count}، والباقي من القايمة",
+  "shell.sheets.loading_item": "{name} — بيتحمّل لما تختاره"
 }

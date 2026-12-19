@@ -1386,8 +1386,13 @@ class Shell(QObject):
         box.blockSignals(True)
         box.clear()
         wanted = 0
+        cached = {str(name) for name in (facts.get("cached_sheets") or ())}
         for name in names:
             label = t("shell.sheets.hidden_item", name=name) if name in hidden else name
+            if cached and name not in cached:
+                # مش مقروءة بعد: بتتقرا وقت ما تتختار، والقايمة بتقول كده بدل
+                # ما تسيب الاسم يوعد بورقة جاهزة.
+                label = t("shell.sheets.loading_item", name=label)
             if name == current and blocks > 1:
                 for number in range(1, blocks + 1):
                     box.addItem(

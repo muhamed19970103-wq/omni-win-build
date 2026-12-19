@@ -1222,5 +1222,6 @@
   "shell.sheets.count": "The workbook has {count} sheets",
   "shell.sheets.block_item": "{name} — table {index} of {count}",
   "shell.post_import.hidden_note": "{count} sheets are hidden — open them from the list ({with_rows} of them hold data and are outside the default analysis)",
-  "shell.post_import.blocks_note": "this sheet holds {count} tables — you are seeing {index} of {count}; the rest are in the list"
+  "shell.post_import.blocks_note": "this sheet holds {count} tables — you are seeing {index} of {count}; the rest are in the list",
+  "shell.sheets.loading_item": "{name} — loads when you pick it"
 }
