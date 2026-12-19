@@ -191,7 +191,11 @@ def test_the_analysis_screen_prints_that_summary_for_a_real_frame() -> None:
     )
     screen = AnalysisScreen(None, "light", None)
     screen.set_frame(frame)
-    assert screen.summary() == "3 صفوف · عمودين · مفيش صفوف مكررة"
+    # السطر بقى فيه حكم الفلوس كمان (0.1.17): الجدول ده مفيهوش عمود مبلغ،
+    # والسطر بيقوله بدل ما يسكت — والشرط القديم كان بيثبت السطر قبل الإضافة.
+    assert screen.summary() == (
+        "3 صفوف · عمودين · مفيش صفوف مكررة · مفيش عمود مبلغ في الجدول، فمفيش تحليل فلوس."
+    )
 
 
 # --------------------------------------------------------------- DF-192

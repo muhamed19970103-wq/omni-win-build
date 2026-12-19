@@ -32,6 +32,7 @@ from omni.analysis.find_rows import count_rows, search_table
 from omni.analysis.sort_rows import SortKey, grouped_table, sorted_table
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
+from omni.ui.components.qss import sheet_switcher_rules
 from omni.branding.counts import count_of
 from omni.commercial.demo import DemoSession
 from omni.format.reasons import arabic_reason
@@ -86,10 +87,10 @@ from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tab_policy import (
-    ALL_TABS_LABEL,
-    KIND_LABELS,
+    all_tabs_label,
+    content_kind_label,
     TABS,
-    ZONE_LABELS,
+    zone_label,
     layout_for_choice,
     nav_order,
     page_order,
@@ -194,7 +195,7 @@ class _KindChip(Chip):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._menu = QMenu(self)
         for kind in ("accounting", "engineering", "text", "text_numbers", "unsure"):
-            action = self._menu.addAction(KIND_LABELS[kind])
+            action = self._menu.addAction(content_kind_label(kind))
             action.triggered.connect(lambda _checked=False, choice=kind: self.chosen.emit(choice))
 
     def mousePressEvent(self, event: Any) -> None:  # noqa: N802 - اسم Qt
@@ -543,7 +544,7 @@ class Shell(QObject):
         """
         self.all_tabs_button = QToolButton(self.window)
         self.all_tabs_button.setObjectName("AllTabsButton")
-        self.all_tabs_button.setText(ALL_TABS_LABEL)
+        self.all_tabs_button.setText(all_tabs_label())
         self.all_tabs_button.setToolTip(t("shell.tabs.all_tip"))
         self.all_tabs_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.all_tabs_button)
@@ -584,21 +585,32 @@ class Shell(QObject):
                 continue
             # عنوان المنطقة عنصر معطّل مش فاصل: `addSection` بيرسم خط بس،
             # والعنوان بيضيع في أغلب الستايلات — والتقسيم من غيره مش مفهوم.
-            header = menu.addAction(ZONE_LABELS[zone])
+            header = menu.addAction(zone_label(zone))
             header.setEnabled(False)
             for key in tabs:
                 title = titles.get(key, key)
                 if zone == "file" and not loaded:
-                    title = f"{title} — محتاج ملف"
+                    title = t("shell.controller.needs_file_suffix", title=title)
                 action = menu.addAction(title)
                 action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
                 count += 1
         return count
 
     def file_display_name(self) -> str:
-        """اسم الملف اللي البرنامج شغال عليه، أو «جدول داخلي» لو مش من ملف."""
+        """اسم الملف اللي البرنامج شغال عليه، أو اسم الجدول لو مش من ملف.
+
+        «جدول داخلي» كانت بتتقال على أي جدول مش من ملف، وسطر النطاق كان بيقول
+        «على الملف المفتوح: جدول داخلي» والمستخدم مش عارف الشاشة بتقرا إيه.
+        اسم الجدول موجود، فبيتقال.
+        """
         name = getattr(self, "_loaded_file_name", "")
-        return str(name) if name else t("shell.file_context.internal")
+        if name:
+            return str(name)
+        table = str((getattr(self, "load_state", {}) or {}).get("table") or "")
+        if not table:
+            model = getattr(getattr(self, "window", None), "_model", None)
+            table = str(getattr(model, "source", "") or getattr(model, "_source", "") or "")
+        return table or t("shell.file_context.internal")
 
     def classify_open_document(self, model: Any) -> Any:
         """نوع المستند المحاسبي من نفس الجدول المفتوح (أعمدة + أرقام)."""
@@ -632,7 +644,7 @@ class Shell(QObject):
             return str(chip.text())
         from omni.analysis.document_kind import label_for  # noqa: PLC0415
 
-        chip.setText(f"الملف ده: {label_for(classification)}")
+        chip.setText(t("shell.controller.chip_prefix", label=label_for(classification)))
         return str(chip.text())
 
     def open_table_profile(self, model: Any) -> tuple[Any, Any]:
@@ -1105,18 +1117,7 @@ class Shell(QObject):
         self.sheet_box.setMinimumWidth(150)
         self.sheet_box.setVisible(False)
         # السهم جزء من الشكل: من غيره الخانة بتقرا كـ«نص» مش كـ«اختيار».
-        self.sheet_box.setStyleSheet(
-            "QComboBox#sheetSwitcher {"
-            " border: 1px solid palette(mid); border-radius: 6px;"
-            " padding: 2px 8px 2px 22px; background: palette(base); }"
-            "QComboBox#sheetSwitcher::drop-down {"
-            " subcontrol-origin: padding; subcontrol-position: left center;"
-            " width: 20px; border: none; }"
-            "QComboBox#sheetSwitcher::down-arrow {"
-            " image: none; width: 0px; height: 0px;"
-            " border-left: 5px solid transparent; border-right: 5px solid transparent;"
-            " border-top: 6px solid palette(text); margin-left: 6px; }"
-        )
+        self.sheet_box.setStyleSheet(sheet_switcher_rules())
         self.sheet_box.activated.connect(self._on_sheet_chosen)
         card.add_header_widget(self.sheet_box)
         added = 0
@@ -1596,7 +1597,7 @@ class Shell(QObject):
         self._sorted_sources = sorted_sources
         runner = TaskRunner(window)
         self._sort_runner = runner
-        names = "، ".join(keys)
+        names = t("shell.controller.list_separator").join(keys)
         runner.finished.connect(
             lambda target: self._after_sort(str(target), t("shell.group.label", columns=names))
         )
@@ -1907,7 +1908,7 @@ class Shell(QObject):
             self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
             return None
         label = str(getattr(window, "_dataset_label", "") or t("shell.controller.dataset_fallback"))
-        suggested = str(Path.home() / f"{label} - كل الشيتات.xlsx")
+        suggested = str(Path.home() / t("shell.controller.export_all_suffix", label=label))
         chosen, _selected = QFileDialog.getSaveFileName(
             self.window, t("shell.controller.export_all_title"), suggested, "Excel (*.xlsx)"
         )

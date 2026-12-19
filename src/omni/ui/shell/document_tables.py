@@ -14,6 +14,7 @@ from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QComboBox, QLabel, QTableView, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
+from omni.ui.components.qss import sheet_switcher_rules
 
 
 class DocumentTables(QWidget):
@@ -30,20 +31,11 @@ class DocumentTables(QWidget):
         self.chooser_label = QLabel(t("shell.document_tables.choose"), self)
         layout.addWidget(self.chooser_label)
         self.chooser = QComboBox(self)
-        self.chooser.setObjectName("documentTableChooser")
+        self.chooser.setObjectName("documentSheetSwitcher")
         self.chooser.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        self.chooser.setStyleSheet(
-            "QComboBox#documentTableChooser {"
-            " border: 1px solid palette(mid); border-radius: 6px;"
-            " padding: 2px 8px 2px 22px; background: palette(base); }"
-            "QComboBox#documentTableChooser::drop-down {"
-            " subcontrol-origin: padding; subcontrol-position: left center;"
-            " width: 20px; border: none; }"
-            "QComboBox#documentTableChooser::down-arrow {"
-            " image: none; width: 0px; height: 0px;"
-            " border-left: 5px solid transparent; border-right: 5px solid transparent;"
-            " border-top: 6px solid palette(text); margin-left: 6px; }"
-        )
+        # الستايل من مكان واحد مع قايمة الورقة: نفس الشكل، ومفيش أرقام بكسل في
+        # كود الشاشة (token_lint بيمنعها).
+        self.chooser.setStyleSheet(sheet_switcher_rules())
         self.chooser.currentIndexChanged.connect(self._show_current)
         layout.addWidget(self.chooser)
         self.empty = QLabel(t("shell.document_tables.none"), self)

@@ -138,3 +138,36 @@ QLabel#DialogFieldLabel {{ color: {c["muted"]}; font-size: {caption}px; }}
 def component_stylesheet(theme: Theme) -> str:
     """The rules the component library paints itself with."""
     return _paint(load_tokens(theme.name))
+
+def sheet_switcher_rules(name: str = "light") -> str:
+    """قواعد قايمة اختيار الورقة، من التوكنز.
+
+    القايمة دي كانت بتاخد ستايلها من نص مكتوب جوه `controller.py` و
+    `document_tables.py`: نفس السطور مكرّرة، وأرقام بكسل وألوان palette جوه كود
+    الشاشة. هنا بقى المصدر واحد، والقيم من نفس التوكنز اللي بترسم باقي الواجهة.
+    """
+    tokens = load_tokens(name)
+    c = tokens.resolved
+    radius = tokens.radius["md"]
+    return f"""
+QComboBox#sheetSwitcher, QComboBox#documentSheetSwitcher {{
+    border: 1px solid {c["border"]};
+    border-radius: {radius}px;
+    padding: 2px 8px 2px 22px;
+    background: {c["surface"]};
+    color: {c["foreground"]};
+}}
+QComboBox#sheetSwitcher::drop-down, QComboBox#documentSheetSwitcher::drop-down {{
+    width: 20px;
+    border: none;
+}}
+QComboBox#sheetSwitcher::down-arrow, QComboBox#documentSheetSwitcher::down-arrow {{
+    image: none;
+    width: 0px;
+    height: 0px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid {c["foreground"]};
+    margin-left: 6px;
+}}
+"""

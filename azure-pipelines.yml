@@ -162,18 +162,21 @@ jobs:
         displayName: Checkout
         fetchDepth: 1
         clean: true
-      # The pinned PyMuPDF is the same in both files
-      # `::error::` is a GitHub annotation; on Azure it prints as plain
-      # text and the non-zero exit is what fails the step.
+      # PyMuPDF stays out of the shipped set
+      # ترخيص PyMuPDF هو AGPL، والحزمة بتتوزّع كـexe على ويندوز. السطر ده
+      # بيمنع رجوعها لملف البناء: وجودها في `packaging/requirements-win-build.txt`
+      # معناه التزام ترخيص على محمد. وجودها في `pyproject.toml` مسموح
+      # **جوه extra التطوير بس** (التستات بتقارن بيها)، وممنوع في التبعيات
+      # الأساسية اللي بتتحزّم.
+      # `::error::` is a GitHub annotation; on Azure it prints as plain text and
+      # the non-zero exit is what fails the step.
       - bash: |
-          a=$(grep -oE 'pymupdf==[0-9.]+' pyproject.toml | head -1 | cut -d= -f3)
-          b=$(grep -oE 'pymupdf==[0-9.]+' packaging/requirements-win-build.txt | head -1 | cut -d= -f3)
-          echo "pyproject.toml=${a:-none} packaging/requirements-win-build.txt=${b:-none}"
-          if [ -z "$a" ] || [ "$a" != "$b" ]; then
-            echo "::error::pymupdf is pinned differently: pyproject.toml='${a}' packaging/requirements-win-build.txt='${b}'"
+          if grep -qi 'pymupdf' packaging/requirements-win-build.txt; then
+            echo "::error::pymupdf is back in the Windows build set (AGPL)"
             exit 1
           fi
-        displayName: The pinned PyMuPDF is the same in both files
+          python -c "import tomllib,pathlib,sys; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); rt=' '.join(d['project']['dependencies']).lower(); dev=' '.join(d['project']['optional-dependencies'].get('dev',[])).lower(); sys.exit('::error::pymupdf is a runtime dependency (AGPL ships in the exe)') if 'pymupdf' in rt else None; sys.exit('::error::pymupdf left the dev extra; the tests compare against it') if 'pymupdf' not in dev else print('pymupdf: dev only')"
+        displayName: PyMuPDF stays out of the shipped set
       - task: UsePythonVersion@0
         displayName: Set up Python
         inputs:

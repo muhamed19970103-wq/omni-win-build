@@ -75,7 +75,12 @@ def test_the_data_tab_is_the_card_and_the_grid_sits_inside_it() -> None:
     assert window.tabs.indexOf(window.data_card) >= 0, "كارت البيانات لازم يبقى تبويب"
     assert window.tabs.currentWidget() is window.data_card
     assert window.data_card.isAncestorOf(window.grid)
-    assert window.data_card.heading.text() == "مراجعة 2026"
+    # عنوان الكارت فاضي **عن قصد** (0.1.17): اسم الملف بقى مكتوب في لوحة «بعد
+    # الاستيراد» فوق الشبكة مباشرة، وسطرين بنفس الاسم على نفس الشاشة تناقض.
+    # اللي بنثبته: الاسم بيظهر مرة واحدة، والكارت مش بيكرّره.
+    assert window.data_card.heading.text() == ""
+    # الاسم بيظهر في عنوان النافذة وسطر الملف، مش متكرر في رأس الكارت.
+    assert "مراجعة 2026" in window.windowTitle()
 
 
 def test_the_card_header_carries_the_four_tools_with_their_labels() -> None:

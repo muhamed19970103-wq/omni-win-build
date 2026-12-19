@@ -682,7 +682,7 @@ def _unusual(rows: list[BalanceRow], has_balance: bool) -> tuple[str, ...]:
     for row in rows:
         if row.balance < low_fence or row.balance > high_fence:
             found.append(
-                f"{row.name}: {row.balance:,.2f} خارج المدى ({low_fence:,.2f} – {high_fence:,.2f})"
+                f"{row.name}: {number_text(row.balance, 'money')} خارج المدى ({number_text(low_fence, 'money')} – {number_text(high_fence, 'money')})"
             )
     return tuple(found)
 

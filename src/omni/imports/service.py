@@ -1818,7 +1818,7 @@ def _execute_text(
 
 
 def _workbook_sheet_names(path: Path) -> list[str]:
-    """أسماء الورقات من ميتاداتا المصنف، للرسالة اللي بتقول الورقة مش موجودة."""
+    """أسماء الأوراق من ميتاداتا المصنف، للرسالة اللي بتقول الورقة مش موجودة."""
     try:
         from omni.ingest.reports import sheet_visibility  # noqa: PLC0415
 
@@ -1859,7 +1859,7 @@ def workbook_sheet_and_tables(request: ImportRequest) -> tuple[str, list[Any]]:
     ``OMNI-IO-018`` أو تقول «تعذّر قراءة المصنف». الورقة المطلوبة بتتجرّب
     الأول، وبعدها اللي بعدها بالترتيب لحد أول ورقة فيها جدول — والمستخدم
     بيتقاله اسم الورقة اللي اتفتحت بدل اللي طلبها. لو مفيش ولا ورقة فيها جدول،
-    الرسالة بتقول كده وبتعرض أسماء الورقات.
+    الرسالة بتقول كده وبتعرض أسماء الأوراق.
     """
     names = _workbook_sheet_names(request.path)
     if not names:
@@ -1870,7 +1870,7 @@ def workbook_sheet_and_tables(request: ImportRequest) -> tuple[str, list[Any]]:
         )
     wanted = (request.sheet or "").strip()
     if wanted and wanted not in names:
-        # اسم مش في المصنف: رسالة بالاسم والورقات اللي فيه. النزول على ورقة
+        # اسم مش في المصنف: رسالة بالاسم والأوراق اللي فيه. النزول على ورقة
         # تانية هنا معناه استيراد ورقة المستخدم ما طلبهاش.
         raise OmniValueError(
             f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: " + "، ".join(names),
@@ -1883,7 +1883,7 @@ def workbook_sheet_and_tables(request: ImportRequest) -> tuple[str, list[Any]]:
         if tables:
             return str(name), tables
     raise OmniValueError(
-        "مفيش ورقة فيها جدول بيانات في الملف ده. الورقات اللي فيه: " + "، ".join(names),
+        "مفيش ورقة فيها جدول بيانات في الملف ده. الأوراق اللي فيه: " + "، ".join(names),
         code="OMNI-IO-019",
         context={"path": str(request.path), "sheets": names},
     )

@@ -203,7 +203,9 @@ def test_digit_conversion_is_defined_in_one_module_only() -> None:
 #: دي شغل الدفعة اللي جاية مع `main` ومش من حق الدفعة دي تعدّله؛ مسجّلة في
 #: `docs/OPEN-DEFECTS.md` باسم DF-25. القايمة دي بتخلّي القاعدة سَنّة: أي ملف
 #: جديد بيلزق صيغة بيفشل، وأي إصلاح لازم يقلّل الرقم هنا في نفس الكوميت.
-_PINNED_GROUPED_FORMAT = {"omni/ui/shell/month_end_screen.py": 10}
+# مفيش استثناء: `:,.2f` في أي ملف تاني بيبقى عيب. الاستثناء القديم
+# (month_end_screen.py: 10) اتشال في 0.1.17 لما السطور دي اتحوّلت للوحدة.
+_PINNED_GROUPED_FORMAT: dict[str, int] = {}
 
 
 def test_no_hard_coded_grouped_format_outside_the_unit() -> None:

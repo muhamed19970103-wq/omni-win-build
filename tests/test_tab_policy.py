@@ -13,8 +13,8 @@ import pytest
 
 from omni.analysis.content_kind import ContentKind
 from omni.ui.shell.tab_policy import (
-    ALL_TABS_LABEL,
-    KIND_LABELS,
+    all_tabs_label,
+    content_kind_label,
     TAB_NEEDS,
     TABS,
     layout_for,
@@ -80,12 +80,15 @@ def test_a_choice_overrides_an_unsure_classification() -> None:
 def test_the_type_is_written_next_to_the_file_bar(kind: ContentKind) -> None:
     """النوع مكتوب دايمًا — مش لما التصنيف يفشل بس."""
     layout = layout_for(kind)
-    assert layout.chip == f"الملف ده: {KIND_LABELS[kind]}"
+    # الشيب بقى من الكتالوج (نفس النص، مصدره واحد): اللي بنقارنه هو النص
+    # اللي الشاشة بتعرضه فعلًا، مش قاموس عربي جوه الكود.
+    assert layout.chip == f"الملف ده: {content_kind_label(kind)}"
 
 
 def test_the_all_tabs_button_has_one_name() -> None:
     """اسم زرار «كل التابات» واحد في كل الأنواع."""
-    assert ALL_TABS_LABEL == "كل التابات"
+    # اسم الزرار من الكتالوج؛ التست بيثبت النص العربي اللي محمد بيشوفه.
+    assert all_tabs_label() == "كل التابات"
 
 
 def test_every_tab_has_exactly_one_zone() -> None:

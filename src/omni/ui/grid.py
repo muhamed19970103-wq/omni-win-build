@@ -1168,6 +1168,13 @@ class VirtualGrid(_MarginView):
         if leftover > 0:
             widest = max(flexible, key=lambda index: spread[index])
             spread[widest] += leftover
+        # المساحة المحجوزة لشريط التمرير الرأسي بتترد لما الشريط مش ظاهر: الحجز
+        # الدايم كان بيسيب ١٢ بكسل فراغ على حافة الشاشة في جدول صفين، والحارس
+        # بيقيس إن الأعمدة بتغطي العرض كله. الحجز لسه بيمنع حلقة التخطيط لأنه
+        # بيتحسب قبل أي تغيير، والرد ده بيتشال في الحسبة اللي بعدها لو الشريط ظهر.
+        if bar is not None and reserved and not bar.isVisible():
+            widest = max(flexible, key=lambda index: spread[index])
+            spread[widest] += reserved
         return spread
 
     def _place_pinned(self) -> None:

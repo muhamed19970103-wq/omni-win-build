@@ -11,7 +11,13 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from omni.analysis.dedup_rows import DedupError, DedupPlan, apply_plan, plan_duplicates, restore
+from omni.analysis.dedup_rows import (
+    DedupError,
+    DedupPlan,
+    apply_plan,
+    plan_duplicates,
+    restore_dedup,
+)
 from omni.branding.catalog import t
 from omni.format.reasons import arabic_reason
 from omni.ui.components.buttons import Button
@@ -102,7 +108,7 @@ class DedupDialog(QDialog):
         """رجّع الجدول من النسخة، وارجع عدد الصفوف بعد الرجوع."""
         if self._backup is None:
             return 0
-        rows = restore(self._connection, self._source, self._backup)
+        rows = restore_dedup(self._connection, self._source, self._backup)
         self.summary.setText(t("shell.dedup.undone", count=f"{rows:,}"))
         self.undo_button.setEnabled(False)
         return rows

@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from omni.branding.catalog import t
+
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -53,23 +55,33 @@ TAB_NEEDS: Final[dict[str, TabNeed]] = {
 }
 
 #: اسم كل منطقة كما يظهر في «كل التابات».
-ZONE_LABELS: Final[dict[TabNeed, str]] = {
-    "file": "على الملف المفتوح",
-    "feed": "بتغذّي الملف",
-    "tool": "أدوات",
+ZONE_KEYS: Final[dict[TabNeed, str]] = {
+    "file": "shell.tab_policy.zone.file",
+    "feed": "shell.tab_policy.zone.feed",
+    "tool": "shell.tab_policy.zone.tool",
 }
 
 #: ترتيب المناطق في القائمة.
 ZONE_ORDER: Final[tuple[TabNeed, ...]] = ("file", "feed", "tool")
 
 #: اسم النوع كما يظهر لمحمد.
-KIND_LABELS: Final[dict[ContentKind, str]] = {
-    "accounting": "محاسبي",
-    "engineering": "هندسي",
-    "text": "نص",
-    "text_numbers": "نص وأرقام",
-    "unsure": "مش متأكد",
+KIND_KEYS: Final[dict[ContentKind, str]] = {
+    "accounting": "shell.tab_policy.kind.accounting",
+    "engineering": "shell.tab_policy.kind.engineering",
+    "text": "shell.tab_policy.kind.text",
+    "text_numbers": "shell.tab_policy.kind.text_numbers",
+    "unsure": "shell.tab_policy.kind.unsure",
 }
+
+
+def content_kind_label(kind: ContentKind) -> str:
+    """اسم النوع كما يظهر لمحمد، من الكتالوج."""
+    return t(KIND_KEYS[kind])
+
+
+def zone_label(zone: TabNeed) -> str:
+    """اسم المنطقة كما يظهر في «كل التابات»، من الكتالوج."""
+    return t(ZONE_KEYS[zone])
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +106,7 @@ class TabLayout:
     @property
     def chip(self) -> str:
         """نص الشيب اللي بيتعرض جنب شريط الملف."""
-        return f"الملف ده: {KIND_LABELS[self.kind]}"
+        return t("shell.tab_policy.chip", kind=content_kind_label(self.kind))
 
 
 #: لكل نوع: التابات الأساسية بالترتيب، والتاب اللي بيفتح.
@@ -124,8 +136,9 @@ def layout_for_choice(kind: ContentKind | None) -> TabLayout:
     return layout_for(kind or "unsure")
 
 
-#: اسم الزرار اللي بيفتح كل التابات — ظاهر في كل الأنواع.
-ALL_TABS_LABEL: Final = "كل التابات"
+def all_tabs_label() -> str:
+    """اسم الزرار اللي بيفتح كل التابات — ظاهر في كل الأنواع."""
+    return t("shell.tab_policy.all_tabs")
 
 
 #: صفحات الشريط العلوي الظاهرة — دي اللي محمد بيشوفها قبل أي قائمة.

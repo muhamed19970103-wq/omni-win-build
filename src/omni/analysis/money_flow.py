@@ -170,7 +170,7 @@ class MoneyReport:
             return "مفيش عمود مبلغ، فمفيش فلوس تتحلل."
         word = "مصاريف" if self.direction == "expense" else "إيرادات"
         if not self.lines:
-            return f"{word}: الإجمالي {self.total:,.2f} من {self.counted} صف."
+            return f"{word}: الإجمالي {number_text(self.total, 'money')} من {self.counted} صف."
         top = self.lines[0]
         sentence = (
             f"{word}: الإجمالي {number_text(self.total, 'money')} من {self.counted} صف · "
@@ -271,7 +271,7 @@ def _unusual(values: list[float], labels: list[str]) -> tuple[str, ...]:
     low = q1 - IQR_FACTOR * spread
     for label, value in zip(labels, values, strict=True):
         if value > high or value < low:
-            found.append(f"{label}: {value:,.2f} خارج المدى ({low:,.2f} – {high:,.2f})")
+            found.append(f"{label}: {number_text(value, 'money')} خارج المدى ({number_text(low, 'money')} – {number_text(high, 'money')})")
     return tuple(found)
 
 

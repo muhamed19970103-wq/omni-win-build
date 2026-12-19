@@ -172,7 +172,7 @@ def apply_plan(
     return name
 
 
-def restore(connection: duckdb.DuckDBPyConnection, source: str, backup: str) -> int:
+def restore_dedup(connection: duckdb.DuckDBPyConnection, source: str, backup: str) -> int:
     """تراجع: الجدول يرجع زي ما كان من النسخة، وترجع عدد الصفوف."""
     exists = connection.execute(
         "SELECT count(*) FROM information_schema.tables WHERE table_name = ?", [backup]

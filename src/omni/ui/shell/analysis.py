@@ -308,14 +308,17 @@ class AnalysisScreen(TokenWidget):
                 ),
             )
             if profile.duplicate_rows
-            else ""
+            # «مفيش مكرر» جزء من الحصيلة زي عدد الصفوف: السطر كان بيسيبها لما
+            # مفيش مكرر، فالمستخدم ما كانش عارف إذا اتفحصت ولا لأ.
+            else t("shell.analysis.summary.no_duplicates")
         )
         self._money = analyse_money(frame, direction=self._money_direction)
         self._summary = t(
             "shell.analysis.summary.line",
             rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
             columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
-            money=duplicates + self._money_text(self._money),
+            duplicates=duplicates,
+            money=self._money_text(self._money),
         )
         self._rows = [
             (

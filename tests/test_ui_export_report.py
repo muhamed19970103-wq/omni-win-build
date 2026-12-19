@@ -72,7 +72,11 @@ def test_the_button_sits_beside_the_excel_export(window) -> None:
     keys = list(window.shell.ribbon.buttons())
     assert "export" in keys
     assert "export_report" in keys
-    assert keys.index("export_report") == keys.index("export") + 1
+    # «صدّر كل الشيتات» دخل بين الاتنين في 0.1.17، فبقى التقرير مش ملاصق
+    # لتصدير الإكسل بالحرف. المطلوب فعلًا إنه في نفس بلوك التصدير: التلاتة
+    # ورا بعض في نفس المجموعة.
+    assert keys.index("export_all_sheets") == keys.index("export") + 1
+    assert keys.index("export_report") == keys.index("export") + 2
 
 
 def test_exporting_writes_a_word_file_with_arabic_and_the_table_numbers(

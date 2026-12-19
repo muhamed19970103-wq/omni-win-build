@@ -20,9 +20,11 @@ from omni.ui.app import create_app, main_window
 
 
 @pytest.mark.slow
-def test_every_theme_yields_three_readable_screens(tmp_path: Path) -> None:
+def test_every_theme_yields_five_readable_screens(tmp_path: Path) -> None:
+    # خمس شاشات لكل ثيم بعد ما اتضافت لوحة المعلومات وقايمة «كل التابات»
+    # وسطر الإشعارات للقطات (كانوا ٣: الرئيسية والقايمة والتبويبات).
     written = capture(tmp_path)
-    assert len(written) == 3 * len(THEMES)
+    assert len(written) == 5 * len(THEMES)
     for path in written:
         assert path.is_file()
         assert path.stat().st_size > 1_000, f"{path.name} is too small to be a screen"

@@ -19,6 +19,8 @@
 
 from __future__ import annotations
 
+from omni.format.numbers import number_text
+
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -620,7 +622,7 @@ class MonthEndScreen(TokenWidget):
             parts.append(
                 t(
                     "shell.balance.period",
-                    change=f"{report.period['change']:,.2f}",
+                    change=f"{number_text(report.period['change'], 'money')}",
                     moved=report.period["moved_rows"],
                 )
             )
@@ -658,10 +660,10 @@ class MonthEndScreen(TokenWidget):
                     "asset": finding.asset_id,
                     "rule": finding.title_ar,
                     "basis": t("shell.depreciation.basis_book"),
-                    "expected": "" if finding.expected is None else f"{finding.expected:,.2f}",
-                    "booked": "" if finding.booked is None else f"{finding.booked:,.2f}",
+                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",
+                    "booked": "" if finding.booked is None else f"{number_text(finding.booked, 'money')}",
                     "difference": (
-                        "" if finding.difference is None else f"{finding.difference:,.2f}"
+                        "" if finding.difference is None else f"{number_text(finding.difference, 'money')}"
                     ),
                 }
                 for position, finding in enumerate(report.findings, start=1)
@@ -681,7 +683,7 @@ class MonthEndScreen(TokenWidget):
                     "shell.depreciation.summary",
                     assets=report.checked,
                     findings=len(report.findings),
-                    total=f"{report.total_difference:,.2f}",
+                    total=f"{number_text(report.total_difference, 'money')}",
                 )
             )
         self.scan_finished.emit(self._finding_count())
@@ -698,10 +700,10 @@ class MonthEndScreen(TokenWidget):
                     "account": finding.account,
                     "period": finding.period,
                     "rule": finding.title_ar,
-                    "expected": "" if finding.expected is None else f"{finding.expected:,.2f}",
-                    "actual": "" if finding.actual is None else f"{finding.actual:,.2f}",
+                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",
+                    "actual": "" if finding.actual is None else f"{number_text(finding.actual, 'money')}",
                     "difference": (
-                        "" if finding.difference is None else f"{finding.difference:,.2f}"
+                        "" if finding.difference is None else f"{number_text(finding.difference, 'money')}"
                     ),
                 }
                 for position, finding in enumerate(report.findings, start=1)
@@ -723,9 +725,9 @@ class MonthEndScreen(TokenWidget):
                 t(
                     "shell.accruals.summary",
                     findings=len(report.findings),
-                    missing=f"{report.missing_total:,.2f}",
-                    unreversed=f"{report.unreversed_total:,.2f}",
-                    mismatch=f"{report.mismatch_total:,.2f}",
+                    missing=f"{number_text(report.missing_total, 'money')}",
+                    unreversed=f"{number_text(report.unreversed_total, 'money')}",
+                    mismatch=f"{number_text(report.mismatch_total, 'money')}",
                 )
             )
         self.scan_finished.emit(self._finding_count())

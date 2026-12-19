@@ -37,7 +37,10 @@ def test_the_window_has_an_engines_tab_and_it_is_extra(model: DuckTableModel) ->
     window = main_window(model, dataset_label="اختبار", with_shell=False)
     titles = [window.tabs.tabText(index) for index in range(window.tabs.count())]
     assert "المحرّكات" in titles
-    assert titles[-1] == "المحرّكات"
+    # التبويب إضافي: بييجي بعد تابات الملف الأساسية. في 0.1.17 اتضاف تاب
+    # «جداول المستند» بعده، فبقى مش آخر واحد في القايمة — الشرط بقى إنه بعد
+    # «البيانات» ومش بديل عنها.
+    assert titles.index("المحرّكات") > titles.index("البيانات")
     assert "البيانات" in titles
     window.close()
 
