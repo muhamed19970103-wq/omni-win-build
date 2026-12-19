@@ -298,7 +298,7 @@ def _anchors(band: list[tuple[float, float, float, str]]) -> list[float]:
 
 
 def _shares(one: list[float], other: list[float]) -> bool:
-    """الصفين ليهم نفس الأعمدة؟ (نسبة مشتركة كافية)"""
+    """الصفين ليهم نفس الأعمدة بنسبة مشتركة كافية."""
     if not one or not other:
         return False
     shared = sum(1 for value in one if any(abs(value - peer) <= ROW_TOLERANCE for peer in other))
