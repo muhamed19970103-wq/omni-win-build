@@ -1,0 +1,95 @@
+"""سياسة التابات حسب نوع الملف — الملف هو اللي يرتّب الشاشات (DF-1xx).
+
+القاعدة اللي بتحكم الملف ده: **مفيش تاب بيتشال**. التصنيف بيغيّر **الترتيب**،
+و**التابات الأساسية** اللي بتظهر بعنوان كامل، و**التاب اللي بيفتح** بعد
+الاستيراد. الباقي بيتلم في «المزيد» في نفس الشريط، وزرار «كل التابات» ظاهر
+**دايمًا** في آخر الشريط — في كل نوع، مش في حالة «مش متأكد» بس.
+
+الملف كمان بيقول اسم النوع اللي بيتعرض لمحمد جنب شريط الملف («الملف ده:
+محاسبي») وعليه ضغطة تفتح الاختيار — عشان يعرف مين رتّب الشاشات وإزاي يرجّعها.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final
+
+from omni.analysis.content_kind import ContentKind
+
+#: كل التابات، بالترتيب الافتراضي النهاردة.
+TABS: Final = (
+    "dashboards",
+    "analysis",
+    "review",
+    "assurance",
+    "bank",
+    "cross_source",
+    "reviewers",
+    "month_end",
+    "tax",
+)
+
+#: اسم النوع كما يظهر لمحمد.
+KIND_LABELS: Final[dict[ContentKind, str]] = {
+    "accounting": "محاسبي",
+    "engineering": "هندسي",
+    "text": "نص",
+    "text_numbers": "نص وأرقام",
+    "unsure": "مش متأكد",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class TabLayout:
+    """ترتيب التابات لنوع واحد: الأساسية، والباقي، والافتراضي."""
+
+    kind: ContentKind
+    order: tuple[str, ...]
+    primary: tuple[str, ...]
+    default: str
+
+    @property
+    def parked(self) -> tuple[str, ...]:
+        """التابات اللي بتلم في «المزيد» — موجودة ومفتوحة، بس مش أساسية."""
+        return tuple(tab for tab in self.order if tab not in self.primary)
+
+    @property
+    def reachable(self) -> tuple[str, ...]:
+        """كل تاب ممكن توصل له من الشريط أو من «المزيد» — لازم يبقوا التسعة."""
+        return tuple(dict.fromkeys((*self.primary, *self.parked)))
+
+    @property
+    def chip(self) -> str:
+        """نص الشيب اللي بيتعرض جنب شريط الملف."""
+        return f"الملف ده: {KIND_LABELS[self.kind]}"
+
+
+#: لكل نوع: التابات الأساسية بالترتيب، والتاب اللي بيفتح.
+_PRIMARY: Final[dict[ContentKind, tuple[tuple[str, ...], str]]] = {
+    # ورقة حسابات: المراجعة أولًا، وبعدها التحليل والضرائب.
+    "accounting": (("review", "analysis", "tax"), "review"),
+    # ورقة قياس فني: التحليل واللوحات والفحص.
+    "engineering": (("analysis", "dashboards", "assurance"), "analysis"),
+    # كلام بس: التحليل والفحص.
+    "text": (("analysis", "assurance"), "analysis"),
+    # نص وأرقام: التحليل والمراجعة واللوحات.
+    "text_numbers": (("analysis", "review", "dashboards"), "analysis"),
+    # مش متأكد: زي النهاردة بالحرف — كل التابات أساسية.
+    "unsure": (TABS, "analysis"),
+}
+
+
+def layout_for(kind: ContentKind) -> TabLayout:
+    """ترتيب التابات لنوع ملف."""
+    primary, default = _PRIMARY[kind]
+    order = tuple(dict.fromkeys((*primary, *TABS)))
+    return TabLayout(kind=kind, order=order, primary=tuple(primary), default=default)
+
+
+def layout_for_choice(kind: ContentKind | None) -> TabLayout:
+    """نوع اختاره محمد بضغطة، أو «مش متأكد» لو مفيش اختيار."""
+    return layout_for(kind or "unsure")
+
+
+#: اسم الزرار اللي بيفتح كل التابات — ظاهر في كل الأنواع.
+ALL_TABS_LABEL: Final = "كل التابات"
