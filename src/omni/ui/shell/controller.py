@@ -548,7 +548,7 @@ class Shell(QObject):
                 return "unsure"
             # الاسم بتيجي من الجدول اللي الشبكة بتقرا منه، ومتحاط بين علامتي
             # تنصيص عشان أي مسافة في الاسم ما تتقراش كأمر.
-            # noqa التالي: اسم الجدول جاي من الشبكة نفسها، ومهروب بالتنصيص.
+
             query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))  # noqa: S608
             frame = pl.from_arrow(model.connection.execute(query).arrow())
             return classify_frame(frame).kind
