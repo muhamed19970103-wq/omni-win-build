@@ -1177,5 +1177,17 @@
   "shell.ribbon.columns": "Choose columns",
   "shell.ribbon.columns_tip": "Choose which columns show on screen",
   "shell.sort.label": "Sorted by “{column}”",
-  "shell.group.label": "Grouped by “{columns}”"
+  "shell.group.label": "Grouped by “{columns}”",
+  "shell.find.title": "Search rows",
+  "shell.find.hint": "The search covers every column and every row of the table, not just the page on screen.",
+  "shell.find.placeholder": "Type a word…",
+  "shell.find.run": "Search",
+  "shell.find.empty": "Type a word to search for.",
+  "shell.find.running": "Searching every row for “{query}”…",
+  "shell.find.done": "Found {rows} rows with “{query}”. “Restore original” puts the table back.",
+  "shell.find.none": "No row contains “{query}” anywhere in the table ({rows} rows checked).",
+  "shell.find.label": "Search results for “{query}”",
+  "shell.find.job": "Search for “{query}”",
+  "shell.ribbon.find_rows": "Search rows",
+  "shell.ribbon.find_rows_tip": "Look for a word in every column and every row"
 }

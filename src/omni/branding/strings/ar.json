@@ -1177,5 +1177,17 @@
   "shell.ribbon.columns": "اختيار أعمدة",
   "shell.ribbon.columns_tip": "اختار الأعمدة اللي تظهر على الشاشة",
   "shell.sort.label": "مرتّب على «{column}»",
-  "shell.group.label": "مجمّع على «{columns}»"
+  "shell.group.label": "مجمّع على «{columns}»",
+  "shell.find.title": "ابحث في الصفوف",
+  "shell.find.hint": "البحث بيدوّر في كل الأعمدة وكل صفوف الجدول — مش في الصفحة الظاهرة بس.",
+  "shell.find.placeholder": "اكتب كلمة…",
+  "shell.find.run": "ابحث",
+  "shell.find.empty": "اكتب كلمة تبحث عنها.",
+  "shell.find.running": "ببحث عن «{query}» في كل الصفوف…",
+  "shell.find.done": "لقيت {rows} صف فيه «{query}». «رجّع الأصلي» بيرجّع الجدول.",
+  "shell.find.none": "مفيش صف فيه «{query}» في الجدول كله ({rows} صف اتفحصوا).",
+  "shell.find.label": "نتيجة البحث عن «{query}»",
+  "shell.find.job": "بحث عن «{query}»",
+  "shell.ribbon.find_rows": "ابحث في الصفوف",
+  "shell.ribbon.find_rows_tip": "دوّر على كلمة في كل أعمدة الجدول وكل صفوفه"
 }

@@ -165,3 +165,25 @@ def test_column_choice_hides_without_touching_the_data(window) -> None:
     assert window.grid.model().columnCount() >= 3, "الأعمدة اتشالت من الموديل مش من الشاشة"
     assert grid.show_only(["الصنف", "المبلغ"]) == 0
     assert grid.hidden_columns() == set()
+
+
+def test_searching_the_whole_table_finds_rows_and_shows_them(window) -> None:
+    """البحث بيشتغل على كل الصفوف، والنتيجة جدول فيه المطابق بس."""
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    assert shell.run_search("ج") is True
+    _wait_shell(window)
+    rows = window.grid.model().rowCount()
+    assert rows == 1, f"«ج» موجود في صف واحد، ظهر {rows}"
+    assert _header(window)[0] == "الصنف"
+
+
+def test_a_search_with_no_hit_says_so_and_leaves_the_table_alone(window) -> None:
+    """الضابط السالب: مفيش نتيجة → الجدول زي ما هو، ورسالة فيها العدد."""
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    before = _first_cells(window, 0)
+    shell.run_search("كلمة-مش-موجودة")
+    _wait_shell(window)
+    assert _first_cells(window, 0) == before
+    assert window.grid.model().rowCount() == 4

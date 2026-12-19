@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.analysis.find_rows import count_rows, search_table
 from omni.analysis.sort_rows import SortKey, grouped_table, sorted_table
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
@@ -94,6 +95,7 @@ from omni.ui.shell.tab_policy import (
 )
 from omni.ui.shell.table_columns_dialog import TableColumnsDialog
 from omni.ui.shell.table_group_dialog import TableGroupDialog
+from omni.ui.shell.table_search_dialog import TableSearchDialog
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
@@ -825,6 +827,11 @@ class Shell(QObject):
         )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button(
+            "find_rows",
+            t("shell.ribbon.find_rows"),
+            t("shell.ribbon.find_rows_tip"),
+        )
+        move.add_button(
             "group",
             t("shell.ribbon.group"),
             t("shell.ribbon.group_tip"),
@@ -851,7 +858,7 @@ class Shell(QObject):
         )
         # الشريط على سقفه (1000px على لابتوب)، فأربعة من الخمسة في «المزيد»
         # في نفس المجموعة، و«ترتيب» ظاهر لأن محمد طلبه زرار. القياس: 906px.
-        for key in ("group", "columns", "cancel_sort", "restore_order"):
+        for key in ("find_rows", "group", "columns", "cancel_sort", "restore_order"):
             move.park(key, t("shell.ribbon.more"))
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
         move.add_button("bottom", t("shell.ribbon.last_row"), t("shell.ribbon.bottom_tip"))
@@ -1196,6 +1203,9 @@ class Shell(QObject):
             }
         )
         self._point_screens_at_model()
+        # كارت «الصفوف المحمّلة» لازم يقول صفوف الجدول اللي على الشاشة، مش
+        # صفوف الملف الأصلي — وإلا السطر بيقول ١ والكارت بيقول ٨.
+        self.update_kpis()
         if switch:
             self.show_tab(grid)
         self.notify(t("shell.split_merge.opened", name=label or name, rows=f"{rows:,}"), "success")
@@ -1258,6 +1268,76 @@ class Shell(QObject):
             self.notify(t("shell.sort.no_column"), "warning")
             return None
         return column
+
+    def search_open_table(self) -> Any:
+        """زر «ابحث في الصفوف»: نص واحد، وكل الصفوف، بره خيط الواجهة."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            self.notify(t("shell.sort.no_table"), "warning")
+            return None
+        dialog = TableSearchDialog(window)
+        if dialog.exec() != int(QDialog.DialogCode.Accepted) or not dialog.query:
+            return None
+        return self.run_search(dialog.query)
+
+    def run_search(self, query: str) -> Any:
+        """نفّذ البحث على الجدول كله — نفس مسار الترتيب: خيط ومركز مهام."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        running = getattr(self, "_sort_runner", None)
+        if running is not None and running.is_running():
+            self.notify(t("shell.sort.busy"), "warning")
+            return None
+        source = str(getattr(model, "source", "") or "")
+        sorted_sources = getattr(self, "_sorted_sources", set())
+        if source and source not in sorted_sources:
+            self._sort_origin = source
+        self._sorted_sources = sorted_sources
+        total = 0
+        try:
+            total = count_rows(model.connection, model.source)
+        except Exception:
+            total = 0
+        runner = TaskRunner(window)
+        self._sort_runner = runner
+        runner.finished.connect(lambda target: self._after_search(str(target), query, total))
+        runner.failed.connect(lambda message: self.notify(message, "danger"))
+        runner.cancelled.connect(lambda: self.notify(t("shell.sort.cancelled"), "warning"))
+        started = runner.start(
+            lambda report, should_cancel: search_table(
+                model.connection,
+                model.source,
+                query,
+                report=report,
+                should_cancel=should_cancel,
+            )
+        )
+        if started:
+            if self.jobs is not None:
+                self.jobs.track(t("shell.find.job", query=query), runner)
+            self.notify(t("shell.find.running", query=query), "info")
+        return started
+
+    def _after_search(self, target: str, query: str, total: int) -> None:
+        """بعد البحث: اعرض النتيجة، وقول الرقم — أو قول إن مفيش نتيجة."""
+        sources: set[str] = getattr(self, "_sorted_sources", set())
+        sources.add(target)
+        self._sorted_sources = sources
+        found = 0
+        model = getattr(cast(Any, self.window), "_model", None)
+        if model is not None:
+            try:
+                found = count_rows(model.connection, target)
+            except Exception:
+                found = 0
+        if found == 0:
+            self.notify(t("shell.find.none", query=query, rows=f"{total:,}"), "warning")
+            return
+        self.show_table(target, t("shell.find.label", query=query), switch=False)
+        self.notify(t("shell.find.done", query=query, rows=f"{found:,}"), "success")
 
     def group_open_table(self) -> Any:
         """زر «تجميع»: يفتح اختيار الأعمدة، وبعدها التجميع بره خيط الواجهة."""
@@ -1460,6 +1540,7 @@ class Shell(QObject):
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
             "tax_screen": lambda: self.show_tab(getattr(self, "tax", None)),
             "tax_export": self.export_tax,
+            "find_rows": self.search_open_table,
             "group": self.group_open_table,
             "columns": self.choose_columns,
             "sort": self.sort_current_column,
