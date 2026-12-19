@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import polars as pl
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -23,8 +24,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.analysis.bank_statement import BankStatementReport, analyse_bank_statement
 from omni.branding.catalog import t
 from omni.branding.money import number_text
+from omni.core.exceptions import OmniError
 from omni.fiscal.bank import (
     BookLine,
     Reconciliation,
@@ -35,6 +38,7 @@ from omni.fiscal.bank import (
 from omni.fiscal.money import as_decimal
 from omni.format.reasons import arabic_reason
 from omni.imports.statement import STATEMENT_COLUMNS, STATEMENT_FIELDS, read_statement_table
+from omni.ingest import ingest
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
@@ -79,6 +83,8 @@ class BankScreen(TokenWidget):
         self._book_balance: Decimal | None = None
         self._line_count: int | None = None
         self._result: Reconciliation | None = None
+        #: آخر كشف اتقرا من إكسل/CSV، ومعاه نتيجة التحقق من تتابع الرصيد.
+        self._walk: BankStatementReport | None = None
 
         self._card = Card(t("shell.bank.title"), theme_name, self, stretch=False)
         self._summary = QLabel(t("shell.bank.empty"), self._card)
@@ -88,6 +94,8 @@ class BankScreen(TokenWidget):
 
         self._open = Button(t("shell.bank.open"), "primary", parent=self._card)
         self._open.clicked.connect(self.choose_statement)
+        self._open_table = Button(t("shell.bank.open_table"), "secondary", parent=self._card)
+        self._open_table.clicked.connect(self.choose_table_statement)
         self._run = Button(t("shell.bank.reconcile"), "secondary", parent=self._card)
         self._run.setEnabled(False)
         self._run.clicked.connect(self.run_reconcile)
@@ -96,6 +104,7 @@ class BankScreen(TokenWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(self.tokens.space["sm"])
         row.addWidget(self._open)
+        row.addWidget(self._open_table)
         row.addWidget(self._run)
         row.addStretch(1)
         self._card.body.addWidget(tools, 0)
@@ -147,6 +156,59 @@ class BankScreen(TokenWidget):
         )
         if chosen:
             self.open_statement(Path(chosen))
+
+    def choose_table_statement(self) -> None:
+        """اختار كشف إكسل/CSV من القرص، واعرضه مع التحقق من الرصيد."""
+        chosen, _filter = QFileDialog.getOpenFileName(
+            self, t("shell.bank.open_table"), "", "*.xlsx *.xlsm *.csv"
+        )
+        if chosen:
+            self.open_table_statement(Path(chosen))
+
+    def open_table_statement(self, path: Path) -> bool:
+        """كشف من إكسل أو CSV: الحركة، والرصيد، وتتابع الرصيد صف بصف.
+
+        ملف البنك بيوصل من المكتب غالبًا تصدير إكسل، مش OFX. نفس الجدول اللي
+        تحت بياخد الصفوف، وسطر الحالة بيقول الرصيد متتابع ولا مكسور وفي أي صف.
+        """
+        try:
+            result = ingest(path)
+            [table] = result.tables
+        except (OmniError, ValueError) as error:
+            self._walk = None
+            self._rows = []
+            self._table.set_rows([])
+            self._summary.setText(t("shell.bank.refused", reason=arabic_reason(error)))
+            self._status_label.setText("")
+            return False
+        frame = table.table
+        report = analyse_bank_statement(
+            frame if isinstance(frame, pl.DataFrame) else pl.from_arrow(frame)
+        )
+        self._walk = report
+        self._rows = []
+        self._format = "table"
+        self._table.set_rows(
+            [
+                {
+                    "shell.bank.columns.date": line.when,
+                    "shell.bank.columns.reference": "",
+                    "shell.bank.columns.debit": line.debit or "",
+                    "shell.bank.columns.credit": line.credit or "",
+                    "shell.bank.columns.description": line.description,
+                    "shell.bank.columns.balance": ("" if line.balance is None else line.balance),
+                }
+                for line in report.lines
+            ]
+        )
+        # السطرين مش نسخة من بعض: فوق الحركة، وتحت الحكم على تتابع الرصيد —
+        # تكرار نفس الجملة مرتين في نفس الشاشة بيلخبط القارئ.
+        self._summary.setText(report.movements_sentence())
+        self._status_label.setText(report.walk_sentence().strip())
+        self._line_count = report.counted
+        self._set_stats(lines=report.counted)
+        self._run.setEnabled(bool(self._book))
+        return True
 
     def open_statement(self, path: Path) -> bool:
         """اقرا كشف من مسار. الرفض بيتقال على الشاشة، والجدول بيفضل فاضي."""
@@ -256,6 +318,11 @@ class BankScreen(TokenWidget):
     def _statement_rows(self) -> list[dict[str, Any]]:
         """الصفوف بمفاتيح `fiscal.bank` يفهمها."""
         return [dict(zip(STATEMENT_COLUMNS, row, strict=True)) for row in self._rows]
+
+    @property
+    def walk(self) -> BankStatementReport | None:
+        """آخر كشف اتقرا من إكسل، ومعاه كسور الرصيد لو فيه."""
+        return self._walk
 
     def result(self) -> Reconciliation | None:
         """آخر مطابقة اتعملت."""

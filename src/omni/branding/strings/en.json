@@ -1133,5 +1133,6 @@
   "shell.analysis.money.top": "total of “{label}” {amount} ({share}%)",
   "shell.analysis.money.month_short": "biggest month {month} {amount}",
   "shell.analysis.profile.show": "Show",
-  "shell.analysis.profile.hide": "Hide"
+  "shell.analysis.profile.hide": "Hide",
+  "shell.bank.open_table": "Open a statement from Excel"
 }

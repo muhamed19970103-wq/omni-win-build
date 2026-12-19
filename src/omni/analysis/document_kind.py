@@ -403,6 +403,15 @@ def classify_document(frame: pl.DataFrame | None) -> DocClassification:
             continue
         scores[kind] = hits
         weights[kind] = len(hits) + (SIGNATURE_WEIGHT if _signature_hit(columns, kind) else 0)
+    # كشف البنك بيفرّق عن ميزان المراجعة بعمود «البيان»: الميزان فيه حساب
+    # ومدين ودائن ورصيد، والكشف فيه بيان وتاريخ ورصيد جاري.
+    if _header_hits(columns, ("بيان",)) and _header_hits(columns, ("رصيد", "balance")):
+        return DocClassification(
+            kind="bank_statement",
+            hits=SIGNATURE_WEIGHT + 1,
+            runner_up=0,
+            evidence=("بيان", "رصيد"),
+        )
     if not scores:
         from_content = _from_content(frame, columns)
         if from_content is not None and _numeric_share(frame) >= MIN_NUMERIC_SHARE:
