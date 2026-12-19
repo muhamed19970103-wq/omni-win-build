@@ -55,6 +55,15 @@ class PostImportPanel(TokenFrame):
         top.addWidget(self.headline, 1)
         top.addWidget(self.facts, 0)
         outer.addLayout(top)
+        # سطر الملاحظات: اللي المستخدم لازم يعرفه وما كانش بيشوفه — شيتات مخفية،
+        # وورقة فيها أكتر من جدول وهو شايف واحد بس. السكوت هنا معناه حسبة ناقصة
+        # وهو مش عارف.
+        self.notes = QLabel("", self)
+        self.notes.setObjectName("PostImportNotes")
+        self.notes.setWordWrap(True)
+        self.notes.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.notes.setVisible(False)
+        outer.addWidget(self.notes)
         tools = QHBoxLayout()
         tools.setSpacing(6)
         for key, label_key in ACTIONS:
@@ -74,6 +83,7 @@ class PostImportPanel(TokenFrame):
         rows: int,
         columns: int,
         issues: int,
+        notes: str = "",
     ) -> None:
         """Fill the strip from one import's own numbers and show it."""
         self.headline.setText(t("shell.post_import.headline", name=source))
@@ -87,6 +97,8 @@ class PostImportPanel(TokenFrame):
         else:
             parts.append(t("shell.post_import.no_issues"))
         self.facts.setText(" • ".join(parts))
+        self.notes.setText(notes)
+        self.notes.setVisible(bool(notes))
         self.setVisible(True)
 
     def set_available(self, key: str, available: bool, *, why: str = "") -> None:

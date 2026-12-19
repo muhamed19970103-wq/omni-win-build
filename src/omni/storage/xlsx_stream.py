@@ -492,6 +492,82 @@ def _new_sheet(
     return worksheet
 
 
+def export_sheet_rows(
+    sheets: Sequence[tuple[str, Sequence[Sequence[Any]]]],
+    target: str | Path,
+    *,
+    right_to_left: bool = True,
+) -> ExportResult:
+    """اكتب أوراق خام: صفوف كل ورقة زي ما هي في الملف الأصلي.
+
+    تصدير «كل الشيتات» كان بيمشي على جداول التحليل، والتحليل بيقسّم الورقة
+    لبلوكات (شهر لكل بلوك) وبياخد أول بلوك بس. على ملف مكتب حقيقي ده معناه
+    ورقة ٥٩١ صف تطلع ٣٦ صف. الورقة هنا بتتكتب صف-بصف من غير أي هيدر مضاف
+    ومن غير تقسيم: اللي في الملف هو اللي في الملف.
+    """
+    import xlsxwriter
+
+    from omni.commercial.guards import require_export
+
+    require_export()
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    workbook = xlsxwriter.Workbook(
+        str(target),
+        {"constant_memory": True, "in_memory": False, "strings_to_numbers": False},
+    )
+    formats = {
+        "header": workbook.add_format({"bold": True}),
+        "title": workbook.add_format({"bold": True, "font_size": 14}),
+        "date": workbook.add_format({"num_format": "yyyy-mm-dd"}),
+        "datetime": workbook.add_format({"num_format": "yyyy-mm-dd hh:mm:ss"}),
+    }
+
+    def plain_number(_places: int) -> Any:
+        """الخلية الخام بتتكتب زي ما هي، بلا صيغة رقم مخترعة."""
+        return None
+
+    rows_written = 0
+    written_sheets = 0
+    truncated_at = 0
+    taken: set[str] = set()
+    try:
+        for index, (raw_name, rows) in enumerate(sheets):
+            worksheet = workbook.add_worksheet(sheet_name(raw_name, index, taken))
+            if right_to_left:
+                worksheet.right_to_left()
+            width = max((len(row) for row in rows), default=0)
+            if width:
+                worksheet.set_column(0, width - 1, 18)
+            written_sheets += 1
+            for row_index, row in enumerate(rows):
+                if row_index >= EXCEL_MAX_ROWS:
+                    truncated_at = rows_written
+                    break
+                _write_cells(
+                    worksheet,
+                    row_index,
+                    row,
+                    formats,
+                    places=[],
+                    number_format=plain_number,
+                )
+                rows_written += 1
+            if truncated_at:
+                break
+    finally:
+        workbook.close()
+    return ExportResult(
+        path=target,
+        rows=rows_written,
+        sheets=max(1, written_sheets),
+        bytes=target.stat().st_size,
+        seconds=time.perf_counter() - started,
+        truncated_at=truncated_at,
+    )
+
+
 def export_rows(
     connection: Any,
     table: str,

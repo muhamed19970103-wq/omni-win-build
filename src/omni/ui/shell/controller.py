@@ -1377,18 +1377,34 @@ class Shell(QObject):
         names = [str(name) for name in (facts.get("sheets") or ())]
         hidden = {str(name) for name in (facts.get("hidden_sheets") or ())}
         current = str(facts.get("sheet") or "")
+        blocks = max(1, int(facts.get("sheet_blocks") or 1))
+        block = max(1, int(facts.get("sheet_block") or 1))
+        # الورقة اللي فيها أكتر من جدول (شهر لكل بلوك) بتعرض بلوك واحد في المرة.
+        # القايمة نفسها هي المدخل للباقي: الشيت الحالي بيتفرّع لسطور «جدول i من
+        # N»، فمفيش ورقة بتفضل صامتة على أول بلوك بس.
+        targets: list[tuple[str, int]] = []
         box.blockSignals(True)
         box.clear()
+        wanted = 0
         for name in names:
-            box.addItem(t("shell.sheets.hidden_item", name=name) if name in hidden else name)
-        if current:
-            position = box.findText(current)
-            if position < 0:
-                marked = t("shell.sheets.hidden_item", name=current)
-                position = box.findText(marked)
-            if position >= 0:
-                box.setCurrentIndex(position)
+            label = t("shell.sheets.hidden_item", name=name) if name in hidden else name
+            if name == current and blocks > 1:
+                for number in range(1, blocks + 1):
+                    box.addItem(
+                        t("shell.sheets.block_item", name=label, index=number, count=blocks)
+                    )
+                    targets.append((name, number))
+                    if number == block:
+                        wanted = len(targets) - 1
+            else:
+                box.addItem(label)
+                targets.append((name, 1))
+                if name == current and wanted == 0:
+                    wanted = len(targets) - 1
+        if targets:
+            box.setCurrentIndex(min(wanted, len(targets) - 1))
         box.blockSignals(False)
+        self._sheet_targets = targets
         # القايمة بتظهر لما يكون فيه أكتر من شيت، والتبديل بيمشي على نفس مسار
         # التحميل العادي. لو التحميل مش جاهز (`SHEET_SWITCH_READY`) بتفضل مخفية:
         # زرار بيفتح فراغ ممنوع.
@@ -1405,16 +1421,17 @@ class Shell(QObject):
         return len(names)
 
     def _on_sheet_chosen(self, index: int) -> None:
-        """شيت تاني من القايمة: افتحه بنفس مسار التحميل، والجدول بيتغيّر."""
-        names = list(getattr(self, "_sheet_names", []) or [])
-        if not (0 <= index < len(names)):
+        """شيت (أو بلوك جدول) تاني من القايمة: افتحه بنفس مسار التحميل."""
+        targets = list(getattr(self, "_sheet_targets", []) or [])
+        if not (0 <= index < len(targets)):
             return
+        name, block = targets[index]
         target = self.load_state.get("target")
         if target is None:
             return
         table = str(self.load_state.get("table") or "src")
-        self.notify(t("shell.sheets.opening", name=names[index]), "info")
-        self.load_path(target, table=table, sheet=names[index])
+        self.notify(t("shell.sheets.opening", name=name), "info")
+        self.load_path(target, table=table, sheet=name, block=block)
 
     def find_errors_open_table(self) -> Any:
         """زر «كشف الأخطاء»: يفحص الجدول المفتوح ويفتح جدول الملاحظات.
@@ -1876,8 +1893,6 @@ class Shell(QObject):
         مفيش دمج ومفيش ورقة «الكل» — اللي على الشاشة هو اللي بيتصدّر، إلا لما
         المستخدم يطلب ده بنفسه.
         """
-        from omni.storage.xlsx_stream import export_tables  # noqa: PLC0415
-
         window = cast(Any, self.window)
         names = list(getattr(self, "_sheet_names", []) or [])
         target_source = self.load_state.get("target")
@@ -1886,7 +1901,6 @@ class Shell(QObject):
             # زرار مش متاح على ملف مش مصنف: بيقولها بدل ما يفتح فراغ.
             self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
             return None
-        hidden = {str(name) for name in (getattr(self, "_hidden_sheets", set()) or set())}
         label = str(getattr(window, "_dataset_label", "") or t("shell.controller.dataset_fallback"))
         suggested = str(Path.home() / f"{label} - كل الشيتات.xlsx")
         chosen, _selected = QFileDialog.getSaveFileName(
@@ -1897,40 +1911,28 @@ class Shell(QObject):
         target = Path(chosen)
         if target.suffix.lower() != ".xlsx":
             target = target.with_suffix(".xlsx")
-        connection = window._model.connection
-        # قراءة واحدة للمصنف كله: كل شيت كان بيتقرا لوحده، وده كان بيعيد قراءة
-        # الملف مرة لكل ورقة (٣ قراءات كاملة على مصنف ٣ ورقات).
-        from omni.ingest.engine import IngestOptions, ingest  # noqa: PLC0415
+        # الورقة بتتكتب زي ما هي في الملف: صفوفها الخام، مش جداول التحليل.
+        # التحليل بيقسّم الورقة لبلوكات (شهر لكل بلوك)، والتصدير كان بياخد أول
+        # بلوك بس — ورقة ٥٩١ صف كانت بتطلع ٣٦ صف والملف بيقول «صدّرت كل
+        # الشيتات». التصدير ده بيكتب كل صف في كل ورقة، والمخفي بعلامته.
+        from omni.ingest.readers import read_workbook  # noqa: PLC0415
+        from omni.storage.xlsx_stream import export_sheet_rows  # noqa: PLC0415
 
-        tables_by_sheet: dict[str, Any] = {}
         try:
-            read = ingest(Path(target_source), options=IngestOptions(include_hidden=True))
-            for table in read.tables:
-                tables_by_sheet.setdefault(str(table.sheet), table.table)
+            read_sheets = read_workbook(Path(target_source))
         except Exception:
-            tables_by_sheet = {}
-        parts: list[tuple[str, str]] = []
-        skipped: list[str] = []
-        for index, name in enumerate(names):
-            table = f"sheet_export_{index}"
-            frame = tables_by_sheet.get(str(name))
-            if frame is None:
-                # ورقة واحدة مش مقروءة مش هتمنع كتابة الملف بالباقي.
-                skipped.append(str(name))
-                continue
-            connection.register(table, frame)
-            query = f"SELECT * FROM {table}"  # noqa: S608 - اسم الجدول من عندنا
-            parts.append((f"{name} (مخفي)" if name in hidden else str(name), query))
+            self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
+            return None
+        parts: list[tuple[str, Any]] = []
+        for sheet in read_sheets:
+            label = str(sheet.name)
+            if not getattr(sheet, "visible", True):
+                label = t("shell.sheets.hidden_item", name=label)
+            parts.append((label, sheet.rows))
         if not parts:
             self.notify(t("shell.controller.export_all_needs_sheets"), "warning")
             return None
-        result = export_tables(connection, parts, target)
-        if skipped:
-            # الملف اتكتب فعلًا، واللي اتخطى بيتقال بالاسم.
-            self.notify(
-                t("shell.controller.export_all_skipped", names="، ".join(skipped)),
-                "warning",
-            )
+        result = export_sheet_rows(parts, target)
         message = t(
             "shell.controller.exported_sheets",
             sheets=f"{int(result.sheets):,}",
@@ -2769,7 +2771,11 @@ class Shell(QObject):
             self.load_path(path)
 
     def load_path(
-        self, path: str | Path, table: str | None = None, sheet: str | None = None
+        self,
+        path: str | Path,
+        table: str | None = None,
+        sheet: str | None = None,
+        block: int = 1,
     ) -> dict[str, Any] | None:
         """Open one file without stopping the window while it is read.
 
@@ -2794,6 +2800,7 @@ class Shell(QObject):
             "target": target,
             "table": table or "src",
             "sheet": sheet,
+            "block": block,
             "facts": None,
             "error": None,
             # من أول طلب التحميل لحد ما آخر صف يبقى على الشاشة: الرقم اللي
@@ -2808,7 +2815,7 @@ class Shell(QObject):
 
         def work(report: Any, should_cancel: Any) -> dict[str, Any]:
             report(5)
-            prepared = prepare(target, base_table, sheet=sheet)
+            prepared = prepare(target, base_table, sheet=sheet, block=block)
             report(80)
             if should_cancel():
                 raise JobCancelledError

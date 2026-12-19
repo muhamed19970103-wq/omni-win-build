@@ -39,7 +39,7 @@ from omni.imports import (
     detect_kind,
     execute,
     preview,
-    workbook_table,
+    workbook_tables,
 )
 from omni.lineage.graph import LineageGraph
 from omni.storage import columnar
@@ -76,11 +76,34 @@ REVIEW_ROWS = (
 
 
 def _read_sheet(target: Path, table: str, sheet: str) -> Any | None:
-    """ورقة واحدة من المصنف، أو None لو مش مقروءة — من غير ما نبلع الغلط."""
+    """جداول ورقة واحدة من المصنف، أو None لو مش مقروءة — من غير بلع الغلط."""
     try:
-        return workbook_table(ImportRequest(target, table, sheet=sheet))
+        return workbook_tables(ImportRequest(target, table, sheet=sheet))
     except Exception:
         return None
+
+
+def _hidden_row_counts(
+    cache: dict[Any, Any], target: Path, hidden: list[str], *, workbook: bool
+) -> dict[str, int]:
+    """كم صف في كل ورقة مخفية، من الكاش اللي اتقرا بالفعل.
+
+    المخفي برّه التحليل الافتراضي، والمستخدم مش شايفه. العدد ده هو الفرق بين
+    «فيه شيتات مخفية» و«فيه ٤٠٦ صف مش داخلين الحسبة».
+    """
+    counts: dict[str, int] = {}
+    if not workbook:
+        return counts
+    for name in hidden:
+        blocks = cache.get((str(target), name))
+        if not blocks:
+            continue
+        if not isinstance(blocks, list):
+            blocks = [blocks]
+        total = sum(int(getattr(block, "num_rows", 0) or 0) for block in blocks)
+        if total:
+            counts[name] = total
+    return counts
 
 
 #: أكبر مصنف بيتحمّل كله عند الفتح؛ الأكبر منه بيتحمّل وقت الطلب.
@@ -543,7 +566,11 @@ class MainWindow(QMainWindow):
             self.shell.open_project(chosen)
 
     def load_path(
-        self, path: str | Path, table: str = "src", sheet: str | None = None
+        self,
+        path: str | Path,
+        table: str = "src",
+        sheet: str | None = None,
+        block: int = 1,
     ) -> dict[str, Any]:
         """Load a file into this window's live connection and show it.
 
@@ -552,10 +579,16 @@ class MainWindow(QMainWindow):
         swallowed: a file that cannot be read raises, and the caller tells the
         user why.
         """
-        return self.apply_load(self.prepare_load(path, table=table, sheet=sheet))
+        return self.apply_load(
+            self.prepare_load(path, table=table, sheet=sheet, block=block)
+        )
 
     def prepare_load(
-        self, path: str | Path, table: str = "src", sheet: str | None = None
+        self,
+        path: str | Path,
+        table: str = "src",
+        sheet: str | None = None,
+        block: int = 1,
     ) -> dict[str, Any]:
         """Read the file: everything a load needs and nothing a widget owns.
 
@@ -577,10 +610,17 @@ class MainWindow(QMainWindow):
                 cache = {}
                 self._sheet_frames = cache
             key = (str(target), str(sheet or ""))
-            frame = cache.get(key)
-            if frame is None:
-                frame = workbook_table(ImportRequest(target, table, sheet=sheet))
-                cache[key] = frame
+            # الكاش بيحفظ **جداول** الورقة كلها مش جدول واحد: الورقة اللي فيها
+            # شهر لكل بلوك ليها ١٢ جدول، والقايمة بتفتح أي واحد فيهم من غير
+            # قراءة تانية.
+            blocks = cache.get(key)
+            if blocks is None:
+                blocks = workbook_tables(ImportRequest(target, table, sheet=sheet))
+                cache[key] = blocks
+            if not isinstance(blocks, list):
+                blocks = [blocks]
+            index = min(max(1, int(block or 1)), len(blocks))
+            frame = blocks[index - 1]
             # الصغيرة بتتحمّل هنا على طول؛ الكبيرة في الخيط العامل بعد ما
             # الشاشة تظهر. قياس: ٣ ورقات × ٢٠٠ ألف صف متزامنة كانت بتوقف
             # النافذة دقايق.
@@ -617,13 +657,19 @@ class MainWindow(QMainWindow):
                 hidden = [name for name, shown in visible.items() if not shown]
             except Exception:  # مصنف مش مقروء للميتاداتا: قايمة فاضية، مش انهيار
                 names, hidden = [], []
+        # صفوف الشيتات المخفية من الكاش اللي اتعمر فوق: المستخدم لازم يعرف إن
+        # فيه بيانات مش داخلة الحسبة، والعدد من الورقة نفسها مش من تقدير.
+        hidden_rows = _hidden_row_counts(cache, target, hidden, workbook=kind in WORKBOOK_KINDS)
         return {
             "target": target,
             "table": table,
+            "hidden_rows": hidden_rows,
             "sheet": sheet or (names[0] if names else None),
             "frame": frame,
             "sheets": names,
             "hidden_sheets": hidden,
+            "sheet_blocks": len(blocks) if kind in WORKBOOK_KINDS else 1,
+            "sheet_block": index if kind in WORKBOOK_KINDS else 1,
         }
 
     def _add_derived(self, connection: Any, table: str, rows: int) -> list[Derived]:
@@ -670,7 +716,32 @@ class MainWindow(QMainWindow):
             rows=rows,
             columns=len(self._model.columns),
             issues=len(issues) if issues else 0,
+            notes=self._import_notes(prepared),
         )
+
+    def _import_notes(self, prepared: dict[str, Any]) -> str:
+        """اللي المستخدم لازم يعرفه وما كانش هيشوفه في الجدول.
+
+        شيتات مخفية بره التحليل الافتراضي، وورقة فيها أكتر من جدول وهو شايف
+        واحد منهم بس: الاتنين معناهم حسبة ناقصة لو السطر سكت.
+        """
+        lines: list[str] = []
+        hidden = [str(name) for name in (prepared.get("hidden_sheets") or ())]
+        hidden_rows = dict(prepared.get("hidden_rows") or {})
+        if hidden:
+            with_rows = len(hidden_rows)
+            lines.append(
+                t(
+                    "shell.post_import.hidden_note",
+                    count=len(hidden),
+                    with_rows=with_rows,
+                )
+            )
+        blocks = int(prepared.get("sheet_blocks") or 1)
+        block = int(prepared.get("sheet_block") or 1)
+        if blocks > 1:
+            lines.append(t("shell.post_import.blocks_note", count=blocks, index=block))
+        return " · ".join(line for line in lines if line)
 
     def apply_load(self, prepared: dict[str, Any]) -> dict[str, Any]:
         """Put what ``prepare_load`` read on screen; runs on the interface thread."""
@@ -748,7 +819,12 @@ class MainWindow(QMainWindow):
             # الورقات المخفية بتفضل معروفة بعد التبديل كمان: من غيرها القايمة
             # بتفقد علامة «(مخفي)» والتصدير بيكتب الاسم من غيرها.
             "hidden_sheets": [str(name) for name in (prepared.get("hidden_sheets") or ())],
+            "hidden_rows": dict(prepared.get("hidden_rows") or {}),
             "sheet": prepared.get("sheet"),
+            # الورقة دي فيها كام جدول، وبتحسب إيه دلوقتي: القايمة بتعرض بلوكات
+            # الورقة الحالية من الرقمين دول، والسطر بيكتبهم للمستخدم.
+            "sheet_blocks": int(prepared.get("sheet_blocks") or 1),
+            "sheet_block": int(prepared.get("sheet_block") or 1),
             "table": request.table_name,
         }
         # الحقائق محفوظة عشان القايمة تتحدّث لما التحميل الخلفي يخلص.

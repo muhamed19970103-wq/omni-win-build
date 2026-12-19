@@ -153,6 +153,8 @@ class ImportRequest:
     delimiter: str | None = None
     encoding: str | None = None
     header_row: int = 0
+    #: أي جدول من الورقة (1-based) لما الورقة فيها أكتر من بلوك — شهر لكل بلوك.
+    block: int = 1
 
     def as_dict(self) -> dict[str, Any]:
         """The request as plain data, for a log or a saved recipe."""
@@ -163,6 +165,7 @@ class ImportRequest:
             "delimiter": self.delimiter,
             "encoding": self.encoding or "تلقائي",
             "header_row": self.header_row,
+            "block": self.block,
         }
 
 
@@ -1824,9 +1827,17 @@ def _workbook_sheet_names(path: Path) -> list[str]:
         return []
 
 
-def workbook_table(request: ImportRequest) -> Any:
-    """Read a workbook into one Arrow table, without touching a connection.
+def _tables_of(result: Any, wanted: str) -> list[Any]:
+    """Every table the read produced for one sheet, in file order."""
+    return [table.table for table in result.tables if str(table.sheet) == wanted]
 
+
+def workbook_tables(request: ImportRequest) -> list[Any]:
+    """Read one sheet of a workbook into Arrow tables: one per block found.
+
+    A sheet holding a month per block comes back as several tables. The reader
+    used to hand back the first of them as if it were the sheet: on a real
+    accounting workbook that showed 36 rows of a 591-row sheet and said nothing.
     Reading is the slow half of opening a large workbook and it needs nothing
     but the file, so it is kept apart from registering the table: the screen can
     run this on a worker thread and stay answerable while it happens.
@@ -1849,9 +1860,9 @@ def workbook_table(request: ImportRequest) -> Any:
             request.path,
             options=IngestOptions(include_hidden=True, only_sheet=wanted_sheet),
         )
-        for table in with_hidden.tables:
-            if table.sheet == wanted:
-                return table.table
+        found = _tables_of(with_hidden, wanted)
+        if found:
+            return found
         names = _workbook_sheet_names(request.path)
         raise OmniValueError(
             f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: " + "، ".join(names),
@@ -1870,9 +1881,9 @@ def workbook_table(request: ImportRequest) -> Any:
         # The preview reads the sheet the reader picked; the import used to take
         # the first table in the file, so a workbook opened on «Purchases» showed
         # purchases and loaded sales, and nothing said so.
-        for table in result.tables:
-            if table.sheet == wanted:
-                return table.table
+        found = _tables_of(result, wanted)
+        if found:
+            return found
         # الورقة المخفية مش في نتيجة الاستيراد الافتراضية (المحرك بيقفل المخفي
         # عن قصد). طلب ورقة بالاسم طلب صريح، فبنقراها هي كمان بدل ما نقول
         # «مش موجودة» وهي موجودة في الملف.
@@ -1880,20 +1891,34 @@ def workbook_table(request: ImportRequest) -> Any:
             request.path,
             options=IngestOptions(include_hidden=True, only_sheet=wanted_sheet),
         )
-        for table in with_hidden.tables:
-            if table.sheet == wanted:
-                return table.table
+        found = _tables_of(with_hidden, wanted)
+        if found:
+            return found
         raise OmniValueError(
             f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: "
-            + "، ".join(sorted({table.sheet for table in result.tables})),
+            + "، ".join(sorted({str(table.sheet) for table in result.tables})),
             code="OMNI-IO-017",
             context={
                 "path": str(request.path),
                 "sheet": wanted,
-                "sheets": sorted({table.sheet for table in result.tables}),
+                "sheets": sorted({str(table.sheet) for table in result.tables}),
             },
         )
-    return result.tables[0].table
+    # مفيش ورقة مطلوبة: اللي هيتعرض هو الورقة الأولى، **بكل بلوكاتها** — البلوك
+    # الأول لوحده كان بيقف مكان الورقة كلها.
+    return _tables_of(result, str(result.tables[0].sheet))
+
+
+def workbook_table(request: ImportRequest) -> Any:
+    """Read one table of a workbook, without touching a connection.
+
+    ``request.block`` picks which block of the sheet is shown, 1-based: a sheet
+    that holds a month per block has several, and the first one used to stand in
+    for the whole sheet without a word on screen.
+    """
+    tables = workbook_tables(request)
+    wanted = max(1, int(getattr(request, "block", 1) or 1))
+    return tables[min(wanted, len(tables)) - 1]
 
 
 def _execute_workbook(request: ImportRequest, connection: duckdb.DuckDBPyConnection) -> int:

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -179,8 +180,17 @@ def _build_tables(
     *,
     source_id: str,
     options: IngestOptions,
-) -> list[IngestedTable]:
+) -> tuple[list[IngestedTable], list[tuple[str, int, int]]]:
+    """Build one table per block found in every sheet.
+
+    ``max_tables`` is a ceiling **per sheet**, not per file: a real workbook
+    with 26 sheets and a month per block needs 74 tables, and a file-wide
+    ceiling of 50 silently emptied the last six sheets of it. A sheet that does
+    exceed the ceiling comes back with the number it dropped, so the caller can
+    say so instead of showing a short sheet as if it were the whole one.
+    """
     tables: list[IngestedTable] = []
+    dropped: list[tuple[str, int, int]] = []
     for sheet in sheets:
         if not sheet.visible and not options.include_hidden:
             continue
@@ -193,8 +203,11 @@ def _build_tables(
             rows = sheet.rows
         if not rows:
             continue
-        for span_index, span in enumerate(detect_tables(rows)):
-            if len(tables) >= options.max_tables:
+        spans = detect_tables(rows)
+        built_here = 0
+        for span_index, span in enumerate(spans):
+            if built_here >= options.max_tables:
+                dropped.append((str(sheet.name), built_here, len(spans)))
                 break
             header = _clean_headers(rows[span.header_row][: span.last_column + 1])
             if span.first_column == 0 and span.last_column + 1 >= len(header):
@@ -226,7 +239,8 @@ def _build_tables(
                     source_id=f"{source_id}:{sheet.name}:{span_index + 1}",
                 )
             )
-    return tables
+            built_here += 1
+    return tables, dropped
 
 
 def _issues_for(
@@ -238,8 +252,27 @@ def _issues_for(
     protection: ProtectionReport,
     skipped_formulas: int,
     missing_cached: int = 0,
+    dropped: Sequence[tuple[str, int, int]] = (),
 ) -> tuple[dict[str, Any], ...]:
     issues: list[dict[str, Any]] = []
+    for sheet_name, kept, total in dropped:
+        # A ceiling that cuts a sheet in silence reads as a complete sheet on
+        # screen. The number that was dropped is part of the result.
+        issues.append(
+            {
+                "code": "OMNI-ING-050",
+                "severity": "warning",
+                "message_ar": (
+                    f"الورقة «{sheet_name}» فيها {total} جدول، اتعرض {kept}؛ "
+                    f"الباقي فوق سقف الجداول للورقة الواحدة"
+                ),
+                "message_en": (
+                    f"sheet {sheet_name} holds {total} tables, {kept} were kept: "
+                    "the rest is over the per-sheet table ceiling"
+                ),
+                "context": {"sheet": sheet_name, "tables": total, "kept": kept},
+            }
+        )
     if hidden.has_hidden_content:
         issues.append(
             {
@@ -460,6 +493,7 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
         )
         links = external_links(source_path)
 
+        dropped_tables: list[tuple[str, int, int]] = []
         if streamed is not None and streamed_table is not None:
             encoding = streamed.encoding
             tables = [
@@ -475,7 +509,9 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
                 )
             ]
         else:
-            tables = _build_tables(sheets, source_id=f"src-{source_sha[:12]}", options=opts)
+            tables, dropped_tables = _build_tables(
+                sheets, source_id=f"src-{source_sha[:12]}", options=opts
+            )
 
         audits: list[FormulaAudit] = []
         suspects: list[CellRef] = []
@@ -528,6 +564,7 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
                 protection=protection,
                 skipped_formulas=skipped,
                 missing_cached=sum(1 for audit in audits if audit.cached is None),
+                dropped=dropped_tables,
             ),
             duration_seconds=time.perf_counter() - started,
         )
