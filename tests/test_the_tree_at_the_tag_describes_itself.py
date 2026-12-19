@@ -119,3 +119,22 @@ def test_the_old_shape_is_rejected() -> None:
         "Get-Content crash.log -Tail 40"
     )
     assert not one_process_run_never_gates(old_crash)
+
+
+def test_the_golden_round_compares_and_never_regenerates_by_default() -> None:
+    """الجولة الافتراضية على ويندوز حارس: بتقارن بس، ومفيش توليد بيمرّ منها.
+
+    قبل كده كان كل تشغيل بيولّد المرجع الأول بـ`OMNI_REGEN_GOLDEN=1` وبعدين
+    يقارن في نفس الجولة — يعني الحارس كان بيثبّت اللي يلاقيه وعمره ما هيمسك
+    تغيير تصميم. التوليد بقى مدخل `regen` في `workflow_dispatch` وبس.
+    """
+    steps = _steps(GOLDENS, "goldens")
+    regenerating = [step for step in steps if "OMNI_REGEN_GOLDEN" in (step.get("env") or {})]
+    assert len(regenerating) == 1, "خطوة التوليد لازم تكون واحدة"
+    condition = str(regenerating[0].get("if") or "")
+    assert "workflow_dispatch" in condition
+    assert "inputs.regen" in condition
+    comparing = [step for step in steps if "Compare" in (step.get("name") or "")]
+    assert comparing, "خطوة المقارنة مش موجودة"
+    for step in comparing:
+        assert "OMNI_REGEN_GOLDEN" not in (step.get("env") or {}), "المقارنة ما تولّدش"

@@ -9,8 +9,18 @@ name: goldens-windows
 #
 # والجوب التاني بيجرد كل skip بسبب مكتوب (`-rs`) عشان نعرف التغطية الحقيقية على
 # ويندوز، مش رقم مطمّن.
+# الجولة الافتراضية **بتقارن بس**: مفيش `OMNI_REGEN_GOLDEN`، فأي فرق
+# بكسل على ويندوز بيسقّط الجوب. التوليد بقى `workflow_dispatch` بمدخل
+# `regen: true`، ومحدش بيشغّله غير بإيده بعد مراجعة مكتوبة للفرق (bbox + نسبة).
+# قبل كده كان كل تشغيل بيولّد الأول وبعدين يقارن، يعني الحارس كان بيثبّت الحالة
+# اللي بيلاقيها وعمره ما هيمسك تغيير تصميم على ويندوز.
 on:
   workflow_dispatch:
+    inputs:
+      regen:
+        description: "أعد توليد لقطات ويندوز المرجعية (بعد مراجعة الفرق مكتوبة)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,22 +51,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
           python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
       - uses: ./.github/actions/vendor-ocr
-      - name: Regenerate the two theme goldens
+      - name: Regenerate the Windows goldens (only on a manual run with regen)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.regen }}
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
           OMNI_REGEN_GOLDEN: "1"
         run: |
-          $ErrorActionPreference = "Continue"
+          $ErrorActionPreference = "Stop"
           python -m pytest -q -p no:randomly --tb=short -rA tests/test_ui_shell_golden.py 2>&1 | Tee-Object -FilePath goldens.log
           Get-Content goldens.log -Tail 20
           Get-ChildItem tests/golden/shell/win32 | Select-Object Name, Length | Format-Table
-      - name: Compare the fresh capture against the regenerated goldens
+      - name: Compare the capture against the stored Windows goldens
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          $ErrorActionPreference = "Continue"
+          $ErrorActionPreference = "Stop"
+          # من غير `OMNI_REGEN_GOLDEN`: الجولة دي حارس. أي فرق فوق الحد بيسقّط
+          # الجوب، ومفيش توليد بيمرّ من هنا.
           python -m pytest -q -p no:randomly --tb=short tests/test_ui_shell_golden.py 2>&1 | Tee-Object -FilePath compare.log
           Get-Content compare.log -Tail 10
       - uses: actions/upload-artifact@v4
