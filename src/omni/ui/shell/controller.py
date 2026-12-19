@@ -553,8 +553,8 @@ class Shell(QObject):
             source = str(getattr(model, "source", "") or "")
             if not source:
                 return "unsure", None
-            # noqa التالي: اسم الجدول جاي من الشبكة نفسها، ومهروب بالتنصيص.
-            query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))
+            # اسم الجدول جاي من الشبكة نفسها، ومهروب بالتنصيص.
+            query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))  # noqa: S608
             frame = pl.from_arrow(model.connection.execute(query).arrow())
             return classify_frame(frame).kind, profile_frame(frame)
         except Exception:
