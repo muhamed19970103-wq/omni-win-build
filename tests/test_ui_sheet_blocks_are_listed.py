@@ -21,6 +21,8 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from omni.core.exceptions import OmniValueError
+from omni.imports.service import ImportRequest, workbook_table
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
 
@@ -119,8 +121,6 @@ def title_only_first_sheet_workbook(path: Path) -> Path:
 
 def test_a_title_only_first_sheet_does_not_make_the_file_unreadable(tmp_path: Path) -> None:
     """الملف بيتفتح على أول ورقة فيها جدول، مش على «تعذّر قراءة المصنف»."""
-    from omni.imports.service import ImportRequest, workbook_table
-
     path = title_only_first_sheet_workbook(tmp_path / "غلاف.xlsx")
     table = workbook_table(ImportRequest(path, "t"))
     assert table.num_rows == 1
@@ -128,9 +128,6 @@ def test_a_title_only_first_sheet_does_not_make_the_file_unreadable(tmp_path: Pa
 
 def test_asking_for_a_title_only_sheet_says_what_is_wrong(tmp_path: Path) -> None:
     """طلب ورقة العنوان بالاسم بيقول «فيها عنوان بس»، مش «مش موجودة»."""
-    from omni.imports.service import ImportRequest, workbook_table
-    from omni.core.exceptions import OmniValueError
-
     path = title_only_first_sheet_workbook(tmp_path / "غلاف.xlsx")
     with pytest.raises(OmniValueError) as raised:
         workbook_table(ImportRequest(path, "t", sheet="قيد الفتح"))
