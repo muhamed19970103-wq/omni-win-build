@@ -267,6 +267,11 @@ def test_the_ribbon_moves_commands_to_more_when_it_is_given_less_room(app) -> No
     # أوامر ثابتة في «المزيد» من التصميم الأساسي (مش من التكيّف)، فالمقارنة
     # بخط الأساس ده: العرض الواسع بيرجّع اللي التكيّف نزّله، مش اللي التصميم
     # حاطّه في القائمة أصلًا.
+    # خط الأساس من `fit_to_width(4000)` مش من النافذة المعروضة: على ويندوز
+    # قياس الشريط وقت العرض بيرجّع صفر لعرض أوامر كتير، فكان «العريض» بيطلع
+    # ٢٥ أمر متخزّن والضيق ١٤ — يعني العكس. الاتنين بيتقاسوا بنفس الطريقة.
+    ribbon.fit_to_width(4000)
+    app.processEvents()
     baseline = _parked_commands(window)
     ribbon.fit_to_width(600)
     app.processEvents()
