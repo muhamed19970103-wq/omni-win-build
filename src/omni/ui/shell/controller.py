@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QStatusBar,
     QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -79,6 +80,7 @@ from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
+from omni.ui.shell.tab_policy import ALL_TABS_LABEL, KIND_LABELS, layout_for_choice
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
@@ -161,6 +163,20 @@ def ask_template(parent: Any, titles: list[str]) -> str | None:
     if not dialog.exec():
         return None
     return str(dialog.textValue())
+
+
+#: مفتاح كل شاشة وعنوانها في «كل التابات» — نفس عناوين الشريط بالحرف.
+_TAB_TITLES: tuple[tuple[str, str], ...] = (
+    ("dashboards", t("shell.tabs.dashboards")),
+    ("analysis", t("shell.nav.analysis")),
+    ("review", t("shell.nav.review")),
+    ("assurance", t("shell.assurance.title")),
+    ("bank", t("shell.bank.title")),
+    ("cross_source", t("shell.cross_source.title")),
+    ("reviewers", t("shell.reviewers.title")),
+    ("month_end", t("shell.month_end.title")),
+    ("tax", t("shell.tax.title")),
+)
 
 
 class Shell(QObject):
@@ -293,6 +309,20 @@ class Shell(QObject):
             tabs.addTab(self.reviewers, t("shell.reviewers.title"))
             tabs.addTab(self.month_end, t("shell.month_end.title"))
             tabs.addTab(self.tax, t("shell.tax.title"))
+            # مفتاح كل شاشة في الشريط: التصنيف بيرتّب دي، و«كل التابات» بتوصلها.
+            self._tabs = tabs
+            self._tab_widgets = {
+                "dashboards": self.dashboard,
+                "analysis": self.analysis,
+                "review": self.review_screen,
+                "assurance": self.assurance,
+                "bank": self.bank,
+                "cross_source": self.cross_source,
+                "reviewers": self.reviewers,
+                "month_end": self.month_end,
+                "tax": self.tax,
+            }
+            self._build_navigation_tabs()
             # «اللوحات» opens the dashboard that reads the open table. The
             # design mock's own screen (views.dashboards.DashboardsScreen) is
             # not in this strip: it carried four figures written into the code,
@@ -440,6 +470,70 @@ class Shell(QObject):
         # One row of notifications should not own half the column: capped, the
         # panel stops at its content and the queue below it is reachable.
         return self
+
+    def _build_navigation_tabs(self) -> None:
+        """«كل التابات» والشيب اللي بيقول نوع الملف — ظاهرين على كل الصفحات.
+
+        «كل التابات» مكان واحد بيسرد التسعة كلهم: كان فيه تلات أسطح تنقّل
+        (قائمة شمال · شريط · شريط مراحل)، وشاشتين (البنك والإهلاك) مفيش لهم
+        طريق في أي واحد فيهم. القائمة دي هي الطريق المضمون، والقائمة والشريط
+        بيفضلوا اختصارات لنفس الأماكن.
+        """
+        self.all_tabs_button = QToolButton(self.window)
+        self.all_tabs_button.setObjectName("AllTabsButton")
+        self.all_tabs_button.setText(ALL_TABS_LABEL)
+        self.all_tabs_button.setToolTip("كل شاشات البرنامج في مكان واحد")
+        self.all_tabs_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.all_tabs_button)
+        for key, title in _TAB_TITLES:
+            action = menu.addAction(title)
+            action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
+        self.all_tabs_button.setMenu(menu)
+
+        self.kind_chip = QToolButton(self.window)
+        self.kind_chip.setObjectName("ContentKindChip")
+        self.kind_chip.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        kind_menu = QMenu(self.kind_chip)
+        for kind in ("accounting", "engineering", "text", "text_numbers", "unsure"):
+            action = kind_menu.addAction(KIND_LABELS[kind])
+            action.triggered.connect(
+                lambda _checked=False, choice=kind: self.apply_content_kind(choice)
+            )
+        self.kind_chip.setMenu(kind_menu)
+
+        ribbon = getattr(self, "ribbon", None)
+        if ribbon is not None:
+            ribbon.add_trailing(self.kind_chip)
+            ribbon.add_trailing(self.all_tabs_button)
+        self.apply_content_kind("unsure")
+
+    def open_screen(self, key: str) -> bool:
+        """افتح شاشة بمفتاحها من التسعة، من أي مكان."""
+        screen = getattr(self, "_tab_widgets", {}).get(key)
+        if screen is None:
+            return False
+        return bool(self.show_tab(screen))
+
+    def apply_content_kind(self, kind: Any) -> None:
+        """رتّب الشاشات على نوع الملف — ومفيش تاب بيتشال."""
+        layout = layout_for_choice(kind)
+        self._content_layout = layout
+        chip = getattr(self, "kind_chip", None)
+        if chip is not None:
+            chip.setText(layout.chip)
+        tabs = getattr(self, "_tabs", None)
+        widgets = getattr(self, "_tab_widgets", {})
+        if tabs is None or not widgets:
+            return
+        # الترتيب: الشاشات التسعة بترتيب النوع، وأي صفحة تانية في مكانها.
+        current = [tabs.widget(index) for index in range(tabs.count())]
+        ordered = [widgets[key] for key in layout.order if key in widgets]
+        others = [widget for widget in current if widget not in ordered]
+        wanted = others + ordered
+        for position, widget in enumerate(wanted):
+            index = tabs.indexOf(widget)
+            if index != position:
+                tabs.tabBar().moveTab(index, position)
 
     def _install_ribbon(self) -> Ribbon:  # noqa: PLR0915 - one method builds the strip
         """The design's top strip: five tabs, each with its own row of commands.

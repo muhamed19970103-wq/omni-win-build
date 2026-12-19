@@ -407,6 +407,14 @@ class Ribbon(QWidget):
         finally:
             self._fitting = False
 
+    def add_trailing(self, widget: QWidget) -> None:
+        """عنصر ثابت في آخر شريط التابات، ظاهر على كل الصفحات.
+
+        «كل التابات» لازم يكون في متناول اليد في أي لحظة ومن أي صفحة — مش في
+        صفحة واحدة بس. مكانه هنا، في شريط التابات نفسه، مش جوه صفحة.
+        """
+        self._tab_row.addWidget(widget)
+
     def add_page(self, key: str, title: str) -> QWidget:
         """Add a tab and the page that belongs to it, and hand the page back."""
         tab = QPushButton(title, self.tab_strip)
