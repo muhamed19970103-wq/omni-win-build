@@ -546,7 +546,9 @@ class Shell(QObject):
             source = str(getattr(model, "source", "") or "")
             if not source:
                 return "unsure"
-            query = f'SELECT * FROM "{source}" LIMIT 500'
+            # الاسم بتيجي من الجدول اللي الشبكة بتقرا منه، ومتحاط بين علامتي
+            # تنصيص عشان أي مسافة في الاسم ما تتقراش كأمر.
+            query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))
             frame = pl.from_arrow(model.connection.execute(query).arrow())
             return classify_frame(frame).kind
         except Exception:
