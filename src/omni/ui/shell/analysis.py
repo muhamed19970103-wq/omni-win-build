@@ -29,6 +29,7 @@ from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.format.numbers import number_text
 from omni.ui.components.base import TokenWidget
+from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable, _as_number
 
@@ -141,7 +142,17 @@ class AnalysisScreen(TokenWidget):
 
         # القراءة التحليلية (الارتباط والشواذ والترتيب) مكانها مع تفاصيل الأعمدة،
         # عشان الجدول ياخد الارتفاع كله زي التصميم.
-        self._details = Card(t("shell.analysis.details.title"), theme_name, self, stretch=True)
+        self._details = Card(
+            t("shell.analysis.details.title"), theme_name, self, stretch=True, header=True
+        )
+        # تعريف الأعمدة مرجع مش شغل: مطوي افتراضيًا، والجدول بياخد الارتفاع.
+        self._profile_visible = False
+        self._profile_toggle = Button(
+            t("shell.analysis.profile.show"), "secondary", parent=self._details
+        )
+        self._profile_toggle.clicked.connect(self.toggle_profile)
+        self._details.add_header_widget(self._profile_toggle)
+        self._profile.setVisible(False)
         self._details.add(self._profile)
         self._details.add(self._correlation_label)
         self._details.add(self._anomaly_label)
@@ -284,20 +295,27 @@ class AnalysisScreen(TokenWidget):
         profile = profile_frame(frame)
         self._kinds = {column.name: column.kind for column in profile.profiles}
         # كل عدّاد بياخد صيغته: «3 صفوف» مش «3 صفًا» و«صفّان» مش «2 صف» (DF-190).
-        self._summary = t(
-            "shell.analysis.summary",
-            rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
-            columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
-            duplicates=(
-                count_of(
+        # سطر واحد: العدّاد ثم المبلغ. «مفيش صفوف مكررة» شرح مكانه مش هنا —
+        # الصفوف المكررة بتتقال لما تبقى موجودة، وسطر طويل بياخد صفوف الجدول.
+        duplicates = (
+            t(
+                "shell.analysis.summary.duplicates",
+                duplicates=count_of(
                     profile.duplicate_rows,
                     "shell.analysis.noun.duplicates",
                     latin=True,
                     group=True,
-                )
-                if profile.duplicate_rows
-                else t("shell.analysis.duplicates.none")
-            ),
+                ),
+            )
+            if profile.duplicate_rows
+            else ""
+        )
+        self._money = analyse_money(frame, direction=self._money_direction)
+        self._summary = t(
+            "shell.analysis.summary.line",
+            rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
+            columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
+            money=duplicates + self._money_text(self._money),
         )
         self._rows = [
             (
@@ -325,20 +343,15 @@ class AnalysisScreen(TokenWidget):
         )
         self._ranking_label.setText(self._rank(profile))
         self._money = analyse_money(frame, direction=self._money_direction)
-        # السطر مع سطر الملخص، مش ليبل جديد: ليبل تحت الجدول كان بياكل صفوف
-        # الجدول في الشاشة الضيقة.
-        self._summary_label.setText(f"{self._summary}\n{self._money_text(self._money)}")
+        # سطر واحد فيه العدّاد والمبلغ مع بعض.
+        self._summary_label.setText(self._summary.replace("{money}", self._money_text(self._money)))
         self._rebuild_table()
         # الكارت بياخد أدنى ارتفاعه الحقيقي بعد ما الأعمدة اتعرّفت: من غيره
         # التخطيط بيضغطه (٢٥١ من ٣٧٧) وعناوينه ترسم فوق جدول الأعمدة.
         # القيد على تخطيط الكارت نفسه: `Card.minimumSizeHint` بيرجّع ١٤٣px بس
         # لأن الجدول جوّاه بيقدر ينضغط، والتخطيط بيضغطه لعناوين فوق الصفوف.
         # SetMinimumSize بيخلّي الكارت يساوي أدنى احتياج أطفاله فعلًا.
-        self._details.setMinimumHeight(
-            self._profile.height()
-            + sum(label.sizeHint().height() for label in self._note_labels())
-            + NOTE_PADDING
-        )
+        self._sync_details_height()
         self._refit_page()
         return len(self._rows)
 
@@ -349,31 +362,75 @@ class AnalysisScreen(TokenWidget):
         self._money_direction = direction
         if self._frame is not None:
             self._money = analyse_money(self._frame, direction=direction)
-            self._summary_label.setText(f"{self._summary}\n{self._money_text(self._money)}")
+            self._summary = t(
+                "shell.analysis.summary.line",
+                rows=self._summary.split(" · ")[0],
+                columns=self._summary.split(" · ")[1] if " · " in self._summary else "",
+                money=self._money_text(self._money),
+            )
+            self._summary_label.setText(self._summary)
         return 1
 
     def _money_text(self, report: MoneyReport) -> str:
-        """سطر المبلغ: الإجمالي، أكبر بند، والشهور لو فيه تاريخ."""
+        """سطر المبلغ: الإجمالي، مجموع أكبر بند، وأكبر شهر — أرقام بلا شرح.
+
+        «مجموع «رواتب» 288,000.00» مش «أكبر بند»: الرقم ده تجميع صفوف، والصف
+        الواحد في الجدول 96,000.00 — من غير كلمة «مجموع» القارئ بيفتكر الرقم غلط.
+        """
         if not report.usable:
             return t("shell.analysis.money.none")
-        # سطر واحد: السطر الرئيسي فيه الإجمالي وأكبر بند ونصيب أول تلاتة،
-        # وتفصيل البنود مكانه جدول الشاشة. تكراره هنا كان بياكل صفوف الجدول.
-        parts = [report.headline()]
+        total = number_text(report.total, "money")
+        word = "expense_short" if report.direction == "expense" else "revenue_short"
+        parts = [t(f"shell.analysis.money.{word}", total=total)]
+        if report.lines:
+            top = report.lines[0]
+            parts.append(
+                t(
+                    "shell.analysis.money.top",
+                    label=top.label,
+                    amount=number_text(top.amount, "money"),
+                    share=f"{top.share:.1f}",
+                )
+            )
         if report.months:
             biggest = max(report.months, key=lambda line: line.amount)
             parts.append(
                 t(
-                    "shell.analysis.money.month",
+                    "shell.analysis.money.month_short",
                     month=biggest.label,
                     amount=number_text(biggest.amount, "money"),
                 )
             )
-        return " — ".join(part for part in parts if part)
+        return " · ".join(part for part in parts if part)
 
     @property
     def money(self) -> MoneyReport | None:
         """آخر تحليل مبلغ اتعرض على الشاشة."""
         return self._money
+
+    def toggle_profile(self) -> bool:
+        """اعرض/اطوِ تعريف الأعمدة، وأعد حساب ارتفاع اللوحة بعده."""
+        self._profile_visible = not self._profile_visible
+        self._profile.setVisible(self._profile_visible)
+        self._profile_toggle.setText(
+            t(
+                "shell.analysis.profile.hide"
+                if self._profile_visible
+                else "shell.analysis.profile.show"
+            )
+        )
+        self._sync_details_height()
+        self._refit_page()
+        return self._profile_visible
+
+    def _sync_details_height(self) -> None:
+        """ارتفاع اللوحة على قد اللي ظاهر منها: التعريف لو مفتوح، والملاحظات دايمًا."""
+        profile_height = self._profile.height() if self._profile_visible else 0
+        self._details.setMinimumHeight(
+            profile_height
+            + sum(label.sizeHint().height() for label in self._note_labels())
+            + NOTE_PADDING
+        )
 
     def set_priority(self, kinds: tuple[str, ...]) -> int:
         """قدّم في جدول التوصيف أنواع الأعمدة اللي تهم نوع الملف.

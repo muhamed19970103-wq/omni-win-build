@@ -140,3 +140,63 @@ def test_the_label_is_what_the_chip_shows() -> None:
     classification = classify_document(_trial_balance())
     assert label_for(classification) == "ميزان مراجعة"
     assert classification.to_dict()["sure"] is True
+
+
+# ------------------------------------------- النوع من محتوى البنود (شكل Odoo)
+
+
+def test_a_plain_expense_file_is_named_from_its_line_items() -> None:
+    """«التاريخ · البند · المبلغ» وبنوده إيجار ورواتب: تحليل مصاريف.
+
+    ده أبسط شكل مصاريف ممكن، وكان بيطلع «ملف محاسبي» لأن عناوينه ما فيهاش
+    كلمة «مصروف».
+    """
+    frame = pl.DataFrame(
+        {
+            "التاريخ": ["2026-01-05", "2026-01-12", "2026-02-05"],
+            "البند": ["إيجار المكتب", "رواتب", "كهرباء"],
+            "المبلغ": ["18,000.00", "96,000.00", "2,400.00"],
+            "ملاحظات": ["", "", ""],
+        }
+    )
+    classification = classify_document(frame)
+    assert classification.kind == "expenses"
+    assert classification.sure is True
+    assert classification.label == "تحليل مصاريف"
+
+
+def test_a_plain_revenue_file_is_named_from_its_line_items() -> None:
+    """نفس الشكل وبنوده مبيعات وخدمات: تحليل إيرادات."""
+    frame = pl.DataFrame(
+        {
+            "التاريخ": ["2026-01-05", "2026-02-05"],
+            "البند": ["مبيعات جملة", "خدمات صيانة"],
+            "المبلغ": ["10,000.00", "4,000.00"],
+        }
+    )
+    classification = classify_document(frame)
+    assert classification.kind == "revenues"
+    assert classification.label == "تحليل إيرادات"
+
+
+def test_line_items_with_no_expense_or_revenue_words_stay_unknown() -> None:
+    """الضابط السلبي: بند محايد («بند أ») مايتقالش عليه مصاريف."""
+    frame = pl.DataFrame(
+        {
+            "التاريخ": ["2026-01-05", "2026-02-05"],
+            "البند": ["بند أ", "بند ب"],
+            "المبلغ": ["1,000.00", "2,000.00"],
+        }
+    )
+    assert classify_document(frame).kind == "unknown"
+
+
+def test_a_label_column_without_an_amount_column_is_not_money() -> None:
+    """بنود بلا مبلغ: مفيش تحليل فلوس يتقال عليه."""
+    frame = pl.DataFrame(
+        {
+            "البند": ["إيجار", "رواتب"],
+            "ملاحظات": ["شهري", "شهري"],
+        }
+    )
+    assert classify_document(frame).kind == "unknown"

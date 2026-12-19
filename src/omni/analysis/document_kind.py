@@ -166,6 +166,67 @@ SIGNATURE: Final[dict[DocumentKind, tuple[str, ...]]] = {
     "unknown": (),
 }
 
+#: كلمات بتقول «مصروف» جوه بنود الملف نفسه، مش في عنوان عمود.
+EXPENSE_WORDS: Final = (
+    "إيجار",
+    "ايجار",
+    "رواتب",
+    "راتب",
+    "أجور",
+    "اجور",
+    "كهرباء",
+    "كهربا",
+    "مياه",
+    "إنترنت",
+    "انترنت",
+    "صيانة",
+    "وقود",
+    "بنزين",
+    "مستلزمات",
+    "قرطاسية",
+    "نظافة",
+    "تأمين",
+    "تامين",
+    "اتصالات",
+    "هاتف",
+    "سفر",
+    "إعلان",
+    "اعلان",
+    "مصاريف",
+    "مصروف",
+    "expense",
+    "rent",
+    "salary",
+    "utilities",
+)
+
+#: كلمات بتقول «إيراد» جوه بنود الملف.
+REVENUE_WORDS: Final = (
+    "مبيعات",
+    "إيراد",
+    "ايراد",
+    "إيرادات",
+    "ايرادات",
+    "خدمات",
+    "عميل",
+    "عملاء",
+    "اشتراك",
+    "تصدير",
+    "عمولة",
+    "عائد",
+    "sales",
+    "revenue",
+    "service",
+)
+
+#: أسماء أعمدة المبلغ والبند والتاريخ، للتعرف من المحتوى لما العناوين ما تقولش.
+AMOUNT_COLUMNS: Final = ("مبلغ", "المبلغ", "قيمة", "القيمة", "amount", "value", "total")
+LABEL_COLUMNS: Final = ("بند", "البند", "بيان", "البيان", "وصف", "الوصف", "تصنيف", "التصنيف")
+DATE_COLUMNS: Final = ("تاريخ", "التاريخ", "date")
+
+#: أقل عدد بنود بتقول «مصروف» (أو «إيراد») عشان النوع يتقال من المحتوى.
+MIN_CONTENT_HITS: Final = 2
+
 #: وزن كلمة مميزة في الترجيح.
 SIGNATURE_WEIGHT: Final = 2
 
@@ -264,6 +325,53 @@ def _signature_hit(columns: list[str], kind: DocumentKind) -> bool:
     return bool(_header_hits(columns, words))
 
 
+def _column_with(columns: list[str], words: tuple[str, ...]) -> str | None:
+    """أول عمود اسمه فيه واحدة من الكلمات."""
+    for column in columns:
+        folded = str(column).strip().lower()
+        if any(word in folded for word in words):
+            return column
+    return None
+
+
+def _word_hits(values: list[str], words: tuple[str, ...]) -> int:
+    """كم بند فيه كلمة من الكلمات."""
+    hits = 0
+    for value in values:
+        folded = str(value).strip().lower()
+        if any(word in folded for word in words):
+            hits += 1
+    return hits
+
+
+def _from_content(frame: pl.DataFrame, columns: list[str]) -> DocClassification | None:
+    """النوع من محتوى البنود: عمود مبلغ + عمود بند + كلمات مصروف/إيراد.
+
+    عناوين زي «التاريخ · البند · المبلغ · ملاحظات» ما فيهاش كلمة «مصروف»، لكن
+    البنود نفسها بتقول «إيجار» و«رواتب» و«كهرباء». من غير القاعدة دي الملف
+    أبسط شكل مصاريف بيطلع «ملف محاسبي» والشيب بيكدب على القارئ.
+    """
+    amount = _column_with(columns, AMOUNT_COLUMNS)
+    label = _column_with(columns, LABEL_COLUMNS)
+    if amount is None or label is None:
+        return None
+    labels = frame.get_column(label).drop_nulls().head(CELL_SAMPLE).to_list()
+    expenses = _word_hits(labels, EXPENSE_WORDS)
+    revenues = _word_hits(labels, REVENUE_WORDS)
+    if expenses < MIN_CONTENT_HITS and revenues < MIN_CONTENT_HITS:
+        return None
+    if expenses == revenues:
+        return None
+    kind: DocumentKind = "expenses" if expenses > revenues else "revenues"
+    winner = max(expenses, revenues)
+    return DocClassification(
+        kind=kind,
+        hits=winner,
+        runner_up=min(expenses, revenues),
+        evidence=(label, amount),
+    )
+
+
 def _numeric_share(frame: pl.DataFrame) -> float:
     """نسبة الخلايا الرقمية في عيّنة — الملف المحاسبي أرقامه كتير."""
     total = 0
@@ -296,6 +404,9 @@ def classify_document(frame: pl.DataFrame | None) -> DocClassification:
         scores[kind] = hits
         weights[kind] = len(hits) + (SIGNATURE_WEIGHT if _signature_hit(columns, kind) else 0)
     if not scores:
+        from_content = _from_content(frame, columns)
+        if from_content is not None and _numeric_share(frame) >= MIN_NUMERIC_SHARE:
+            return from_content
         return DocClassification(kind="unknown", hits=0, runner_up=0, evidence=())
     ranked = sorted(scores.items(), key=lambda item: weights[item[0]], reverse=True)
     best_kind, best_hits = ranked[0]

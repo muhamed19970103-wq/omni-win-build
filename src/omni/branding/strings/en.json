@@ -1125,5 +1125,13 @@
   "shell.analysis.money.expense": "Expenses",
   "shell.analysis.money.revenue": "Revenue",
   "shell.analysis.money.none": "No amount column in this table, so there is no money to analyse.",
-  "shell.analysis.money.month": "Biggest month {month}: {amount}"
+  "shell.analysis.money.month": "Biggest month {month}: {amount}",
+  "shell.analysis.summary.line": "{rows} · {columns} · {money}",
+  "shell.analysis.summary.duplicates": "{duplicates} duplicated · ",
+  "shell.analysis.money.expense_short": "expenses {total}",
+  "shell.analysis.money.revenue_short": "revenue {total}",
+  "shell.analysis.money.top": "total of “{label}” {amount} ({share}%)",
+  "shell.analysis.money.month_short": "biggest month {month} {amount}",
+  "shell.analysis.profile.show": "Show",
+  "shell.analysis.profile.hide": "Hide"
 }

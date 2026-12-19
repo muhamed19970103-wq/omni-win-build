@@ -51,6 +51,11 @@ def test_every_column_has_its_row_visible_without_an_inner_scrollbar() -> None:
     window.shell._point_screens_at_model()
     _pump()
     screen = window.shell.analysis
+    # اللوحة مطوية افتراضيًا (قرار محمد ١٩ ديسمبر: الجدول ياخد الارتفاع)،
+    # والاختبار بيقيسها وهي مفتوحة — اللي بيحرسه إن كل الأعمدة ظاهرة لما تتفتح.
+    if not screen._profile_visible:
+        screen.toggle_profile()
+    _pump()
     profile = screen._profile
     rows = len(profile.model.rows)
     assert rows >= 1, "the profile table is empty, so the check proves nothing"
@@ -65,10 +70,15 @@ def test_the_negative_control_more_columns_make_the_panel_taller() -> None:
     """الضابط السالب: عمود زيادة = لوحة أعلى، فالرقم مش ثابت في الكود."""
     short = _window(3)
     short.shell._point_screens_at_model()
+    # اللوحة مطوية افتراضيًا: الضابط بيقيسها مفتوحة، زي اختبار العرض فوق.
+    if not short.shell.analysis._profile_visible:
+        short.shell.analysis.toggle_profile()
     _pump()
     short_height = short.shell.analysis._details.height()
     tall = _window(9)
     tall.shell._point_screens_at_model()
+    if not tall.shell.analysis._profile_visible:
+        tall.shell.analysis.toggle_profile()
     _pump()
     tall_height = tall.shell.analysis._details.height()
     assert tall_height > short_height, (short_height, tall_height)

@@ -1125,5 +1125,13 @@
   "shell.analysis.money.expense": "مصاريف",
   "shell.analysis.money.revenue": "إيرادات",
   "shell.analysis.money.none": "مفيش عمود مبلغ في الجدول، فمفيش تحليل فلوس.",
-  "shell.analysis.money.month": "أكبر شهر {month}: {amount}"
+  "shell.analysis.money.month": "أكبر شهر {month}: {amount}",
+  "shell.analysis.summary.line": "{rows} · {columns} · {money}",
+  "shell.analysis.summary.duplicates": "{duplicates} مكررة · ",
+  "shell.analysis.money.expense_short": "مصاريف {total}",
+  "shell.analysis.money.revenue_short": "إيرادات {total}",
+  "shell.analysis.money.top": "مجموع «{label}» {amount} ({share}%)",
+  "shell.analysis.money.month_short": "أكبر شهر {month} {amount}",
+  "shell.analysis.profile.show": "اعرض",
+  "shell.analysis.profile.hide": "اطوِ"
 }
