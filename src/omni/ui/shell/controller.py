@@ -1086,7 +1086,7 @@ class Shell(QObject):
         return dialog.result_table
 
     def open_clean(self) -> Any:
-        """افتح «تنظيف»: ثلاث أدوات، وكل واحدة بتعرض خطتها قبل التنفيذ."""
+        """افتح «تنظيف»: أربع أدوات، وكل واحدة بتعرض خطتها قبل التنفيذ."""
         window = cast(Any, self.window)
         dialog = CleanDialog(window)
         dialog.action.connect(self._on_clean_action)
@@ -1096,7 +1096,12 @@ class Shell(QObject):
 
     def _on_clean_action(self, key: str) -> Any:
         """زرار من «تنظيف»: يفتح الأداة اللي بتعمل الشغل."""
-        tools = {"dedup": self.open_dedup, "split": self.open_split, "merge": self.open_merge}
+        tools = {
+            "dedup": self.open_dedup,
+            "split": self.open_split,
+            "merge": self.open_merge,
+            "tidy": self.open_table_clean,
+        }
         tool = tools.get(key)
         if tool is None:
             return None
@@ -1170,7 +1175,7 @@ class Shell(QObject):
     def _on_post_import_action(self, key: str) -> Any:
         """زرار من لوحة «بعد الاستيراد»: يروح للأداة اللي بيعملها."""
         commands = {
-            "clean": lambda: self._on_ribbon_command("clear_filters"),
+            "clean": self.open_clean,
             "dedup": self.open_dedup,
             "select": self.open_selection,
             "compare": lambda: self.show_tab(getattr(self, "cross_source", None)),

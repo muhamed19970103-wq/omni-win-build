@@ -1085,7 +1085,6 @@
   "shell.clean.merge_tip": "ادمج الجدول المفتوح مع جدول تاني على مفتاح مشترك.",
   "shell.clean.waiting": "اختار أداة — مفيش حاجة اتغيّرت لسه.",
   "shell.steps.tip": "روح لخطوة {name}",
-  "shell.clean.done": "اتعمل: {name}",
   "shell.clean.unchanged": "مفيش تغيير — الأداة اتقفلت من غير تنفيذ.",
   "shell.scope.on_file": "على الملف المفتوح: {name}",
   "shell.scope.off_file": "مش على الملف المفتوح — محتاجة {needs}",
@@ -1135,5 +1134,16 @@
   "shell.analysis.profile.show": "اعرض",
   "shell.analysis.profile.hide": "اطوِ",
   "shell.bank.open_table": "افتح كشف من إكسل",
-  "shell.bank.no_reconcile": "المطابقة مع الدفاتر لسه ما اتعملتش — افتح الدفاتر وطابق"
+  "shell.bank.no_reconcile": "المطابقة مع الدفاتر لسه ما اتعملتش — افتح الدفاتر وطابق",
+  "shell.table_clean.done": "اتنضّف: النسخة الأصلية محفوظة، و«تراجع» بيرجّعها.",
+  "shell.table_clean.preview": "اعرض اللي هيتغيّر",
+  "shell.table_clean.summary": "قص {trim} خلية · {numbers} عمود بيتحوّل لرقم · {rows} صف فاضي هيتشال · {columns} عمود فاضي هيتشال ({before} صف ← {after} صف)",
+  "shell.table_clean.none": "الجدول نضيف: مفيش مسافات زايدة ولا صفوف أو أعمدة فاضية ولا أرقام مخزّنة كنص.",
+  "shell.table_clean.apply": "نظّف",
+  "shell.table_clean.undo": "تراجع",
+  "shell.table_clean.undone": "رجع الجدول زي ما كان ({rows} صف).",
+  "shell.table_clean.failed": "التنضيف ما اشتغلش: {reason}",
+  "shell.clean.tidy": "تنضيف البيانات",
+  "shell.clean.tidy_tip": "مسافات زايدة، أرقام مخزّنة كنص، وصفوف وأعمدة فاضية — بمعاينة وتراجع",
+  "shell.table_clean.title": "تنضيف البيانات"
 }

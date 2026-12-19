@@ -46,6 +46,9 @@ class CleanDialog(QDialog):
             ("dedup", t("shell.clean.dedup"), t("shell.clean.dedup_tip")),
             ("split", t("shell.clean.split"), t("shell.clean.split_tip")),
             ("merge", t("shell.clean.merge"), t("shell.clean.merge_tip")),
+            # تنضيف البيانات نفسها (مسافات، أرقام كنص، صفوف وأعمدة فاضية):
+            # ده اللي «نظّف» كان بيوعد بيه من غير ما يعمله.
+            ("tidy", t("shell.clean.tidy"), t("shell.clean.tidy_tip")),
         ):
             button = Button(label, "secondary", parent=row)
             button.setToolTip(tip)

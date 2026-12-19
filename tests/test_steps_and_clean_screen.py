@@ -35,8 +35,11 @@ def test_every_step_opens_a_real_screen() -> None:
     assert shell._on_step_selected(9) is False
 
 
-def test_the_clean_screen_has_three_wired_buttons() -> None:
-    """شاشة «تنظيف»: ثلاث أدوات، والضغط عليها بينادي الأداة الصح."""
+def test_the_clean_screen_has_four_wired_buttons() -> None:
+    """شاشة «تنظيف»: أربع أدوات، والضغط عليها بينادي الأداة الصح.
+
+    الرابعة «تنضيف البيانات»: «نظّف» كان بيوعد بتنضيف بيانات وهو بيمسح فلتر.
+    """
     pytest.importorskip("PySide6")
     window = _window()
     shell = window.shell
@@ -45,13 +48,14 @@ def test_the_clean_screen_has_three_wired_buttons() -> None:
 
     screen = CleanDialog(window)
     buttons = screen.buttons()
-    assert set(buttons) == {"dedup", "split", "merge"}
+    assert set(buttons) == {"dedup", "split", "merge", "tidy"}
     seen: list[str] = []
     screen.action.connect(seen.append)
     buttons["split"].click()
     buttons["merge"].click()
     buttons["dedup"].click()
-    assert seen == ["split", "merge", "dedup"]
+    buttons["tidy"].click()
+    assert seen == ["split", "merge", "dedup", "tidy"]
 
 
 def test_a_step_with_nothing_behind_it_says_so() -> None:

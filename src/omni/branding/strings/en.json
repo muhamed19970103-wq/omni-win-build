@@ -1085,7 +1085,6 @@
   "shell.clean.merge_tip": "Merge the open table with another on a shared key.",
   "shell.clean.waiting": "Pick a tool — nothing has changed yet.",
   "shell.steps.tip": "Go to step {name}",
-  "shell.clean.done": "Done: {name}",
   "shell.clean.unchanged": "No change — the tool closed without running.",
   "shell.scope.on_file": "On the open file: {name}",
   "shell.scope.off_file": "Not on the open file — needs {needs}",
@@ -1135,5 +1134,16 @@
   "shell.analysis.profile.show": "Show",
   "shell.analysis.profile.hide": "Hide",
   "shell.bank.open_table": "Open a statement from Excel",
-  "shell.bank.no_reconcile": "The books have not been reconciled yet — open the books and match"
+  "shell.bank.no_reconcile": "The books have not been reconciled yet — open the books and match",
+  "shell.table_clean.done": "Cleaned: the original copy is kept, and Undo brings it back.",
+  "shell.table_clean.preview": "Show what will change",
+  "shell.table_clean.summary": "trim {trim} cells · {numbers} column(s) become numbers · {rows} empty row(s) dropped · {columns} empty column(s) dropped ({before} rows → {after} rows)",
+  "shell.table_clean.none": "The table is clean: no stray spaces, no empty rows or columns, no numbers stored as text.",
+  "shell.table_clean.apply": "Clean",
+  "shell.table_clean.undo": "Undo",
+  "shell.table_clean.undone": "The table is back as it was ({rows} rows).",
+  "shell.table_clean.failed": "The clean did not run: {reason}",
+  "shell.clean.tidy": "Clean the data",
+  "shell.clean.tidy_tip": "Stray spaces, numbers stored as text, and empty rows and columns — preview and undo",
+  "shell.table_clean.title": "Clean the data"
 }
