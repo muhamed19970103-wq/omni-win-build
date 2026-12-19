@@ -27,6 +27,7 @@ from omni.analysis.selection import (
     export_selection,
 )
 from omni.branding.catalog import t
+from omni.format.reasons import arabic_reason
 from omni.ui.components.buttons import Button
 from omni.ui.shell.dialog_bits import buttons_row, field_label, heading, prepare
 
@@ -92,7 +93,7 @@ class SelectionDialog(QDialog):
                 self.value.text(),
             )
         except SelectionError as error:
-            self.summary.setText(t("shell.selection.failed", reason=str(error)))
+            self.summary.setText(t("shell.selection.failed", reason=arabic_reason(error)))
             self.export_button.setEnabled(False)
             return 0
         self.summary.setText(t("shell.selection.count_line", count=f"{rows:,}"))
@@ -110,7 +111,7 @@ class SelectionDialog(QDialog):
                 self.value.text(),
             )
         except SelectionError as error:
-            self.summary.setText(t("shell.selection.failed", reason=str(error)))
+            self.summary.setText(t("shell.selection.failed", reason=arabic_reason(error)))
             return None
         self.result_table = selection
         self.summary.setText(

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QLabel, QVBoxLayo
 
 from omni.analysis.dedup_rows import DedupError, DedupPlan, apply_plan, plan_duplicates, restore
 from omni.branding.catalog import t
+from omni.format.reasons import arabic_reason
 from omni.ui.components.buttons import Button
 
 
@@ -67,7 +68,7 @@ class DedupDialog(QDialog):
         try:
             plan = plan_duplicates(self._connection, self._source, column, mode=mode)
         except (DedupError, Exception) as error:
-            self.summary.setText(t("shell.dedup.failed", reason=str(error)))
+            self.summary.setText(t("shell.dedup.failed", reason=arabic_reason(error)))
             self.apply_button.setEnabled(False)
             return None
         self._plan = plan
