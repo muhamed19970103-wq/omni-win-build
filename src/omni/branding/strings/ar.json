@@ -1120,5 +1120,10 @@
   "shell.post_import.report": "اطلع تقرير",
   "shell.controller.export_derived": "فيه عمود مشتق: {columns} — الأصل زي ما هو، والمشتق جانب منه",
   "shell.tabs.all_tip": "كل شاشات البرنامج في مكان واحد",
-  "shell.balance.columns.code_short": "رقم"
+  "shell.balance.columns.code_short": "رقم",
+  "shell.analysis.money.title": "المبلغ: من أين جاء وإلى أين ذهب",
+  "shell.analysis.money.expense": "مصاريف",
+  "shell.analysis.money.revenue": "إيرادات",
+  "shell.analysis.money.none": "مفيش عمود مبلغ في الجدول، فمفيش تحليل فلوس.",
+  "shell.analysis.money.month": "أكبر شهر {month}: {amount}"
 }

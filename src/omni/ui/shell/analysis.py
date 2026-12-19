@@ -23,9 +23,11 @@ from PySide6.QtWidgets import (
 )
 
 from omni.analysis.anomaly import iqr_flags
+from omni.analysis.money_flow import MoneyReport, analyse_money
 from omni.analysis.profile import profile_frame
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
+from omni.format.numbers import number_text
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable, _as_number
@@ -123,9 +125,15 @@ class AnalysisScreen(TokenWidget):
         self._correlation_label.setObjectName("CardSub")
         self._anomaly_label = QLabel("", self._card)
         self._anomaly_label.setObjectName("CardSub")
+        self._money_direction = "expense"
+        self._money: MoneyReport | None = None
         self._ranking_label = QLabel("", self._card)
         self._ranking_label.setObjectName("CardSub")
-        for label in (self._correlation_label, self._anomaly_label, self._ranking_label):
+        for label in (
+            self._correlation_label,
+            self._anomaly_label,
+            self._ranking_label,
+        ):
             label.setWordWrap(True)
 
         self._card.add(self._summary_label)
@@ -195,7 +203,11 @@ class AnalysisScreen(TokenWidget):
 
     def _note_labels(self) -> tuple[Any, ...]:
         """عناوين القراءة التحليلية اللي تحت جدول الأعمدة."""
-        return (self._correlation_label, self._anomaly_label, self._ranking_label)
+        return (
+            self._correlation_label,
+            self._anomaly_label,
+            self._ranking_label,
+        )
 
     def _refit_page(self) -> int:
         """بلّغ النافذة إن ارتفاع الصفحة اتغيّر، فتعيد قياس التمرير.
@@ -265,6 +277,7 @@ class AnalysisScreen(TokenWidget):
             self._correlation_label.setText("")
             self._anomaly_label.setText("")
             self._ranking_label.setText("")
+            self._money = None
             self._rebuild_table()
             return 0
 
@@ -306,12 +319,15 @@ class AnalysisScreen(TokenWidget):
         self._correlation = self._correlate(frame, profile)
         self._anomalies = self._find_anomalies(frame, profile)
 
-        self._summary_label.setText(self._summary)
         self._correlation_label.setText(self._correlation)
         self._anomaly_label.setText(
             " · ".join(self._anomalies) if self._anomalies else t("shell.analysis.anomalies.none")
         )
         self._ranking_label.setText(self._rank(profile))
+        self._money = analyse_money(frame, direction=self._money_direction)
+        # السطر مع سطر الملخص، مش ليبل جديد: ليبل تحت الجدول كان بياكل صفوف
+        # الجدول في الشاشة الضيقة.
+        self._summary_label.setText(f"{self._summary}\n{self._money_text(self._money)}")
         self._rebuild_table()
         # الكارت بياخد أدنى ارتفاعه الحقيقي بعد ما الأعمدة اتعرّفت: من غيره
         # التخطيط بيضغطه (٢٥١ من ٣٧٧) وعناوينه ترسم فوق جدول الأعمدة.
@@ -325,6 +341,39 @@ class AnalysisScreen(TokenWidget):
         )
         self._refit_page()
         return len(self._rows)
+
+    def set_money_direction(self, direction: str) -> int:
+        """مصاريف ولا إيرادات: الكلمة في السطر بتتغيّر، والحساب واحد."""
+        if direction not in {"expense", "revenue"} or direction == self._money_direction:
+            return 0
+        self._money_direction = direction
+        if self._frame is not None:
+            self._money = analyse_money(self._frame, direction=direction)
+            self._summary_label.setText(f"{self._summary}\n{self._money_text(self._money)}")
+        return 1
+
+    def _money_text(self, report: MoneyReport) -> str:
+        """سطر المبلغ: الإجمالي، أكبر بند، والشهور لو فيه تاريخ."""
+        if not report.usable:
+            return t("shell.analysis.money.none")
+        # سطر واحد: السطر الرئيسي فيه الإجمالي وأكبر بند ونصيب أول تلاتة،
+        # وتفصيل البنود مكانه جدول الشاشة. تكراره هنا كان بياكل صفوف الجدول.
+        parts = [report.headline()]
+        if report.months:
+            biggest = max(report.months, key=lambda line: line.amount)
+            parts.append(
+                t(
+                    "shell.analysis.money.month",
+                    month=biggest.label,
+                    amount=number_text(biggest.amount, "money"),
+                )
+            )
+        return " — ".join(part for part in parts if part)
+
+    @property
+    def money(self) -> MoneyReport | None:
+        """آخر تحليل مبلغ اتعرض على الشاشة."""
+        return self._money
 
     def set_priority(self, kinds: tuple[str, ...]) -> int:
         """قدّم في جدول التوصيف أنواع الأعمدة اللي تهم نوع الملف.

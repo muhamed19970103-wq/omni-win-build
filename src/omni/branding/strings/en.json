@@ -1120,5 +1120,10 @@
   "shell.post_import.report": "Make report",
   "shell.controller.export_derived": "Derived column added: {columns} — the original is unchanged, the derived one sits beside it",
   "shell.tabs.all_tip": "Every screen in the program, in one place",
-  "shell.balance.columns.code_short": "Code"
+  "shell.balance.columns.code_short": "Code",
+  "shell.analysis.money.title": "Money: where it came from and where it went",
+  "shell.analysis.money.expense": "Expenses",
+  "shell.analysis.money.revenue": "Revenue",
+  "shell.analysis.money.none": "No amount column in this table, so there is no money to analyse.",
+  "shell.analysis.money.month": "Biggest month {month}: {amount}"
 }
