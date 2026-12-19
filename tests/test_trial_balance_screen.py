@@ -19,7 +19,6 @@ import polars as pl
 from openpyxl import load_workbook
 from PySide6.QtWidgets import QApplication
 
-from omni.analysis.trial_balance import parse_amount
 from omni.branding.catalog import t
 from omni.ui.shell.month_end_screen import BALANCE_EXPORT_HEADERS, MonthEndScreen
 
@@ -111,11 +110,10 @@ def test_the_table_shows_one_row_per_account_in_file_order(screen: MonthEndScree
     ]
     first = screen.balance_rows[0]
     assert first[0] == "101000"
-    assert first[3] == "5,000.00"
-    assert first[6] == t("shell.balance.side.debit")
-    # الموردون رصيدهم سالب في الملف، فجانبهم دائن.
+    assert first[2] == pytest.approx(5000.0)
+    # الموردون رصيدهم سالب في الملف، فإشارته تقول إنه دائن.
     vendors = screen.balance_rows[2]
-    assert vendors[6] == t("shell.balance.side.credit")
+    assert vendors[4] == pytest.approx(-8000.0)
 
 
 def test_the_export_carries_the_screen_rows_in_the_screen_order(
@@ -135,8 +133,8 @@ def test_the_export_carries_the_screen_rows_in_the_screen_order(
         assert written_row[0] == screen_row[0]
         assert written_row[1] == screen_row[1]
         # المدين والدائن والرصيد: رقم في إكسل، ونفس قيمة الشاشة.
-        for index in (3, 4, 5):
-            assert written_row[index] == pytest.approx(parse_amount(screen_row[index]))
+        for index in (2, 3, 4):
+            assert written_row[index] == pytest.approx(float(screen_row[index]))
 
 
 def test_a_file_that_is_not_a_trial_balance_is_refused(

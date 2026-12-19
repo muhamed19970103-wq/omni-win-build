@@ -32,6 +32,8 @@ from typing import Any, Final
 
 import polars as pl
 
+from omni.format.numbers import number_text
+
 #: أسماء الأعمدة المحتملة لكل دور. الأول المطابق بيكسب، وبعده الأطول.
 ROLE_NAMES: Final[dict[str, tuple[str, ...]]] = {
     "account": (
@@ -361,16 +363,13 @@ class TrialBalanceReport:
         """جملة واحدة تلخّص المطابقة — اللي القارئ بيقراه أولًا."""
         if self.balance is None:
             return "مفيش أعمدة مدين ودائن، فمفيش مطابقة تتقال."
+        debit = number_text(self.balance.debit_total, "money")
+        credit = number_text(self.balance.credit_total, "money")
         if self.balance.balanced:
-            sentence = (
-                f"الميزان مطابق: مدين {self.balance.debit_total:,.2f} "
-                f"= دائن {self.balance.credit_total:,.2f}."
-            )
+            sentence = f"الميزان مطابق: مدين {debit} = دائن {credit}."
         else:
-            sentence = (
-                f"الميزان مش مطابق: الفرق {self.balance.difference:,.2f} "
-                f"(مدين {self.balance.debit_total:,.2f} · دائن {self.balance.credit_total:,.2f})."
-            )
+            difference = number_text(self.balance.difference, "money")
+            sentence = f"الميزان مش مطابق: الفرق {difference} (مدين {debit} · دائن {credit})."
         return sentence + self.reconcile_sentence()
 
     def reconcile_sentence(self) -> str:
@@ -380,8 +379,8 @@ class TrialBalanceReport:
         if self.reconcile.get("matches"):
             return " الإجمالي في الملف مطابق للمحسوب من الصفوف."
         parts = [
-            f"{label} في الملف {self.file_totals.get(role, 0.0):,.2f} "
-            f"والمحسوب {self.reconcile['fields'][role]['computed']:,.2f}"
+            f"{label} في الملف {number_text(self.file_totals.get(role, 0.0), 'money')} "
+            f"والمحسوب {number_text(self.reconcile['fields'][role]['computed'], 'money')}"
             for role, label in (("debit", "مدين"), ("credit", "دائن"))
             if role in self.reconcile.get("fields", {})
             and abs(self.reconcile["fields"][role]["difference"]) > MATCH_TOLERANCE

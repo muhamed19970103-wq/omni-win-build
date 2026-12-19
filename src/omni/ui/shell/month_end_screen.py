@@ -24,13 +24,9 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFileDialog, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QFileDialog, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from omni.analysis.trial_balance import (
-    TYPE_LABELS,
-    TrialBalanceReport,
-    analyse_trial_balance,
-)
+from omni.analysis.trial_balance import TrialBalanceReport, analyse_trial_balance
 from omni.assurance.accruals import (
     AccrualReport,
     accruals_from_table,
@@ -57,19 +53,19 @@ from omni.ui.components.data_table import Column, DataTable
 
 __all__ = ["MonthEndScreen"]
 
-#: الأعمدة اللي بتفضل نص في الإكسل (كود الحساب بأصفاره، والأسماء، والسبب).
-BALANCE_TEXT_COLUMNS = (0, 1, 2, 6, 7)
+#: أكبر عدد أسباب بتتكتب تحت الجدول.
+REASONS_SHOWN = 3
+
+#: الأعمدة اللي بتفضل نص في الإكسل (كود الحساب بأصفاره، والاسم).
+BALANCE_TEXT_COLUMNS = (0, 1)
 
 #: عناوين ملف الإكسل: نفس ترتيب أعمدة الشاشة بالحرف.
 BALANCE_EXPORT_HEADERS = (
     "shell.balance.columns.code",
     "shell.balance.columns.account",
-    "shell.balance.columns.kind",
     "shell.balance.columns.debit",
     "shell.balance.columns.credit",
     "shell.balance.columns.balance",
-    "shell.balance.columns.side",
-    "shell.balance.columns.reason",
 )
 
 
@@ -236,41 +232,86 @@ class MonthEndScreen(TokenWidget):
         self._balance_table = DataTable(
             columns=[
                 Column("code", t("shell.balance.columns.code"), kind="text", align="start"),
-                Column("account", t("shell.balance.columns.account"), kind="text", align="start"),
-                Column("kind", t("shell.balance.columns.kind"), kind="text", align="start"),
-                Column("debit", t("shell.balance.columns.debit"), kind="text", align="end"),
-                Column("credit", t("shell.balance.columns.credit"), kind="text", align="end"),
-                Column("balance", t("shell.balance.columns.balance"), kind="text", align="end"),
-                Column("side", t("shell.balance.columns.side"), kind="text", align="center"),
-                Column("reason", t("shell.balance.columns.reason"), kind="text", align="start"),
+                # اسم الحساب بيتاخد مساحة أكبر: «ضريبة القيمة المضافة» مقصوصة
+                # نص كلمة في ميزان مراجعة مش مقبولة.
+                Column(
+                    "account",
+                    t("shell.balance.columns.account"),
+                    kind="text",
+                    align="start",
+                    prose=True,
+                ),
+                # المبالغ أرقام مش نصوص: الصيغة الوحيدة في `omni.format.numbers`
+                # بتكتب فاصلة آلاف ونقطة عشرية، والسالب بإشارة على الشمال.
+                Column(
+                    "debit",
+                    t("shell.balance.columns.debit"),
+                    kind="number",
+                    align="end",
+                    money=True,
+                ),
+                Column(
+                    "credit",
+                    t("shell.balance.columns.credit"),
+                    kind="number",
+                    align="end",
+                    money=True,
+                ),
+                Column(
+                    "balance",
+                    t("shell.balance.columns.balance"),
+                    kind="number",
+                    align="end",
+                    money=True,
+                ),
             ],
             rows=[],
             mode=theme_name,
             page_size=50,
             parent=self._balance_card,
+            # الصفحة بقت بتمرّر، فالجدول بياخد ارتفاع صفوفه كلها بدل ما يقصّها.
+            fit_content=True,
         )
         self._balance_export = Button(
             t("shell.balance.export"), "secondary", parent=self._balance_card
         )
         self._balance_export.clicked.connect(self.choose_balance_export)
         self._balance_card.add_header_widget(self._balance_export)
+        # أسباب البنود غير العادية سطر تحت الجدول، مش عمود: عمود السبب كان
+        # بياخد عرض من الأرقام فيتقصّ الاسم أو المبلغ، والقارئ محتاج الاتنين
+        # كاملين. السطر بيقول صاحب السبب وسببه.
+        self._balance_reasons = QLabel("", self._balance_card)
+        self._balance_reasons.setObjectName("CardSub")
+        self._balance_reasons.setWordWrap(True)
         self._balance_card.body.addWidget(self._balance_summary, 0)
         self._balance_card.body.addWidget(self._balance_note, 0)
         self._balance_card.body.addWidget(self._balance_table, 1)
+        self._balance_card.body.addWidget(self._balance_reasons, 0)
 
         # الجداول بتظهر أول ما يبقى فيها صفوف: كارت مستني ملف بيعرض سطره
         # وزراره، مش منطقة جدول فاضية بشريط صفحات.
         for table in (self._assets_table, self._accruals_table, self._balance_table):
             table.setVisible(False)
 
-        layout = QVBoxLayout(self)
+        # قرار محمد (١٩ ديسمبر): الميزان أول التاب، والكارتين التانيين تحته
+        # بتمرير. التاب ده وظيفته الأساسية الميزان، واللي فوق مكانه مش منطقي.
+        page = QWidget(self)
+        layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        # الأوزان بتدي الميزان أكبر مساحة: هو اللي بياخد بيانات الملف المفتوح،
-        # والكارتين التانيين بيقروا ملفاتهم لوحدهم. على ٩٠٠px كانت بطاقة
-        # الميزان بتعرض صف واحد بس، وده مش «نفس ترتيب الشاشة».
-        layout.addWidget(self._assets_card, 2)
-        layout.addWidget(self._accruals_card, 2)
-        layout.addWidget(self._balance_card, 5)
+        layout.setSpacing(self.tokens.space["md"])
+        layout.addWidget(self._balance_card, 0)
+        layout.addWidget(self._assets_card, 0)
+        layout.addWidget(self._accruals_card, 0)
+        layout.addStretch(1)
+        self._page = page
+        self._scroll = QScrollArea(self)
+        self._scroll.setObjectName("monthEndScroll")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self._scroll.setWidget(page)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self._scroll)
         self.show_signoff_notes()
 
     # --------------------------------------------------------------- sign-off
@@ -461,16 +502,9 @@ class MonthEndScreen(TokenWidget):
             [
                 line.code,
                 line.name,
-                TYPE_LABELS.get(line.account_type, TYPE_LABELS["unknown"]),
-                f"{line.debit:,.2f}",
-                f"{line.credit:,.2f}",
-                f"{line.balance:,.2f}",
-                t("shell.balance.side.debit")
-                if line.side == "debit"
-                else t("shell.balance.side.credit")
-                if line.side == "credit"
-                else t("shell.balance.side.zero"),
-                " · ".join(line.reasons),
+                line.debit,
+                line.credit,
+                line.balance,
             ]
             for line in report.lines
         ]
@@ -482,18 +516,31 @@ class MonthEndScreen(TokenWidget):
                 {
                     "code": row[0],
                     "account": row[1],
-                    "kind": row[2],
-                    "debit": row[3],
-                    "credit": row[4],
-                    "balance": row[5],
-                    "side": row[6],
-                    "reason": row[7],
+                    "debit": row[2],
+                    "credit": row[3],
+                    "balance": row[4],
                 }
                 for row in self._balance_rows
             ],
         )
         self._balance_note.setText(self._balance_notes(report))
+        self._balance_reasons.setText(self._balance_reason_text(report))
+        self._balance_reasons.setVisible(bool(report.lines and self._balance_reason_text(report)))
         self._balance_export.setEnabled(True)
+
+    @staticmethod
+    def _balance_reason_text(report: TrialBalanceReport) -> str:
+        """أسباب البنود غير العادية: أول تلاتة، كل واحد باسمه وسببه."""
+        lines = [line for line in report.lines if line.reasons]
+        if not lines:
+            return ""
+        shown = [
+            f"{line.code + ' ' if line.code else ''}{line.name}: {' · '.join(line.reasons)}"
+            for line in lines[:REASONS_SHOWN]
+        ]
+        more = len(lines) - len(shown)
+        text = " · ".join(shown)
+        return f"{text} · +{more}" if more > 0 else text
 
     def _balance_notes(self, report: TrialBalanceReport) -> str:
         """سطر الملاحظات: صف الإجمالي، الخلايا اللي مش أرقام، ومقارنة الفترة."""
