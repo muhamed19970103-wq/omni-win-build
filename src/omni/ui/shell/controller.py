@@ -205,6 +205,9 @@ class _KindChip(Chip):
 #: تبديل الشيت من القايمة مسلَّم: التحميل التاني اتقاس 0.07 ثانية على مصنف
 #: تلات شيتات، والعيب اللي كان بيوقفه (`apply_load` بتستقبل Arrow وتقيس
 #: `num_rows`) اتصلّح في `window.py`.
+#: أكبر جدول بيتحلّل ميزانه وقت الفتح؛ الأكبر بيتحلّل عند فتح الشاشة.
+BALANCE_EAGER_ROWS: Final[int] = 50_000
+
 #: أقل عدد شيتات يخلي «صدّر كل الشيتات» متاح.
 MIN_SHEETS_FOR_EXPORT: Final[int] = 2
 
@@ -2736,6 +2739,9 @@ class Shell(QObject):
         tabs = getattr(self.window, "tabs", None)
         if widget is None or tabs is None:
             return False
+        # جدول كبير: تحليل الميزان اتأجل وقت الفتح، وبيتحسب أول ما شاشته تتفتح.
+        if getattr(self, "_balance_pending", None) is not None:
+            self._settle_pending_balance()
         index = tabs.indexOf(widget)
         if index < 0:
             # A widget inside a tab answers for the tab that holds it: the data
@@ -3010,13 +3016,44 @@ class Shell(QObject):
         # الميزان: لو الجدول المفتوح ميزان مراجعة بيتعرض في بطاقته، ولو مش
         # ميزان البطاقة تفضل على حالها («افتح ملف») بدل ما تقول لكل ملف
         # «ده مش ميزان» — الملف مش لازم يعتذر عن إنه مش حاجة تانية.
-        if month_end is not None and hasattr(month_end, "load_balance_from_frame"):
-            frame = model.connection.execute(f"SELECT * FROM {model.source}").pl()  # noqa: S608
-            shown = month_end.load_balance_from_frame(frame, source=model.source)
-            if not shown.usable:
-                month_end.clear_balance()
+        self._point_balance_at_model(model)
         self._apply_scope_notes(model.source)
         return 1
+
+    def _point_balance_at_model(self, model: Any) -> None:
+        """اعرض ميزان المراجعة من الجدول المفتوح، أو أجّله لو الجدول كبير.
+
+        تحليل الميزان بيمشي على كل خلية ببايثون: على ٢٠٠ ألف صف ده دقايق على
+        خيط الواجهة وقت الفتح. الجداول الكبيرة بتتحلّل لما شاشتها تتفتح.
+        """
+        month_end = getattr(self, "month_end", None)
+        if month_end is None or not hasattr(month_end, "load_balance_from_frame"):
+            return
+        if int(model.rowCount()) > BALANCE_EAGER_ROWS:
+            self._balance_pending = model.source
+            return
+        frame = model.connection.execute(f"SELECT * FROM {model.source}").pl()  # noqa: S608
+        shown = month_end.load_balance_from_frame(frame, source=model.source)
+        if not shown.usable:
+            month_end.clear_balance()
+
+    def _settle_pending_balance(self) -> None:
+        """احسب الميزان اللي اتأجل وقت الفتح، على الجدول المفتوح دلوقتي."""
+        month_end = getattr(self, "month_end", None)
+        source = getattr(self, "_balance_pending", None)
+        self._balance_pending = None
+        model = self._grid_model()
+        if month_end is None or source is None or model is None:
+            return
+        if not hasattr(month_end, "load_balance_from_frame"):
+            return
+        try:
+            frame = model.connection.execute(f"SELECT * FROM {source}").pl()  # noqa: S608
+        except Exception:
+            return
+        shown = month_end.load_balance_from_frame(frame, source=str(source))
+        if not shown.usable:
+            month_end.clear_balance()
 
     def _apply_scope_notes(self, source: str) -> int:
         """كل تاب بيقول نطاقه من حالته هو: على الملف، ولا محتاج حاجة، ولا مفيش جدول.
