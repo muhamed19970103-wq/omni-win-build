@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from typing import Any
 
+#: بادئة كل جدول وسيط بتبنيه أداة، عشان مايتعرضش كجدول للمستخدم.
+WORK_PREFIX = "__omni_work__"
+
 
 def _quote(name: str) -> str:
     """اسم جدول أو عمود بين علامتي تنصيص، حتى لو فيه مسافة أو كلمة محجوزة."""
@@ -65,7 +68,9 @@ def materialise_with_id(connection: Any, source: str) -> str:
     والتنفيذ على الترتيب الفيزيائي في استعلام تاني بيدّي صفوف مختلفة، وده كان
     بيحذف صفوف غلط والعدد يفضل صح.
     """
-    base = f"{source}__base"
+    # بادئة محفوظة: الجداول الوسيطة دي مش جداول المستخدم، وممنوع تظهر في
+    # قوايم الجداول (زي «دمج جدولين»).
+    base = f"{WORK_PREFIX}{source}"
     drop_relation(connection, base)
     connection.execute(
         f"CREATE TABLE {_quote(base)} AS SELECT *, row_number() over () AS __rid "  # noqa: S608

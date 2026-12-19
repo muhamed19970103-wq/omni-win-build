@@ -1220,7 +1220,8 @@ class Shell(QObject):
         others = [
             str(row[0])
             for row in model.connection.execute("SHOW TABLES").fetchall()
-            if str(row[0]) != model.source
+            # جداول الأدوات الوسيطة (`__omni_work__…`) مش جداول المستخدم.
+            if str(row[0]) != model.source and not str(row[0]).startswith("__omni")
         ]
         if not others:
             self.notify(t("shell.merge.no_tables"), "warning")
