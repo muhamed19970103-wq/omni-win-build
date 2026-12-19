@@ -612,6 +612,7 @@
   "shell.review.threshold": "{column}: mean {mean}, limit {limit} (x{multiple})",
   "shell.review.threshold.none": "No amount column to measure an unusual value against.",
   "shell.review.title": "Review",
+  "shell.document.shape": "The document holds {tables} tables and {paragraphs} paragraphs",
   "shell.ribbon.accept": "Accept",
   "shell.ribbon.accept_tip": "Accept the selected row value",
   "shell.ribbon.bottom_tip": "Jump to the last row",

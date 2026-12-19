@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import docx
 import duckdb
 import pandas as pd
 import pytest
@@ -12,6 +13,7 @@ from openpyxl import Workbook
 
 from omni.core.exceptions import OmniValueError
 from omni.imports import SUPPORTED_KINDS, ImportRequest, detect_kind, execute, plan, preview
+from omni.imports.service import _document_rows, _preview_document
 
 IMPORTS_DIR = Path(__file__).resolve().parents[1] / "src" / "omni" / "imports"
 FRAME = pd.DataFrame({"البند": ["إيجار", "رواتب"], "المبلغ": [12000.0, 85000.0]})
@@ -239,3 +241,26 @@ def test_a_sheet_that_is_not_in_the_workbook_is_named_not_ignored(tmp_path: Path
         execute(ImportRequest(path, "wb", sheet="Purchases"), connection)
     assert caught.value.code == "OMNI-IO-017"
     assert "Purchases" in str(caught.value)
+
+
+def test_a_word_document_keeps_its_table_rows(tmp_path) -> None:
+    """جدول في مستند وورد بيوصل للشاشة بصفوفه، والسطر بيعدّ الجداول والفقرات."""
+    path = tmp_path / "report.docx"
+    document = docx.Document()
+    document.add_paragraph("تقرير المصروفات")
+    table = document.add_table(rows=2, cols=2)
+    for row_index, values in enumerate([["البند", "المبلغ"], ["إيجار", "5000"]]):
+        for column_index, value in enumerate(values):
+            table.cell(row_index, column_index).text = value
+    document.add_paragraph("الإجمالي 5000")
+    document.save(path)
+
+    rows = _document_rows(path, None)
+    texts = [str(row[1]) for row in rows]
+    # الفقرات بترتيبها، وبعدها الجدول: عنوانه وصفاته، وكل صف على حدة.
+    assert texts[:2] == ["تقرير المصروفات", "الإجمالي 5000"]
+    assert "جدول 1" in [str(row[0]) for row in rows]
+    assert "البند | المبلغ" in texts
+    assert "إيجار | 5000" in texts
+    preview = _preview_document(ImportRequest(path, "src"), 50)
+    assert "المستند فيه 1 جدول، 2 فقرة" in preview.notes

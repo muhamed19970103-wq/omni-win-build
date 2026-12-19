@@ -35,6 +35,7 @@ import openpyxl
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.connectors.sql import SqliteConnector
 from omni.core.exceptions import OmniError, OmniValueError
@@ -839,25 +840,54 @@ def _preview_pdf(request: ImportRequest, limit: int) -> ImportPreview:
     )
 
 
-def _document_rows(path: Path, limit: int | None) -> list[list[Any]]:
-    """Paragraphs of a Word or PowerPoint file through the Phase 5 readers."""
-    outline = read_docx(path) if path.suffix.lower() == ".docx" else read_pptx(path)
+def _document_rows(path: Path, limit: int | None, *, outline: Any = None) -> list[list[Any]]:
+    """Paragraphs and tables of a Word or PowerPoint file, in file order.
+
+    الجداول كانت بتتقرا من الملف وتتساب على الأرض: القارئ بيرجّعها، والدالة دي
+    كانت بتبني الفقرات بس، فمستند نصه كله جداول كان بيوصل فاضي. الجدول بيوصل
+    بعنوانه (عدد صفوفه وأعمدته) وبعده صف لكل صف، والخلايا مفصولة بـ«|».
+    """
+    if outline is None:
+        outline = read_docx(path) if path.suffix.lower() == ".docx" else read_pptx(path)
     paragraphs = list(outline.paragraphs)
+    # الترتيب نص زي باقي الخلايا: عمود أول فيه أرقام وآخر الصفوف «جدول 1»
+    # كان بيخلّي القراءة تفشل (Arrow: tried to convert to int64).
+    rows: list[list[Any]] = [
+        [str(index + 1), str(getattr(item, "text", ""))] for index, item in enumerate(paragraphs)
+    ]
+    for table in outline.tables:
+        number = table.index + 1
+        rows.append([f"جدول {number}", f"{table.rows} صف × {table.columns} عمود"])
+        for position, cells in enumerate(table.cells, start=1):
+            rows.append([f"جدول {number} · صف {position}", " | ".join(str(cell) for cell in cells)])
     if limit is not None:
-        paragraphs = paragraphs[:limit]
-    return [[index + 1, str(getattr(item, "text", ""))] for index, item in enumerate(paragraphs)]
+        rows = rows[:limit]
+    return rows
 
 
 def _preview_document(request: ImportRequest, limit: int) -> ImportPreview:
-    """Preview a Word or PowerPoint file as numbered paragraphs."""
-    rows = _document_rows(request.path, limit)
+    """Preview a Word or PowerPoint file as numbered paragraphs and tables."""
+    outline = (
+        read_docx(request.path)
+        if request.path.suffix.lower() == ".docx"
+        else read_pptx(request.path)
+    )
+    rows = _document_rows(request.path, limit, outline=outline)
     return ImportPreview(
         kind=detect_kind(request.path),
         source=request.path.name,
         columns=("الترتيب", "النص"),
         rows=tuple(tuple(row) for row in rows),
         row_count=len(rows),
-        notes=("الفقرة بترتيبها في المستند",),
+        notes=(
+            "الفقرة بترتيبها في المستند",
+            # السطر بيقول اللي في المستند بعدّاده من القراءة نفسها: فقرات وجداول.
+            t(
+                "shell.document.shape",
+                paragraphs=f"{len(outline.paragraphs):,}",
+                tables=f"{len(outline.tables):,}",
+            ),
+        ),
     )
 
 
