@@ -407,13 +407,14 @@ class Ribbon(QWidget):
         finally:
             self._fitting = False
 
-    def add_trailing(self, widget: QWidget) -> None:
-        """عنصر ثابت في آخر شريط التابات، ظاهر على كل الصفحات.
+    def add_leading(self, widget: QWidget) -> None:
+        """عنصر ثابت في **أول** صف التابات، ظاهر على كل الصفحات.
 
-        «كل التابات» لازم يكون في متناول اليد في أي لحظة ومن أي صفحة — مش في
-        صفحة واحدة بس. مكانه هنا، في شريط التابات نفسه، مش جوه صفحة.
+        «كل التابات» بيفتح كل الشاشات، فمكانه أول الصف نفسه: أول عنصر قبل
+        «الرئيسية» مباشرة. حطّه في الشريط (ribbon) كان بيضيع — الشريط فيه
+        `addStretch` فالعناصر اللي بتتضاف بعد التابات بتطلع بره العرض.
         """
-        self._tab_row.addWidget(widget)
+        self._tab_row.insertWidget(0, widget)
 
     def add_page(self, key: str, title: str) -> QWidget:
         """Add a tab and the page that belongs to it, and hand the page back."""

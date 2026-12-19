@@ -42,6 +42,17 @@ def shell():
     window.close()
 
 
+def test_the_menu_order_follows_the_kind(shell) -> None:
+    """«كل التابات» نفسه بيرتّب على النوع: المحاسبي بيبدأ بالمراجعة."""
+    shell.apply_content_kind("accounting")
+    first = shell.all_tabs_button.menu().actions()[0].text()
+    assert first == shell._tabs.tabText(shell._tabs.indexOf(shell._tab_widgets["review"]))
+    shell.apply_content_kind("engineering")
+    second = shell.all_tabs_button.menu().actions()[0].text()
+    assert second == shell._tabs.tabText(shell._tabs.indexOf(shell._tab_widgets["analysis"]))
+    assert first != second
+
+
 def test_the_all_tabs_button_lists_every_screen(shell) -> None:
     """«كل التابات» بيسرد التسعة — مش اللي على الشريط بس."""
     titles = [action.text() for action in shell.all_tabs_button.menu().actions()]

@@ -85,7 +85,7 @@ from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
 from omni.ui.shell.trust import ProvenancePopover
-from omni.ui.widgets.chrome import ProjectBar
+from omni.ui.widgets.chrome import Chip, ProjectBar
 from omni.viz.aggregate import identifier
 from omni.viz.models import MarkType
 
@@ -163,6 +163,26 @@ def ask_template(parent: Any, titles: list[str]) -> str | None:
     if not dialog.exec():
         return None
     return str(dialog.textValue())
+
+
+class _KindChip(Chip):
+    """شيب نوع الملف: بيقول النوع، وبضغطة بيفتح اختيار النوع."""
+
+    chosen = Signal(str)
+
+    def __init__(self, parent: Any = None) -> None:
+        """شيب فاضي بمينو فيه الأنواع الخمسة."""
+        super().__init__("", "info", parent)
+        self.setObjectName("ContentKindChip")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._menu = QMenu(self)
+        for kind in ("accounting", "engineering", "text", "text_numbers", "unsure"):
+            action = self._menu.addAction(KIND_LABELS[kind])
+            action.triggered.connect(lambda _checked=False, choice=kind: self.chosen.emit(choice))
+
+    def mousePressEvent(self, event: Any) -> None:  # noqa: N802 - اسم Qt
+        """ضغطة واحدة تفتح اختيار النوع."""
+        self._menu.popup(event.globalPosition().toPoint())
 
 
 #: مفتاح كل شاشة وعنوانها في «كل التابات» — نفس عناوين الشريط بالحرف.
@@ -322,7 +342,7 @@ class Shell(QObject):
                 "month_end": self.month_end,
                 "tax": self.tax,
             }
-            self._build_navigation_tabs()
+            self._needs_navigation_tabs = True
             # «اللوحات» opens the dashboard that reads the open table. The
             # design mock's own screen (views.dashboards.DashboardsScreen) is
             # not in this strip: it carried four figures written into the code,
@@ -462,6 +482,9 @@ class Shell(QObject):
             # screen printed the same words twice. The tabs themselves stay: the
             # screens are still there and the ribbon reaches every one of them.
             tabs.tabBar().setVisible(False)
+        if getattr(self, "_needs_navigation_tabs", False):
+            # بعد ما شريط الملف اتبنى: الشيب بيسكن جواه.
+            self._build_navigation_tabs()
         self.home.action_chosen.connect(self._on_home_action)
         self.home.sample_chosen.connect(self._on_sample_chosen)
         self.breadcrumbs.segment_clicked.connect(self._on_segment)
@@ -490,21 +513,17 @@ class Shell(QObject):
             action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
         self.all_tabs_button.setMenu(menu)
 
-        self.kind_chip = QToolButton(self.window)
-        self.kind_chip.setObjectName("ContentKindChip")
-        self.kind_chip.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        kind_menu = QMenu(self.kind_chip)
-        for kind in ("accounting", "engineering", "text", "text_numbers", "unsure"):
-            action = kind_menu.addAction(KIND_LABELS[kind])
-            action.triggered.connect(
-                lambda _checked=False, choice=kind: self.apply_content_kind(choice)
-            )
-        self.kind_chip.setMenu(kind_menu)
-
         ribbon = getattr(self, "ribbon", None)
         if ribbon is not None:
-            ribbon.add_trailing(self.kind_chip)
-            ribbon.add_trailing(self.all_tabs_button)
+            # «كل التابات» أول عنصر في صف التابات نفسه — مش في الشريط اللي فوقه.
+            ribbon.add_leading(self.all_tabs_button)
+        # الشيب في صف شريط الملف، وبيظهر لما يكون فيه ملف مفتوح بس.
+        bar = getattr(self, "project_bar", None)
+        if bar is not None:
+            self.kind_chip = _KindChip(bar)
+            self.kind_chip.chosen.connect(self.apply_content_kind)
+            bar.chip_row.addWidget(self.kind_chip)
+        self.kind_chip.setVisible(False)
         self.apply_content_kind("unsure")
 
     def open_screen(self, key: str) -> bool:
@@ -521,6 +540,19 @@ class Shell(QObject):
         chip = getattr(self, "kind_chip", None)
         if chip is not None:
             chip.setText(layout.chip)
+            # النوع بيتقال لما يكون فيه ملف مفتوح: شريط بيقول «مفيش ملف مفتوح»
+            # وجنبه «الملف ده: محاسبي» تناقض.
+            chip.setVisible(getattr(self, "_project_path", None) is not None)
+        # «كل التابات» بيرتّب على النوع كمان: ده سطح التنقّل اللي بيشوفه المستخدم،
+        # فترتيب صفحات مخفية لوحده مش تغيير بيبان.
+        button = getattr(self, "all_tabs_button", None)
+        if button is not None:
+            menu = button.menu()
+            menu.clear()
+            for key in layout.order:
+                title = dict(_TAB_TITLES).get(key, key)
+                action = menu.addAction(title)
+                action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
         tabs = getattr(self, "_tabs", None)
         widgets = getattr(self, "_tab_widgets", {})
         if tabs is None or not widgets:
