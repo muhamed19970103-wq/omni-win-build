@@ -672,7 +672,9 @@ def _period_compare(rows: list[BalanceRow]) -> dict[str, Any]:
     }
 
 
-def _reconcile(rows: list[BalanceRow], totals: list[BalanceRow]) -> tuple[dict[str, float], dict]:
+def _reconcile(
+    rows: list[BalanceRow], totals: list[BalanceRow]
+) -> tuple[dict[str, float], dict[str, Any]]:
     """قارن صف الإجمالي المكتوب في الملف بالمحسوب من الحسابات."""
     if not totals:
         return {}, {}
