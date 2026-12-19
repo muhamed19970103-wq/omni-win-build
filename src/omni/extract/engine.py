@@ -14,8 +14,6 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-import pymupdf
-
 from omni.core.errors import issue
 from omni.core.exceptions import OmniError
 from omni.extract import documents
@@ -48,6 +46,7 @@ from omni.extract.pdf import file_sha256, open_document, page_layout
 from omni.extract.review import build_review_queue
 from omni.extract.signatures import find_marks
 from omni.extract.tables import detect_page_tables, stitch_multipage, tables_from_words
+from omni.pdf.document import Page, PdfDocument
 from omni.extract.workers import WorkerPool, run_isolated
 
 DOCUMENT_FIELDS: dict[str, tuple[str, ...]] = {
@@ -194,7 +193,7 @@ def _page_speaks_arabic(words: list[Word]) -> bool:
     return letters > 0 and arabic >= ARABIC_PAGE_SHARE * letters
 
 
-def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> tuple[list[Word], set[str]]:
+def _read_numerals(page: Page, words: list[Word], dpi: int) -> tuple[list[Word], set[str]]:
     """Read the page's Arabic-Indic numbers and put them where the OCR's were.
 
     The numeral reader works on the shapes because no OCR model reads these
@@ -210,7 +209,7 @@ def _read_numerals(page: pymupdf.Page, words: list[Word], dpi: int) -> tuple[lis
         return words, set()
     import numpy as np  # noqa: PLC0415 - only the OCR path needs an array
 
-    pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    pixmap = page.get_pixmap(dpi=dpi)
     gray = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(pixmap.height, pixmap.width)
     try:
         readings = read_numbers(gray, page=page.number, dpi=dpi)
@@ -311,7 +310,7 @@ def reading_order_for_page(layout: PageLayout) -> list[TextLine]:
     return reading_order(lines, layout.width, rtl=reads_right_to_left(lines))
 
 
-def _page_from_words(number: int, words: list[Word], document: pymupdf.Document) -> PageLayout:
+def _page_from_words(number: int, words: list[Word], document: PdfDocument) -> PageLayout:
     page = document[number]
     width = float(page.rect.width)
     grouped = group_lines(words, width)

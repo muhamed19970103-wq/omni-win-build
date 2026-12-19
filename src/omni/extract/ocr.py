@@ -28,11 +28,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pymupdf
 
 from omni.core.exceptions import OmniError
 from omni.extract.models import BBox, Word
 from omni.extract.workers import register
+from omni.pdf.document import Page, PdfDocument
 
 TESSERACT = shutil.which("tesseract") or ""
 DEFAULT_LANG = "ara+eng"
@@ -276,13 +276,13 @@ def ocr_image_paddle(
 
 
 def ocr_pdf_page_paddle(
-    page: pymupdf.Page, number: int, *, dpi: int = 150, lang: str = "ara+eng"
+    page: Page, number: int, *, dpi: int = 150, lang: str = "ara+eng"
 ) -> tuple[list[Word], dict[str, Any]]:
     """Render one PDF page and recognise it with PaddleOCR."""
     from omni.commercial.guards import require_ocr  # noqa: PLC0415 - see guards
 
     require_ocr()
-    pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    pixmap = page.get_pixmap(dpi=dpi)
     return ocr_image_paddle(pixmap.tobytes("png"), page=number, dpi=dpi, lang=lang)
 
 
@@ -505,7 +505,7 @@ def ocr_image(
 
 
 def ocr_pdf_page(
-    page: pymupdf.Page,
+    page: Page,
     number: int,
     *,
     dpi: int = 300,
@@ -517,7 +517,7 @@ def ocr_pdf_page(
     from omni.commercial.guards import require_ocr  # noqa: PLC0415 - see guards
 
     require_ocr()
-    pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    pixmap = page.get_pixmap(dpi=dpi)
     image_bytes = pixmap.tobytes("png")
     return ocr_image(
         image_bytes,
@@ -534,7 +534,7 @@ def _ocr_page_task(payload: dict[str, Any]) -> dict[str, Any]:
     """Worker entry point: render one page and recognise it."""
     path = str(payload["path"])
     number = int(payload["page"])
-    document = pymupdf.open(path)
+    document = PdfDocument(path)
     try:
         page = document[number]
         words, statistics = ocr_pdf_page(
@@ -572,7 +572,7 @@ def _ocr_page_paddle_task(payload: dict[str, Any]) -> dict[str, Any]:
     """Worker entry point: render one page and recognise it with PaddleOCR."""
     path = str(payload["path"])
     number = int(payload["page"])
-    document = pymupdf.open(path)
+    document = PdfDocument(path)
     try:
         words, statistics = ocr_pdf_page_paddle(
             document[number],

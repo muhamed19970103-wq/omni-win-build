@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import itertools
 import re
+from dataclasses import dataclass
 from typing import Any
-
-import pymupdf
 
 from omni.core.exceptions import OmniError
 from omni.extract.models import BBox, TableGrid
 from omni.extract.normalize import normalize_text
+from omni.pdf.document import Page
 
 MIN_RULE_COUNT = 4
 MIN_CELLS_FOR_CONFIDENCE = 4
@@ -45,7 +45,7 @@ def _clean_cell(value: Any) -> str:
     return " ".join(str(value).split())
 
 
-def _rule_count(page: pymupdf.Page, box: BBox) -> int:
+def _rule_count(page: Page, box: BBox) -> int:
     """How many drawn lines or rectangles intersect the table box."""
     count = 0
     try:
@@ -64,7 +64,7 @@ def _rule_count(page: pymupdf.Page, box: BBox) -> int:
     return count
 
 
-def _axis_rules(page: pymupdf.Page, box: BBox) -> tuple[list[float], list[float]]:
+def _axis_rules(page: Page, box: BBox) -> tuple[list[float], list[float]]:
     """The x of every vertical rule and the y of every horizontal one around the box.
 
     A rule is included when it crosses the box on the other axis and is long
@@ -145,7 +145,7 @@ def _band_index(bounds: list[float], value: float) -> int | None:
     return None
 
 
-def grid_from_rules(page: pymupdf.Page, box: BBox) -> tuple[list[list[str]], BBox] | None:
+def grid_from_rules(page: Page, box: BBox) -> tuple[list[list[str]], BBox] | None:
     """Rebuild a ruled table's grid from the rules themselves, then fill it with words.
 
     The finder in front of this reads the grid off the text it can see: a column
@@ -239,7 +239,7 @@ LEADER_CELL_SHARE_MAX = 0.05
 _LEADER = re.compile(r"\.{%d,}" % LEADER_DOTS_MIN)  # noqa: UP031 - an f-string would double the regex braces
 
 
-def _page_lines(page: pymupdf.Page) -> dict[float, list]:
+def _page_lines(page: Page) -> dict[float, list]:
     """The page's words grouped by baseline, each line ordered left to right."""
     lines: dict[float, list] = {}
     for word in page.get_text("words"):
@@ -260,7 +260,7 @@ def _line_groups(words: list) -> list[list]:
     return groups
 
 
-def _measure_columns(page: pymupdf.Page) -> dict[str, float]:
+def _measure_columns(page: Page) -> dict[str, float]:
     """Corridor strength and value column length, both from word geometry only."""
     lines = _page_lines(page)
     if not lines:
@@ -339,7 +339,7 @@ def _retry_is_complete(table: Any, measured: dict[str, float]) -> bool:
     corridor and nine in the grid), so a grid is refused only when it lost more than
     half the columns the corridors describe.
     """
-    rows = [row for row in table.extract() if row]
+    rows = [row for row in table.cells if row]
     if len(rows) < RETRY_MIN_ROWS:
         return False
     cells = [cell.strip() for row in rows for cell in row if cell and cell.strip()]
@@ -352,18 +352,63 @@ def _retry_is_complete(table: Any, measured: dict[str, float]) -> bool:
     return len(rows) >= (measured["multi_column_lines"] + 1) // 2
 
 
-def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
+
+
+@dataclass(frozen=True, slots=True)
+class _FoundTable:
+    """جدول كما رجّعه كاشف PyMuPDF، منسوخ في صفوف قبل ما الملف يتقفل."""
+
+    bbox: tuple[float, float, float, float]
+    cells: list[list[str]]
+    header: tuple[str, ...]
+
+
+def _copy_table(table: Any) -> _FoundTable:
+    """جدول من الكاشف منسوخ لصفوف، عشان مفيش كائن يعيش بعد ما الملف يتقفل."""
+    header = getattr(table, "header", None)
+    names = tuple(_clean_cell(name) for name in (getattr(header, "names", None) or []))
+    rows = [[_clean_cell(cell) for cell in row] for row in table.extract() if row]
+    return _FoundTable(
+        bbox=tuple(float(value) for value in table.bbox),
+        cells=rows,
+        header=names,
+    )
+
+
+def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:
+    """جداول الصفحة من كاشف PyMuPDF — آخر مكان في المسار بيمسك PyMuPDF.
+
+    الكاشف نفسه لسه من PyMuPDF (DF-100 المرحلة ٢). الصفحة اللي جاية من
+    `omni.pdf` معاها مسارها ورقمها، فبيتفتح لها ملف ويتقفل جوه النداء؛ وصفحة
+    PyMuPDF حقيقية (اختبار، أو مستند اتبنى في الذاكرة) الكاشف بيشتغل عليها
+    مباشرة.
+    """
+    if hasattr(page, "find_tables"):
+        finder = page.find_tables() if strategy == "lines" else page.find_tables(strategy=strategy)
+        return [_copy_table(table) for table in getattr(finder, "tables", [])]
+    import pymupdf  # noqa: PLC0415 - الكاشف لسه بتاعها
+
+    document = pymupdf.open(str(page.path))
+    try:
+        target = document[page.index]
+        finder = (
+            target.find_tables() if strategy == "lines" else target.find_tables(strategy=strategy)
+        )
+        return [_copy_table(table) for table in getattr(finder, "tables", [])]
+    finally:
+        document.close()
+
+
+def detect_page_tables(page: Page, number: int) -> list[TableGrid]:
     """Every table the finder sees on one page."""
     try:
-        finder = page.find_tables()
+        found_tables = _found_tables(page)
     except Exception as exc:
         raise TableDetectionError(
             "table detection failed on this page",
             code="OMNI-EXT-021",
             context={"page": number, "reason": type(exc).__name__},
         ) from exc
-
-    found_tables = list(getattr(finder, "tables", []))
     if not found_tables:
         measured = _measure_columns(page)
         if looks_like_unruled_table(measured):
@@ -371,18 +416,14 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
             # columns. Ask again on text alignment: this is the only path that finds
             # a table with no vertical rules at all.
             try:
-                retry = page.find_tables(strategy="text")
+                retry = _found_tables(page, "text")
             except Exception as exc:
                 raise TableDetectionError(
                     "table detection failed on this page",
                     code="OMNI-EXT-021",
                     context={"page": number, "reason": type(exc).__name__},
                 ) from exc
-            found_tables = [
-                table
-                for table in getattr(retry, "tables", [])
-                if _retry_is_complete(table, measured)
-            ]
+            found_tables = [table for table in retry if _retry_is_complete(table, measured)]
     # Every box the finder reported, so a rule grid that swallows a neighbour can
     # be recognised: `grid_from_rules` reads all the rules crossing the box on its
     # own axis, and on a page with two ruled tables the lower table's horizontals
@@ -394,8 +435,7 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
     ]
     tables: list[TableGrid] = []
     for index, found in enumerate(found_tables):
-        raw = found.extract()
-        cells = [[_clean_cell(cell) for cell in row] for row in raw if row]
+        cells = [list(row) for row in found.cells]
         if not cells or not any(any(cell for cell in row) for row in cells):
             continue
         box = BBox.from_seq((found.bbox[0], found.bbox[1], found.bbox[2], found.bbox[3]))
@@ -419,11 +459,7 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
                 ):
                     cells = rule_cells
                     box = box.union(rule_box)
-        header_names: list[str] = []
-        header = getattr(found, "header", None)
-        if header is not None:
-            names = getattr(header, "names", None) or []
-            header_names = [_clean_cell(name) for name in names]
+        header_names: list[str] = list(found.header)
         if not header_names and cells:
             header_names = list(cells[0])
         tables.append(

@@ -15,14 +15,29 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from omni.core.exceptions import OmniValueError
 
-class PdfReadError(ValueError):
+
+class PdfReadError(OmniValueError):
     """الملف مش مقروء — النوع الوحيد اللي الطبقة دي بترميه لفوق.
 
     المكتبات التلاتة بترمي أنواع مختلفة (pypdf وpdfium وpdfminer لكل واحدة
     استثناءاتها)، واللي بيستخدم الطبقة مش المفروض يعرف أي مكتبة وقعت. أي فشل
     قراءة بيتحوّل هنا لنوع واحد، فالمسارات اللي فوق بتتعامل مع حالة واحدة.
+
+    النوع ده `OmniValueError`: مسار الاستخراج بيمسك `OmniError` ويسلّم رسالة
+    عربية بكود، وملف متحلّل غلط كان بيطلع منه استثناء مكتبة خام بدل الكود.
     """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "OMNI-EXT-015",
+        context: dict[str, Any] | None = None,
+    ) -> None:
+        """رسالة عربية + كود التصنيف، زي أي خطأ تاني في البرنامج."""
+        super().__init__(message, code=code, context=context)
 
 
 def _reading[T](job: Callable[..., T]) -> Callable[..., T]:
@@ -48,6 +63,14 @@ _CHARACTER_GAP = 0.6
 _MINIMUM_POINTS = 2
 #: أصغر فرق في حجم الخط يعتبر خط تاني (بالنقاط).
 _SIZE_EPSILON = 0.01
+#: أقل تقاطع رأسي بين حرفين يعتبرهم على نفس السطر (نسبة من أقصر حرف).
+_LINE_OVERLAP_SHARE = 0.5
+#: المسافة الرأسية بين سطرين تعتبرهم بلوكين مختلفين (نسبة من طول السطر).
+_BLOCK_GAP_SHARE = 1.6
+#: أقصى فرق بين مركزي كلمتين يعتبرهم على نفس السطر (نسبة من ارتفاع الكلمة).
+_LINE_CENTRE_SHARE = 0.5
+#: أوسع مسافة بين حرفين في سطر من غير سطور pdfminer تفضل جوه نفس الكلمة (بالنقاط).
+_ORPHAN_GAP = 2.5
 #: عدد مكوّنات لون RGB.
 _RGB_COMPONENTS = 3
 
@@ -217,8 +240,8 @@ def image_count(path: str | Path, index: int) -> int:
 def words(path: str | Path, index: int) -> list[Word]:
     """كلمات الصفحة بصناديقها، بالنقاط، من أعلى الصفحة لتحت.
 
-    `pdfminer.six` بيرجّع إحداثيات من أسفل لتحت (نظام PDF)؛ بتتحوّل هنا لنظام
-    من فوق لتحت عشان تتطابق مع اللي مسار الاستخراج متوقعه.
+    الحروف بتيجي من `pdfminer.six` (بيرجّع العربي في ترتيبه المنطقي، وبيعالج
+    اللام-ألف صح)، وإحداثياته من أسفل لتحت فبتتحوّل هنا لنظام من فوق لتحت.
     """
     from pdfminer.high_level import extract_pages  # noqa: PLC0415 - pdfminer عند الطلب
 
@@ -231,10 +254,21 @@ def words(path: str | Path, index: int) -> list[Word]:
 
 
 def _layout_words(layout: Any, page_height: float) -> list[Word]:
-    """كلمات صفحة واحدة من تخطيط pdfminer، بإحداثيات من فوق لتحت."""
+    """كلمات صفحة واحدة من تخطيط pdfminer، بإحداثيات من فوق لتحت.
+
+    الحروف بتيجي من مسارين:
+
+    * **سطور pdfminer** (`LTTextLine`) — الحالة العادية.
+    * **حروف بره أي سطر** — بتحصل لما الطبقة تكون جوه Form XObject متداخل
+      بتحويل مقلوب (زي اللي PyMuPDF بيكتبه في `insert_htmlbox`): pdfminer
+      بيقرا الحروف لكن مابيبنيش منها سطور. الحروف دي كانت بتضيع كلها — وهي
+      اللي فيها اسم المتجر والتاريخ والإجمالي في الإيصال — فبتتجمّع هنا
+      سطر بسطر من صناديقها، بترتيب المحتوى اللي جاي بيه النص نفسه.
+    """
     from pdfminer.layout import LTChar, LTTextContainer, LTTextLine  # noqa: PLC0415
 
     found: list[Word] = []
+    inside: set[int] = set()
     for element in _walk(layout):
         if not isinstance(element, LTTextContainer):
             continue
@@ -244,19 +278,69 @@ def _layout_words(layout: Any, page_height: float) -> list[Word]:
             for character in line:
                 if not isinstance(character, LTChar):
                     continue
+                inside.add(id(character))
                 if not character.get_text().strip():
                     continue
-                x0, y0, x1, y1 = character.bbox
-                found.append(
-                    Word(
-                        text=character.get_text(),
-                        x0=x0,
-                        y0=page_height - y1,
-                        x1=x1,
-                        y1=page_height - y0,
-                    )
-                )
-    return _join_characters(found)
+                found.append(_character_word(character, page_height))
+    orphans = [
+        character
+        for character in _walk(layout)
+        if isinstance(character, LTChar)
+        and id(character) not in inside
+        and character.get_text().strip()
+    ]
+    words = _join_characters(found)
+    words.extend(_orphan_words(orphans, page_height))
+    return words
+
+
+def _character_word(character: Any, page_height: float) -> Word:
+    """حرف pdfminer كلمة من حرف واحد بإحداثيات من فوق لتحت."""
+    x0, y0, x1, y1 = character.bbox
+    return Word(text=character.get_text(), x0=x0, y0=page_height - y1, x1=x1, y1=page_height - y0)
+
+
+def _horizontal_gap(previous: Word, word: Word) -> float:
+    """المسافة الأفقية بين كلمتين مهما كان اتجاه السطر.
+
+    العربي بيتكتب من اليمين لليسار، فحرف بعده بيبقى على شماله: الفرق
+    `word.x0 - previous.x1` بيطلع سالب كبير مع إن الحرفين ملزوقين. الفجوة هي
+    أكبر الفرقين، وبتطلع صفر للحروف المتلاصقة في الاتجاهين.
+    """
+    return max(previous.x0 - word.x1, word.x0 - previous.x1)
+
+
+def _orphan_words(characters: list[Any], page_height: float) -> list[Word]:
+    """كلمات من حروف مش جوه أي سطر: سطر بسطر من صناديقها.
+
+    السطر = حروف على نفس خط الأساس (أو قريبة منه). الترتيب جوه السطر هو ترتيب
+    المحتوى، لأن pdfminer بيسلّم العربي منطقيًا؛ الترتيب الهندسي كان بيقلبه.
+    """
+    rows: list[list[Word]] = []
+    for character in characters:
+        word = _character_word(character, page_height)
+        centre = (word.y0 + word.y1) / 2
+        height = max(word.y1 - word.y0, 0.1)
+        if rows and abs(centre - _row_centre(rows[-1])) <= _LINE_CENTRE_SHARE * height:
+            rows[-1].append(word)
+        else:
+            rows.append([word])
+    words: list[Word] = []
+    for row in rows:
+        current: list[Word] = []
+        for word in row:
+            if current and _horizontal_gap(current[-1], word) > _ORPHAN_GAP:
+                words.append(_merge(current))
+                current = []
+            current.append(word)
+        if current:
+            words.append(_merge(current))
+    return words
+
+
+def _row_centre(row: list[Word]) -> float:
+    """متوسط مركز السطر رأسيًا."""
+    return sum((word.y0 + word.y1) / 2 for word in row) / len(row)
 
 
 def _join_characters(characters: list[Word]) -> list[Word]:
@@ -584,3 +668,96 @@ def pages_words(path: str | Path) -> list[list[Word]]:
         height = heights[number] if number < len(heights) else 0.0
         out.append(_layout_words(layout, height))
     return out
+
+
+def _layout_text_blocks(layout: Any, page_height: float) -> list[TextBlock]:
+    """بلوكات صفحة من pdfminer، ومعاها الحروف اللي بره السطور.
+
+    البلوكات العادية بتيجي من `LTTextBox` زي ما هي. الحروف اللي pdfminer
+    مابيبنيش منها سطور (طبقة جوه Form XObject مقلوب) بتتحوّل سطور هنا، عشان
+    النص مايضيعش من مسار الحقول كمان مش من مسار الكلمات بس.
+    """
+    from pdfminer.layout import LTChar, LTImage, LTTextBox, LTTextLine  # noqa: PLC0415
+
+    blocks: list[TextBlock] = []
+    inside: set[int] = set()
+    for element in _walk(layout):
+        if isinstance(element, LTImage):
+            x0, y0, x1, y1 = (float(value) for value in element.bbox)
+            blocks.append(TextBlock(kind="image", bbox=(x0, page_height - y1, x1, page_height - y0)))
+        elif isinstance(element, LTTextBox):
+            blocks.extend(_text_blocks(element, page_height))
+            for line in element:
+                if isinstance(line, LTTextLine):
+                    for character in line:
+                        if isinstance(character, LTChar):
+                            inside.add(id(character))
+    orphans = [
+        character
+        for character in _walk(layout)
+        if isinstance(character, LTChar)
+        and id(character) not in inside
+        and character.get_text().strip()
+    ]
+    blocks.extend(_orphan_blocks(orphans, page_height))
+    return blocks
+
+
+def _orphan_blocks(characters: list[Any], page_height: float) -> list[TextBlock]:
+    """بلوكات من حروف مش جوه أي سطر، سطر بسطر."""
+    rows: list[list[Word]] = []
+    for character in characters:
+        word = _character_word(character, page_height)
+        centre = (word.y0 + word.y1) / 2
+        height = max(word.y1 - word.y0, 0.1)
+        if rows and abs(centre - _row_centre(rows[-1])) <= _LINE_CENTRE_SHARE * height:
+            rows[-1].append(word)
+        else:
+            rows.append([word])
+    lines: list[TextLine] = []
+    for row in rows:
+        current: list[Word] = []
+        words: list[Word] = []
+        for word in row:
+            if current and _horizontal_gap(current[-1], word) > _ORPHAN_GAP:
+                words.append(_merge(current))
+                current = []
+            current.append(word)
+        if current:
+            words.append(_merge(current))
+        if not words:
+            continue
+        top = min(word.y0 for word in words)
+        bottom = max(word.y1 for word in words)
+        size = round(max(bottom - top, 0.1), 2)
+        lines.append(
+            TextLine(
+                bbox=(min(word.x0 for word in words), top, max(word.x1 for word in words), bottom),
+                spans=tuple(
+                    TextSpan(
+                        text=word.text,
+                        font="",
+                        size=size,
+                        bbox=(word.x0, word.y0, word.x1, word.y1),
+                    )
+                    for word in words
+                ),
+            )
+        )
+    if not lines:
+        return []
+    return [_text_block(lines)]
+
+
+def _text_block(lines: list[TextLine]) -> TextBlock:
+    """بلوك نص من سطوره."""
+    return TextBlock(
+        kind="text",
+        bbox=(
+            min(line.bbox[0] for line in lines),
+            min(line.bbox[1] for line in lines),
+            max(line.bbox[2] for line in lines),
+            max(line.bbox[3] for line in lines),
+        ),
+        lines=tuple(lines),
+    )

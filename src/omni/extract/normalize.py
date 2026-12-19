@@ -312,6 +312,18 @@ def reversed_arabic_amount(text: str | None) -> Decimal | None:
     return parse_amount(folded[::-1])
 
 
+def to_arabic_indic(text: str) -> str:
+    """يرجّع الأرقام اللاتينية لأرقام عربية-هندية.
+
+    التطبيع بيحوّل الأرقام العربية للاتينية عشان القراية تبقى واحدة، بس
+    حساب «القراية المعكوسة» بيسأل: لو الأرقام دي كانت مكتوبة بالعكس، تطلع
+    كام؟ والدالة دي محتاجة تعرف إن الأصل عربي. التحويل راجع هنا عشان السؤال
+    ده يتسأل على نفس الصيغة اللي الملف كتبها.
+    """
+    table = str.maketrans({digit: ARABIC_INDIC[index] for index, digit in enumerate(ASCII_DIGITS)})
+    return text.translate(table)
+
+
 def digits_in(text: str) -> str:
     """Every digit in ``text``, folded to ASCII. Used for reference numbers."""
     return "".join(char for char in fold_digits(text) if char.isdigit())

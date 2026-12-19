@@ -11,10 +11,10 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-import pymupdf
-
 from omni.core.exceptions import OmniError
 from omni.extract.models import BBox, Block, PageLayout, TextLine, Word
+from omni.pdf.document import Page, PdfDocument
+from omni.pdf.reading import PdfReadError
 
 # A page whose text layer covers less than this many characters is treated as
 # scanned: a real invoice page carries hundreds of characters, while a scanned
@@ -48,7 +48,7 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def open_document(path: Path) -> pymupdf.Document:
+def open_document(path: Path) -> PdfDocument:
     """Open a PDF, translating every failure into a typed error."""
     source = Path(path)
     if not source.exists():
@@ -63,8 +63,9 @@ def open_document(path: Path) -> pymupdf.Document:
             context={"path": str(source), "size": size, "limit": PDF_MAX_BYTES},
         )
     try:
-        document = pymupdf.open(str(source))
-    except Exception as exc:
+        document = PdfDocument(source)
+        page_count = document.page_count
+    except PdfReadError as exc:
         raise PdfError(
             "the PDF cannot be opened; it may be damaged or password protected",
             code="OMNI-EXT-012",
@@ -72,7 +73,6 @@ def open_document(path: Path) -> pymupdf.Document:
         ) from exc
     try:
         needs_pass = document.needs_pass
-        page_count = document.page_count
     except Exception as exc:  # a file that opens and then fails to describe itself
         document.close()
         raise PdfError(
@@ -93,7 +93,7 @@ def open_document(path: Path) -> pymupdf.Document:
     return document
 
 
-def page_words(page: pymupdf.Page, number: int) -> tuple[Word, ...]:
+def page_words(page: Page, number: int) -> tuple[Word, ...]:
     """Words with boxes, straight from the text layer."""
     words: list[Word] = []
     for entry in page.get_text("words"):
@@ -104,7 +104,7 @@ def page_words(page: pymupdf.Page, number: int) -> tuple[Word, ...]:
     return tuple(words)
 
 
-def page_blocks(page: pymupdf.Page, number: int) -> tuple[Block, ...]:
+def page_blocks(page: Page, number: int) -> tuple[Block, ...]:
     """Text and image blocks with their lines and fonts."""
     blocks: list[Block] = []
     payload = page.get_text("dict")
@@ -141,7 +141,7 @@ def has_text_layer(words: tuple[Word, ...]) -> bool:
     return sum(len(word.text) for word in words) >= MIN_TEXT_CHARS
 
 
-def page_layout(page: pymupdf.Page, number: int) -> PageLayout:
+def page_layout(page: Page, number: int) -> PageLayout:
     """Everything the text layer offers for one page."""
     words = page_words(page, number)
     blocks = page_blocks(page, number)
@@ -163,13 +163,13 @@ def page_layout(page: pymupdf.Page, number: int) -> PageLayout:
     )
 
 
-def render_page_png(page: pymupdf.Page, dpi: int = 300) -> bytes:
+def render_page_png(page: Page, dpi: int = 300) -> bytes:
     """Render one page to PNG bytes at ``dpi``."""
-    pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    pixmap = page.get_pixmap(dpi=dpi)
     return pixmap.tobytes("png")
 
 
-def document_info(document: pymupdf.Document) -> dict[str, Any]:
+def document_info(document: PdfDocument) -> dict[str, Any]:
     """Page count, size of the first page and whether the file is a form."""
     first = document[0]
     return {
@@ -177,5 +177,5 @@ def document_info(document: pymupdf.Document) -> dict[str, Any]:
         "width": round(float(first.rect.width), 2),
         "height": round(float(first.rect.height), 2),
         "is_form": bool(document.is_form_pdf),
-        "metadata": {key: value for key, value in (document.metadata or {}).items() if value},
+        "metadata": dict(document.metadata or {}),
     }

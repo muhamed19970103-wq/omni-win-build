@@ -29,6 +29,7 @@ from omni.extract.normalize import (
     parse_date_iso,
     reversed_arabic_amount,
     similarity,
+    to_arabic_indic,
 )
 
 LABEL_TOLERANCE = 0.85
@@ -227,7 +228,7 @@ def _mirror_date_runs(text: str) -> str:
     return _DATE_RUN.sub(lambda match: match.group()[::-1], text)
 
 
-def _tails(text: str, label: str) -> list[tuple[str, bool]]:
+def _tails(text: str, label: str) -> list[tuple[str, bool, bool]]:
     """Everything after the label, in both reading directions.
 
     Arabic drawn with a shaping engine comes out of the PDF in visual order, so
@@ -236,14 +237,15 @@ def _tails(text: str, label: str) -> list[tuple[str, bool]]:
     """
     normalised = normalize_text(text)
     needle = normalize_text(label)
-    tails: list[tuple[str, bool]] = []
+    arabic_digits = any(char in ARABIC_INDIC or char in EXTENDED_ARABIC_INDIC for char in text)
+    tails: list[tuple[str, bool, bool]] = []
     position = normalised.find(needle)
     if position >= 0:
-        tails.append((normalised[position + len(needle) :].strip(" :-.=|،\t"), False))
+        tails.append((normalised[position + len(needle) :].strip(" :-.=|،\t"), False, arabic_digits))
     reversed_text = normalised[::-1]
     position = reversed_text.find(needle)
     if position >= 0:
-        tails.append((reversed_text[position + len(needle) :][::-1].strip(" :-.=|،\t"), True))
+        tails.append((reversed_text[position + len(needle) :][::-1].strip(" :-.=|،\t"), True, arabic_digits))
     # OCR of RTL text often reverses the *word* order while keeping each word
     # readable ("20260042 الفاتورة: رقم"). Reversing the token order restores a
     # line the matcher can read.
@@ -253,13 +255,13 @@ def _tails(text: str, label: str) -> list[tuple[str, bool]]:
     squashed_needle = needle.replace(" ", "")
     position = squashed.find(squashed_needle) if squashed_needle else -1
     if position >= 0 and not squashed[position - 1 : position].isalpha():
-        tails.append((squashed[position + len(squashed_needle) :].strip(" :-.=|،\t"), False))
+        tails.append((squashed[position + len(squashed_needle) :].strip(" :-.=|،\t"), False, arabic_digits))
     tokens = normalised.split()
     if len(tokens) > 1:
         word_reversed = " ".join(reversed(tokens))
         position = word_reversed.find(needle)
         if position >= 0:
-            tails.append((word_reversed[position + len(needle) :].strip(" :-.=|،\t"), False))
+            tails.append((word_reversed[position + len(needle) :].strip(" :-.=|،\t"), False, arabic_digits))
     return tails
 
 
@@ -449,7 +451,9 @@ def _document_verdict() -> str | None:
     return None if found is None else found.verdict
 
 
-def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None:
+def _coerce(
+    field: str, raw: str, *, reversed_order: bool = False, arabic_digits: bool = False
+) -> str | None:
     """Read a raw string as the type the field is supposed to be."""
     if not raw:
         return None
@@ -487,7 +491,18 @@ def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None
         if not tokens:
             return None
         written = parse_amount(tokens[-1])
-        mirrored = reversed_arabic_amount(raw)
+        # الأرقام بتتطبّع للاتيني قبل ما توصل هنا، و«القراية المعكوسة» سؤال
+        # عن أرقام عربية-هندية مكتوبة بالعكس. فلو السطر الأصلي كان بأرقام
+        # عربية، بترجع للصيغة دي قبل الحساب — وإلا الحساب بيرجع None وملف
+        # فيه الاتجاهين مايتعرضش على المراجع.
+        as_written = to_arabic_indic(raw) if arabic_digits else raw
+        mirrored = reversed_arabic_amount(as_written)
+        if mirrored is None:
+            # العنوان والمبلغ ممكن يبقوا في سطر واحد (طبقة نص واحدة)، وعكس
+            # السطر كله مايديش رقم لأن فيه حروف. العكس بيتحسب على المبلغ
+            # لوحده، وده نفس اللي كان بيحصل لما المبلغ كان سطر لوحده.
+            token = to_arabic_indic(tokens[-1]) if arabic_digits else tokens[-1]
+            mirrored = reversed_arabic_amount(token)
         verdict = _document_verdict()
         if written is None:
             return None if mirrored is None else f"{mirrored:.2f}"
@@ -564,8 +579,8 @@ def _row_value(row: list[TextLine], field: str, label: str, exclude: TextLine) -
         key=lambda line: abs(line.bbox.center[1] - exclude.bbox.center[1]),
     )
     for line in candidates:
-        for tail, flipped in _tails(line.text, label):
-            value = _coerce(field, tail, reversed_order=flipped)
+        for tail, flipped, arabic_digits in _tails(line.text, label):
+            value = _coerce(field, tail, reversed_order=flipped, arabic_digits=arabic_digits)
             if value is not None:
                 return FieldHit(field=field, label=label, value=value, line=line, score=0.95)
         value = _coerce(field, line.text, reversed_order=True)
@@ -592,8 +607,8 @@ def find_field(lines: list[TextLine], field: str) -> FieldHit | None:
             candidates = [
                 candidate
                 for candidate in (
-                    _coerce(field, tail, reversed_order=flipped)
-                    for tail, flipped in _tails(line.text, label)
+                    _coerce(field, tail, reversed_order=flipped, arabic_digits=arabic_digits)
+                    for tail, flipped, arabic_digits in _tails(line.text, label)
                 )
                 if candidate is not None
             ]
@@ -843,6 +858,27 @@ def extract_fields(
             ),
         )
     )
+    if orientation.verdict == "unknown" and orientation.visual_evidence and orientation.logical_evidence:
+        # ملف نصّه بالاتجاهين: مفيش قراية بتتقال. القيمة اللي اتطابقت من نص
+        # عادي في الصفحة دي بترجع None، لأن الصفحة نفسها فيها المكتوب
+        # والمعكوس ومفيش دليل أي واحد فيهم هو الأصل. (اتقاست: ملف فيه نسخة
+        # معكوسة طلّع «الفرعي 360.00» كقيمة مقبولة، وده مش مسموح.)
+        values = [
+            ExtractedValue(
+                field=item.field,
+                value=None,
+                confidence=0.0,
+                method=item.method,
+                note=(
+                    f"{item.note}; needs confirmation: the page carries text in both directions"
+                    if item.note
+                    else "needs confirmation: the page carries text in both directions"
+                ),
+            )
+            if item.value is not None and item.method not in {"orientation", "document"}
+            else item
+            for item in values
+        ]
     _ORIENTATION.reset(token)
     _UNSETTLED.reset(unsettled_token)
     _CONTRADICTIONS.reset(contradictions_token)
