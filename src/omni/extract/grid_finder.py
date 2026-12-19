@@ -1,0 +1,280 @@
+"""كاشف جداول الصفحة من خطوطها وكلماتها — بديل كاشف PyMuPDF (DF-100).
+
+الكاشف القديم كان `page.find_tables()` من PyMuPDF، وده كان آخر مكان في المسار
+بيمسك مكتبة مش حرة. البديل هنا بيشتغل على حاجتين موجودين أصلًا في `omni.pdf`:
+
+1. **الخطوط المتجهة** (`get_drawings`): كل خط أفقي أو رأسي بيتحوّل لحدّ في
+   الشبكة. تقاطع الخطوط بيحدّد الخلايا.
+2. **الكلمات** (`get_text("words")`): كل كلمة بتتسند للخلية اللي مركزها جواها.
+
+ومسار تاني للجداول اللي بلا خطوط: الكلمات بتتقسم لأعمدة بفجوات المحاذاة،
+وبتتجمع في صفوف بمراكز السطور. ده بيغطي الجداول المرسومة بالمسافات بس.
+
+القواعد اللي بيمشي عليها:
+- الحدّ اللي بيعدّي لازم يكون طويل (RULE_SPAN_SHARE من عرض/ارتفاع الشبكة)؛
+  خط صغير تحت خلية زينة مش حدّ.
+- الخطوط اللي أقل من ٢ أفقية + ٢ رأسية مش شبكة.
+- خلية فاضية بتفضل فاضية: مفيش تخمين ومفيش دمج من غير دليل.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Final
+
+#: مسافة التسامح بين إحداثيين يعتبروا نفس الحدّ.
+RULE_TOLERANCE: Final = 1.5
+
+#: الحدّ لازم يغطي النسبة دي من الشبكة عشان يعدّ.
+RULE_SPAN_SHARE: Final = 0.6
+
+#: أقل عدد خطوط أفقية ورأسية عشان نعتبر الرسم شبكة.
+MIN_HORIZONTAL: Final = 2
+MIN_VERTICAL: Final = 2
+
+#: أقل عدد خلايا فيها نص عشان نرجّع جدول.
+MIN_FILLED_CELLS: Final = 4
+
+#: أقصى مسافة بين كلمتين في نفس الخلية عشان يتلمّوا في سطر واحد.
+WORD_GAP: Final = 12.0
+
+
+@dataclass(frozen=True)
+class FoundTable:
+    """جدول كما لقاه الكاشف: صندوقه، خلاياه، وعناوين أول صف."""
+
+    bbox: tuple[float, float, float, float]
+    cells: list[list[str]]
+    header: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _Segment:
+    """خط: أفقي (y ثابت) أو رأسي (x ثابت)، بمداه على المحور التاني."""
+
+    fixed: float
+    start: float
+    end: float
+
+
+def _clusters(values: list[float]) -> list[float]:
+    """إحداثيات متقاربة بتتلم في حدّ واحد، بترتيب تصاعدي."""
+    ordered = sorted(values)
+    groups: list[list[float]] = []
+    for value in ordered:
+        if groups and abs(value - groups[-1][-1]) <= RULE_TOLERANCE:
+            groups[-1].append(value)
+        else:
+            groups.append([value])
+    return [sum(group) / len(group) for group in groups]
+
+
+def _coords(point: Any) -> tuple[float, float]:
+    """إحداثيا نقطة، سواء جت `Point` أو tuple."""
+    if hasattr(point, "x") and hasattr(point, "y"):
+        return float(point.x), float(point.y)
+    return float(point[0]), float(point[1])
+
+
+def _segments(drawings: list[Any]) -> tuple[list[_Segment], list[_Segment]]:
+    """الخطوط الأفقية والرأسية من رسومات الصفحة."""
+    horizontal: list[_Segment] = []
+    vertical: list[_Segment] = []
+    for drawing in drawings:
+        for item in drawing.get("items") or ():
+            if not item or item[0] != "l":
+                continue
+            start, end = item[1], item[2]
+            # النقاط بتيجي كـ`Point` (له `.x`/`.y`) أو كـtuple، حسب المصدر.
+            x0, y0 = _coords(start)
+            x1, y1 = _coords(end)
+            if abs(y1 - y0) <= RULE_TOLERANCE and abs(x1 - x0) > RULE_TOLERANCE:
+                horizontal.append(_Segment((y0 + y1) / 2, min(x0, x1), max(x0, x1)))
+            elif abs(x1 - x0) <= RULE_TOLERANCE and abs(y1 - y0) > RULE_TOLERANCE:
+                vertical.append(_Segment((x0 + x1) / 2, min(y0, y1), max(y0, y1)))
+    return horizontal, vertical
+
+
+def _long_enough(segments: list[_Segment], span: float) -> list[_Segment]:
+    """الخطوط اللي بتغطي نسبة معقولة من الشبكة — الباقي زينة."""
+    if span <= 0:
+        return []
+    return [
+        segment for segment in segments if (segment.end - segment.start) >= span * RULE_SPAN_SHARE
+    ]
+
+
+def _grid_lines(
+    horizontal: list[_Segment], vertical: list[_Segment]
+) -> tuple[list[float], list[float]] | None:
+    """إحداثيات حدود الشبكة: (xs, ys) أو None لو مش شبكة."""
+    if len(horizontal) < MIN_HORIZONTAL or len(vertical) < MIN_VERTICAL:
+        return None
+    # الخط الأفقي بيمتد على محور x، فطوله بيتقاس مقابل عرض الجدول؛ والرأسي
+    # بيمتد على y، فطوله بيتقاس مقابل ارتفاعه.
+    table_width = max(s.end for s in horizontal) - min(s.start for s in horizontal)
+    table_height = max(s.end for s in vertical) - min(s.start for s in vertical)
+    kept_h = _long_enough(horizontal, table_width)
+    kept_v = _long_enough(vertical, table_height)
+    if len(kept_h) < MIN_HORIZONTAL or len(kept_v) < MIN_VERTICAL:
+        return None
+    xs = _clusters([segment.fixed for segment in kept_v])
+    ys = _clusters([segment.fixed for segment in kept_h])
+    if len(xs) < 2 or len(ys) < 2:
+        return None
+    return xs, ys
+
+
+def _word_rows(words: list[Any]) -> list[tuple[float, float, float, str]]:
+    """الكلمات كـ(س البداية، س النهاية، مركز الصف، النص)."""
+    rows: list[tuple[float, float, float, str]] = []
+    for word in words:
+        if len(word) < 5:
+            continue
+        x0, y0, x1, y1 = (float(value) for value in word[:4])
+        text = str(word[4])
+        rows.append((x0, x1, (y0 + y1) / 2, text))
+    return rows
+
+
+def _cell_text(words: list[tuple[float, float, float, str]]) -> str:
+    """نص خلية واحدة: الكلمات بترتيب السطر ثم الموضع، مفصولة بمسافة."""
+    ordered = sorted(words, key=lambda word: (round(word[2], 1), word[0]))
+    parts: list[str] = []
+    for word in ordered:
+        parts.append(word[3])
+    return " ".join(" ".join(parts).split())
+
+
+def _table_from_grid(
+    xs: list[float], ys: list[float], words: list[tuple[float, float, float, str]]
+) -> FoundTable | None:
+    """شبكة حدود + كلمات → جدول، أو None لو الخلايا المليانة أقل من الحد."""
+    cells: list[list[list[tuple[float, float, float, str]]]] = [
+        [[] for _ in range(len(xs) - 1)] for _ in range(len(ys) - 1)
+    ]
+    for word in words:
+        centre_x = (word[0] + word[1]) / 2
+        centre_y = word[2]
+        column = _index_of(xs, centre_x)
+        row = _index_of(ys, centre_y)
+        if column is None or row is None:
+            continue
+        cells[row][column].append(word)
+    rows = [[_cell_text(cell) for cell in row] for row in cells]
+    filled = sum(1 for row in rows for cell in row if cell)
+    if filled < MIN_FILLED_CELLS:
+        return None
+    header = tuple(rows[0]) if rows else ()
+    bbox = (xs[0], ys[0], xs[-1], ys[-1])
+    return FoundTable(bbox=bbox, cells=rows, header=header)
+
+
+def _index_of(edges: list[float], value: float) -> int | None:
+    """رقم الخانة اللي القيمة جواها، أو None لو بره الشبكة."""
+    for index in range(len(edges) - 1):
+        if edges[index] <= value < edges[index + 1]:
+            return index
+    return None
+
+
+def _boxes(
+    horizontal: list[_Segment], vertical: list[_Segment]
+) -> list[tuple[float, float, float, float]]:
+    """صندوق كل خط: الأفقي بيمتد على x، والرأسي على y."""
+    boxes = [(s.start, s.fixed, s.end, s.fixed) for s in horizontal]
+    boxes += [(s.fixed, s.start, s.fixed, s.end) for s in vertical]
+    return boxes
+
+
+def _touching(
+    one: tuple[float, float, float, float], other: tuple[float, float, float, float]
+) -> bool:
+    """الخطين بيتقاطعوا أو بيتلامسوا (بتسامح)."""
+    return (
+        one[0] <= other[2] + RULE_TOLERANCE
+        and one[2] >= other[0] - RULE_TOLERANCE
+        and one[1] <= other[3] + RULE_TOLERANCE
+        and one[3] >= other[1] - RULE_TOLERANCE
+    )
+
+
+def _groups(
+    horizontal: list[_Segment], vertical: list[_Segment]
+) -> list[tuple[list[_Segment], list[_Segment]]]:
+    """الخطوط مقسومة لمجموعات متصلة: جدولين على صفحة واحدة = مجموعتين.
+
+    من غير التقسيم ده خطوط جدولين جنب بعض بتتلم في شبكة واحدة واسعة، وكل
+    خلاياها الفاضية بتضيّع الجدولين (شوف `table_nested`: اتنين بقوا صفر).
+    """
+    boxes = _boxes(horizontal, vertical)
+    parent = list(range(len(boxes)))
+
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    for first in range(len(boxes)):
+        for second in range(first + 1, len(boxes)):
+            if _touching(boxes[first], boxes[second]):
+                parent[find(second)] = find(first)
+    buckets: dict[int, tuple[list[_Segment], list[_Segment]]] = {}
+    for index in range(len(boxes)):
+        root = find(index)
+        bucket = buckets.setdefault(root, ([], []))
+        # النص فوق بيبني الصناديق: الأفقي الأول وبعده الرأسي، فالترتيب هو نفس
+        # ترتيب القائمتين.
+        if index < len(horizontal):
+            bucket[0].append(horizontal[index])
+        else:
+            bucket[1].append(vertical[index - len(horizontal)])
+    return [group for group in buckets.values() if group[0] and group[1]]
+
+
+def find_ruled_tables(drawings: list[Any], words: list[Any]) -> list[FoundTable]:
+    """الجداول المرسومة بخطوط: شبكة لكل مجموعة خطوط متصلة، والنص من الكلمات."""
+    horizontal, vertical = _segments(drawings)
+    found: list[FoundTable] = []
+    rows = _word_rows(words)
+    for group_h, group_v in _groups(horizontal, vertical):
+        grid = _grid_lines(group_h, group_v)
+        if grid is None:
+            continue
+        xs, ys = grid
+        table = _table_from_grid(xs, ys, rows)
+        if table is not None:
+            found.append(table)
+    found.sort(key=lambda table: (table.bbox[1], table.bbox[0]))
+    return found
+
+
+def find_text_tables(words: list[Any]) -> list[FoundTable]:
+    """الجداول اللي بلا خطوط: أعمدة بفجوات المحاذاة وصفوف بمراكز السطور.
+
+    دي طريقة كاشف «text» في PyMuPDF: الكلمات بتتقسم لأعمدة لو فيه فجوة واضحة
+    بينها، وبتتجمع في صفوف بمركز السطر. أقل من ٣ صفوف أو عمودين = مش جدول.
+    """
+    rows = _word_rows(words)
+    if len(rows) < 3:
+        return []
+    row_centres = _clusters([word[2] for word in rows])
+    if len(row_centres) < 3:
+        return []
+    spans = sorted((word[0], word[1]) for word in rows)
+    columns: list[tuple[float, float]] = []
+    for start, end in spans:
+        if columns and start - columns[-1][1] <= WORD_GAP:
+            columns[-1] = (columns[-1][0], max(columns[-1][1], end))
+        else:
+            columns.append((start, end))
+    if len(columns) < 2:
+        return []
+    xs = [columns[0][0]] + [end for _start, end in columns]
+    ys = [min(word[2] for word in rows) - 1.0] + [
+        (row_centres[index] + row_centres[index + 1]) / 2 for index in range(len(row_centres) - 1)
+    ]
+    ys.append(max(word[2] for word in rows) + 1.0)
+    table = _table_from_grid(xs, ys, rows)
+    return [table] if table is not None else []

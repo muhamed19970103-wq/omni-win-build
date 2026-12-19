@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from omni.core.exceptions import OmniError
+from omni.extract.grid_finder import find_ruled_tables, find_text_tables
 from omni.extract.models import BBox, TableGrid
 from omni.extract.normalize import normalize_text
 from omni.pdf.document import Page
@@ -371,17 +372,41 @@ def _copy_table(table: Any) -> _FoundTable:
 
 
 def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:
-    """جداول الصفحة من كاشف PyMuPDF — آخر مكان في المسار بيمسك PyMuPDF.
+    """جداول الصفحة: كاشف `omni.extract.grid_finder` على خطوط الصفحة وكلماتها.
 
-    الكاشف نفسه لسه من PyMuPDF (DF-100 المرحلة ٢). الصفحة اللي جاية من
-    `omni.pdf` معاها مسارها ورقمها، فبيتفتح لها ملف ويتقفل جوه النداء؛ وصفحة
-    PyMuPDF حقيقية (اختبار، أو مستند اتبنى في الذاكرة) الكاشف بيشتغل عليها
-    مباشرة.
+    الكاشف القديم كان `page.find_tables()` من PyMuPDF — آخر مكان في المسار
+    بيمسك مكتبة مش حرة (DF-100). البديل بيقرا نفس الحاجتين من `omni.pdf`:
+    الخطوط المتجهة والكلمات، فمفيش مكتبة زيادة في المسار.
+
+    صفحة PyMuPDF حقيقية (اختبار، أو مستند اتبنى في الذاكرة) لسه بتشتغل
+    بكاشفها: التوقيع محفوظ للي بيستخدمها.
     """
     if hasattr(page, "find_tables"):
         finder = page.find_tables() if strategy == "lines" else page.find_tables(strategy=strategy)
         return [_copy_table(table) for table in getattr(finder, "tables", [])]
-    import pymupdf  # noqa: PLC0415 - الكاشف لسه بتاعها
+    words = page.get_text("words")
+    if strategy == "lines":
+        found = find_ruled_tables(page.get_drawings(), words)
+    else:
+        found = find_text_tables(words)
+    if found:
+        return [
+            _FoundTable(bbox=table.bbox, cells=table.cells, header=table.header) for table in found
+        ]
+    # الكاشف الجديد بيلقط الجداول اللي ليها خطوط واضحة. الصفحات اللي جدولها
+    # مرسوم بمحاذاة النص بس (أو بخطوط أفقية بلا رأسية، زي جدول ثوابت Shewhart)
+    # لسه محتاجة كاشف PyMuPDF: كاشفه بيقسّم الصفحة لمناطق وبيدوّر في كل واحدة.
+    # لحد ما يتكتب كاشف المناطق ده، الفallback بيمنع فقدان جدول كان بيتلقّط.
+    return _found_tables_with_pymupdf(page, strategy)
+
+
+def _found_tables_with_pymupdf(page: Any, strategy: str) -> list[_FoundTable]:
+    """كاشف PyMuPDF كخطة تانية — للصفحات اللي الكاشف الجديد ما لقاش فيها جدول."""
+    import pymupdf  # noqa: PLC0415 - خطة تانية مؤقتة
+
+    # PyMuPDF بتطبع توصية بتثبيت حزمة تانية على أول استيراد، وده بيلوّث أي
+    # مخرَج منسّق (زي سكربت القياس). بنقفلها هنا قبل أي استخدام.
+    pymupdf.no_recommend_layout()
 
     document = pymupdf.open(str(page.path))
     try:
