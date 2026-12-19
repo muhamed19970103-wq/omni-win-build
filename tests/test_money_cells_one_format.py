@@ -100,6 +100,21 @@ def _expenses_table(app: QApplication) -> DataTable:  # noqa: ARG001 - the app m
     return shell.analysis._table
 
 
+def _window_tables(source: Path) -> list[DataTable]:
+    """كل جداول النافذة بعد فتح ملف: كل شاشة، مش شاشة واحدة."""
+    from omni.desktop import build_window  # noqa: PLC0415 - استيراد وقت الحاجة
+
+    _app, window, _facts = build_window(["--file", str(source)])
+    shell = window.shell
+    for widget in (shell.analysis, shell.month_end, shell.bank, shell.tax):
+        # شاشة مش موجودة في النسخة دي بتتخطّى: الحارس بيمشي على اللي موجود.
+        if widget is not None:
+            shell.show_tab(widget)
+        for _ in range(3):
+            QApplication.processEvents()
+    return list(window.findChildren(DataTable))
+
+
 def test_every_money_cell_in_the_analysis_table_has_one_format(app: QApplication) -> None:
     """تحليل المصاريف: كل خلية مبلغ بنفس الصيغة، بأسمائها لو خرجت."""
     table = _expenses_table(app)
@@ -118,6 +133,20 @@ def test_a_raw_number_in_a_money_column_is_caught(app: QApplication) -> None:  #
     cells = money_cells(table)
     assert cells, "the guard found no cells, so it proves nothing"
     assert violations(cells), "a raw 7500.00 passed the guard"
+
+
+def test_every_money_cell_in_every_screen_has_one_format(app: QApplication) -> None:  # noqa: ARG001
+    """كل جدول في كل شاشة على ملف مصاريف حقيقي: مفيش خلية مبلغ خارج الصيغة."""
+    if not EXPENSES_SAMPLE.exists():
+        pytest.skip("the expense sample is not on this machine")
+    tables = _window_tables(EXPENSES_SAMPLE)
+    assert tables, "no tables were found, so the check proves nothing"
+    checked = 0
+    for table in tables:
+        cells = money_cells(table)
+        checked += len(cells)
+        assert violations(cells) == [], f"table {table.objectName()}"
+    assert checked > 0, "no money cells were found on any screen"
 
 
 def test_the_balance_card_money_cells_have_one_format(app: QApplication) -> None:  # noqa: ARG001 - التطبيق لازم يتعمل الأول
