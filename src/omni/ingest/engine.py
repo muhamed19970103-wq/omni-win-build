@@ -479,8 +479,12 @@ def ingest(path: Path, options: IngestOptions | None = None) -> IngestResult:
         skipped = 0
         if sniffed.format in {SourceFormat.XLSX, SourceFormat.XLSM}:
             cells = formula_cells(read_path)
-            audits, suspects, skipped = audit_formulas(
-                cells, {sheet.name: sheet.rows for sheet in sheets}
+            # ملف بلا معادلة واحدة مش محتاج مراجعة معادلات: المراجعة كانت
+            # بتلف على كل صف في المصنف (١٢٫٥ ثانية على ٦٠٠ ألف صف) وبترجع صفر.
+            audits, suspects, skipped = (
+                audit_formulas(cells, {sheet.name: sheet.rows for sheet in sheets})
+                if cells
+                else ([], [], 0)
             )
             suspects = [
                 CellRef(
