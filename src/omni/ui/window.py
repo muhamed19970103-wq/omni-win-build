@@ -540,6 +540,12 @@ class MainWindow(QMainWindow):
         frame = None
         if kind in WORKBOOK_KINDS:
             frame = workbook_table(ImportRequest(target, table, sheet=sheet))
+            # `workbook_table` بترجّع جدول Arrow، و`with_derived` بتشتغل على
+            # polars (`frame.height`). من غير التحويل ده، فتح ملف تاني أو شيت
+            # تاني كان بيرمي `AttributeError: 'pyarrow.lib.Table' object has
+            # no attribute 'height'` — يعني تحميل تاني كان بيفشل من أصله.
+            if frame is not None and not isinstance(frame, pl.DataFrame):
+                frame = pl.from_arrow(frame)
         else:
             # A text file is read by DuckDB itself when it is registered, so the
             # only check that belongs here is the one that explains a broken file.
@@ -600,6 +606,10 @@ class MainWindow(QMainWindow):
         report = getattr(self._model, "ingest_report", None) or prepared.get("report") or {}
         issues = report.get("issues") if isinstance(report, dict) else None
         sheets = report.get("sheets") if isinstance(report, dict) else None
+        # مسار فتح المصنف مابيرجّعش تقرير استيراد، فالسطر كان بيقول «ورقة واحدة»
+        # على مصنف فيه تلاتة. أسماء الشيتات من الملف نفسه هي المصدر الثاني.
+        if not sheets:
+            sheets = prepared.get("sheets")
         panel.show_import(
             source=target.name,
             sheets=len(sheets) if sheets else 1,
@@ -625,11 +635,17 @@ class MainWindow(QMainWindow):
         )
         derived: list[Derived] = []
         if frame is not None:
+            # `workbook_table` بترجّع Arrow، و`with_derived` بتشتغل polars،
+            # و`num_rows` بتاعة pandas. التحويل هنا مرة واحدة، والصفوف من
+            # `height`: المسار ده كان بيرمي AttributeError على أي مصنف
+            # بيتفتح من شاشة الاستيراد.
+            if not isinstance(frame, pl.DataFrame):
+                frame = pl.from_arrow(frame)
             # العمود المشتق بيتحسب على الإطار قبل التسجيل: بعد كده الجدول
-            # والرسم والتحليل بيشوفوه عمود عادي، والأصل ما اتغيّرش.
+            # والرسم والتحليل بيشوفوه عمود عادي، والأصل ما اتّغيّرش.
             frame, derived = with_derived(frame)
             connection.register(request.table_name, frame)
-            rows = int(frame.num_rows)
+            rows = int(frame.height)
         else:
             rows = execute(request, connection, storage=folder)
             derived = self._add_derived(connection, request.table_name, rows)

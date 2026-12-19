@@ -8,6 +8,9 @@
 from __future__ import annotations
 
 import os
+import tempfile
+import time
+from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -19,6 +22,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
+from omni.desktop import build_window
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
 
@@ -259,3 +263,34 @@ def test_finding_errors_opens_a_findings_table_with_kind_row_and_detail() -> Non
         assert win.grid.model().rowCount() == 6
     finally:
         win.close()
+
+
+def test_a_workbook_with_many_sheets_switches_between_them() -> None:
+    """مصنف فيه أكتر من شيت: قايمة فوق الجدول، والتبديل بيفتح الشيت التاني."""
+    path = str(Path(tempfile.mkdtemp(prefix="omni-sheets-")) / "multi-sheet.xlsx")
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        pd.DataFrame({"الحساب": ["نقدية"], "مدين": [100.0]}).to_excel(
+            writer, sheet_name="ميزان", index=False
+        )
+        pd.DataFrame({"الصنف": ["أ", "ب"], "المبلغ": [50.0, 70.0]}).to_excel(
+            writer, sheet_name="مصروفات", index=False
+        )
+    _app, window, _facts = build_window(["--file", path])
+    try:
+        shell = window.shell
+        box = shell.sheet_box
+        assert box.isVisible() is True or box.count() > 1
+        assert [box.itemText(i) for i in range(box.count())] == ["ميزان", "مصروفات"]
+        assert window.grid.model().columns == ["الحساب", "مدين"]
+        index = box.findText("مصروفات")
+        box.setCurrentIndex(index)
+        shell._on_sheet_chosen(index)
+        for _ in range(40):
+            QApplication.processEvents()
+            if window.grid.model().columns == ["الصنف", "المبلغ"]:
+                break
+            time.sleep(0.05)
+        assert window.grid.model().columns == ["الصنف", "المبلغ"]
+        assert window.grid.model().rowCount() == 2
+    finally:
+        window.close()

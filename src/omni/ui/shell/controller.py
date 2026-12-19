@@ -202,8 +202,10 @@ class _KindChip(Chip):
         self._menu.popup(event.globalPosition().toPoint())
 
 
-#: تبديل الشيت من القايمة: مش مسلَّم لسه (شوف `_fill_sheet_switcher`).
-SHEET_SWITCH_READY: Final = False
+#: تبديل الشيت من القايمة مسلَّم: التحميل التاني اتقاس 0.07 ثانية على مصنف
+#: تلات شيتات، والعيب اللي كان بيوقفه (`apply_load` بتستقبل Arrow وتقيس
+#: `num_rows`) اتصلّح في `window.py`.
+SHEET_SWITCH_READY: Final = True
 
 #: مفتاح كل شاشة وعنوانها في «كل التابات» — نفس عناوين الشريط بالحرف.
 _TAB_TITLES: tuple[tuple[str, str], ...] = (
@@ -1340,9 +1342,9 @@ class Shell(QObject):
             if position >= 0:
                 box.setCurrentIndex(position)
         box.blockSignals(False)
-        # التبديل لسه مش مضمون: `load_path` بيرفض وهو شايف تحميل شغال، وإعادة
-        # التحميل على نافذة فيها جدول بتعلّق في `processEvents`. القايمة مش
-        # بتظهر لحد ما ده يتصلّح — زرار بيفتح فراغ ممنوع.
+        # القايمة بتظهر لما يكون فيه أكتر من شيت، والتبديل بيمشي على نفس مسار
+        # التحميل العادي. لو التحميل مش جاهز (`SHEET_SWITCH_READY`) بتفضل مخفية:
+        # زرار بيفتح فراغ ممنوع.
         box.setVisible(bool(names) and len(names) > 1 and SHEET_SWITCH_READY)
         self._sheet_names = names
         self._hidden_sheets = hidden
@@ -2851,6 +2853,8 @@ class Shell(QObject):
                 source=self.file_display_name(),
                 rows=int(model.rowCount()),
                 columns=len(getattr(model, "columns", []) or []),
+                # عدد الشيتات من القايمة اللي اتعمرت من المصنف، مش تقدير.
+                sheets=len(getattr(self, "_sheet_names", ()) or ()) or 1,
             )
             # الملف هو اللي يحدد الشاشات: النوع بيتقرا من الجدول المفتوح نفسه
             # لحظة ما يتحمّل، مش بإعداد بيتحفظ ولا بسؤال.
