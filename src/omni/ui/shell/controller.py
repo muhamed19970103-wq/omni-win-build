@@ -552,7 +552,10 @@ class Shell(QObject):
         for zone, tabs in tabs_by_zone(tuple(order)).items():
             if not tabs:
                 continue
-            menu.addSection(ZONE_LABELS[zone])
+            # عنوان المنطقة عنصر معطّل مش فاصل: `addSection` بيرسم خط بس،
+            # والعنوان بيضيع في أغلب الستايلات — والتقسيم من غيره مش مفهوم.
+            header = menu.addAction(ZONE_LABELS[zone])
+            header.setEnabled(False)
             for key in tabs:
                 title = titles.get(key, key)
                 if zone == "file" and not loaded:

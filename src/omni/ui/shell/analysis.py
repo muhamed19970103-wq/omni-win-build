@@ -352,6 +352,20 @@ class AnalysisScreen(TokenWidget):
             return t("shell.analysis.ranking", column=column.name, ranked=ranked)
         return t("shell.analysis.ranking.none")
 
+    @staticmethod
+    def _totals_for(frame: Any, numeric: set[str]) -> dict[str, Any]:
+        """مجموع كل عمود رقمي، بمفتاح العمود اللي الجدول بيرسمه (``c<رقم>``)."""
+        totals: dict[str, Any] = {}
+        for position, name in enumerate(frame.columns):
+            if str(name) not in numeric:
+                continue
+            column = frame.get_column(name)
+            # العمود الرقمي بيتجمع؛ اللي مش قابل للجمع بيتساب فاضي، مش صفر.
+            value = column.drop_nulls().sum() if column.dtype.is_numeric() else None
+            if value is not None:
+                totals[f"c{position}"] = value
+        return totals
+
     def _rebuild_table(self) -> None:
         """ارسم بيانات الجدول المفتوح، واملأ لوحة تفاصيل الأعمدة."""
         self._rebuild_data()
@@ -374,6 +388,7 @@ class AnalysisScreen(TokenWidget):
                 ]
             )
             self._table.set_rows([])
+            self._table.set_total(None)
             return
         numeric = {name for name, kind in self._kinds.items() if kind in {"numeric", "money"}}
         columns = [Column(INDEX_COLUMN, t("shell.analysis.columns.index"), kind="index")]
@@ -395,3 +410,7 @@ class AnalysisScreen(TokenWidget):
         self._table.set_rows(
             [[row_number, *list(values)] for row_number, values in enumerate(frame.rows(), start=1)]
         )
+        # صف «الإجمالي» بيتحسب من نفس الجدول اللي على الشاشة: أي عمود رقمي
+        # (وأي عمود مشتق جديد بقى رقمي) بياخد مجموعه. الصف كان بيترسم فاضي
+        # لأن محدش كان بيحسبه أصلًا.
+        self._table.set_total(self._totals_for(frame, numeric))

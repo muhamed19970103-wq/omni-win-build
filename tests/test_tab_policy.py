@@ -142,5 +142,5 @@ def test_the_menu_groups_tabs_and_says_when_a_file_is_needed() -> None:
     assert count == 9
     titles = [action.text() for action in menu.actions() if not action.isSeparator()]
     assert any("محتاج ملف" in title for title in titles)
-    sections = [action.text() for action in menu.actions() if action.isSeparator()]
-    assert len(sections) == 3
+    headers = [action.text() for action in menu.actions() if not action.isEnabled()]
+    assert headers == ["على الملف المفتوح", "بتغذّي الملف", "أدوات"]

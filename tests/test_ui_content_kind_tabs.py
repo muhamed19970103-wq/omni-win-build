@@ -51,7 +51,7 @@ def _screen_titles(shell) -> list[str]:
     return [
         action.text().split(" — ")[0]
         for action in shell.all_tabs_button.menu().actions()
-        if not action.isSeparator()
+        if action.isEnabled() and not action.isSeparator()
     ]
 
 
