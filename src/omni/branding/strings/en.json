@@ -1118,5 +1118,6 @@
   "shell.post_import.compare": "Compare",
   "shell.post_import.check": "Check",
   "shell.post_import.report": "Make report",
-  "shell.controller.export_derived": "Derived column added: {columns} — the original is unchanged, the derived one sits beside it"
+  "shell.controller.export_derived": "Derived column added: {columns} — the original is unchanged, the derived one sits beside it",
+  "shell.tabs.all_tip": "Every screen in the program, in one place"
 }

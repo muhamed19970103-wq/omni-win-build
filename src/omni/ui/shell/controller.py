@@ -514,7 +514,7 @@ class Shell(QObject):
         self.all_tabs_button = QToolButton(self.window)
         self.all_tabs_button.setObjectName("AllTabsButton")
         self.all_tabs_button.setText(ALL_TABS_LABEL)
-        self.all_tabs_button.setToolTip("كل شاشات البرنامج في مكان واحد")
+        self.all_tabs_button.setToolTip(t("shell.tabs.all_tip"))
         self.all_tabs_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.all_tabs_button)
         self.all_tabs_button.setMenu(menu)
