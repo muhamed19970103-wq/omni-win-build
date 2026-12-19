@@ -257,10 +257,12 @@ def test_a_word_document_keeps_its_table_rows(tmp_path) -> None:
 
     rows = _document_rows(path, None)
     texts = [str(row[1]) for row in rows]
-    # الفقرات بترتيبها، وبعدها الجدول: عنوانه وصفاته، وكل صف على حدة.
+    # الفقرات بترتيبها، وبعدها الجدول: عنوانه وشكله في سطر واحد، وكل صف على حدة.
     assert texts[:2] == ["تقرير المصروفات", "الإجمالي 5000"]
-    assert "جدول 1" in [str(row[0]) for row in rows]
-    assert "البند | المبلغ" in texts
-    assert "إيجار | 5000" in texts
+    assert "جدول 1 (2 صف × 2 عمود)" in texts
+    assert any("البند" in text and "المبلغ" in text for text in texts)
+    assert any("إيجار" in text and "5000" in text for text in texts)
+    # عمود الترتيب أرقام بس، من غير أي نص.
+    assert [str(row[0]) for row in rows] == [str(number) for number in range(1, len(rows) + 1)]
     preview = _preview_document(ImportRequest(path, "src"), 50)
     assert "المستند فيه 1 جدول، 2 فقرة" in preview.notes

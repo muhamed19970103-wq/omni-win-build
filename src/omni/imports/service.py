@@ -844,26 +844,40 @@ def _document_rows(path: Path, limit: int | None, *, outline: Any = None) -> lis
     """Paragraphs and tables of a Word or PowerPoint file, in file order.
 
     الجداول كانت بتتقرا من الملف وتتساب على الأرض: القارئ بيرجّعها، والدالة دي
-    كانت بتبني الفقرات بس، فمستند نصه كله جداول كان بيوصل فاضي. الجدول بيوصل
-    بعنوانه (عدد صفوفه وأعمدته) وبعده صف لكل صف، والخلايا مفصولة بـ«|».
+    كانت بتبني الفقرات بس، فمستند نصه كله جداول كان بيوصل فاضي.
+
+    كل صف بياخد رقم ترتيب في عمود «الترتيب» — أرقام بس، من غير نصوص. عنوان
+    الجدول وشكله في **سطر واحد** في عمود النص، وكل صف جدول بعده، والخلايا
+    مفصولة بفاصل محاط بعلامة RLM عشان السطر العربي ما يتقلبش على الشاشة.
     """
     if outline is None:
         outline = read_docx(path) if path.suffix.lower() == ".docx" else read_pptx(path)
     paragraphs = list(outline.paragraphs)
-    # الترتيب نص زي باقي الخلايا: عمود أول فيه أرقام وآخر الصفوف «جدول 1»
-    # كان بيخلّي القراءة تفشل (Arrow: tried to convert to int64).
-    rows: list[list[Any]] = [
-        [str(index + 1), str(getattr(item, "text", ""))] for index, item in enumerate(paragraphs)
-    ]
+    rows: list[list[Any]] = []
+    for index, item in enumerate(paragraphs, start=1):
+        rows.append([str(index), str(getattr(item, "text", ""))])
+    number = len(rows)
     for table in outline.tables:
-        number = table.index + 1
-        rows.append([f"جدول {number}", f"{table.rows} صف × {table.columns} عمود"])
-        for position, cells in enumerate(table.cells, start=1):
-            # فاصلة عربية مش نقطة وسط: «·» في سطر عربي بتتقري صفر.
-            rows.append([f"جدول {number}، صف {position}", " | ".join(str(cell) for cell in cells)])
+        number += 1
+        title = table.index + 1
+        # «—» ممنوعة في نص الشاشة، و«·» بتتقري صفر في سطر عربي: الأقواس.
+        rows.append([str(number), f"جدول {title} ({table.rows} صف × {table.columns} عمود)"])
+        for cells in table.cells:
+            number += 1
+            rows.append([str(number), _cells_line(cells)])
     if limit is not None:
         rows = rows[:limit]
     return rows
+
+
+def _cells_line(cells: tuple[str, ...] | list[str]) -> str:
+    """خلايا صف الجدول في سطر واحد، بترتيبها الصح في سطر عربي.
+
+    «إيجار | 5000 | شهري» كانت بتظهر «شهري» الأول لأن الأرقام في النص بتخلي
+    المحرك يقرا السطر من الشمال. علامة RLM حوالين الفاصل بترجّع كل خانة
+    لمكانها من اليمين.
+    """
+    return "\u200f | \u200f".join(str(cell) for cell in cells)
 
 
 def _preview_document(request: ImportRequest, limit: int) -> ImportPreview:
