@@ -1848,10 +1848,26 @@ def workbook_tables(request: ImportRequest) -> list[Any]:
     # مفيش ورقة مطلوبة: اللي هيتعرض هو الأولى، فبنقراها هي بس. قراءة المصنف
     # كله لبناء جداول مش هتتعرض كانت بتضاعف زمن الفتح.
     if not wanted:
+        # الورقة الأولى ممكن تكون ورقة عنوان (سطر واحد بلا جدول): الملف كله
+        # كان بيتقال عليه «تعذّر قراءة المصنف» وهو سليم. بنمشي على الورقات
+        # بالترتيب لحد أول واحدة فيها جدول.
         names = _workbook_sheet_names(request.path)
-        wanted_sheet = names[0] if names else None
-    else:
-        wanted_sheet = wanted
+        if not names:
+            raise OmniValueError(
+                FAILURE_HINTS["xlsx"],
+                code="OMNI-IO-008",
+                context={"path": str(request.path)},
+            )
+        for name in names:
+            attempt = ingest(request.path, options=IngestOptions(only_sheet=name))
+            if attempt.tables:
+                return _tables_of(attempt, name)
+        raise OmniValueError(
+            FAILURE_HINTS["xlsx"],
+            code="OMNI-IO-008",
+            context={"path": str(request.path)},
+        )
+    wanted_sheet = wanted
     result = ingest(request.path, options=IngestOptions(only_sheet=wanted_sheet))
     if not result.tables and wanted:
         # الورقة المطلوبة مش موجودة في القراءة الافتراضية: إما مخفية أو اسم
@@ -1864,6 +1880,14 @@ def workbook_tables(request: ImportRequest) -> list[Any]:
         if found:
             return found
         names = _workbook_sheet_names(request.path)
+        if wanted in names:
+            # الورقة موجودة بس مفيش فيها جدول بيانات: رسالة تانية خالص من
+            # «مش موجودة»، وإلا المستخدم بيدوّر على ورقة قدامه.
+            raise OmniValueError(
+                f"الورقة «{wanted}» فيها عنوان بس ومفيش جدول بيانات فيها",
+                code="OMNI-IO-018",
+                context={"path": str(request.path), "sheet": wanted, "sheets": names},
+            )
         raise OmniValueError(
             f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: " + "، ".join(names),
             code="OMNI-IO-017",

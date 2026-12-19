@@ -102,3 +102,36 @@ def test_the_strip_says_how_many_blocks_and_hidden_sheets(tmp_path: Path) -> Non
     assert "شيت مخفي" in text, text
     assert "1 فيهم بيانات" in text, text
     window.close()
+
+
+def title_only_first_sheet_workbook(path: Path) -> Path:
+    """مصنف أول ورقة فيه عنوان بس — زي ملف مكتب بيبدأ بصفحة غلاف."""
+    workbook = openpyxl.Workbook()
+    cover = workbook.active
+    cover.title = "قيد الفتح"
+    cover.append(["دفتر الأستاذ 2025"])
+    data = workbook.create_sheet("الحركة")
+    data.append(["البند", "القيمة"])
+    data.append(["سطر", 1])
+    workbook.save(path)
+    return path
+
+
+def test_a_title_only_first_sheet_does_not_make_the_file_unreadable(tmp_path: Path) -> None:
+    """الملف بيتفتح على أول ورقة فيها جدول، مش على «تعذّر قراءة المصنف»."""
+    from omni.imports.service import ImportRequest, workbook_table
+
+    path = title_only_first_sheet_workbook(tmp_path / "غلاف.xlsx")
+    table = workbook_table(ImportRequest(path, "t"))
+    assert table.num_rows == 1
+
+
+def test_asking_for_a_title_only_sheet_says_what_is_wrong(tmp_path: Path) -> None:
+    """طلب ورقة العنوان بالاسم بيقول «فيها عنوان بس»، مش «مش موجودة»."""
+    from omni.imports.service import ImportRequest, workbook_table
+    from omni.core.exceptions import OmniValueError
+
+    path = title_only_first_sheet_workbook(tmp_path / "غلاف.xlsx")
+    with pytest.raises(OmniValueError) as raised:
+        workbook_table(ImportRequest(path, "t", sheet="قيد الفتح"))
+    assert raised.value.code == "OMNI-IO-018"
