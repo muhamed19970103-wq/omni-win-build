@@ -120,7 +120,12 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # key by key with `ribbon.buttons()` above, so the number is a record of what
     # the ribbon carries, not the thing being tested: every one of the 35 was
     # pressed and sent its key.
-    assert len(fired) == 35
+    # 40: the move group took five commands when table shaping became real —
+    # sort (the column under the cursor), cancel_sort (stop the running job),
+    # restore_order (put the first order back), group (grouped_table off the UI
+    # thread) and columns (hide/show without touching the data). All five are
+    # pressed above, so they are wired to the command line like the rest.
+    assert len(fired) == 40
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:

@@ -1,0 +1,167 @@
+"""الترتيب من رأس العمود بيوصل للشيل وينفّذ بره خيط الواجهة.
+
+العيب اللي الاختبار ده بيمسكه: الجدول كان بيعرض ١٠ مليون صف، وأي ترتيب لازم
+يبقى على العمود اللي المستخدم داس عليه، والواجهة تفضل شغالة، والترتيب الأصلي
+يرجع بزرار واحد.
+"""
+
+from __future__ import annotations
+
+import os
+
+import duckdb
+import pandas as pd
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+
+from omni.ui.app import create_app, main_window
+from omni.ui.grid import DuckTableModel
+
+
+def model() -> DuckTableModel:
+    """جدول بأعمدة بأسماء عربية وترتيب مش مرتّب."""
+    frame = pd.DataFrame(
+        {
+            "الصنف": ["ب", "أ", "ج", "ب"],
+            "المبلغ": [30.0, 10.0, 40.0, 20.0],
+        }
+    )
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    return DuckTableModel(connection, "src")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def app():
+    return create_app([])
+
+
+@pytest.fixture
+def window():
+    win = main_window(model(), dataset_label="ترتيب تجريبي", with_shell=True)
+    yield win
+    win.close()
+
+
+def _wait_shell(window) -> None:
+    """استنى الترتيب يخلص، وحرّك الواجهة زي ما المستخدم بيعمل."""
+    runner = getattr(window.shell, "_sort_runner", None)
+    assert runner is not None, "مفيش ترتيب اتبعت للخيط الخلفي"
+    assert runner.wait(120) is not False
+    QApplication.processEvents()
+
+
+def _first_cells(window, column: int) -> list[str]:
+    view = window.grid
+    table_model = view.model()
+    offset = int(getattr(table_model, "data_offset", 0))
+    # المبلغ بيتعرض بعلامة اتجاه + منزلتين، فالاختبار بيقارن الرقم مش شكله.
+    return [
+        str(table_model.data(table_model.index(row, column + offset), Qt.ItemDataRole.DisplayRole))
+        .replace("\u200e", "")
+        .strip()
+        for row in range(4)
+    ]
+
+
+def test_a_header_click_sorts_the_open_table_and_the_original_comes_back(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    before = _first_cells(window, 1)
+    assert before == ["30.00", "10.00", "40.00", "20.00"], before
+
+    shell.sort_open_table("المبلغ", False)
+    _wait_shell(window)
+    assert _first_cells(window, 1) == ["10.00", "20.00", "30.00", "40.00"]
+
+    shell.sort_open_table("المبلغ", True)
+    _wait_shell(window)
+    assert _first_cells(window, 1) == ["40.00", "30.00", "20.00", "10.00"]
+
+    assert shell.restore_original_table() is True
+    assert _first_cells(window, 1) == before
+
+
+def test_the_header_signal_reaches_the_shell(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    window.grid.sort_requested.emit("الصنف", False)
+    _wait_shell(window)
+    assert _first_cells(window, 0) == ["أ", "ب", "ب", "ج"]
+
+
+def test_the_ribbon_sort_button_uses_the_column_under_the_cursor(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    offset = int(getattr(window.grid.model(), "data_offset", 0))
+    window.grid.setCurrentIndex(window.grid.model().index(0, 1 + offset))
+    assert shell.sort_current_column() == "المبلغ"
+    _wait_shell(window)
+    assert _first_cells(window, 1)[0] == "10.00"
+
+
+def test_cancel_stops_the_sort_and_leaves_the_table_alone(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    before = _first_cells(window, 1)
+    assert shell.cancel_sort() is False, "مفيش ترتيب شغال، المفروض مفيش إلغاء"
+    assert _first_cells(window, 1) == before
+
+
+def _header(window) -> list[str]:
+    table_model = window.grid.model()
+    return [
+        str(table_model.headerData(section, Qt.Orientation.Horizontal))
+        for section in range(int(getattr(table_model, "data_offset", 0)), table_model.columnCount())
+    ]
+
+
+def test_grouping_makes_one_row_per_group_with_a_count_and_a_sum(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "ترتيب تجريبي", "rows": 4})
+    assert shell.run_group(["الصنف"]) is True
+    _wait_shell(window)
+    headers = _header(window)
+    assert "عدد الصفوف" in headers, headers
+    assert any(name.startswith("مجموع") for name in headers), headers
+    rows = window.grid.model().rowCount()
+    assert rows == 3, f"الصنف اتكرر مرتين، المفروض ٣ مجموعات مش {rows}"
+    # «ب» اتكررت مرتين: ٣٠ + ٢٠ = ٥٠، والعدد ٢.
+    count_at = headers.index("عدد الصفوف")
+    sum_at = headers.index("مجموع المبلغ")
+    offset = int(getattr(window.grid.model(), "data_offset", 0))
+    table_model = window.grid.model()
+    cells = {}
+    for row in range(rows):
+        key = str(table_model.data(table_model.index(row, offset), Qt.ItemDataRole.DisplayRole))
+        cells[key] = (
+            str(
+                table_model.data(
+                    table_model.index(row, count_at + offset), Qt.ItemDataRole.DisplayRole
+                )
+            )
+            .replace("\u200e", "")
+            .strip(),
+            str(
+                table_model.data(
+                    table_model.index(row, sum_at + offset), Qt.ItemDataRole.DisplayRole
+                )
+            )
+            .replace("\u200e", "")
+            .strip(),
+        )
+    assert cells["ب"] == ("2", "50.00"), cells
+
+
+def test_column_choice_hides_without_touching_the_data(window) -> None:
+    grid = window.grid
+    assert grid.show_only(["الصنف"]) == 1, "المفروض عمود واحد بس يتخفي"
+    assert grid.hidden_columns() == {"المبلغ"}
+    assert window.grid.model().columnCount() >= 3, "الأعمدة اتشالت من الموديل مش من الشاشة"
+    assert grid.show_only(["الصنف", "المبلغ"]) == 0
+    assert grid.hidden_columns() == set()

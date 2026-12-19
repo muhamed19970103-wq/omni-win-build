@@ -55,6 +55,11 @@ class TableCleanDialog(QDialog):
         # المعاينة بتتحسب أول ما الحوار يفتح: المستخدم بيشوف الأرقام قبل أي
         # ضغطة، والزرار «اعرض» بيعيد الحساب لو الجدول اتغيّر.
         self.preview()
+        # الحوار بارتفاع محتواه: سطر واحد وزرارات مش محتاجين نافذة فاضية.
+        # عرض كافي للسطر، وارتفاع على قد المحتوى: نافذة سطر واحد مش نافذة فاضية.
+        self.summary.setMinimumWidth(680)
+        layout.activate()
+        self.setFixedSize(760, max(140, layout.sizeHint().height() + 24))
 
     def preview(self) -> CleanPlan | None:
         """احسب الخطة واعرض أرقامها — مفيش تعديل في الخطوة دي."""

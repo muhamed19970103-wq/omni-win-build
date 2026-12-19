@@ -790,7 +790,12 @@ class _MarginView(QTableView):
 class VirtualGrid(_MarginView):
     """A table view tuned for very long datasets."""
 
-    def __init__(self, model: DuckTableModel, parent: Any = None) -> None:
+    #: ضغطة على رأس عمود: (اسم العمود، عكسي؟) — الشيل هو اللي بيرتّب.
+    sort_requested = Signal(str, bool)
+
+    def __init__(  # noqa: PLR0915 - الجريد بيضبط إعدادات كتير في مكان واحد
+        self, model: DuckTableModel, parent: Any = None
+    ) -> None:
         """Attach the model and set the reading order."""
         super().__init__(parent)
         # The design's table rules are keyed on this name, so the grid has to carry it.
@@ -832,6 +837,12 @@ class VirtualGrid(_MarginView):
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setFixedHeight(int(metrics["table_header_h"]))
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignCenter)
+        # الترتيب مش هنا: الشغل على ١٠ مليون صف بيحصل بره خيط الواجهة،
+        # فالجريد بيطلب والباقي بيتنفّذ في الشيل.
+        header.setSectionsClickable(True)
+        header.sectionClicked.connect(self._ask_sort)
+        self._sort_column: str | None = None
+        self._sort_descending = False
         self.filter_row = FilterRow(model, self)
         self.filter_row.filter_changed.connect(self.apply_filter)
         header.geometriesChanged.connect(self._place_filter_row)
@@ -914,6 +925,58 @@ class VirtualGrid(_MarginView):
     def toggle_pinned(self) -> int:
         """Turn the pinned block off, or back to the design's two columns."""
         return self.set_pinned_count(0 if self.pinned_count else PINNED_COLUMNS)
+
+    def _ask_sort(self, section: int) -> None:
+        """ضغطة على رأس العمود: اطلب ترتيب، واقلِب الاتجاه في الضغطة التانية."""
+        model = self._table_model
+        offset = int(getattr(model, "data_offset", 0))
+        if section < offset:
+            return
+        name = str(model.headerData(section, Qt.Orientation.Horizontal))
+        if not name:
+            return
+        self._sort_descending = name == self._sort_column and not self._sort_descending
+        self._sort_column = name
+        self.sort_requested.emit(name, self._sort_descending)
+
+    def hidden_columns(self) -> set[str]:
+        """أسماء الأعمدة المخفية على الشاشة دلوقتي."""
+        model = self._table_model
+        offset = int(getattr(model, "data_offset", 0))
+        hidden: set[str] = set()
+        for section in range(offset, model.columnCount()):
+            if self.isColumnHidden(section):
+                hidden.add(str(model.headerData(section, Qt.Orientation.Horizontal)))
+        return hidden
+
+    def show_only(self, names: list[str]) -> int:
+        """اخفي كل عمود بره `names`، واظهر الباقي — والبيانات ما بتتغيّرش.
+
+        بيرجّع عدد الأعمدة اللي اتخفت. عمود رقم الصف بيفضل ظاهر دايمًا.
+        """
+        model = self._table_model
+        offset = int(getattr(model, "data_offset", 0))
+        wanted = {str(name) for name in names}
+        hidden = 0
+        for section in range(offset, model.columnCount()):
+            name = str(model.headerData(section, Qt.Orientation.Horizontal))
+            hide = name not in wanted
+            self.setColumnHidden(section, hide)
+            hidden += int(hide)
+        return hidden
+
+    def request_sort_here(self) -> str:
+        """زر «ترتيب»: يرتّب على العمود اللي المستخدم واقف عليه.
+
+        نفس منطق رأس العمود بالظبط، ومحتاج دالة عامة عشان الزر في الشريط
+        ما يبقاش بيكلّم حاجة داخلية. لو مفيش عمود بيانات تحت المؤشر، بياخد
+        أول عمود بيانات، مش عمود رقم الصف.
+        """
+        model = self._table_model
+        offset = int(getattr(model, "data_offset", 0))
+        column = max(int(self.currentIndex().column()), offset)
+        self._ask_sort(column)
+        return str(self._sort_column) if column >= offset else ""
 
     def clear_filters(self) -> int:
         """Empty every filter field, so the table shows every row again."""

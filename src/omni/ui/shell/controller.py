@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QDockWidget,
     QFileDialog,
     QInputDialog,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.analysis.sort_rows import SortKey, grouped_table, sorted_table
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
@@ -90,6 +92,8 @@ from omni.ui.shell.tab_policy import (
     page_order,
     tabs_by_zone,
 )
+from omni.ui.shell.table_columns_dialog import TableColumnsDialog
+from omni.ui.shell.table_group_dialog import TableGroupDialog
 from omni.ui.shell.tax_screen import TaxScreen, ltr
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
@@ -258,6 +262,15 @@ class Shell(QObject):
         self.loader: TaskRunner | None = None
         self.load_state: dict[str, Any] = {}
 
+    def _wire_grid_sort(self) -> int:
+        """ضغطة رأس العمود بتروح لترتيب في الخيط الخلفي، مش لترتيب في الواجهة."""
+        grid = getattr(self.window, "grid", None)
+        signal = getattr(grid, "sort_requested", None)
+        if signal is None:
+            return 0
+        signal.connect(self.sort_open_table)
+        return 1
+
     def install(self) -> Shell:  # noqa: PLR0915 - one method builds the whole shell
         """Add the shell's parts to the window and wire them to each other."""
         self.home = HomeScreen(self.dataset_label, self.theme_name, self.window, self.samples)
@@ -400,6 +413,8 @@ class Shell(QObject):
         home_strip = getattr(self.home, "kpi", None)
         if home_strip is not None:
             home_strip.setVisible(False)
+        # رأس العمود بيطلب ترتيب، والتنفيذ في الخيط الخلفي.
+        self._wire_grid_sort()
 
         # شريط المشروع من التصميم: كان مبنيًا من Phase 13B وعمره ما اتضاف لنافذة،
         # فالقارئ كان شايف عنوان وبريد كرامب ومفيش مشروع. بيتحط في صفّه الخاص فوق
@@ -809,6 +824,31 @@ class Shell(QObject):
             t("shell.ribbon.dashboard_export_tip"),
         )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
+        move.add_button(
+            "group",
+            t("shell.ribbon.group"),
+            t("shell.ribbon.group_tip"),
+        )
+        move.add_button(
+            "columns",
+            t("shell.ribbon.columns"),
+            t("shell.ribbon.columns_tip"),
+        )
+        move.add_button(
+            "sort",
+            t("shell.ribbon.sort"),
+            t("shell.ribbon.sort_tip"),
+        )
+        move.add_button(
+            "cancel_sort",
+            t("shell.ribbon.cancel_sort"),
+            t("shell.ribbon.cancel_sort_tip"),
+        )
+        move.add_button(
+            "restore_order",
+            t("shell.ribbon.restore_order"),
+            t("shell.ribbon.restore_order_tip"),
+        )
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
         move.add_button("bottom", t("shell.ribbon.last_row"), t("shell.ribbon.bottom_tip"))
 
@@ -1148,6 +1188,160 @@ class Shell(QObject):
         self.notify(t("shell.split_merge.opened", name=name, rows=f"{rows:,}"), "success")
         return rows
 
+    def sort_open_table(self, column: str, descending: bool = False) -> Any:
+        """رتّب الجدول المفتوح على عمود — بره خيط الواجهة.
+
+        الترتيب بيعمل جدول ناتج مرتّب، والشاشة بتتحوّل عليه؛ الأصل ما بيتلمسش،
+        فـ«رجّع الأصلي» مش محتاج نسخة احتياطية. النسبة والإلغاء بيوصلوا من
+        `TaskRunner`، والواجهة ما بتتجمّدش.
+        """
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        running = getattr(self, "_sort_runner", None)
+        if running is not None and running.is_running():
+            self.notify(t("shell.sort.busy"), "warning")
+            return None
+        runner = TaskRunner(window)
+        self._sort_runner = runner
+        # الأصل الحقيقي بيتسجّل مرة واحدة: لو المستخدم رتّب تاني، المصدر بقى
+        # الجدول المرتّب، والرجوع لازم يوصل للجدول اللي اتفتح في الأول.
+        source = str(getattr(model, "source", "") or "")
+        sorted_sources = getattr(self, "_sorted_sources", set())
+        if source and source not in sorted_sources:
+            self._sort_origin = source
+        self._sorted_sources = sorted_sources
+        self._sort_column = column
+        runner.finished.connect(lambda target: self._after_sort(str(target)))
+        runner.failed.connect(lambda message: self.notify(message, "danger"))
+        runner.cancelled.connect(lambda: self.notify(t("shell.sort.cancelled"), "warning"))
+        started = runner.start(
+            lambda report, should_cancel: sorted_table(
+                model.connection,
+                model.source,
+                [SortKey(column, descending)],
+                report=report,
+                should_cancel=should_cancel,
+            )
+        )
+        if started:
+            if self.jobs is not None:
+                self.jobs.track(t("shell.sort.job", column=column), runner)
+            self.notify(t("shell.sort.running", column=column), "info")
+        return started
+
+    def sort_current_column(self) -> Any:
+        """زر «ترتيب»: يرتّب على العمود اللي عليه المؤشر، والاتجاه بيتبدّل."""
+        grid = getattr(self.window, "grid", None)
+        ask = getattr(grid, "request_sort_here", None)
+        if ask is None:
+            self.notify(t("shell.sort.no_table"), "warning")
+            return None
+        column = str(ask() or "")
+        if not column:
+            self.notify(t("shell.sort.no_column"), "warning")
+            return None
+        return column
+
+    def group_open_table(self) -> Any:
+        """زر «تجميع»: يفتح اختيار الأعمدة، وبعدها التجميع بره خيط الواجهة."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            self.notify(t("shell.sort.no_table"), "warning")
+            return None
+        columns = [str(column) for column in getattr(model, "columns", []) or []]
+        dialog = TableGroupDialog(columns, window)
+        if dialog.exec() != int(QDialog.DialogCode.Accepted) or not dialog.keys:
+            return None
+        return self.run_group(dialog.keys)
+
+    def run_group(self, keys: list[str]) -> Any:
+        """نفّذ التجميع على `keys` — نفس مسار الترتيب: خيط خلفي ومركز مهام."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            return None
+        running = getattr(self, "_sort_runner", None)
+        if running is not None and running.is_running():
+            self.notify(t("shell.sort.busy"), "warning")
+            return None
+        source = str(getattr(model, "source", "") or "")
+        sorted_sources = getattr(self, "_sorted_sources", set())
+        if source and source not in sorted_sources:
+            self._sort_origin = source
+        self._sorted_sources = sorted_sources
+        runner = TaskRunner(window)
+        self._sort_runner = runner
+        runner.finished.connect(lambda target: self._after_sort(str(target)))
+        runner.failed.connect(lambda message: self.notify(message, "danger"))
+        runner.cancelled.connect(lambda: self.notify(t("shell.sort.cancelled"), "warning"))
+        names = "، ".join(keys)
+        started = runner.start(
+            lambda report, should_cancel: grouped_table(
+                model.connection,
+                model.source,
+                keys,
+                report=report,
+                should_cancel=should_cancel,
+            )
+        )
+        if started:
+            if self.jobs is not None:
+                self.jobs.track(t("shell.group.job", columns=names), runner)
+            self.notify(t("shell.group.running", columns=names), "info")
+        return started
+
+    def choose_columns(self) -> Any:
+        """زر «اختيار أعمدة»: يخفي ويظهر على الشاشة بس، والبيانات ما تتغيّرش."""
+        window = cast(Any, self.window)
+        grid = getattr(window, "grid", None)
+        model = getattr(window, "_model", None)
+        if grid is None or model is None:
+            self.notify(t("shell.sort.no_table"), "warning")
+            return None
+        columns = [str(column) for column in getattr(model, "columns", []) or []]
+        dialog = TableColumnsDialog(columns, grid.hidden_columns(), window)
+        if dialog.exec() != int(QDialog.DialogCode.Accepted):
+            return None
+        shown = dialog.visible_columns()
+        hidden = grid.show_only(shown)
+        self.notify(
+            t("shell.columns.done", hidden=f"{hidden:,}", shown=f"{len(shown):,}"), "success"
+        )
+        return hidden
+
+    def cancel_sort(self) -> bool:
+        """إلغاء الترتيب: الطلب + قطع الاستعلام نفسه."""
+        runner = getattr(self, "_sort_runner", None)
+        if runner is None or not runner.is_running():
+            return False
+        runner.cancel()
+        model = getattr(self.window, "_model", None)
+        interrupt = getattr(getattr(model, "connection", None), "interrupt", None)
+        if callable(interrupt):
+            interrupt()
+        return True
+
+    def restore_original_table(self) -> bool:
+        """رجّع الجدول الأصلي بعد الترتيب."""
+        origin = getattr(self, "_sort_origin", "")
+        if not origin:
+            return False
+        self.show_table(origin)
+        self._sorted_sources = set()
+        self.notify(t("shell.sort.restored"), "success")
+        return True
+
+    def _after_sort(self, target: str) -> None:
+        """بعد ما الترتيب يخلص: اعرض الناتج وقول إنه خلص."""
+        sources = getattr(self, "_sorted_sources", set())
+        sources.add(target)
+        self._sorted_sources = sources
+        self.show_table(target)
+        self.notify(t("shell.sort.done"), "success")
+
     def open_table_clean(self) -> Any:
         """تنضيف بيانات الجدول المفتوح: معاينة، تنفيذ بعد الموافقة، وتراجع.
 
@@ -1248,6 +1442,11 @@ class Shell(QObject):
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
             "tax_screen": lambda: self.show_tab(getattr(self, "tax", None)),
             "tax_export": self.export_tax,
+            "group": self.group_open_table,
+            "columns": self.choose_columns,
+            "sort": self.sort_current_column,
+            "cancel_sort": self.cancel_sort,
+            "restore_order": self.restore_original_table,
         }
         action = actions.get(key)
         if action is None:
