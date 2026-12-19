@@ -52,6 +52,7 @@ from omni.ui.components.labels import text as label_text
 from omni.ui.designer import DesignerPanel
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
+from omni.ui.jobs import TaskRunner
 from omni.ui.licenses_ui import LicencesDialog
 from omni.ui.pipeline import PipelinePanel
 from omni.ui.review import find_review_items
@@ -574,10 +575,9 @@ class MainWindow(QMainWindow):
             if frame is None:
                 frame = workbook_table(ImportRequest(target, table, sheet=sheet))
                 cache[key] = frame
-            # التحميل المسبق بيتم على المصنفات الصغيرة بس: قياس على ملف
-            # ١٤٫٧ ميجا (٣ ورقات × ٢٠٠ ألف صف) طلّع ٤٦ ثانية للورقة الواحدة،
-            # يعني فتح المصنف كان هيقف ~٢:٢٠ دقيقة. الملفات الكبيرة بتتحمّل
-            # وقت ما تتطلب.
+            # الصغيرة بتتحمّل هنا على طول؛ الكبيرة في الخيط العامل بعد ما
+            # الشاشة تظهر. قياس: ٣ ورقات × ٢٠٠ ألف صف متزامنة كانت بتوقف
+            # النافذة دقايق.
             for other in (
                 _other_sheets(target) if target.stat().st_size <= PRELOAD_MAX_BYTES else []
             ):
@@ -729,7 +729,7 @@ class MainWindow(QMainWindow):
         from omni.ui.shell.protection import protection_headline_for  # noqa: PLC0415
 
         self.set_protection_note(protection_headline_for(target))
-        return {
+        facts = {
             "dataset": self._dataset_label,
             "rows": rows,
             "columns": len(self._model.columns),
@@ -744,6 +744,61 @@ class MainWindow(QMainWindow):
             "sheet": prepared.get("sheet"),
             "table": request.table_name,
         }
+        # الحقائق محفوظة عشان القايمة تتحدّث لما التحميل الخلفي يخلص.
+        self._load_facts = facts
+        if len(facts["sheets"]) > 1:
+            self.preload_sheets_in_background(prepared)
+        return facts
+
+    def preload_sheets_in_background(self, prepared: dict[str, Any]) -> None:
+        """حمّل باقي ورقات المصنف في الخيط العامل، والشاشة شغالة.
+
+        كل ورقة بتوصل بتتحط في نفس كاش التبديل، فتبديلها بعد كده فوري. مفيش
+        ورقة بتتحمّل مرتين، والورقة اللي مش مقروءة بتفضل بره الكاش.
+        """
+        target = prepared.get("target")
+        table = str(prepared.get("table") or "src")
+        if target is None:
+            return
+        cache = getattr(self, "_sheet_frames", {})
+        current = str(prepared.get("sheet") or "")
+        pending = [
+            str(name)
+            for name in (prepared.get("sheets") or ())
+            if name and (str(target), str(name)) not in cache
+        ]
+        if not pending:
+            return
+        job = getattr(self, "_preload_job", None)
+        if job is None:
+            job = TaskRunner(self)
+            job.finished.connect(self._on_preload_finished)
+            self._preload_job = job
+        if job.is_running():
+            return
+        self._preload_pending = [name for name in pending if name != current]
+
+        def work(report: Any, should_cancel: Any) -> list[str]:
+            loaded: list[str] = []
+            for index, name in enumerate(pending, start=1):
+                if should_cancel():
+                    break
+                frame = _read_sheet(Path(target), table, name)
+                if frame is not None:
+                    self._sheet_frames[(str(target), name)] = frame
+                    loaded.append(name)
+                report(int(100 * index / len(pending)))
+            return loaded
+
+        job.start(work)
+
+    def _on_preload_finished(self, _loaded: Any) -> None:
+        """الورقات وصلت: القايمة تتحدّث عشان تشيل «بيتحمّل»."""
+        self._preload_pending = []
+        shell = getattr(self, "shell", None)
+        facts = getattr(self, "_load_facts", None)
+        if shell is not None and isinstance(facts, dict):
+            shell._fill_sheet_switcher(facts)
 
     def _free_table(self, base: str) -> str:
         """A table name nothing in this connection is using yet.
