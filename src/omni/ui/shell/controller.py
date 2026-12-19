@@ -570,6 +570,41 @@ class Shell(QObject):
         name = getattr(self, "_loaded_file_name", "")
         return str(name) if name else t("shell.file_context.internal")
 
+    def classify_open_document(self, model: Any) -> Any:
+        """نوع المستند المحاسبي من نفس الجدول المفتوح (أعمدة + أرقام)."""
+        try:
+            import polars as pl  # noqa: PLC0415 - عند الحاجة بس
+
+            from omni.analysis.derived import without_derived  # noqa: PLC0415
+            from omni.analysis.document_kind import classify_document  # noqa: PLC0415
+
+            source = str(getattr(model, "source", "") or "")
+            if not source:
+                return None
+            query = 'SELECT * FROM "{}" LIMIT 500'.format(source.replace('"', '""'))  # noqa: S608
+            frame = pl.from_arrow(model.connection.execute(query).arrow())
+            if not isinstance(frame, pl.DataFrame):
+                return None
+            return classify_document(without_derived(frame))
+        except Exception:
+            return None
+
+    def apply_document_kind(self, classification: Any) -> str:
+        """اكتب نوع المستند في شيب الملف، أو سيب شيب النوع العام لو مش متأكد."""
+        chip = getattr(self, "kind_chip", None)
+        if chip is None:
+            return ""
+        self._document_kind = classification
+        if classification is None or not getattr(classification, "sure", False):
+            layout = getattr(self, "_content_layout", None)
+            if layout is not None:
+                chip.setText(layout.chip)
+            return chip.text()
+        from omni.analysis.document_kind import label_for  # noqa: PLC0415
+
+        chip.setText(f"الملف ده: {label_for(classification)}")
+        return chip.text()
+
     def open_table_profile(self, model: Any) -> tuple[Any, Any]:
         """نوع الجدول المفتوح وتوصيف أعمدته، من صفوفه نفسها.
 
@@ -2340,6 +2375,9 @@ class Shell(QObject):
             # لحظة ما يتحمّل، مش بإعداد بيتحفظ ولا بسؤال.
             kind, profile = self.open_table_profile(model)
             self.apply_content_kind(kind)
+            # نوع المستند المحاسبي الدقيق (ميزان مراجعة، كشف بنك، …) بيتقال
+            # جنبه في نفس الشيب: الملف بيقول هو إيه، مش اسمه.
+            self.apply_document_kind(self.classify_open_document(model))
             self.apply_screen_defaults(model, kind, profile)
         # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
         # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
