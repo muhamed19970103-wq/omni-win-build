@@ -859,7 +859,8 @@ def _document_rows(path: Path, limit: int | None, *, outline: Any = None) -> lis
         number = table.index + 1
         rows.append([f"جدول {number}", f"{table.rows} صف × {table.columns} عمود"])
         for position, cells in enumerate(table.cells, start=1):
-            rows.append([f"جدول {number} · صف {position}", " | ".join(str(cell) for cell in cells)])
+            # فاصلة عربية مش نقطة وسط: «·» في سطر عربي بتتقري صفر.
+            rows.append([f"جدول {number}، صف {position}", " | ".join(str(cell) for cell in cells)])
     if limit is not None:
         rows = rows[:limit]
     return rows
