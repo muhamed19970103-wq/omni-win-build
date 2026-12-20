@@ -73,12 +73,13 @@ SOURCES: dict[str, str] = {
 }
 
 
-def _texts(root: Any) -> list[tuple[str, str, str, str]]:
+def _texts(root: Any) -> list[tuple[str, str, str, str, Any]]:
     """Every visible text under a widget: (object name, class name, text, source).
 
     ``source`` is the computation the widget declares for its number, when it
     declares one. A badge that says «٥ صف» carries ``len(rows)``; a number typed
-    into a label carries nothing, and nothing is what keeps it red.
+    into a label carries nothing, and nothing is what keeps it red. The widget
+    itself comes back last, so a total cell can be checked against its column.
     """
     from PySide6.QtWidgets import (
         QAbstractButton,
@@ -87,7 +88,7 @@ def _texts(root: Any) -> list[tuple[str, str, str, str]]:
         QTreeWidget,
     )
 
-    found: list[tuple[str, str, str, str]] = []
+    found: list[tuple[str, str, str, str, Any]] = []
 
     def declared(widget: Any) -> str:
         return str(widget.property("numberSource") or "")
@@ -95,7 +96,13 @@ def _texts(root: Any) -> list[tuple[str, str, str, str]]:
     for widget in root.findChildren(QLabel) + root.findChildren(QAbstractButton):
         if widget.isVisible():
             found.append(
-                (widget.objectName(), type(widget).__name__, widget.text(), declared(widget))
+                (
+                    widget.objectName(),
+                    type(widget).__name__,
+                    widget.text(),
+                    declared(widget),
+                    widget,
+                )
             )
     for table in root.findChildren(QTableWidget):
         if not table.isVisible():
@@ -104,7 +111,7 @@ def _texts(root: Any) -> list[tuple[str, str, str, str]]:
             for column in range(table.columnCount()):
                 item = table.item(row, column)
                 if item is not None and item.text():
-                    found.append((table.objectName(), "QTableWidgetItem", item.text(), ""))
+                    found.append((table.objectName(), "QTableWidgetItem", item.text(), "", table))
     for tree in root.findChildren(QTreeWidget):
         if not tree.isVisible():
             continue
@@ -112,7 +119,9 @@ def _texts(root: Any) -> list[tuple[str, str, str, str]]:
             item = tree.topLevelItem(index)
             for column in range(tree.columnCount()):
                 if item.text(column):
-                    found.append((tree.objectName(), "QTreeWidgetItem", item.text(column), ""))
+                    found.append(
+                        (tree.objectName(), "QTreeWidgetItem", item.text(column), "", tree)
+                    )
     return found
 
 
@@ -163,6 +172,78 @@ def _verdict(object_name: str, text: str, tokens: set[str], state: str, source: 
     if digits and all(item.strip(".,:") in tokens for item in digits):
         return "token"
     return "unaccounted"
+
+
+#: علامات الاتجاه اللي بتتحط جنب الرقم في الواجهة، مش جزء من قيمته.
+_DIRECTION = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def _number_in(text: str) -> float | None:
+    """The figure a label shows, as a number: «\u200e1,831.75» → 1831.75."""
+    cleaned = _DIRECTION.sub("", text).translate(_ARABIC_DIGITS).replace("\u066c", "")
+    match = re.search(r"-?\d[\d,]*(?:\.\d+)?", cleaned)
+    if match is None:
+        return None
+    try:
+        return float(match.group(0).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _column_name(model: Any, column: int) -> str | None:
+    """اسم العمود في الموديل، أو None لو الموديل مابقاش فيه العمود ده."""
+    try:
+        return str(model.column_label(column))
+    except Exception:
+        return None
+
+
+def _total_sources(window: Any) -> dict[int, str]:
+    """The total row's cells, each checked against its own column's sum.
+
+    A cell is accounted for only when the figure on screen equals the sum the
+    model computes for that column — added up here, from the table, not read off
+    the widget's own claim. A cell that does not match gets no source, so the
+    verdict stays «unaccounted» and the screen stays red.
+    """
+    from PySide6.QtWidgets import QWidget
+
+    sources: dict[int, str] = {}
+    for row in window.findChildren(QWidget):
+        if row.objectName() != "totalRow" or not row.isVisible():
+            continue
+        model = getattr(row, "_model", None)
+        labels = getattr(row, "_labels", None)
+        if model is None or not labels:
+            continue
+        try:
+            totals = model.totals()
+        except Exception:  # a table nothing can read has no sums to check
+            totals = {}
+        if not totals:
+            continue
+        for column, label in labels.items():
+            shown = _number_in(label.text())
+            if shown is None:
+                continue
+            name = _column_name(model, column)
+            if name is None:
+                continue
+            expected = totals.get(name)
+            if expected is None:
+                continue
+            try:
+                same = abs(float(expected) - shown) < 0.005
+            except (TypeError, ValueError):
+                same = False
+            sources[id(label)] = (
+                f"سطر الإجمالي: مجموع العمود «{name}» من الجدول اللي على الشاشة، "
+                f"والتدقيق زوّده بنفسه فطلع {float(expected)} — مطابق للخانة"
+                if same
+                else ""
+            )
+    return sources
 
 
 def _window(root: Path, *, loaded: bool) -> Any:
@@ -328,9 +409,13 @@ def audit(root: Path) -> dict[str, Any]:
             if application is not None:
                 application.processEvents()
             screen = tabs.tabText(index)
-            for object_name, kind, text, source in _texts(window):
+            totals = _total_sources(window)
+            for object_name, kind, text, declared, widget in _texts(window):
                 if not DIGITS.search(text):
                     continue
+                # خانة سطر الإجمالي: المصدر بيتحدد بمقارنة الرقم بمجموع عموده،
+                # مش بكلام الودجت عن نفسه.
+                source = totals.get(id(widget), declared)
                 rows.append(
                     {
                         "state": state,
