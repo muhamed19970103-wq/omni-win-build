@@ -36,6 +36,12 @@ RULE_SPAN_SHARE: Final = 0.6
 MIN_HORIZONTAL: Final = 2
 MIN_VERTICAL: Final = 2
 
+#: أقل عدد مقاطع في رسمة عشان نعتبرها مسار مرسوم (خطوط خلية) مش نص.
+MIN_PATH_ITEMS: Final = 2
+
+#: تسامح «نفس الخط» عند لم المقاطع المتصلة (مش تسامح تجميع الحدود).
+SAME_LINE_TOLERANCE: Final = 0.2
+
 #: أقل عدد خلايا فيها نص عشان نرجّع جدول.
 MIN_FILLED_CELLS: Final = 4
 
@@ -120,7 +126,29 @@ def _segments(drawings: list[Any]) -> tuple[list[_Segment], list[_Segment]]:
                 horizontal.append(_Segment((y0 + y1) / 2, min(x0, x1), max(x0, x1)))
             elif abs(x1 - x0) <= RULE_TOLERANCE and abs(y1 - y0) > RULE_TOLERANCE:
                 vertical.append(_Segment((x0 + x1) / 2, min(y0, y1), max(y0, y1)))
-    return horizontal, vertical
+    return _merge_collinear(horizontal), _merge_collinear(vertical)
+
+
+def _merge_collinear(segments: list[_Segment]) -> list[_Segment]:
+    """خطوط على نفس الإحداثي وملامسة لبعضها بتتلم في خط واحد طويل.
+
+    نماذج كتير بترسم **كل خلية مستطيل لوحده** (spaces.pdf: ١٢ مستطيل للجدول).
+    ساعتها كل خط رأسي طوله ١٨ نقطة والجدول طوله ٧٢ — فاختبار «الخط لازم يغطي
+    ٦٠٪ من الشبكة» بيرمي كل الحدود، والجدول بيتقرا بالتخمين على المسافات ويطلع
+    عمودين. اللم الأول، وبعد كده الاختبار بيقيس الحد الحقيقي.
+    """
+    merged: list[_Segment] = []
+    for segment in sorted(segments, key=lambda item: (round(item.fixed, 1), item.start)):
+        if merged:
+            last = merged[-1]
+            # نفس الخط بالظبط (مش «قريب»): عمودين بينهم نقطة واحدة هما عمودين،
+            # وضمّهم كان بيقلّل الأعمدة (صفحة MIT: ٦ أعمدة بقت ٥).
+            same_line = abs(last.fixed - segment.fixed) <= SAME_LINE_TOLERANCE
+            if same_line and segment.start <= last.end + SAME_LINE_TOLERANCE:
+                merged[-1] = _Segment(last.fixed, last.start, max(last.end, segment.end))
+                continue
+        merged.append(segment)
+    return merged
 
 
 def _long_enough(segments: list[_Segment], span: float) -> list[_Segment]:
@@ -146,7 +174,11 @@ def _grid_lines(
     kept_v = _long_enough(vertical, table_height)
     if len(kept_h) < MIN_HORIZONTAL or len(kept_v) < MIN_VERTICAL:
         return None
-    xs = _clusters([segment.fixed for segment in kept_v])
+    # حواف الجدول من الخطوط الأفقية كمان: في ملفات بترسم كل خلية مستطيل، حافة
+    # العمود الأول مش بتيجي كخط رأسي (spaces.pdf: x=60 مش في الخطوط)، فالجدول
+    # كان بيتقري بعمود ناقص. مدى الخطوط الأفقية بيقول الحافتين.
+    edges = [min(segment.start for segment in kept_h), max(segment.end for segment in kept_h)]
+    xs = _clusters([segment.fixed for segment in kept_v] + edges)
     ys = _clusters([segment.fixed for segment in kept_h])
     if len(xs) < 2 or len(ys) < 2:
         return None
