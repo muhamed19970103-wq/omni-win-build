@@ -1096,6 +1096,40 @@ def table_export(
 
 
 # ---------------------------------------------------------------------------
+# PDF → إكسل: نفس الخدمة اللي الشاشة بتناديها، مش مسار تاني
+# ---------------------------------------------------------------------------
+@app.command("pdf-excel")
+def pdf_excel(
+    source: Path = typer.Argument(..., help="ملف PDF فيه جداول"),
+    out: Path = typer.Option(..., "--out", help="ملف xlsx الناتج"),
+    sheet: str = typer.Option(
+        "", "--sheet", help="اسم شيت موجود في المصنف؛ فاضي يعني مصنف جديد ورقة لكل جدول"
+    ),
+    cell: str = typer.Option("A1", "--cell", help="خلية البداية لما تلزق في شيت موجود"),
+) -> None:
+    """جداول الـPDF تتفرّغ وتتكتب في إكسل، وكل بلوك بياخد اسمًا معرّفًا في المصنف."""
+    from omni.export.pdf_workbook import ExportError, pdf_to_excel  # noqa: PLC0415
+
+    try:
+        result = pdf_to_excel(source, out, sheet=sheet or None, cell=cell)
+    except ExportError as refusal:
+        typer.echo(refusal.message, err=True)
+        raise typer.Exit(code=2) from refusal
+    typer.echo(
+        json.dumps(
+            {
+                "path": str(result.path),
+                "sheets": result.sheets,
+                "rows": result.rows,
+                "names": result.names,
+                "bytes": result.bytes,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
 # الضريبة من سطر الأوامر: نفس المسار اللي الشاشة بتستخدمه
 # ---------------------------------------------------------------------------
 

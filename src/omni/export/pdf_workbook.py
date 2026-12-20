@@ -1,0 +1,301 @@
+"""PDF → Excel: الجداول اللي القارئ لقاها، بتتكتب في مصنف.
+
+مسار واحد لكل اللي بيصدّر جداول PDF: الشاشة وسطر الأوامر والتستات كلهم بينادوا
+`pdf_to_excel`. مسارين متوازيين معناهم عيبين متوازيين بعد شهر.
+
+**الربط بالاسم المعرّف، مش بالإحداثيات.** كل بلوك بيتكتب بياخد اسمًا في المصنف
+(`PDF_جدول_1`)، وأي صيغة في أي شيت تكتب `=SUM(PDF_جدول_1)` أو تشاور على عمود
+منه. الصيغة اللي بتشاور على `Sheet2!A1:A40` بتتكسر بصمت أول ما البلوك يتحرك،
+والقارئ بيفتكر الرقم محدّث وهو مش — وده أخطر من إن الصيغة تفشل.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from omni.extract import ExtractOptions, extract_document
+from omni.extract.models import TableGrid
+from omni.storage.xlsx_stream import ExportError, sheet_name
+
+#: أسماء الأعمدة اللي بتتكتب كأرقام: رقم عربي أو لاتيني، بفاصلة آلاف، بكسور،
+#: وبأقواس أو بعلامة سالب في الآخر (شكل كشوف البنك المصري).
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+_NUMBER = re.compile(r"^\(?\s*-?\d[\d,]*(?:\.\d+)?\s*\)?-?$")
+
+#: طول اسم الاسم المعرّف المسموح في إكسل.
+NAME_PREFIX = "PDF_جدول_"
+
+
+@dataclass(frozen=True)
+class TableBlock:
+    """جدول واحد جاهز للكتابة: خلاياه واسمه في المصنف."""
+
+    name: str
+    sheet: str
+    header: list[str]
+    rows: list[list[str]]
+    pages: tuple[int, ...] = ()
+    confidence: float = 0.0
+
+    @property
+    def columns(self) -> int:
+        """عدد الأعمدة (أوسع صف)."""
+        return max((len(row) for row in [self.header, *self.rows]), default=0)
+
+    @property
+    def last_row(self) -> int:
+        """رقم آخر صف في الورقة (١ = أول صف)."""
+        return len(self.rows) + (1 if self.header else 0)
+
+
+@dataclass
+class PdfExcelResult:
+    """ما نتج عن التصدير: الملف، والبلوكات، وأسماؤها."""
+
+    path: Path
+    blocks: list[TableBlock] = field(default_factory=list)
+    rows: int = 0
+    sheets: int = 0
+    bytes: int = 0
+    seconds: float = 0.0
+
+    @property
+    def names(self) -> list[str]:
+        """أسماء البلوكات في المصنف، بالترتيب."""
+        return [block.name for block in self.blocks]
+
+
+def _value(text: str) -> Any:
+    """الخلية كما هي: رقم لو شكلها رقم، وإلا نص.
+
+    «1,234.50» → 1234.5 · «(500)» → -500 · «500-» → -500 · «٠٫٥»؟ الفاصلة
+    العربية العشرية مش رقم في إكسل، فبتفضل نص زي ما هي بدل ما تتقرا غلط.
+    """
+    raw = str(text).strip()
+    if not raw:
+        return ""
+    candidate = raw.translate(_ARABIC_DIGITS)
+    if not _NUMBER.match(candidate):
+        return raw
+    negative = candidate.startswith("(") or candidate.endswith("-")
+    digits = candidate.strip("()").rstrip("-").strip().replace(",", "")
+    try:
+        number = float(digits)
+    except ValueError:
+        return raw
+    if negative:
+        number = -number
+    if number.is_integer() and "." not in digits:
+        return int(number)
+    return number
+
+
+def _blocks(tables: list[TableGrid], *, minimum_confidence: float) -> list[TableBlock]:
+    """الجداول اللي ثقتها فوق الحد، بأسماء معرّفة متسلسلة."""
+    blocks: list[TableBlock] = []
+    taken: set[str] = set()
+    for table in tables:
+        if table.confidence < minimum_confidence:
+            continue
+        cells = [list(row) for row in table.cells]
+        if not cells or not any(any(cell.strip() for cell in row) for row in cells):
+            continue
+        header = [str(cell) for cell in (table.header or cells[0])]
+        body = cells[1:] if cells and [str(c) for c in cells[0]] == header else cells
+        index = len(blocks) + 1
+        # اسم الورقة «جدول N»: اسم من عنوان الجدول بيطلع نصًّا زي «Description Qty»،
+        # والاسم الثابت بيخلي أي حد يلاقي الجدول اللي عايزه.
+        title = sheet_name(f"جدول {index}", index - 1, taken)
+        blocks.append(
+            TableBlock(
+                name=f"{NAME_PREFIX}{index}",
+                sheet=title,
+                header=header,
+                rows=[[str(cell) for cell in row] for row in body],
+                pages=tuple(table.pages) or (table.page,),
+                confidence=table.confidence,
+            )
+        )
+    return blocks
+
+
+def read_tables(source: str | Path, *, minimum_confidence: float = 0.5) -> list[TableBlock]:
+    """جداول الـPDF كبلوكات جاهزة للكتابة (مفيش كتابة هنا)."""
+    result = extract_document(Path(source), ExtractOptions(ocr=False))
+    return _blocks(list(result.report.tables), minimum_confidence=minimum_confidence)
+
+
+def pdf_to_excel(
+    source: str | Path,
+    target: str | Path,
+    *,
+    sheet: str | None = None,
+    cell: str = "A1",
+    minimum_confidence: float = 0.5,
+) -> PdfExcelResult:
+    """الجداول من `source` للمصنف `target`.
+
+    `sheet=None` معناه مصنف جديد، ورقة لكل جدول. واسم شيت معناه إن البلوك
+    بيتلزق في مصنف موجود عند الخلية `cell`، وباقي الشيتات ما بتتلمسش.
+    """
+    blocks = read_tables(source, minimum_confidence=minimum_confidence)
+    if not blocks:
+        raise ExportError(
+            "مفيش جداول في الملف ده — مفيش حاجة تتكتب في إكسل",
+            code="OMNI-EXP-030",
+            context={"source": str(source)},
+        )
+    if sheet is None:
+        return _new_workbook(blocks, Path(target))
+    return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
+
+
+def _new_workbook(blocks: list[TableBlock], target: Path) -> PdfExcelResult:
+    """مصنف جديد: ورقة لكل جدول، واسم معرّف على كل بلوك."""
+    import xlsxwriter  # noqa: PLC0415 - الكاتب بيتحمّل عند التصدير بس
+
+    from omni.commercial.guards import require_export  # noqa: PLC0415 - بوّابة التصدير
+
+    require_export()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    workbook = xlsxwriter.Workbook(str(target), {"strings_to_numbers": False})
+    bold = workbook.add_format({"bold": True})
+    written = 0
+    try:
+        for block in blocks:
+            worksheet = workbook.add_worksheet(block.sheet)
+            worksheet.right_to_left()
+            width = max(block.columns, 1)
+            worksheet.set_column(0, width - 1, 18)
+            row = 0
+            if block.header:
+                worksheet.write_row(0, 0, block.header, bold)
+                worksheet.freeze_panes(1, 0)
+                worksheet.repeat_rows(0)
+                row = 1
+            for values in block.rows:
+                worksheet.write_row(row, 0, [_value(item) for item in values])
+                row += 1
+                written += 1
+            # الاسم المعرّف على البلوك كله: أي صيغة تكتب `=SUM(PDF_جدول_1)`
+            # وتشتغل، والبلوك نفسه هو المصدر.
+            workbook.define_name(
+                block.name,
+                f"='{block.sheet}'!$A$1:${_letter(width)}${max(block.last_row, 1)}",
+            )
+    finally:
+        workbook.close()
+    return PdfExcelResult(
+        path=target,
+        blocks=blocks,
+        rows=written,
+        sheets=len(blocks),
+        bytes=target.stat().st_size,
+        seconds=time.perf_counter() - started,
+    )
+
+
+def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str) -> PdfExcelResult:
+    """لزق البلوكات في مصنف موجود عند خلية محددة، وباقي الشيتات زي ما هي."""
+    from openpyxl import load_workbook  # noqa: PLC0415 - قراءة مصنف موجود
+    from openpyxl.styles import Font  # noqa: PLC0415
+    from openpyxl.utils import get_column_letter  # noqa: PLC0415
+    from openpyxl.workbook.defined_name import DefinedName  # noqa: PLC0415
+
+    from omni.commercial.guards import require_export  # noqa: PLC0415 - بوّابة التصدير
+
+    require_export()
+    if not target.exists():
+        raise ExportError(
+            "المصنف اللي هيتلزق فيه مش موجود",
+            code="OMNI-EXP-031",
+            context={"target": str(target)},
+        )
+    workbook = load_workbook(target)
+    if sheet not in workbook.sheetnames:
+        raise ExportError(
+            "الشيت المطلوب مش في المصنف",
+            code="OMNI-EXP-032",
+            context={"target": str(target), "sheet": sheet, "sheets": workbook.sheetnames},
+        )
+    worksheet = workbook[sheet]
+    start_column, start_row = _split_cell(cell)
+    started = time.perf_counter()
+    written = 0
+    row = start_row
+    placed: list[TableBlock] = []
+    for block in blocks:
+        if block.header:
+            for offset, title in enumerate(block.header):
+                worksheet.cell(row=row, column=start_column + offset, value=title).font = Font(
+                    bold=True
+                )
+            first_data = row + 1
+            row += 1
+        else:
+            first_data = row
+        for values in block.rows:
+            for offset, item in enumerate(values):
+                worksheet.cell(row=row, column=start_column + offset, value=_value(item))
+            row += 1
+            written += 1
+        last_column = start_column + max(block.columns, 1) - 1
+        reference = (
+            f"'{sheet}'!${get_column_letter(start_column)}${first_data}"
+            f":${get_column_letter(last_column)}${max(row - 1, first_data)}"
+        )
+        name = block.name
+        suffix = 1
+        while name in workbook.defined_names:
+            suffix += 1
+            name = f"{block.name}_{suffix}"
+        workbook.defined_names[name] = DefinedName(name, attr_text=reference)
+        placed.append(
+            TableBlock(
+                name=name,
+                sheet=block.sheet,
+                header=block.header,
+                rows=block.rows,
+                pages=block.pages,
+                confidence=block.confidence,
+            )
+        )
+        row += 1
+    workbook.save(target)
+    return PdfExcelResult(
+        path=target,
+        blocks=placed,
+        rows=written,
+        sheets=len(workbook.sheetnames),
+        bytes=target.stat().st_size,
+        seconds=time.perf_counter() - started,
+    )
+
+
+def _split_cell(cell: str) -> tuple[int, int]:
+    """«C5» → (العمود ٣، الصف ٥) — بأرقام تبدأ من ١ زي إكسل."""
+    match = re.fullmatch(r"\s*([A-Za-z]+)(\d+)\s*", str(cell))
+    if match is None:
+        raise ExportError(
+            "الخلية لازم تكون زي C5",
+            code="OMNI-EXP-033",
+            context={"cell": str(cell)},
+        )
+    column = 0
+    for character in match.group(1).upper():
+        column = column * 26 + (ord(character) - ord("A") + 1)
+    return column, int(match.group(2))
+
+
+def _letter(column: int) -> str:
+    """رقم العمود → حرفه (١ → A)."""
+    letters = ""
+    while column:
+        column, remainder = divmod(column - 1, 26)
+        letters = chr(ord("A") + remainder) + letters
+    return letters or "A"
