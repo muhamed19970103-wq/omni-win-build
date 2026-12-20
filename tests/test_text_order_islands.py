@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from omni.extract.text_order import word_in_logical_order
+from omni.extract.text_order import cell_text, word_in_logical_order
 
 
 @pytest.mark.parametrize(
@@ -36,3 +36,26 @@ def test_a_word_is_reordered_by_segment_not_reversed_whole(given: str, expected:
 def test_a_numeric_word_is_never_reversed() -> None:
     assert word_in_logical_order("125,000.00", right_to_left=True) == "125,000.00"
     assert word_in_logical_order("(1,200.50)", right_to_left=True) == "(1,200.50)"
+
+
+def test_two_latin_words_take_their_place_in_the_cell_direction() -> None:
+    """كلمتين لاتينيتين بينهم مسافة = جزيرتين، ومكانهم باتجاه الخلية.
+
+    الإحداثيات من كشف البنك الحقيقي (`-Off` عند ٢٣١ و`us` عند ٢٤٥): الخلية
+    عربية، فاللي على اليمين (`us`) بيجي الأول — `us -Off` مش `-Off us`.
+    """
+    arabic_cell = [
+        (231.0, 243.0, 335.0, "-Off"),
+        (245.0, 252.0, 335.0, "us"),
+        (255.0, 270.0, 335.0, "تابترم"),
+        (278.0, 280.0, 335.0, "-"),
+        (282.0, 300.0, 335.0, "يلهالا"),
+        (304.0, 320.0, 335.0, "كنبلا"),
+        (323.0, 345.0, 335.0, "ةلومع"),
+    ]
+    assert cell_text(arabic_cell) == "عمولة البنك الاهلي - مرتبات us -Off"
+
+
+def test_a_latin_only_cell_still_reads_left_to_right() -> None:
+    latin_cell = [(200.0, 240.0, 50.0, "ACH"), (245.0, 300.0, 50.0, "Transfer")]
+    assert cell_text(latin_cell) == "ACH Transfer"
