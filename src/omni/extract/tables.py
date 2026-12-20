@@ -18,6 +18,7 @@ from omni.core.exceptions import OmniError
 from omni.extract.grid_finder import find_ruled_tables, find_text_tables
 from omni.extract.models import BBox, TableGrid
 from omni.extract.normalize import normalize_text
+from omni.extract.text_order import cell_text
 from omni.pdf.document import Page
 
 MIN_RULE_COUNT = 4
@@ -164,7 +165,9 @@ def grid_from_rules(page: Page, box: BBox) -> tuple[list[list[str]], BBox] | Non
     if len(xs) < 2 or len(ys) < 2:
         return None
     grid_box = BBox(xs[0], ys[0], xs[-1], ys[-1])
-    cells = [["" for _ in range(len(xs) - 1)] for _ in range(len(ys) - 1)]
+    buckets: list[list[list[tuple[float, float, float, str]]]] = [
+        [[] for _ in range(len(xs) - 1)] for _ in range(len(ys) - 1)
+    ]
     try:
         words = page.get_text("words")
     except Exception:
@@ -177,8 +180,10 @@ def grid_from_rules(page: Page, box: BBox) -> tuple[list[list[str]], BBox] | Non
         row = _band_index(ys, (y0 + y1) / 2)
         if column is None or row is None:
             continue
-        existing = cells[row][column]
-        cells[row][column] = f"{existing} {text}".strip() if existing else str(text)
+        buckets[row][column].append((float(x0), float(x1), float((y0 + y1) / 2), str(text)))
+    # الترتيب والاتجاه في مكان واحد (`text_order.cell_text`): عربي = الأيمن الأول،
+    # وكل كلمة ترجع لترتيبها مرة واحدة. الجمع البصري هنا كان بيرجّع العربي مقلوب.
+    cells = [[cell_text(bucket) for bucket in row] for row in buckets]
     if not any(any(cell for cell in row) for row in cells):
         return None
     return [[_clean_cell(cell) for cell in row] for row in cells], grid_box
