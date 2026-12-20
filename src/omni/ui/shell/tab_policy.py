@@ -19,7 +19,7 @@ from omni.branding.catalog import t
 
 #: «PDF → إكسل» لسه مش موثوق على ملفات المستخدمين: التاب والأمر والقايمة
 #: الجانبية بيظهروا بس لما الفلاج ده يبقى True. الكود والخدمة والتستات موجودين.
-PDF_TO_EXCEL_ENABLED: Final = False
+PDF_TO_EXCEL_ENABLED: Final = True
 
 #: كل التابات، بالترتيب الافتراضي النهاردة.
 TABS: Final = (

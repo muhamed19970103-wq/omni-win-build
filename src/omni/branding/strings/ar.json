@@ -1284,5 +1284,6 @@
   "shell.pdf_excel.pages.two": "صفحتان",
   "shell.pdf_excel.pages.few": "{count} صفحات",
   "shell.pdf_excel.pages.many": "{count} صفحة",
-  "shell.pdf_excel.pages.hundred": "{count} صفحة"
+  "shell.pdf_excel.pages.hundred": "{count} صفحة",
+  "shell.pdf_excel.found_written": "«{name}»: {tables}، {rows}، في {pages}."
 }

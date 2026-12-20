@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     QApplication.instance().processEvents()
     shell.show_tab(screen)
     QApplication.instance().processEvents()
+    screen.resize(1180, 700)
     found = screen.load(Path(args.pdf))
     QApplication.instance().processEvents()
 
@@ -68,8 +69,12 @@ def main(argv: list[str] | None = None) -> int:
         written = screen.write()
         QApplication.instance().processEvents()
         QApplication.instance().processEvents()
+        screen.repaint()
+        QApplication.instance().processEvents()
         print("current tab:", window.tabs.tabText(window.tabs.currentIndex()))
-        window.grab().save(args.out)
+        # التقط التاب نفسه: `window.grab()` في وضع offscreen بيرجّع الشاشة اللي
+        # كانت معروضة قبل التبديل.
+        screen.grab().save(args.out)
         print("found tables:", found)
         print("written:", written, "bytes:", written.stat().st_size if written else 0)
         print("status:", screen._status.text())

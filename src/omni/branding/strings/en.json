@@ -1284,5 +1284,6 @@
   "shell.pdf_excel.pages.hundred": "{count} pages",
   "shell.ribbon.pdf_excel": "PDF to Excel",
   "shell.ribbon.pdf_excel_tip": "Tables from a PDF into an Excel workbook, linked by defined names",
-  "shell.scope.needs.pdf_excel": "Needs no open file: choose a PDF and write its tables to Excel."
+  "shell.scope.needs.pdf_excel": "Needs no open file: choose a PDF and write its tables to Excel.",
+  "shell.pdf_excel.found_written": "«{name}»: {tables}, {rows}, on {pages}."
 }

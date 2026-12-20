@@ -125,9 +125,9 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # Pressed above like the rest, so it sends its key too.
     # 45 بعد ما اتضاف «صدّر كل الشيتات» في شريط الجدول (0.1.17): أمر جديد
     # وله معالج حقيقي، والعدد القديم كان 44.
-    # 45: أمر «PDF → إكسل» موجود في الكود بس مش معروض —
-    # `PDF_TO_EXCEL_ENABLED = False` (0.1.18)، فالشريط زي ما كان.
-    assert len(fired) == 45
+    # 46: أمر «PDF → إكسل» في «المزيد» بقى معروض في 0.1.19 (الفلاج اتفتح بعد
+    # PASS الفريق)، والعدد القديم كان 45.
+    assert len(fired) == 46
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:

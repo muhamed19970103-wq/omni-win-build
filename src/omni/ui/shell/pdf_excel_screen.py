@@ -321,5 +321,16 @@ class PdfExcelScreen(TokenWidget):
             names=names,
         )
         self._status.setText(message)
+        # سطر العدّ ما يفضلش يقول «مفيش حاجة اتكتبت» بعد ما الملف اتكتب.
+        pages = len({page for block in self._blocks for page in block.pages})
+        self._count.setText(
+            t(
+                "shell.pdf_excel.found_written",
+                name=result.path.name,
+                tables=count_of(len(result.blocks), "shell.pdf_excel.tables", latin=True),
+                rows=rows_word(result.rows),
+                pages=count_of(pages, "shell.pdf_excel.pages", latin=True),
+            )
+        )
         self.written.emit(message)
         return result.path
