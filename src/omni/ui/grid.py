@@ -340,6 +340,10 @@ class DuckTableModel(QAbstractTableModel):
         محدش حسبه، والقارئ بيقراه مبلغ. العمود بيتشال لو اسمه بيقول إنه معرّف،
         أو لو قيمه الصحيحة متسلسلة 1،2،3… — شكل المعرّف. ولو مش متأكد، بيتشال:
         الفراغ أأمن من رقم غلط.
+
+        استثناءان (2026-12-20): اسم من عيلة المبالغ (مدين، دائن، رصيد، مبلغ،
+        قيمة، إجمالي، سعر، تكلفة، ضريبة، خصم، صافي) بيفضل كمية مهما كانت قيمه؛
+        وعمود فيه كسور أو قيمة سالبة مابيتشالش كإنه تسلسل معرّف.
         """
         candidates = self.numeric_columns()
         if not candidates:
@@ -370,7 +374,10 @@ class DuckTableModel(QAbstractTableModel):
                 and distinct == count
                 and (high - low) == (count - 1)
             )
-            if integral and sequence:
+            # قيمة سالبة في العمود معناها إنه مش ترقيم: مسلسل معرّف مابيكونش
+            # فيه -5. (الكسور اتشالت فوق بـ`integral`.)
+            negative = low is not None and float(low) < 0
+            if integral and sequence and not negative and not _looks_like_money(str(name)):
                 # 1،2،3… أو 1000،1001،1002…: تسلسل معرّف مش كمية.
                 continue
             measures.append(name)
@@ -656,6 +663,34 @@ class FilterRow(QWidget):
 #: بأي عمود رقمي، فالحكم عليهم بيشيل إجمالي جدول صغير.
 MIN_SEQUENCE_ROWS: Final = 3
 
+#: عيلة أسماء المبالغ: العمود اللي اسمه من دول كمية، مهما كانت قيمه.
+#: عمود «مبلغ» قيمه 1200، 1201، 1202… كان بيتشال كإنه «تسلسل معرّف»، وإجمالي
+#: مبلغ حقيقي كان بيختفي من الشاشة من غير ما حد ياخد باله (2026-12-20).
+MONEY_NAME_HINTS: Final = (
+    "مدين",
+    "دائن",
+    "رصيد",
+    "مبلغ",
+    "قيمة",
+    "إجمالي",
+    "اجمالي",
+    "سعر",
+    "تكلفة",
+    "ضريبة",
+    "خصم",
+    "صافي",
+    "debit",
+    "credit",
+    "balance",
+    "amount",
+    "total",
+    "price",
+    "cost",
+    "tax",
+    "discount",
+    "net",
+)
+
 #: كلمات في اسم العمود بتقول إنه معرّف: رقم قيد، كود حساب، سنة… مالهاش مجموع.
 IDENTIFIER_NAME_HINTS: Final = (
     "رقم",
@@ -672,8 +707,20 @@ IDENTIFIER_NAME_HINTS: Final = (
 )
 
 
+def _looks_like_money(name: str) -> bool:
+    """هل اسم العمود من عيلة المبالغ؟ ساعتها هو كمية مش معرّف، مهما كانت قيمه."""
+    text = name.strip().lower()
+    return any(hint in text for hint in MONEY_NAME_HINTS)
+
+
 def _looks_like_identifier(name: str) -> bool:
-    """Whether a column name says the column is a number and not a quantity."""
+    """Whether a column name says the column is a number and not a quantity.
+
+    اسم من عيلة المبالغ بيغلب: عمود «مبلغ» أو «الرصيد» كمية حتى لو اسمه فيه
+    كلمة معرّف، وحتى لو قيمه طلعت تسلسل بالصدفة.
+    """
+    if _looks_like_money(name):
+        return False
     text = name.strip().lower()
     return any(hint in text for hint in IDENTIFIER_NAME_HINTS)
 

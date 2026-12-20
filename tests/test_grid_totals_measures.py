@@ -85,3 +85,37 @@ def test_a_cell_that_is_cut_on_screen_keeps_its_whole_text_in_the_tooltip() -> N
     column = [model.column_label(i) for i in range(model.columnCount())].index("البيان")
     shown = model.data(model.index(0, column), Qt.ItemDataRole.ToolTipRole)
     assert shown == long_text
+
+
+@pytest.mark.usefixtures("app")
+def test_an_amount_whose_values_happen_to_be_a_run_still_adds_up() -> None:
+    """عمود «مبلغ» قيمه 1200، 1201، 1202… كمية، مش رقم قيد.
+
+    العميل بيدفع أقساط متساوية أو بيسجل مبالغ بتزيد جنيه كل صف، والقاعدة القديمة
+    كانت بتشيل العمود كإنه «تسلسل معرّف» — إجمالي مبلغ حقيقي يختفي من الشاشة.
+    """
+    model = _model({"مبلغ القسط": [1200.0, 1201.0, 1202.0], "البيان": ["أ", "ب", "ج"]})
+    assert model.measure_columns() == ["مبلغ القسط"]
+    assert model.totals() == {"مبلغ القسط": 3603.0}
+
+
+@pytest.mark.usefixtures("app")
+def test_a_balance_column_with_negatives_is_not_read_as_an_identifier() -> None:
+    """الرصيد بيبقى سالب: عمود فيه -5 مش ترقيم، حتى لو مداه مساوي عدد صفوفه."""
+    model = _model({"الرصيد": [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4]})
+    assert model.measure_columns() == ["الرصيد"]
+    assert model.totals() == {"الرصيد": -5}
+
+
+@pytest.mark.usefixtures("app")
+def test_a_money_name_beats_an_identifier_word_in_the_same_name() -> None:
+    """«رقم الفاتورة» معرّف، لكن «مبلغ الفاتورة» كمية: كلمة المبلغ بتغلب."""
+    model = _model({"رقم الفاتورة": [500, 501, 502], "مبلغ الفاتورة": [90.0, 90.0, 90.0]})
+    assert model.measure_columns() == ["مبلغ الفاتورة"]
+
+
+@pytest.mark.usefixtures("app")
+def test_a_code_column_that_is_a_run_is_still_left_out() -> None:
+    """الحماية القديمة لسه شغالة: كود الحساب المتسلسل بيتشال."""
+    model = _model({"كود الحساب": [1000, 1001, 1002], "المبلغ": [10.0, 20.0, 30.0]})
+    assert model.measure_columns() == ["المبلغ"]
