@@ -19,8 +19,6 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Table, TableStyle
 from typer.testing import CliRunner
 
-from corpus_pdf import _draw as corpus_draw
-from corpus_pdf import _register_fonts, _table, shaped
 from omni.cli.main import app
 from omni.export.pdf_workbook import ExportError, pdf_to_excel, read_tables
 
@@ -180,27 +178,27 @@ def test_the_command_line_refuses_a_pdf_with_no_tables(no_tables: Path, tmp_path
     assert not target.exists()
 
 
-def test_arabic_cells_arrive_as_words_not_as_drawn_shapes(tmp_path: Path) -> None:
-    """العربي بيتكتب في إكسل كلامًا مقروءًا، مش أشكال تقديمية مقلوبة.
+def test_arabic_cells_arrive_as_words_not_as_drawn_shapes() -> None:
+    r"""العربي بيتكتب في إكسل كلامًا مقروءًا، مش أشكال تقديمية مقلوبة.
 
-    الـPDF بيرجّع العربي مرسومًا (ﺍﻟﺒﻴﺎﻥ) وبترتيب بصري. لو دخل إكسل كده، العميل
-    بيقرا كلامًا مقلوبًا؛ الخدمة بترجّعه لحروفه وترتيبه المنطقي، والأرقام
-    بتفضل مقروءة من الشمال لليمين.
+    الفيكسترا بقت **ملف الفريق الحقيقي** (`tests/corpus/pdf-fixtures/ar_doc.pdf`،
+    متولّد من وورد/LibreOffice). قبل كده كانت بتتولّد هنا بـreportlab، وعلى ويندوز
+    الاستخراج منها رجّع `\x00` — يعني العيب في الفيكسترا نفسها (الخط المضمّن
+    وخريطة ToUnicode) مش في المنتج: ملفات الفريق عدّت على ويندوز في نفس الرن
+    (2026-12-20، رن 50619278275: سبع حالات وقعت ومفيش واحدة منهم من
+    `test_pdf_fixtures_from_the_team.py`). الملف الحقيقي بيقيس اللي محمد بيشوفه.
     """
-    source = tmp_path / "عربي.pdf"
-    _register_fonts()
-    header = [shaped("البيان"), shaped("مدين"), shaped("دائن")]
-    rows = [[shaped("إيجار"), "12,500.00", "0.00"], [shaped("مرتجع"), "0.00", "1,200.50"]]
-    sheet = canvas.Canvas(str(source), pagesize=A4)
-    corpus_draw(sheet, _table([header, *rows], widths=[160, 90, 90]), 50, A4[1] - 100)
-    sheet.showPage()
-    sheet.save()
+    source = Path(__file__).resolve().parent / "corpus" / "pdf-fixtures" / "ar_doc.pdf"
 
     blocks = read_tables(source)
     assert len(blocks) == 1
-    assert blocks[0].header == ["البيان", "مدين", "دائن"]
-    assert [row[0] for row in blocks[0].rows] == ["إيجار", "مرتجع"]
-    assert blocks[0].rows[0][1:] == ["12,500.00", "0.00"], "الأرقام زي ما هي"
+    assert blocks[0].header == ["اسم الحساب", "مدين", "دائن"]
+    assert [row[0] for row in blocks[0].rows] == [
+        "النقدية بالصندوق",
+        "ض.ق.م المستحقة",
+        "رأس المال",
+    ]
+    assert blocks[0].rows[0][1:] == ["125,000.00", "0.00"], "الأرقام زي ما هي"
 
 
 def test_the_index_is_a_view_over_the_names(two_tables: Path, tmp_path: Path) -> None:
