@@ -1293,5 +1293,9 @@
   "shell.doing.find_duplicates": "كشف التكرار",
   "shell.doing.preview_file": "معاينة الملف",
   "shell.pdf_excel.tables_suffix": "جداول",
-  "shell.pdf_excel.workbook_suffix": "- جداول.xlsx"
+  "shell.pdf_excel.workbook_suffix": "- جداول.xlsx",
+  "shell.pdf_excel.conflict_title": "فيه صيغ في المساحة دي",
+  "shell.pdf_excel.conflict_body": "المساحة دي فيها صيغ: {cells}. الكتابة هتغيّر قيمتها. أكمل؟",
+  "shell.pdf_excel.conflict_sep": "، ",
+  "shell.pdf_excel.cancelled": "اتلغى — مفيش حاجة اتكتبت."
 }

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QRadioButton,
     QVBoxLayout,
     QWidget,
@@ -28,7 +29,12 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
-from omni.export.pdf_workbook import TableBlock, pdf_to_excel, read_tables
+from omni.export.pdf_workbook import (
+    TableBlock,
+    formula_conflicts,
+    pdf_to_excel,
+    read_tables,
+)
 from omni.format.reasons import arabic_reason
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
@@ -261,6 +267,20 @@ class PdfExcelScreen(TokenWidget):
         # هو يقرر يعمل فهرس ولا لأ.
         self._index.setEnabled(not placing)
 
+    def _confirm_overwrite(self, conflicts: list[str]) -> bool:
+        """حوار التأكيد قبل الكتابة فوق صيغ: الافتراضي «لأ»."""
+        answer = QMessageBox.question(
+            self,
+            t("shell.pdf_excel.conflict_title"),
+            t(
+                "shell.pdf_excel.conflict_body",
+                cells=t("shell.pdf_excel.conflict_sep").join(conflicts[:8]),
+            ),
+            QMessageBox.StandardButton.No | QMessageBox.StandardButton.Yes,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     def destination(self) -> str:
         """``new`` لمصنف جديد، و``place`` لمكان في مصنف موجود."""
         return "place" if self._existing.isChecked() else "new"
@@ -293,6 +313,11 @@ class PdfExcelScreen(TokenWidget):
                 target = target.with_suffix(".xlsx")
             sheet = None
             cell = "A1"
+        if sheet is not None:
+            conflicts = formula_conflicts(target, sheet, cell, self._blocks)
+            if conflicts and not self._confirm_overwrite(conflicts):
+                self._status.setText(t("shell.pdf_excel.cancelled"))
+                return None
         try:
             result = pdf_to_excel(
                 self._source,
@@ -300,6 +325,7 @@ class PdfExcelScreen(TokenWidget):
                 sheet=sheet,
                 cell=cell,
                 index=self._index.isChecked(),
+                overwrite_formulas=True,
             )
         except Exception as error:
             self._status.setText(

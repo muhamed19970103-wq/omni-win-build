@@ -161,3 +161,89 @@ def test_a_broken_pdf_says_what_stopped(tmp_path: Path) -> None:
     text = screen._status.text()
     assert text
     assert "حدث خطأ" not in text
+
+
+def _book_with_formula(path: Path) -> Path:
+    """مصنف فيه صيغة ونطاق اسم معرّف فوق البيانات اللي البلوك هيتلزق فوقها."""
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.title = "ملخص"
+    sheet["A1"] = "الإجمالي"
+    sheet["B2"] = 4500
+    sheet["B1"] = "=SUM(البيانات!B2:B10)"
+    workbook.create_sheet("البيانات")
+    workbook["البيانات"]["B2"] = 1000
+    workbook["البيانات"]["B3"] = 2000
+    workbook.save(path)
+    return path
+
+
+def test_a_block_over_a_formula_asks_first_and_writes_nothing_on_no(
+    two_tables: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """بلوك فوق خلية صيغة: الحوار بيظهر، و«لأ» معناها مفيش كتابة."""
+    book = _book_with_formula(tmp_path / "book.xlsx")
+    before = openpyxl.load_workbook(book)["ملخص"]["B1"].value
+    screen = _screen()
+    screen.load(two_tables)
+    screen.set_target(book)
+    screen._existing.setChecked(True)
+    screen._sheet.setCurrentText("ملخص")
+    screen._cell.setText("B1")
+    asked: list[list[str]] = []
+
+    def refuse(conflicts: list[str]) -> bool:
+        asked.append(conflicts)
+        return False
+
+    monkeypatch.setattr(screen, "_confirm_overwrite", refuse)
+    assert screen.write() is None
+    assert asked
+    assert any("B1" in item for item in asked[0]), asked
+    after = openpyxl.load_workbook(book)["ملخص"]["B1"].value
+    assert after == before, "الصيغة اتغيّرت رغم إن المستخدم قال لأ"
+    assert "اتلغى" in screen._status.text()
+
+
+def test_a_block_over_plain_data_writes_without_asking(
+    two_tables: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """بيانات عادية: مفيش حوار، والكتابة بتحصل."""
+    book = tmp_path / "plain.xlsx"
+    workbook = openpyxl.Workbook()
+    workbook.active.title = "بيانات"
+    workbook.save(book)
+    screen = _screen()
+    screen.load(two_tables)
+    screen.set_target(book)
+    screen._existing.setChecked(True)
+    screen._sheet.setCurrentText("بيانات")
+    screen._cell.setText("A1")
+    asked: list[list[str]] = []
+    monkeypatch.setattr(
+        screen, "_confirm_overwrite", lambda conflicts: asked.append(conflicts) or True
+    )
+    assert screen.write() == book
+    assert asked == [], "الحوار ظهر على بيانات عادية"
+
+
+def test_a_block_away_from_formulas_leaves_them_alone(
+    two_tables: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """بلوك بعيد: مفيش حوار، والصيغة وقيمتها والأسماء سليمة."""
+    book = _book_with_formula(tmp_path / "away.xlsx")
+    screen = _screen()
+    screen.load(two_tables)
+    screen.set_target(book)
+    screen._existing.setChecked(True)
+    screen._sheet.setCurrentText("ملخص")
+    screen._cell.setText("D20")
+    asked: list[list[str]] = []
+    monkeypatch.setattr(
+        screen, "_confirm_overwrite", lambda conflicts: asked.append(conflicts) or True
+    )
+    assert screen.write() == book
+    assert asked == [], "الحوار ظهر والبلوك بعيد عن الصيغة"
+    after = openpyxl.load_workbook(book)
+    assert after["ملخص"]["B1"].value == "=SUM(البيانات!B2:B10)", "الصيغة اتغيّرت"
+    assert after["البيانات"]["B2"].value == 1000, "بيانات تانية اتغيّرت"

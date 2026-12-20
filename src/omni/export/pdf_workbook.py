@@ -144,6 +144,70 @@ def _orient(cells: list[list[str]]) -> list[list[str]]:
     return [list(reversed(row)) for row in cells]
 
 
+def _block_extent(blocks: list[TableBlock], start_row: int, start_column: int) -> tuple[int, int]:
+    """آخر صف وآخر عمود البلوكات هتاخدهم لو اتلزقت من (start_row, start_column)."""
+    row = start_row
+    width = 1
+    for block in blocks:
+        if block.header:
+            row += 1
+        row += len(block.rows)
+        width = max(width, block.columns)
+        row += 1  # سطر فاضي بين بلوك وبلوك
+    return max(row - 1, start_row), start_column + width - 1
+
+
+def formula_conflicts(
+    target: str | Path, sheet: str, cell: str, blocks: list[TableBlock]
+) -> list[str]:
+    """الخلايا اللي فيها صيغة (أو أسماء معرّفة) هتتغطى لو البلوكات اتلزقت هنا.
+
+    الكتابة فوق صيغة بتغيّر قيمة محسوبة **بصمت**: الصيغة تفضل زي ما هي ورقم
+    الميزان يتغيّر. الدالة دي بتجمع اللي هيتغطى عشان الشاشة تسأل قبل الكتابة.
+    """
+    from openpyxl import load_workbook  # noqa: PLC0415 - قراءة مصنف موجود
+    from openpyxl.utils import get_column_letter  # noqa: PLC0415
+
+    path = Path(target)
+    if not path.exists():
+        return []
+    workbook = load_workbook(path)
+    if sheet not in workbook.sheetnames:
+        return []
+    worksheet = workbook[sheet]
+    start_column, start_row = _split_cell(cell)
+    last_row, last_column = _block_extent(blocks, start_row, start_column)
+    found: list[str] = []
+    for row in worksheet.iter_rows(
+        min_row=start_row, max_row=last_row, min_col=start_column, max_col=last_column
+    ):
+        for entry in row:
+            value = entry.value
+            if isinstance(value, str) and value.strip().startswith("="):
+                found.append(f"{get_column_letter(entry.column)}{entry.row}")
+    for name, defined in workbook.defined_names.items():
+        reference = str(getattr(defined, "attr_text", "") or "")
+        if f"'{sheet}'" not in reference and f"{sheet}!" not in reference:
+            continue
+        for part in reference.split(","):
+            cells = part.split("!")[-1].replace("$", "")
+            try:
+                first, _, last = cells.partition(":")
+                left, top = _split_cell(first)
+                right, bottom = _split_cell(last or first)
+            except ExportError:
+                continue
+            overlaps = not (
+                right < start_column
+                or left > last_column
+                or bottom < start_row
+                or top > last_row
+            )
+            if overlaps:
+                found.append(f"الاسم {name}")
+    return found
+
+
 def _blocks(tables: list[TableGrid], *, minimum_confidence: float) -> list[TableBlock]:
     """الجداول اللي ثقتها فوق الحد، بأسماء معرّفة متسلسلة."""
     blocks: list[TableBlock] = []
@@ -189,6 +253,7 @@ def pdf_to_excel(
     cell: str = "A1",
     minimum_confidence: float = 0.5,
     index: bool = True,
+    overwrite_formulas: bool = False,
 ) -> PdfExcelResult:
     """الجداول من `source` للمصنف `target`.
 
@@ -205,6 +270,14 @@ def pdf_to_excel(
         )
     if sheet is None:
         return _new_workbook(blocks, Path(target), index=index)
+    conflicts = formula_conflicts(target, sheet, cell, blocks)
+    if conflicts and not overwrite_formulas:
+        # مفيش كتابة فوق صيغة من غير قرار صريح من المستخدم.
+        raise ExportError(
+            "المساحة دي فيها صيغ: " + "، ".join(conflicts[:8]) + ". الكتابة هتغيّر قيمتها.",
+            code="OMNI-EXP-034",
+            context={"target": str(target), "sheet": sheet, "cell": cell},
+        )
     return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
 
 

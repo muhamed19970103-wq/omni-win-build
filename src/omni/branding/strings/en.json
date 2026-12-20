@@ -1293,5 +1293,9 @@
   "shell.doing.find_duplicates": "finding duplicates",
   "shell.doing.preview_file": "previewing the file",
   "shell.pdf_excel.tables_suffix": "tables",
-  "shell.pdf_excel.workbook_suffix": "- tables.xlsx"
+  "shell.pdf_excel.workbook_suffix": "- tables.xlsx",
+  "shell.pdf_excel.conflict_title": "That area holds formulas",
+  "shell.pdf_excel.conflict_body": "That area holds formulas: {cells}. Writing there changes their values. Continue?",
+  "shell.pdf_excel.conflict_sep": ", ",
+  "shell.pdf_excel.cancelled": "Cancelled — nothing was written."
 }
