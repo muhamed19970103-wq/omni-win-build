@@ -815,6 +815,10 @@ class MainWindow(QMainWindow):
         self._model.reload(request.table_name)
         # الأعمدة بقت غير: صف الفلتر لازم يتبني على الجديدة قبل أي فلتر.
         self.grid.rebuild_filter_row()
+        # وسطر الإجمالي كمان: كان بيتبني مرة واحدة بأعمدة أول جدول، فملف ١٢
+        # عمود كان بيعرض إجمالي ٦ خانات بس — أرقام صح تحت أعمدة مش بتاعتها
+        # وأعمدة مالهاش إجمالي خالص. نفس اللي بيحصل في صف الفلتر.
+        self.grid.rebuild_total_row()
         self._show_post_import(target, prepared, rows)
         self.show_document_tables(target)
         self.file_context.show_file(
