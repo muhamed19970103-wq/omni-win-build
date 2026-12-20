@@ -66,11 +66,16 @@ def word_in_logical_order(
     كلها بتتعكس، فـ`2024-سبتمبر-30` بقت `03-سبتمبر-4202`، و`-ACH` بقت `HCA-`،
     و«تحويل» بقت «ليوحت».
     """
-    base = unicodedata.normalize("NFKC", str(text))
+    raw = str(text)
+    base = unicodedata.normalize("NFKC", raw)
     if not right_to_left:
         return base
     if NUMERIC_WORD.match(base.strip()) or not ARABIC_LETTER.search(base):
         return base
+    if not _LTR_RUN.search(base):
+        # كلمة عربية بحتة: العكس على الحروف الخام الأول، وبعدين NFKC.
+        # العكس بعد NFKC بيفكّ «لا» لمقطعين، فتطلع «االلهي» بدل «الاهلي».
+        return unicodedata.normalize("NFKC", raw[::-1])
     if drawn_backwards is False:
         return base
     segments = _segments(base)
@@ -134,6 +139,30 @@ def word_drawn_backwards(
     return drawn == stripped and drawn != stripped[::-1]
 
 
+def _islands_left_to_right(
+    words: list[tuple[float, float, float, str]],
+) -> list[tuple[float, float, float, str]]:
+    """جزر لاتينية متجاورة جوه خلية عربية: تتجمّع جزيرة واحدة وتترتب LTR.
+
+    الخلية العربية بترتب كلماتها من اليمين، وده صح لكل كلمة عربية. لكن كلمتين
+    لاتينيتين ورا بعض (`Off us`) لازم يفضلوا شمال-يمين — قاعدة الاتجاه الداخلي
+    للجزيرة بتغلب اتجاه الخلية.
+    """
+    result: list[tuple[float, float, float, str]] = []
+    index = 0
+    while index < len(words):
+        if ARABIC_LETTER.search(words[index][3]):
+            result.append(words[index])
+            index += 1
+            continue
+        end = index
+        while end < len(words) and not ARABIC_LETTER.search(words[end][3]):
+            end += 1
+        result.extend(sorted(words[index:end], key=lambda word: word[0]))
+        index = end
+    return result
+
+
 def cell_text(
     words: list[tuple[float, float, float, str]],
     *,
@@ -151,6 +180,7 @@ def cell_text(
     right_to_left = is_right_to_left(joined)
     sign = -1.0 if right_to_left else 1.0
     ordered = sorted(words, key=lambda word: (round(word[2], 1), sign * word[0]))
+    ordered = _islands_left_to_right(ordered)
     # العكس قرار **الكلمة** مش الخلية: خلية فيها عربي ولاتيني (وصف حركة بنك)
     # العربي جواها لسه محتاج يتظبط، واللاتيني ما بيتلمسش. ولما يبقى عندنا مكان
     # الحروف، بنعكس بس الكلمة اللي حروفها مرسومة بعكس ترتيبها — مش كل عربي.
