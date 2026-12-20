@@ -17,6 +17,10 @@ from typing import Final, Literal
 from omni.analysis.content_kind import ContentKind
 from omni.branding.catalog import t
 
+#: «PDF → إكسل» لسه مش موثوق على ملفات المستخدمين: التاب والأمر والقايمة
+#: الجانبية بيظهروا بس لما الفلاج ده يبقى True. الكود والخدمة والتستات موجودين.
+PDF_TO_EXCEL_ENABLED: Final = False
+
 #: كل التابات، بالترتيب الافتراضي النهاردة.
 TABS: Final = (
     "dashboards",
@@ -215,6 +219,13 @@ _NAV_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
     ),
     "unsure": NAV_KEYS,
 }
+
+
+def visible_tabs(tabs: tuple[str, ...] = TABS) -> tuple[str, ...]:
+    """التابات اللي بتظهر للمستخدم: الميزة المقفولة بتتشال من الشريط."""
+    if PDF_TO_EXCEL_ENABLED:
+        return tabs
+    return tuple(tab for tab in tabs if tab != "pdf_excel")
 
 
 def zone_for(tab: str) -> TabNeed:

@@ -23,10 +23,20 @@ def is_right_to_left(text: str) -> bool:
     return len(ARABIC_LETTER.findall(text)) > len(LATIN_LETTER.findall(text))
 
 
+#: كلمة أرقام/ترقيم بس: «125,000.00» أو «(1,200.50)».
+NUMERIC_WORD = re.compile(r"^[0-9٠-٩][0-9٠-٩.,:/%()\-]*$")
+
+
 def word_in_logical_order(text: str, *, right_to_left: bool) -> str:
-    """كلمة واحدة: NFKC، وعكس الحروف مرة واحدة لو النص عربي."""
+    """كلمة واحدة: NFKC، وعكس الحروف مرة واحدة — والأرقام ما بتتعكسش.
+
+    الرقم في الـPDF بيتكتب من الشمال لليمين، فلو اتقلب مع العربي بيطلع
+    «00.000,521» بدل «125,000.00». الرقم وحدة واحدة بتفضل زي ما هي.
+    """
     base = unicodedata.normalize("NFKC", str(text))
-    return base[::-1] if right_to_left else base
+    if not right_to_left or NUMERIC_WORD.match(base.strip()):
+        return base
+    return base[::-1]
 
 
 def cell_text(words: list[tuple[float, float, float, str]]) -> str:

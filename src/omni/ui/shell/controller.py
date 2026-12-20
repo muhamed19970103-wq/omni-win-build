@@ -88,6 +88,7 @@ from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tab_policy import (
+    PDF_TO_EXCEL_ENABLED,
     TABS,
     all_tabs_label,
     content_kind_label,
@@ -95,6 +96,7 @@ from omni.ui.shell.tab_policy import (
     nav_order,
     page_order,
     tabs_by_zone,
+    visible_tabs,
     zone_label,
 )
 from omni.ui.shell.table_columns_dialog import TableColumnsDialog
@@ -226,7 +228,7 @@ _TAB_TITLES: tuple[tuple[str, str], ...] = (
     ("reviewers", t("shell.reviewers.title")),
     ("month_end", t("shell.month_end.title")),
     ("tax", t("shell.tax.title")),
-    ("pdf_excel", t("shell.pdf_excel.title")),
+
 )
 
 
@@ -376,7 +378,9 @@ class Shell(QObject):
             tabs.addTab(self.reviewers, t("shell.reviewers.title"))
             tabs.addTab(self.month_end, t("shell.month_end.title"))
             tabs.addTab(self.tax, t("shell.tax.title"))
-            tabs.addTab(self.pdf_excel, t("shell.pdf_excel.title"))
+            # «PDF → إكسل» مقفول لحد ما يبقى موثوق: الكود موجود، والعرض مش.
+            if PDF_TO_EXCEL_ENABLED:
+                tabs.addTab(self.pdf_excel, t("shell.pdf_excel.title"))
             # مفتاح كل شاشة في الشريط: التصنيف بيرتّب دي، و«كل التابات» بتوصلها.
             self._tabs = tabs
             self._tab_widgets = {
@@ -589,6 +593,7 @@ class Shell(QObject):
         titles = dict(_TAB_TITLES)
         order = getattr(self, "_tab_layout", None)
         order = order.order if order is not None else TABS
+        order = visible_tabs(tuple(order))
         loaded = bool(getattr(self, "_loaded_file_name", ""))
         count = 0
         for zone, tabs in tabs_by_zone(tuple(order)).items():
@@ -869,11 +874,12 @@ class Shell(QObject):
         )
         # PDF → إكسل: مش على الملف المفتوح — بياخد ملفه من نفسه. مكانه في
         # «المزيد» عشان شريط 1366 ما يوسّعش؛ والتاب والقايمة الجانبية بيوصلوه.
-        more.add_button(
-            "pdf_excel",
-            t("shell.ribbon.pdf_excel"),
-            t("shell.ribbon.pdf_excel_tip"),
-        )
+        if PDF_TO_EXCEL_ENABLED:
+            more.add_button(
+                "pdf_excel",
+                t("shell.ribbon.pdf_excel"),
+                t("shell.ribbon.pdf_excel_tip"),
+            )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button(
             "clean",

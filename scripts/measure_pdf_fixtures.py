@@ -147,6 +147,35 @@ def _nested(path: Path) -> Path:
     return path
 
 
+AR_MIXED = [
+    ["البيان", "مدين", "دائن"],
+    ["إجمالي 125,000.00", "0.00", "10,032.40"],
+    ["النقدية بالصندوق", "125,000.00", "0.00"],
+    ["رأس المال المدفوع", "0.00", "90,000.00"],
+]
+
+
+def _ruled_at(path: Path, rows: list[list[str]], xs: list[float]) -> Path:
+    """جدول بخطوط على الإحداثيات اللي في ملف الفريق (٦٠ · ١٨٠ · ٢٧٠ · ٣٦٠)."""
+    sheet = canvas.Canvas(str(path), pagesize=A4)
+    top = A4[1] - 90
+    row_height = 20.0
+    bottom = top - row_height * len(rows)
+    sheet.setLineWidth(0.6)
+    for x in xs:
+        sheet.line(x, top, x, bottom)
+    for index in range(len(rows) + 1):
+        y = top - row_height * index
+        sheet.line(xs[0], y, xs[-1], y)
+    for index, values in enumerate(rows):
+        y = top - row_height * (index + 1) + 6
+        for column, value in enumerate(values):
+            sheet.drawString(xs[column] + 8, y, value)
+    sheet.showPage()
+    sheet.save()
+    return path
+
+
 def _locked(path: Path, folder: Path) -> Path:
     """PDF محمي بكلمة سر."""
     from pypdf import PdfReader, PdfWriter
@@ -180,6 +209,16 @@ def _fixtures(folder: Path) -> list[Fixture]:
             AR_FIVE,
         ),
         Fixture("spaces (مرسوم إنجليزي)", _drawn(folder / "spaces.pdf", EN_DOC), EN_DOC),
+        Fixture(
+            "spaces بخطوط على إحداثيات الفريق",
+            _ruled_at(folder / "spaces_ruled.pdf", EN_DOC, [60.0, 180.0, 270.0, 360.0]),
+            EN_DOC,
+        ),
+        Fixture(
+            "خلية مختلطة (عربي + رقم)",
+            _docx_to_pdf(folder, "ar_mixed", AR_MIXED, rtl=True),
+            AR_MIXED,
+        ),
         Fixture("مرسوم عربي ٥ صفوف", _drawn(folder / "ar_drawn.pdf", AR_DOC, arabic=True), AR_DOC),
         Fixture(
             "خلية عربي ٣ كلمات (مرسوم)",
