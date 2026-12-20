@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import itertools
 import re
 from dataclasses import dataclass
 from typing import Any, Final
@@ -332,12 +333,82 @@ def _anchors(band: list[tuple[float, float, float, str]]) -> list[float]:
     return _clusters([word[0] for word in band])
 
 
+#: المسافة اللي بتفرّق عمودين = أكبر من كذا ضعف المسافة العادية بين كلمتين.
+COLUMN_GAP_FACTOR: Final = 2.5
+
+
+def _column_boundaries(block: list[list[tuple[float, float, float, str]]]) -> list[float]:
+    """حدود الأعمدة من **مواضع** الكلمات: تداخل في x = عمود واحد.
+
+    كلمات العمود الواحد إحداثياتها متداخلة أفقيًا، والعمود اللي بعده بيفصله فراغ
+    كبير. الفراغ «الكبير» بيتقاس على **الربع الأول** من المسافات اللي في نفس
+    السطر: الوسيط بيقع على فراغات الأعمدة نفسها فيبقى الحد كبير ويبلع الحد
+    الحقيقي. الملفات المرسومة برمجيًا (كشوف بوابات البنوك) هي اللي بتتأثر:
+    كل كلمة موضعها لوحدها، وخلية «Rent Expense» كانت بتطلع عمودين.
+    """
+    spans = sorted((word[0], word[1]) for band in block for word in band)
+    if not spans:
+        return []
+    inside: list[float] = []
+    for band in block:
+        ordered = sorted(band, key=lambda word: word[0])
+        inside.extend(
+            gap
+            for previous, word in itertools.pairwise(ordered)
+            if (gap := word[0] - previous[1]) > 0
+        )
+    inside.sort()
+    typical = inside[len(inside) // 4] if inside else 0.0
+    threshold = max(MIN_COLUMN_GAP, COLUMN_GAP_FACTOR * typical)
+    boundaries: list[float] = []
+    reach = spans[0][1]
+    for start, end in spans[1:]:
+        if start - reach >= threshold:
+            boundaries.append((reach + start) / 2)
+        reach = max(reach, end)
+    return boundaries
+
+
 def _shares(one: list[float], other: list[float]) -> bool:
     """الصفين ليهم نفس الأعمدة بنسبة مشتركة كافية."""
     if not one or not other:
         return False
     shared = sum(1 for value in one if any(abs(value - peer) <= ROW_TOLERANCE for peer in other))
     return shared >= SHARED_COLUMN_SHARE * min(len(one), len(other))
+
+
+def _blocks_by_position(
+    bands: list[list[tuple[float, float, float, str]]],
+) -> list[list[list[tuple[float, float, float, str]]]]:
+    """تجميع السطور اللي بتشترك في نفس مواضع الأعمدة (الطريقة الأصلية)."""
+    blocks: list[list[list[tuple[float, float, float, str]]]] = []
+    for band in bands:
+        anchors = _anchors(band)
+        if blocks and _shares(anchors, _anchors(blocks[-1][-1])):
+            blocks[-1].append(band)
+        else:
+            blocks.append([band])
+    return blocks
+
+
+def _blocks_by_first_column(
+    bands: list[list[tuple[float, float, float, str]]],
+) -> list[list[list[tuple[float, float, float, str]]]]:
+    """تجميع بأول خانة: الأرقام بتتحاذى يمين فبداياتها مختلفة عن بعضها."""
+    blocks: list[list[list[tuple[float, float, float, str]]]] = []
+    for band in bands:
+        anchors = _anchors(band)
+        previous = _anchors(blocks[-1][-1]) if blocks else []
+        if (
+            blocks
+            and len(anchors) >= 2
+            and len(previous) >= 2
+            and abs(anchors[0] - previous[0]) <= ROW_TOLERANCE
+        ):
+            blocks[-1].append(band)
+        else:
+            blocks.append([band])
+    return blocks
 
 
 def find_text_tables(words: list[Any]) -> list[FoundTable]:
@@ -353,13 +424,21 @@ def find_text_tables(words: list[Any]) -> list[FoundTable]:
     if len(rows) < MIN_TEXT_ROWS:
         return []
     bands = _row_bands(rows)
-    blocks: list[list[list[tuple[float, float, float, str]]]] = []
-    for band in bands:
-        anchors = _anchors(band)
-        if blocks and _shares(anchors, _anchors(blocks[-1][-1])):
-            blocks[-1].append(band)
-        else:
-            blocks.append([band])
+    found = _tables_from_blocks(_blocks_by_position(bands))
+    # التمريرة التانية للملفات المرسومة: الأرقام بتحاذى يمين، فمش بتشترك في
+    # مواضع البداية، والجدول كان بيتفوّت خالص أو بيتقطع. التمريرة اللي بتغطي
+    # صفوف أكتر هي اللي بترجع — مش أول واحدة بتطلع جدول.
+    wider = _tables_from_blocks(_blocks_by_first_column(bands))
+    if sum(len(table.cells) for table in wider) > sum(len(table.cells) for table in found):
+        found = wider
+    found.sort(key=lambda table: (table.bbox[1], table.bbox[0]))
+    return found
+
+
+def _tables_from_blocks(
+    blocks: list[list[list[tuple[float, float, float, str]]]],
+) -> list[FoundTable]:
+    """بلوكات سطور → جداول: الأعمدة من مواضع الكلمات لما تدّي أعمدة أقل."""
     found: list[FoundTable] = []
     for block in blocks:
         if len(block) < MIN_TEXT_ROWS:
@@ -380,10 +459,17 @@ def find_text_tables(words: list[Any]) -> list[FoundTable]:
             continue
         left = min(word[0] for band in block for word in band) - 1.0
         right = max(word[1] for band in block for word in band) + 1.0
-        xs = [left] + [
-            (columns[index] + columns[index + 1]) / 2 for index in range(len(columns) - 1)
-        ]
-        xs.append(right)
+        # **الحدود من مواضع الكلمات، مش من عدد المسافات:** لما الفراغات بين
+        # مجموعات الكلمات تدّي أعمدة أقل من مواضع البدايات، دي هي الصح —
+        # «Rent Expense» خلية واحدة، مش عمودين.
+        boundaries = _column_boundaries(block)
+        if boundaries and len(boundaries) + 1 < len(columns):
+            xs = [left, *boundaries, right]
+        else:
+            xs = [left] + [
+                (columns[index] + columns[index + 1]) / 2 for index in range(len(columns) - 1)
+            ]
+            xs.append(right)
         centres = [band[0][2] for band in block]
         ys = [centres[0] - 1.0] + [
             (centres[index] + centres[index + 1]) / 2 for index in range(len(centres) - 1)

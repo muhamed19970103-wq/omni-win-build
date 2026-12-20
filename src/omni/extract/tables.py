@@ -453,10 +453,12 @@ def detect_page_tables(page: Page, number: int) -> list[TableGrid]:
                     for position, other in enumerate(boxes)
                     if position != index
                 )
-                if not swallows_neighbour and (
-                    len(rule_cells) > len(cells)
-                    or len(rule_cells[0]) > max((len(row) for row in cells), default=0)
-                ):
+                # **الحدود هي الحَكَم.** قبل كده كانت شبكة الكاشف بتفضل لما تكون
+                # أوسع، فجدول ٣ أعمدة فيه «Rent Expense» طلع ٦ أعمدة وكل كلمة
+                # خلية لوحدها (الكاشف النصّي بيقسّم على المسافات). الشبكة
+                # المرسومة بتقول عدد الأعمدة الحقيقي، وكلمات العمود بتتجمّع فيه
+                # بمسافة — فبتاخد مكانها دايمًا، إلا لو بتبلع جدول جنبها.
+                if not swallows_neighbour and rule_cells:
                     cells = rule_cells
                     box = box.union(rule_box)
         header_names: list[str] = list(found.header)

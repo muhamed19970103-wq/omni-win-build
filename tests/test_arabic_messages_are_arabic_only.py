@@ -157,3 +157,22 @@ def test_a_file_filter_is_not_a_sentence_but_prose_still_is() -> None:
     assert _is_a_file_filter("PDF (*.pdf)") is True
     assert _is_a_file_filter("Word (*.docx)") is True
     assert _is_a_file_filter("الملف مش مقروء: File is not a zip file") is False
+
+
+def test_a_locked_pdf_says_so_and_does_not_ask_for_a_retry() -> None:
+    """كود الخطأ بيقول السبب: «محمي بكلمة سر» — مش «جرّبها تاني»."""
+    from omni.extract.pdf import PdfError  # noqa: PLC0415 - الكود اللي بيطلع الرسالة
+    from omni.format.reasons import arabic_reason  # noqa: PLC0415
+
+    locked = arabic_reason(
+        PdfError("the PDF is password protected", code="OMNI-EXT-013"),
+        doing="قراءة جداول PDF",
+    )
+    assert "محمي بكلمة سر" in locked, locked
+    assert "جرّبها تاني" not in locked, locked
+
+    broken = arabic_reason(
+        PdfError("the PDF cannot be opened", code="OMNI-EXT-012"), doing="قراءة جداول PDF"
+    )
+    assert "تالف" in broken, broken
+    assert "جرّبها تاني" not in broken, broken

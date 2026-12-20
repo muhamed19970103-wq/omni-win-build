@@ -12,7 +12,7 @@ DF-15: الرسالة كانت عربي صحيحة وبعدها «التفصيل
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Final
 
 from omni.core.exceptions import OmniError
 
@@ -104,6 +104,22 @@ def _clean(candidate: str, *, doing: str = GENERIC_DOING) -> str:
     return GENERIC_AR.format(doing=doing)
 
 
+#: رسالة عربية لكل كود خطأ معروف. الكود أدق من نص الاستثناء: نص `OMNI-EXT-013`
+#: إنجليزي («the PDF is password protected»)، وكان بيوصل للمستخدم كجملة عامة
+#: فيها «جرّبها تاني» — وده غلط على خطأ مش هيتصلح بالتكرار (كلمة سر، ملف تالف).
+ARABIC_BY_CODE: Final[dict[str, str]] = {
+    "OMNI-EXT-012": "الملف مش مقروء، ممكن يكون تالف.",
+    "OMNI-EXT-013": "الملف محمي بكلمة سر، افتحه وشيل الحماية الأول.",
+    "OMNI-EXT-014": "الملف مفيهوش صفحات.",
+    "OMNI-EXT-015": "الملف اتفتح وبعدين ما اتقراش — ممكن يكون تالف.",
+    "OMNI-EXT-016": "الملف أكبر من اللي القارئ بيقبله.",
+    "OMNI-EXT-030": "مفيش جداول في الملف ده — مفيش حاجة تتكتب في إكسل.",
+    "OMNI-EXP-031": "المصنف اللي هيتلزق فيه مش موجود.",
+    "OMNI-EXP-032": "الشيت المطلوب مش في المصنف.",
+    "OMNI-EXP-033": "الخلية لازم تكون زي C5.",
+}
+
+
 def arabic_reason(error: Any, *, fallback_ar: str = "", doing: str = GENERIC_DOING) -> str:
     """رسالة عربية بس عن سبب الفشل — من استثناء، أو من نص جاي من عملية تانية.
 
@@ -114,6 +130,9 @@ def arabic_reason(error: Any, *, fallback_ar: str = "", doing: str = GENERIC_DOI
     """
     fallback = fallback_ar or GENERIC_AR.format(doing=doing)
     if isinstance(error, OmniError):
+        by_code = ARABIC_BY_CODE.get(str(getattr(error, "code", "")))
+        if by_code:
+            return by_code
         return _clean(error.message, doing=doing)
     if isinstance(error, str):
         # نص جاي من عملية تانية: لو عربي مقروء بيفضل زي ما هو (هو الأدق)،
