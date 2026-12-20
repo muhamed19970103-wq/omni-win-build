@@ -29,6 +29,8 @@ _NUMBER = re.compile(r"^\(?\s*-?\d[\d,]*(?:\.\d+)?\s*\)?-?$")
 
 #: طول اسم الاسم المعرّف المسموح في إكسل.
 NAME_PREFIX = "PDF_جدول_"
+#: اسم ورقة الفهرس في المصنف الجديد.
+INDEX_SHEET = "الفهرس"
 
 
 @dataclass(frozen=True)
@@ -176,8 +178,102 @@ def pdf_to_excel(
     return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
 
 
+def _name_part(text: str) -> str:
+    """جزء من اسم معرّف: حروف وأرقام وشرطة سفلية بس، زي ما إكسل بيقبل."""
+    cleaned = re.sub(r"[^\w\u0600-\u06FF]+", "_", str(text).strip())
+    return cleaned.strip("_") or "عمود"
+
+
+def _numeric_columns(block: TableBlock) -> list[tuple[int, str]]:
+    """أعمدة البلوك اللي كل خلاياها أرقام (أو فاضية): (رقم العمود، عنوانه)."""
+    out: list[tuple[int, str]] = []
+    for column, title in enumerate(block.header):
+        values = [row[column] for row in block.rows if column < len(row)]
+        filled = [value for value in values if str(value).strip()]
+        if not filled:
+            continue
+        if all(isinstance(_value(value), (int, float)) for value in filled):
+            out.append((column, title))
+    return out
+
+
+def _write_block_sheet(workbook: Any, block: TableBlock, bold: Any) -> int:
+    """ورقة واحدة للبلوك: العنوان، الصفوف، والاسم المعرّف على البلوك."""
+    worksheet = workbook.add_worksheet(block.sheet)
+    worksheet.right_to_left()
+    width = max(block.columns, 1)
+    worksheet.set_column(0, width - 1, 18)
+    row = 0
+    if block.header:
+        worksheet.write_row(0, 0, block.header, bold)
+        worksheet.freeze_panes(1, 0)
+        worksheet.repeat_rows(0)
+        row = 1
+    for values in block.rows:
+        worksheet.write_row(row, 0, [_value(item) for item in values])
+        row += 1
+    workbook.define_name(
+        block.name,
+        f"='{block.sheet}'!$A$1:${_letter(width)}${max(block.last_row, 1)}",
+    )
+    return len(block.rows)
+
+
+def _define_column_names(workbook: Any, block: TableBlock) -> list[tuple[str, str, str]]:
+    """اسم معرّف لكل عمود رقمي: العميل عايز «مجموع المبلغ»، مش مجموع كل حاجة.
+
+    بيرجّع (اسم الورقة، عنوان العمود، الاسم المعرّف) للفهرس.
+    """
+    rows: list[tuple[str, str, str]] = []
+    first_data_row = 2 if block.header else 1
+    last_data_row = max(first_data_row + len(block.rows) - 1, first_data_row)
+    for column, title in _numeric_columns(block):
+        letter = _letter(column + 1)
+        column_name = f"{block.name}_{_name_part(title)}"
+        workbook.define_name(
+            column_name,
+            f"='{block.sheet}'!${letter}${first_data_row}:${letter}${last_data_row}",
+        )
+        rows.append((block.sheet, title, column_name))
+    return rows
+
+
+def _write_index(
+    index: Any,
+    blocks: list[TableBlock],
+    column_rows: list[tuple[str, str, str]],
+    bold: Any,
+    link: Any,
+) -> None:
+    """الفهرس: قايمة الجداول بلينكات، وتحتـها مجاميع الأعمدة من الأسماء."""
+    for column, title in enumerate(("الجدول", "الصفحة", "الصفوف", "الأعمدة")):
+        index.write(0, column, title, bold)
+    index.set_column(0, 0, 26)
+    index.set_column(1, 4, 14)
+    row = 1
+    for block in blocks:
+        index.write_url(row, 0, f"internal:'{block.sheet}'!A1", link, block.sheet)
+        index.write(row, 1, ", ".join(str(page + 1) for page in block.pages))
+        index.write_number(row, 2, len(block.rows))
+        index.write_number(row, 3, block.columns)
+        row += 1
+    if not column_rows:
+        return
+    row += 1
+    index.write(row, 0, "مجاميع الأعمدة", bold)
+    row += 1
+    for column, title in enumerate(("الجدول", "العمود", "المجموع")):
+        index.write(row, column, title, bold)
+    row += 1
+    for sheet_title, column_title, column_name in column_rows:
+        index.write(row, 0, sheet_title)
+        index.write(row, 1, column_title)
+        index.write_formula(row, 2, f"=SUM({column_name})")
+        row += 1
+
+
 def _new_workbook(blocks: list[TableBlock], target: Path) -> PdfExcelResult:
-    """مصنف جديد: ورقة لكل جدول، واسم معرّف على كل بلوك."""
+    """مصنف جديد: ورقة لكل جدول، اسم معرّف على كل بلوك وكل عمود رقمي، وفهرس."""
     import xlsxwriter  # noqa: PLC0415 - الكاتب بيتحمّل عند التصدير بس
 
     from omni.commercial.guards import require_export  # noqa: PLC0415 - بوّابة التصدير
@@ -187,36 +283,23 @@ def _new_workbook(blocks: list[TableBlock], target: Path) -> PdfExcelResult:
     started = time.perf_counter()
     workbook = xlsxwriter.Workbook(str(target), {"strings_to_numbers": False})
     bold = workbook.add_format({"bold": True})
+    link = workbook.add_format({"bold": True, "font_color": "#0B5FA5", "underline": 1})
     written = 0
+    column_rows: list[tuple[str, str, str]] = []
     try:
+        index = workbook.add_worksheet(INDEX_SHEET)
+        index.right_to_left()
         for block in blocks:
-            worksheet = workbook.add_worksheet(block.sheet)
-            worksheet.right_to_left()
-            width = max(block.columns, 1)
-            worksheet.set_column(0, width - 1, 18)
-            row = 0
-            if block.header:
-                worksheet.write_row(0, 0, block.header, bold)
-                worksheet.freeze_panes(1, 0)
-                worksheet.repeat_rows(0)
-                row = 1
-            for values in block.rows:
-                worksheet.write_row(row, 0, [_value(item) for item in values])
-                row += 1
-                written += 1
-            # الاسم المعرّف على البلوك كله: أي صيغة تكتب `=SUM(PDF_جدول_1)`
-            # وتشتغل، والبلوك نفسه هو المصدر.
-            workbook.define_name(
-                block.name,
-                f"='{block.sheet}'!$A$1:${_letter(width)}${max(block.last_row, 1)}",
-            )
+            written += _write_block_sheet(workbook, block, bold)
+            column_rows.extend(_define_column_names(workbook, block))
+        _write_index(index, blocks, column_rows, bold, link)
     finally:
         workbook.close()
     return PdfExcelResult(
         path=target,
         blocks=blocks,
         rows=written,
-        sheets=len(blocks),
+        sheets=len(blocks) + 1,
         bytes=target.stat().st_size,
         seconds=time.perf_counter() - started,
     )

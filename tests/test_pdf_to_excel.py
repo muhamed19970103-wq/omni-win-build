@@ -76,8 +76,9 @@ def test_each_table_becomes_a_sheet_with_its_own_defined_name(
 
     assert result.names == ["PDF_جدول_1", "PDF_جدول_2"]
     workbook = openpyxl.load_workbook(target)
-    assert len(workbook.sheetnames) == 2
-    first = workbook[workbook.sheetnames[0]]
+    # الفهرس + ورقة لكل جدول.
+    assert len(workbook.sheetnames) == 3
+    first = workbook["جدول 1"]
     assert [first.cell(row=1, column=column).value for column in range(1, 5)] == HEADER
     assert first.cell(row=2, column=1).value == "Paper A4"
     # الرقم رقم: العميل بيجمع في إكسل، والنص «2» مش بيتجمع.
@@ -93,11 +94,10 @@ def test_the_defined_name_covers_the_block_and_nothing_else(
     target = tmp_path / "نطاق.xlsx"
     result = pdf_to_excel(two_tables, target)
     workbook = openpyxl.load_workbook(target)
-    first_sheet = workbook.sheetnames[0]
     reference = workbook.defined_names[result.names[0]].attr_text
-    assert reference == f"'{first_sheet}'!$A$1:$D$3", reference
+    assert reference == "'جدول 1'!$A$1:$D$3", reference
     second = workbook.defined_names[result.names[1]].attr_text
-    assert second == f"'{workbook.sheetnames[1]}'!$A$1:$D$3", second
+    assert second == "'جدول 2'!$A$1:$D$3", second
 
 
 def test_no_formula_points_at_a_cell_by_its_coordinates(two_tables: Path, tmp_path: Path) -> None:
@@ -167,7 +167,8 @@ def test_the_command_line_goes_through_the_same_service(two_tables: Path, tmp_pa
     assert outcome.exit_code == 0, outcome.output
     assert target.exists()
     workbook = openpyxl.load_workbook(target)
-    assert list(workbook.defined_names) == ["PDF_جدول_1", "PDF_جدول_2"]
+    names = set(workbook.defined_names)
+    assert {"PDF_جدول_1", "PDF_جدول_2"} <= names, names
 
 
 def test_the_command_line_refuses_a_pdf_with_no_tables(no_tables: Path, tmp_path: Path) -> None:
@@ -200,3 +201,40 @@ def test_arabic_cells_arrive_as_words_not_as_drawn_shapes(tmp_path: Path) -> Non
     assert blocks[0].header == ["البيان", "مدين", "دائن"]
     assert [row[0] for row in blocks[0].rows] == ["إيجار", "مرتجع"]
     assert blocks[0].rows[0][1:] == ["12,500.00", "0.00"], "الأرقام زي ما هي"
+
+
+def test_the_index_is_a_view_over_the_names(two_tables: Path, tmp_path: Path) -> None:
+    """الفهرس أول ورقة: لينك لكل جدول، ومجاميع الأعمدة من الأسماء المعرّفة."""
+    target = tmp_path / "فهرس.xlsx"
+    pdf_to_excel(two_tables, target)
+    workbook = openpyxl.load_workbook(target)
+    assert workbook.sheetnames[0] == "الفهرس"
+    index = workbook["الفهرس"]
+    titles = [index.cell(row=1, column=column).value for column in range(1, 5)]
+    assert titles == ["الجدول", "الصفحة", "الصفوف", "الأعمدة"]
+    for row, sheet_title in enumerate(["جدول 1", "جدول 2"], start=2):
+        cell = index.cell(row=row, column=1)
+        assert cell.value == sheet_title
+        assert cell.hyperlink is not None
+        assert sheet_title in str(cell.hyperlink.location)
+    formulas = {
+        index.cell(row=row, column=3).value
+        for row in range(1, index.max_row + 1)
+        if isinstance(index.cell(row=row, column=3).value, str)
+    }
+    assert "=SUM(PDF_جدول_1_Amount)" in formulas, formulas
+    assert "=SUM(PDF_جدول_2_Amount)" in formulas, formulas
+
+
+def test_every_numeric_column_gets_its_own_name(two_tables: Path, tmp_path: Path) -> None:
+    """اسم لكل عمود رقمي: `=SUM(PDF_جدول_1_Amount)` بيجمع عمود المبلغ بس."""
+    target = tmp_path / "أعمدة.xlsx"
+    pdf_to_excel(two_tables, target)
+    workbook = openpyxl.load_workbook(target)
+    names = set(workbook.defined_names)
+    for name in ("PDF_جدول_1_Amount", "PDF_جدول_1_Qty", "PDF_جدول_1_Price"):
+        assert name in names, names
+    assert workbook.defined_names["PDF_جدول_1_Amount"].attr_text == "'جدول 1'!$D$2:$D$3"
+    assert workbook.defined_names["PDF_جدول_1_Price"].attr_text == "'جدول 1'!$C$2:$C$3"
+    # العمود النصي مالهوش اسم: مفيش مجموع لنص.
+    assert "PDF_جدول_1_Description" not in names
