@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.export.pdf_workbook import docx_to_excel
+from omni.format.reasons import arabic_reason
 from omni.ui.components.qss import sheet_switcher_rules
 
 
@@ -111,7 +112,12 @@ class DocumentTables(QWidget):
         try:
             result = docx_to_excel(self._source, chosen)
         except Exception as error:  # الرسالة بتوصل عربي، مش traceback
-            self.status.setText(t("shell.document_tables.export_failed", reason=str(error)))
+            self.status.setText(
+                t(
+                    "shell.document_tables.export_failed",
+                    reason=arabic_reason(error, doing=t("shell.document_tables.export")),
+                )
+            )
             return None
         self.status.setText(
             t(
