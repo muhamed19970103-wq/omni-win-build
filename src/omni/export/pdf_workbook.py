@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -69,6 +70,27 @@ class PdfExcelResult:
         return [block.name for block in self.blocks]
 
 
+#: حروف عربية وأشكالها التقديمية: وجود أي واحد منهم بيقول إن الخلية عربية.
+_ARABIC = re.compile(r"[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]")
+#: مقطع لاتيني/رقمي جوه نص عربي: بيفضل مقروء من الشمال لليمين زي ما هو.
+_LTR_RUN = re.compile(r"[0-9A-Za-z][0-9A-Za-z.,:/\-]*")
+
+
+def _logical(text: str) -> str:
+    """نص الخلية كما كتبه صاحب الملف، مش كما رُسم على الصفحة.
+
+    الـPDF بيرجّع العربي في **أشكال تقديمية** (ﺍﻟﺒﻴﺎﻥ) وبترتيب **بصري** (آخر
+    حرف الأول)، لأن الراسم بيرسم الحروف متشابكة. لو دخلت إكسل كده، العميل
+    بيقرا كلامًا مقلوبًا مش عربي. التحويل: NFKC يرجّع الحروف الأصلية، وعكس
+    النص يرجّع الترتيب المنطقي، وعكس كل مقطع رقمي/لاتيني تاني بيرجّعه مقروء
+    من الشمال لليمين — الرقم «12,500.00» بيفضل 12,500.00.
+    """
+    base = unicodedata.normalize("NFKC", str(text)).strip()
+    if not _ARABIC.search(base):
+        return base
+    return _LTR_RUN.sub(lambda match: match.group()[::-1], base[::-1])
+
+
 def _value(text: str) -> Any:
     """الخلية كما هي: رقم لو شكلها رقم، وإلا نص.
 
@@ -104,8 +126,8 @@ def _blocks(tables: list[TableGrid], *, minimum_confidence: float) -> list[Table
         cells = [list(row) for row in table.cells]
         if not cells or not any(any(cell.strip() for cell in row) for row in cells):
             continue
-        header = [str(cell) for cell in (table.header or cells[0])]
-        body = cells[1:] if cells and [str(c) for c in cells[0]] == header else cells
+        header = [_logical(cell) for cell in (table.header or cells[0])]
+        body = cells[1:] if cells and [_logical(c) for c in cells[0]] == header else cells
         index = len(blocks) + 1
         # اسم الورقة «جدول N»: اسم من عنوان الجدول بيطلع نصًّا زي «Description Qty»،
         # والاسم الثابت بيخلي أي حد يلاقي الجدول اللي عايزه.
@@ -115,7 +137,7 @@ def _blocks(tables: list[TableGrid], *, minimum_confidence: float) -> list[Table
                 name=f"{NAME_PREFIX}{index}",
                 sheet=title,
                 header=header,
-                rows=[[str(cell) for cell in row] for row in body],
+                rows=[[_logical(cell) for cell in row] for row in body],
                 pages=tuple(table.pages) or (table.page,),
                 confidence=table.confidence,
             )

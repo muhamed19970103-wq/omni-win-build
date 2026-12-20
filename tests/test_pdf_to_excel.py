@@ -19,6 +19,8 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Table, TableStyle
 from typer.testing import CliRunner
 
+from corpus_pdf import _draw as corpus_draw
+from corpus_pdf import _register_fonts, _table, shaped
 from omni.cli.main import app
 from omni.export.pdf_workbook import ExportError, pdf_to_excel, read_tables
 
@@ -175,3 +177,26 @@ def test_the_command_line_refuses_a_pdf_with_no_tables(no_tables: Path, tmp_path
     assert outcome.exit_code == 2
     assert "مفيش جداول" in outcome.output
     assert not target.exists()
+
+
+def test_arabic_cells_arrive_as_words_not_as_drawn_shapes(tmp_path: Path) -> None:
+    """العربي بيتكتب في إكسل كلامًا مقروءًا، مش أشكال تقديمية مقلوبة.
+
+    الـPDF بيرجّع العربي مرسومًا (ﺍﻟﺒﻴﺎﻥ) وبترتيب بصري. لو دخل إكسل كده، العميل
+    بيقرا كلامًا مقلوبًا؛ الخدمة بترجّعه لحروفه وترتيبه المنطقي، والأرقام
+    بتفضل مقروءة من الشمال لليمين.
+    """
+    source = tmp_path / "عربي.pdf"
+    _register_fonts()
+    header = [shaped("البيان"), shaped("مدين"), shaped("دائن")]
+    rows = [[shaped("إيجار"), "12,500.00", "0.00"], [shaped("مرتجع"), "0.00", "1,200.50"]]
+    sheet = canvas.Canvas(str(source), pagesize=A4)
+    corpus_draw(sheet, _table([header, *rows], widths=[160, 90, 90]), 50, A4[1] - 100)
+    sheet.showPage()
+    sheet.save()
+
+    blocks = read_tables(source)
+    assert len(blocks) == 1
+    assert blocks[0].header == ["البيان", "مدين", "دائن"]
+    assert [row[0] for row in blocks[0].rows] == ["إيجار", "مرتجع"]
+    assert blocks[0].rows[0][1:] == ["12,500.00", "0.00"], "الأرقام زي ما هي"
