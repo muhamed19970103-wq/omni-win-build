@@ -75,9 +75,25 @@ def test_the_call_comes_back_before_the_file_is_read(big_file: Path) -> None:
     window.close()
 
 
-def test_the_window_answers_while_the_file_is_read(big_file: Path) -> None:
-    """A timer still fires while the workbook is being read."""
+def test_the_window_answers_while_the_file_is_read(
+    big_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A timer still fires while the workbook is being read.
+
+    التست ده اتغيّر في 2026-12-20 والمنتج ما اتغيّرش: القراءة بقت أسرع من أول
+    دقة مؤقت (١٠ مللي) على ويندوز، فـ٥٠ ألف صف بتخلص قبل ما الدقة تجي، والتست
+    كان بيسقط على «القراءة خلصت قبل ما نشوفها» وهو مش عيب. اللي اتغيّر: القراءة
+    هنا بتتأخّر ٠٫٣ ث جوه الخيط العامل نفسه (`prepare_load` بيتلفّ) عشان الحارس
+    يفضل بيقيس الوعد الحقيقي — الواجهة بترد والقراءة شغالة — على أي جهاز.
+    """
     window = _window()
+    real_prepare = window.prepare_load
+
+    def slow_prepare(*args: Any, **kwargs: Any) -> Any:
+        time.sleep(0.3)
+        return real_prepare(*args, **kwargs)
+
+    monkeypatch.setattr(window, "prepare_load", slow_prepare)
     ticks: list[int] = []
     timer = QTimer()
     timer.setInterval(10)
@@ -104,11 +120,7 @@ def test_the_window_answers_while_the_file_is_read(big_file: Path) -> None:
             break
         time.sleep(0.005)
     timer.stop()
-    # القراءة بقت أسرع من أول دقة مؤقت (١٠ مللي) على ويندوز: الخيط بيخلص قبل
-    # ما الدقة تجي، وساعتها مفيش دليل إن الواجهة اتنفّست — بس مفيش دليل على
-    # العكس كمان. الحارس بيفضل بيسقط لو القراءة لسه شغالة ومفيش حدث اتنفّذ.
-    if loader.is_running():
-        assert ticks, "no event was handled while the workbook was being read"
+    assert ticks, "no event was handled while the workbook was being read"
     assert running_when_ticked[0], "the read finished before the test could look at it"
     window.shell.wait_for_load()
     window.close()
