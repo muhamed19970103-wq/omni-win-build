@@ -411,7 +411,45 @@ def _blocks_by_first_column(
     return blocks
 
 
-def find_text_tables(words: list[Any]) -> list[FoundTable]:
+#: أكبر مسافة رأسية بين سطرين لسه في نفس الجدول = أكبر من كذا ضعف العادية.
+ROW_GAP_FACTOR: Final = 2.5
+#: أقل مسافة رأسية تفصل جدولين، حتى لو الجدول كله سطوره متقاربة.
+ROW_GAP_MIN: Final = 18.0
+
+
+def _blocks_by_rows(
+    bands: list[list[tuple[float, float, float, str]]],
+) -> list[list[list[tuple[float, float, float, str]]]]:
+    """تجميع **بالإحداثي y**: السطور المتقاربة رأسيًا صفوف في نفس الجدول.
+
+    ده مش تجميع بمحاذاة خانة: في العربي الخانة الأولى بتطول وتقصر مع طول الاسم،
+    فالمحاذاة كانت بتقطّع الجدول وييجي منه جزء بس (٣ صفوف من ٥). الصفوف بتتحدد
+    بمراكزها الرأسية — الكلمات اللي على نفس خط القاعدة = صف واحد، مهما اختلفت
+    أطوال الخلايا — والفراغ الرأسي الكبير بيفصل جدولين.
+    """
+    if not bands:
+        return []
+    centres = [band[0][2] for band in bands]
+    gaps = sorted(
+        gap for index in range(len(centres) - 1) if (gap := centres[index + 1] - centres[index]) > 0
+    )
+    typical = gaps[len(gaps) // 4] if gaps else 0.0
+    threshold = max(ROW_GAP_MIN, ROW_GAP_FACTOR * typical)
+    blocks: list[list[list[tuple[float, float, float, str]]]] = []
+    for band in bands:
+        if len(_anchors(band)) < 2:
+            blocks.append([band])
+            continue
+        if blocks and len(_anchors(blocks[-1][-1])) >= 2:
+            previous = blocks[-1][-1][0][2]
+            if band[0][2] - previous <= threshold:
+                blocks[-1].append(band)
+                continue
+        blocks.append([band])
+    return blocks
+
+
+def find_text_tables(words: list[Any], *, expected_columns: int | None = None) -> list[FoundTable]:
     """الجداول اللي بلا خطوط: صفوف متتالية بتشترك في نفس مواضع الأعمدة.
 
     الطريقة: الكلمات بتتقسم سطور، وكل سطر بيتحوّل لمواضع بدايات كلماته. الصفوف
@@ -428,15 +466,41 @@ def find_text_tables(words: list[Any]) -> list[FoundTable]:
     # التمريرة التانية للملفات المرسومة: الأرقام بتحاذى يمين، فمش بتشترك في
     # مواضع البداية، والجدول كان بيتفوّت خالص أو بيتقطع. التمريرة اللي بتغطي
     # صفوف أكتر هي اللي بترجع — مش أول واحدة بتطلع جدول.
-    wider = _tables_from_blocks(_blocks_by_first_column(bands))
-    if sum(len(table.cells) for table in wider) > sum(len(table.cells) for table in found):
-        found = wider
+    # التمريرات التانية للملفات اللي التمريرة الأولى ما لقيت فيها جدول: الملفات
+    # المرسومة برمجيًا. جدول لقته التمريرة الأولى بيفضل زي ما هو — التغيير في
+    # التمريرات التانية كان بيوصل لجدول جوه جدول ويقصّه (٨ خلايا من ١٢).
+    candidates = [found]
+    if not found or (
+        expected_columns is not None
+        and abs(_widest(found) - expected_columns) > 1
+    ):
+        candidates += [
+            _tables_from_blocks(_blocks_by_first_column(bands)),
+            # الصفوف بالإحداثي y: الخانة الأولى في العربي بتطول وتقصر، فالمحاذاة
+            # عليها كانت بتقطّع الجدول (٣ صفوف من ٥). الأعمدة من مواضع الكلمات.
+            _tables_from_blocks(_blocks_by_rows(bands), by_position=True),
+        ]
+
+    if expected_columns is not None:
+        # عدد الأعمدة اللي الكشف شافه حَكَم على الترشيح: ترشيح بيطلّع ١٨ عمود
+        # على جدول ١٠ ممرات مش ترشيح أحسن لمجرد إنه زوّد صف.
+        matching = [
+            tables for tables in candidates if abs(_widest(tables) - expected_columns) <= 1
+        ]
+        if matching:
+            candidates = matching
+    found = max(candidates, key=lambda tables: (sum(len(t.cells) for t in tables), _widest(tables)))
     found.sort(key=lambda table: (table.bbox[1], table.bbox[0]))
     return found
 
 
+def _widest(tables: list[FoundTable]) -> int:
+    """أوسع جدول في مجموعة: عدد أعمدته."""
+    return max((len(table.cells[0]) for table in tables), default=0)
+
+
 def _tables_from_blocks(
-    blocks: list[list[list[tuple[float, float, float, str]]]],
+    blocks: list[list[list[tuple[float, float, float, str]]]], *, by_position: bool = False
 ) -> list[FoundTable]:
     """بلوكات سطور → جداول: الأعمدة من مواضع الكلمات لما تدّي أعمدة أقل."""
     found: list[FoundTable] = []
@@ -462,7 +526,10 @@ def _tables_from_blocks(
         # **الحدود من مواضع الكلمات، مش من عدد المسافات:** لما الفراغات بين
         # مجموعات الكلمات تدّي أعمدة أقل من مواضع البدايات، دي هي الصح —
         # «Rent Expense» خلية واحدة، مش عمودين.
-        boundaries = _column_boundaries(block)
+        # الأعمدة من مواضع الكلمات في تمريرة الصفوف بس: جدول Shewhart بيطلع
+        # ١٠ أعمدة من مواضع البدايات، والفراغات بينها متقاربة فتمريرة المواضع
+        # كانت بتدمجهم (القياس: ١٠ ممرات، ٩ أعمدة).
+        boundaries = _column_boundaries(block) if by_position else []
         if boundaries and len(boundaries) + 1 < len(columns):
             xs = [left, *boundaries, right]
         else:

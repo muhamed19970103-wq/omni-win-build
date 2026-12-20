@@ -371,7 +371,9 @@ def _copy_table(table: Any) -> _FoundTable:
     return _FoundTable(bbox=(x0, y0, x1, y1), cells=rows, header=names)
 
 
-def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:
+def _found_tables(
+    page: Any, strategy: str = "lines", *, expected_columns: int | None = None
+) -> list[_FoundTable]:
     """جداول الصفحة: كاشف `omni.extract.grid_finder` على خطوط الصفحة وكلماتها.
 
     الكاشف القديم كان `page.find_tables()` من PyMuPDF — آخر مكان في المسار
@@ -388,7 +390,7 @@ def _found_tables(page: Any, strategy: str = "lines") -> list[_FoundTable]:
     if strategy == "lines":
         found = find_ruled_tables(page.get_drawings(), words)
     else:
-        found = find_text_tables(words)
+        found = find_text_tables(words, expected_columns=expected_columns)
     if found:
         return [
             _FoundTable(bbox=table.bbox, cells=table.cells, header=table.header) for table in found
@@ -416,7 +418,7 @@ def detect_page_tables(page: Page, number: int) -> list[TableGrid]:
             # columns. Ask again on text alignment: this is the only path that finds
             # a table with no vertical rules at all.
             try:
-                retry = _found_tables(page, "text")
+                retry = _found_tables(page, "text", expected_columns=measured["columns"])
             except Exception as exc:
                 raise TableDetectionError(
                     "table detection failed on this page",

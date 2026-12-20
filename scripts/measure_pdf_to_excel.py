@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from corpus_pdf import (  # noqa: E402
+    ARABIC_FONT_NAME,
     STATEMENT_ROWS,
     _draw,
     _register_fonts,
@@ -138,6 +139,61 @@ def _arabic_case(path: Path) -> Case:
     return Case("جدول عربي (خط عربي)", path, [plain])
 
 
+def _drawn_multiword_case(path: Path) -> Case:
+    """جدول مرسوم برمجيًا (بلا خطوط) وكل خلية فيها أكتر من كلمة.
+
+    الفئة اللي الفريق كشفها: كشوف بوابات البنوك والملفات الحكومية بتترسم كلمة
+    كلمة، فالمسافات جوه الخلية بقت حد أعمدة و٣ أعمدة طلعت ٦.
+    """
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    rows = [
+        ["Account Name", "Debit", "Credit"],
+        ["Rent Expense", "5,000.00", "0.00"],
+        ["Cash Account", "0.00", "6,200.00"],
+        ["Other Receivables From Related Parties", "12,000.00", "0.00"],
+        ["Utilities Expense", "1,200.00", "0.00"],
+        ["Salaries Payable", "", "3,400.00"],
+    ]
+    sheet = canvas.Canvas(str(path), pagesize=A4)
+    y = A4[1] - 90
+    for label, debit, credit in rows:
+        sheet.drawString(40, y, label)
+        sheet.drawRightString(330, y, debit)
+        sheet.drawRightString(430, y, credit)
+        y -= 20
+    sheet.showPage()
+    sheet.save()
+    return Case("جدول مرسوم، خلايا متعددة الكلمات", path, [[list(row) for row in rows]])
+
+
+def _drawn_arabic_case(path: Path) -> Case:
+    """نفس الحالة بالعربي، وبخط عربي حقيقي: «النقدية بالصندوق» خلية واحدة."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    _register_fonts()
+    rows = [
+        ["البيان", "مدين", "دائن"],
+        ["النقدية بالصندوق", "125,000.00", "0.00"],
+        ["ض.ق.م المستحقة", "0.00", "10,032.40"],
+        ["رأس المال", "0.00", "90,000.00"],
+        ["إيجار المقر", "12,500.00", "0.00"],
+    ]
+    sheet = canvas.Canvas(str(path), pagesize=A4)
+    sheet.setFont(ARABIC_FONT_NAME, 10)
+    y = A4[1] - 90
+    for label, debit, credit in rows:
+        sheet.drawRightString(280, y, shaped(label))
+        sheet.drawRightString(380, y, debit)
+        sheet.drawRightString(480, y, credit)
+        y -= 20
+    sheet.showPage()
+    sheet.save()
+    return Case("جدول عربي مرسوم، خلايا متعددة الكلمات", path, [[list(row) for row in rows]])
+
+
 def _sources_scan(folder: Path) -> list[dict[str, object]]:
     """ملفات حقيقية في الشجرة: مفيش حقيقة مكتوبة، فبنقول عدد الجداول بس."""
     rows: list[dict[str, object]] = []
@@ -172,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
             _unruled_case(root / "unruled.pdf"),
             _nested_case(root / "nested.pdf"),
             _arabic_case(root / "arabic.pdf"),
+            _drawn_multiword_case(root / "drawn-multiword.pdf"),
+            _drawn_arabic_case(root / "drawn-arabic.pdf"),
         ]
         results = [_compare(case) for case in cases]
 

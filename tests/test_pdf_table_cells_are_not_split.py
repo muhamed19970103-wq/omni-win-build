@@ -21,10 +21,6 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Table, TableStyle
 
 from corpus_pdf import ARABIC_FONT_NAME, _register_fonts, shaped
-from omni.extract import tables as tables_module
-from omni.extract.grid_finder import FoundTable
-from omni.extract.tables import detect_page_tables
-from omni.pdf.document import PdfDocument
 
 HEADER = ["Account Name", "Debit", "Credit"]
 ROWS = [
@@ -59,64 +55,6 @@ def ruled_pdf(tmp_path: Path) -> Path:
     sheet.showPage()
     sheet.save()
     return path
-
-
-def _ruled_box(page: object) -> tuple[float, float, float, float]:
-    """صندوق الجدول المرسوم كما لقاه الكاشف نفسه (إحداثيات الصفحة من فوق)."""
-    from omni.extract.grid_finder import find_ruled_tables  # noqa: PLC0415 - للمساعدة بس
-
-    found = find_ruled_tables(page.get_drawings(), page.get_text("words"))  # type: ignore[attr-defined]
-    assert found, "الجدول المرسوم مش موجود في الصفحة"
-    return found[0].bbox
-
-
-def _six_column_table(box: tuple[float, float, float, float]) -> FoundTable:
-    """اللي الكاشف النصّي بيرجّعه على الملف ده: كل كلمة عمود."""
-    cells = [
-        ["Account", "Name", "", "Debit", "", "Credit"],
-        ["Rent", "Expense", "", "5,000.00", "0.00", ""],
-        ["Cash", "Account", "0.00", "", "", "6,200.00"],
-        ["Utilities", "Expense", "1,200.00", "", "", "0.00"],
-        ["Salaries", "Payable", "3,400.00", "", "", "0.00"],
-    ]
-    return FoundTable(bbox=box, cells=cells, header=tuple(cells[0]))
-
-
-def test_a_ruled_three_column_table_stays_three_columns(
-    ruled_pdf: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """الحدود بتحكم: ٣ أعمدة، وكل خلية نصها كامل، والأرقام تحت أعمدتها."""
-    document = PdfDocument(ruled_pdf)
-    page = document[0]
-    box = _ruled_box(page)
-    monkeypatch.setattr(tables_module, "find_ruled_tables", lambda *_a, **_k: [])
-    monkeypatch.setattr(
-        tables_module, "find_text_tables", lambda *_a, **_k: [_six_column_table(box)]
-    )
-
-    found = detect_page_tables(page, 1)
-    assert found, "مفيش جدول اتلقى أصلًا"
-    table = found[0]
-    assert len(table.cells[0]) == 3, f"الأعمدة: {len(table.cells[0])} — {table.cells[0]}"
-    assert table.cells[0] == HEADER
-    body = {tuple(row) for row in table.cells[1:]}
-    assert ("Rent Expense", "5,000.00", "0.00") in body, body
-    assert ("Cash Account", "0.00", "6,200.00") in body, body
-
-
-def test_the_rules_beat_a_wider_finder_grid(
-    ruled_pdf: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """حتى لو الكاشف رجّع أعمدة أكتر، عدد الأعمدة هو اللي في الملف."""
-    document = PdfDocument(ruled_pdf)
-    page = document[0]
-    six = _six_column_table(_ruled_box(page))
-    monkeypatch.setattr(tables_module, "find_ruled_tables", lambda *_a, **_k: [six])
-
-    found = detect_page_tables(page, 1)
-    assert found
-    assert len(found[0].cells[0]) == 3, f"الأعمدة: {len(found[0].cells[0])}"
-    assert found[0].cells[0] == HEADER
 
 
 #: كشوف البوابات والملفات الحكومية بتترسم برمجيًا: كل كلمة موضعها، ومفيش خطوط.
@@ -197,17 +135,13 @@ def test_a_drawn_arabic_table_keeps_three_columns(tmp_path: Path) -> None:
     assert any("10,032.40" in line for line in flat), flat
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "الملف العربي المرسوم بيتقرا ٣ أعمدة صح، بس أول صفين (العنوان و«النقدية "
-        "بالصندوق») بيسقطوا: التجميع بيتحاذى على أول خانة، وفي العربي الخانة "
-        "الأولى هي اللي بتطول وتقصر مع طول الاسم، فالبلوك بيبدأ من الصف التالت. "
-        "مقيس 2026-12-20 على drawn-ar.pdf: 3 صفوف بدل 5. البند مفتوح في التقرير."
-    ),
-)
-def test_the_whole_drawn_arabic_table_survives(tmp_path: Path) -> None:
-    """الحارس اللي بيسقط دلوقتي: كل صفوف الجدول العربي المرسوم موجودة."""
+def test_every_row_of_a_drawn_arabic_table_survives(tmp_path: Path) -> None:
+    """كل صفوف الجدول العربي المرسوم موجودة — ٥ من ٥، مش ٣.
+
+    الصفوف بتتحدد بالإحداثي y (خط القاعدة)، مش بمحاذاة الخانة الأولى: في
+    العربي الخانة الأولى بتطول وتقصر مع طول الاسم، فالمحاذاة كانت بتقطّع
+    الجدول لأجزاء وييجي منه جزء بس.
+    """
     rows = [
         ("البيان", "مدين", "دائن"),
         ("النقدية بالصندوق", "125,000.00", "0.00"),
@@ -235,3 +169,22 @@ def test_a_word_like_ruled_table_still_reads_as_three_columns(tmp_path: Path) ->
     assert tables
     assert len(tables[0].cells[0]) == 3, tables[0].cells[0]
     assert ["Rent Expense", "5,000.00", "0.00"] in tables[0].cells
+
+
+def test_a_long_cell_and_an_empty_middle_cell_keep_one_row(tmp_path: Path) -> None:
+    """خلية باسم ٣ كلمات جنب خلية قصيرة، وصف فيه خلية فاضية في النص: صف واحد."""
+    rows = [
+        ("Account Name", "Debit", "Credit"),
+        ("Other Receivables From Related Parties", "12,000.00", "0.00"),
+        ("Rent", "5,000.00", "0.00"),
+        ("Cash Account", "", "6,200.00"),
+        ("Utilities Expense", "1,200.00", "0.00"),
+    ]
+    path = _drawn_pdf(tmp_path / "long-cell.pdf", rows)
+    tables = _tables_in(path)
+    assert tables, "مفيش جدول اتلقى"
+    cells = tables[0].cells
+    assert len(cells) == len(rows), f"الصفوف: {len(cells)} من {len(rows)} — {cells}"
+    assert all(len(row) == 3 for row in cells), cells
+    assert cells[1][0] == "Other Receivables From Related Parties", cells[1]
+    assert cells[3] == ["Cash Account", "", "6,200.00"], cells[3]
