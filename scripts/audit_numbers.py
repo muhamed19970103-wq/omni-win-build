@@ -148,6 +148,8 @@ def _token_numbers(root: Path) -> set[str]:
 
 
 ORDINAL = re.compile(r"^\s*\d+\s*[.)]")
+#: فاصل آلاف أو كسور: رقم عن البيانات، مش ترقيم خطوة.
+_FIGURE = re.compile(r"\d[.,]\d")
 
 
 def _verdict(object_name: str, text: str, tokens: set[str], state: str, source: str = "") -> str:
@@ -157,8 +159,10 @@ def _verdict(object_name: str, text: str, tokens: set[str], state: str, source: 
     whatever it is called and whatever the words around the number say. That is
     the only way a badge can pass: by naming the count it shows.
     """
-    if ORDINAL.match(text) or object_name == "StepLabel":
-        # A step's own number is the order of the steps, not a figure about data.
+    if object_name == "StepLabel" or (ORDINAL.match(text) and not _FIGURE.search(text)):
+        # ترقيم خطوة، مش رقم عن البيانات: «1.» أو «2)» في سطر نصي. الحكم على
+        # اسم الودجت أو على نص مفيهوش فاصل آلاف ولا كسور — «33.00» في خانة
+        # إجمالي كانت بتتقرا «خطوة ٣٣.» وتسقط من الفحص خالص، فبقت ترجع للفحص.
         return "label"
     if source.strip():
         return "accounted"
