@@ -61,6 +61,8 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
     # شاشة إعدادات: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة. مش تحليل،
     # فمكانها آخر القايمة مش جنب «الفحص والضمان».
     ("reviewers", t("shell.reviewers.title")),
+    # «PDF → إكسل»: محمد طلبه بالصوت، والشاشة وراه — فبياخد مكانه في القايمة.
+    ("pdf_excel", t("shell.pdf_excel.title")),
 )
 
 #: Counts beside a destination, once something counts them. Empty until then:
@@ -76,6 +78,7 @@ NAV_ICONS: dict[str, str] = {
     "quality": "✓",
     "tax": "%",
     "reviewers": "✎",
+    "pdf_excel": "⇥",
 }
 
 #: The account groups the sidebar's tree lists. The counts the design drew beside

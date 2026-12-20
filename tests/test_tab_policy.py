@@ -142,7 +142,9 @@ def test_the_menu_groups_tabs_and_says_when_a_file_is_needed() -> None:
     shell.all_tabs_button = button
     shell._loaded_file_name = ""
     count = Shell._rebuild_all_tabs_menu(shell)
-    assert count == 9
+    # 10 بعد ما اتضاف «PDF → إكسل» (0.1.18) في منطقة «أدوات»: تاب عاشر
+    # بشاشة وراه (`ui/shell/pdf_excel_screen.py`)، والعدد القديم كان 9.
+    assert count == 10
     titles = [action.text() for action in menu.actions() if not action.isSeparator()]
     assert any("محتاج ملف" in title for title in titles)
     headers = [action.text() for action in menu.actions() if not action.isEnabled()]

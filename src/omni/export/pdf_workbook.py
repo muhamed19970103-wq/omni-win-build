@@ -61,6 +61,9 @@ class PdfExcelResult:
 
     path: Path
     blocks: list[TableBlock] = field(default_factory=list)
+    #: أسماء الأعمدة الرقمية اللي اتولدت (`PDF_جدول_1_Amount`). محمد بيكتب
+    #: `=SUM(...)` بالاسم ده، فلازم الشاشة تقوله.
+    column_names: list[str] = field(default_factory=list)
     rows: int = 0
     sheets: int = 0
     bytes: int = 0
@@ -160,11 +163,13 @@ def pdf_to_excel(
     sheet: str | None = None,
     cell: str = "A1",
     minimum_confidence: float = 0.5,
+    index: bool = True,
 ) -> PdfExcelResult:
     """الجداول من `source` للمصنف `target`.
 
     `sheet=None` معناه مصنف جديد، ورقة لكل جدول. واسم شيت معناه إن البلوك
     بيتلزق في مصنف موجود عند الخلية `cell`، وباقي الشيتات ما بتتلمسش.
+    `index=False` بيمنع شيت «الفهرس» في المصنف الجديد؛ الفهرس اختياري.
     """
     blocks = read_tables(source, minimum_confidence=minimum_confidence)
     if not blocks:
@@ -174,8 +179,18 @@ def pdf_to_excel(
             context={"source": str(source)},
         )
     if sheet is None:
-        return _new_workbook(blocks, Path(target))
+        return _new_workbook(blocks, Path(target), index=index)
     return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
+
+
+def _unique(workbook: Any, base: str) -> str:
+    """اسم مش مستعمل في المصنف: `base`، وبعده `base_2` و`base_3` وهكذا."""
+    name = base
+    suffix = 1
+    while name in workbook.defined_names:
+        suffix += 1
+        name = f"{base}_{suffix}"
+    return name
 
 
 def _name_part(text: str) -> str:
@@ -272,7 +287,9 @@ def _write_index(
         row += 1
 
 
-def _new_workbook(blocks: list[TableBlock], target: Path) -> PdfExcelResult:
+def _new_workbook(
+    blocks: list[TableBlock], target: Path, *, index: bool = True
+) -> PdfExcelResult:
     """مصنف جديد: ورقة لكل جدول، اسم معرّف على كل بلوك وكل عمود رقمي، وفهرس."""
     import xlsxwriter  # noqa: PLC0415 - الكاتب بيتحمّل عند التصدير بس
 
@@ -287,19 +304,22 @@ def _new_workbook(blocks: list[TableBlock], target: Path) -> PdfExcelResult:
     written = 0
     column_rows: list[tuple[str, str, str]] = []
     try:
-        index = workbook.add_worksheet(INDEX_SHEET)
-        index.right_to_left()
+        sheet_index = workbook.add_worksheet(INDEX_SHEET) if index else None
+        if sheet_index is not None:
+            sheet_index.right_to_left()
         for block in blocks:
             written += _write_block_sheet(workbook, block, bold)
             column_rows.extend(_define_column_names(workbook, block))
-        _write_index(index, blocks, column_rows, bold, link)
+        if sheet_index is not None:
+            _write_index(sheet_index, blocks, column_rows, bold, link)
     finally:
         workbook.close()
     return PdfExcelResult(
         path=target,
         blocks=blocks,
+        column_names=[name for _sheet, _title, name in column_rows],
         rows=written,
-        sheets=len(blocks) + 1,
+        sheets=len(blocks) + (1 if index else 0),
         bytes=target.stat().st_size,
         seconds=time.perf_counter() - started,
     )
@@ -334,6 +354,7 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
     written = 0
     row = start_row
     placed: list[TableBlock] = []
+    placed_columns: list[str] = []
     for block in blocks:
         if block.header:
             for offset, title in enumerate(block.header):
@@ -354,12 +375,19 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
             f"'{sheet}'!${get_column_letter(start_column)}${first_data}"
             f":${get_column_letter(last_column)}${max(row - 1, first_data)}"
         )
-        name = block.name
-        suffix = 1
-        while name in workbook.defined_names:
-            suffix += 1
-            name = f"{block.name}_{suffix}"
+        name = _unique(workbook, block.name)
         workbook.defined_names[name] = DefinedName(name, attr_text=reference)
+        for column, title in _numeric_columns(block):
+            letter = get_column_letter(start_column + column)
+            column_name = _unique(workbook, f"{name}_{_name_part(title)}")
+            workbook.defined_names[column_name] = DefinedName(
+                column_name,
+                attr_text=(
+                    f"'{sheet}'!${letter}${first_data}"
+                    f":${letter}${max(row - 1, first_data)}"
+                ),
+            )
+            placed_columns.append(column_name)
         placed.append(
             TableBlock(
                 name=name,
@@ -375,6 +403,7 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
     return PdfExcelResult(
         path=target,
         blocks=placed,
+        column_names=placed_columns,
         rows=written,
         sheets=len(workbook.sheetnames),
         bytes=target.stat().st_size,

@@ -125,7 +125,9 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # Pressed above like the rest, so it sends its key too.
     # 45 بعد ما اتضاف «صدّر كل الشيتات» في شريط الجدول (0.1.17): أمر جديد
     # وله معالج حقيقي، والعدد القديم كان 44.
-    assert len(fired) == 45
+    # 46 بعد ما اتضاف «PDF → إكسل» في «المزيد» (0.1.18): الأمر بيفتح تاب
+    # `pdf_excel` اللي بيقرا PDF ويكتبه إكسل، والعدد القديم كان 45.
+    assert len(fired) == 46
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:

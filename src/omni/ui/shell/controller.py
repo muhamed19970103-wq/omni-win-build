@@ -81,6 +81,7 @@ from omni.ui.shell.jobs_center import JobCenter
 from omni.ui.shell.month_end_screen import MonthEndScreen
 from omni.ui.shell.notifications import NotificationCenter
 from omni.ui.shell.palette import CommandPalette
+from omni.ui.shell.pdf_excel_screen import PdfExcelScreen
 from omni.ui.shell.review_screen import ReviewScreen
 from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
@@ -225,6 +226,7 @@ _TAB_TITLES: tuple[tuple[str, str], ...] = (
     ("reviewers", t("shell.reviewers.title")),
     ("month_end", t("shell.month_end.title")),
     ("tax", t("shell.tax.title")),
+    ("pdf_excel", t("shell.pdf_excel.title")),
 )
 
 
@@ -345,6 +347,10 @@ class Shell(QObject):
         # الشاشة دي بتاخد البند والمبلغ والتاريخ، وبتعرض الناتج بمصدره — أو
         # بتقول «مش محسوب — محتاج قرار» بدل ما تعرض صفر.
         self.tax = TaxScreen(self.theme_name, self.window)
+        # «PDF → إكسل»: محمد طلبها بالصوت — جداول من PDF لمصنف إكسل. الشاشة
+        # بتعرض اللي اتلقى قبل ما تكتب حرف واحد في إكسل.
+        self.pdf_excel = PdfExcelScreen(self.theme_name, self.window)
+        self.pdf_excel.written.connect(lambda message: self.notify(message, "success"))
         # «تنظيف» في شريط المراحل: ثلاث أدوات بتعدّل الجدول، وكل واحدة منها
         # بتعرض خطتها قبل التنفيذ. الحوار مش تاب: تاب عاشر كان بيضيّق شريط
         # التابات ويقصّ أول الشاشة.
@@ -370,6 +376,7 @@ class Shell(QObject):
             tabs.addTab(self.reviewers, t("shell.reviewers.title"))
             tabs.addTab(self.month_end, t("shell.month_end.title"))
             tabs.addTab(self.tax, t("shell.tax.title"))
+            tabs.addTab(self.pdf_excel, t("shell.pdf_excel.title"))
             # مفتاح كل شاشة في الشريط: التصنيف بيرتّب دي، و«كل التابات» بتوصلها.
             self._tabs = tabs
             self._tab_widgets = {
@@ -382,6 +389,7 @@ class Shell(QObject):
                 "reviewers": self.reviewers,
                 "month_end": self.month_end,
                 "tax": self.tax,
+                "pdf_excel": self.pdf_excel,
             }
             self._needs_navigation_tabs = True
             # «اللوحات» opens the dashboard that reads the open table. The
@@ -833,6 +841,7 @@ class Shell(QObject):
             t("shell.ribbon.export_report"),
             t("shell.ribbon.export_report_tip"),
         )
+
         # تقريرين محاسبين من نفس الجدول المفتوح: `reporting/statements.py` كان
         # بيسيب الأرقام جاهزة على الرف ومحمد مش قادر يوصله من الشاشة.
         # الأوامر الأقل استخدامًا في «المزيد»: الشريط ثابت العرض، والقائمة
@@ -857,6 +866,13 @@ class Shell(QObject):
             "dashboard_export",
             t("shell.ribbon.dashboard_export"),
             t("shell.ribbon.dashboard_export_tip"),
+        )
+        # PDF → إكسل: مش على الملف المفتوح — بياخد ملفه من نفسه. مكانه في
+        # «المزيد» عشان شريط 1366 ما يوسّعش؛ والتاب والقايمة الجانبية بيوصلوه.
+        more.add_button(
+            "pdf_excel",
+            t("shell.ribbon.pdf_excel"),
+            t("shell.ribbon.pdf_excel_tip"),
         )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button(
@@ -1076,6 +1092,7 @@ class Shell(QObject):
             "quality": getattr(self, "assurance", None),
             "tax": getattr(self, "tax", None),
             "reviewers": getattr(self, "reviewers", None),
+            "pdf_excel": getattr(self, "pdf_excel", None),
         }
         return {key: screen for key, screen in screens.items() if screen is not None}
 
@@ -1778,6 +1795,7 @@ class Shell(QObject):
             "account_statement": self.export_account_statement,
             "dashboard_export": self.export_dashboard,
             "cross_source": self.open_cross_source,
+            "pdf_excel": lambda: self.show_tab(getattr(self, "pdf_excel", None)),
             "home_screen": lambda: self.show_tab(self.home),
             "templates_screen": lambda: self.show_tab(getattr(self, "templates", None)),
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
@@ -3145,6 +3163,7 @@ class Shell(QObject):
             ),
             "tax": t("shell.scope.needs.tax"),
             "reviewers": t("shell.scope.needs.reviewers"),
+            "pdf_excel": t("shell.scope.needs.pdf_excel"),
         }
         touched = 0
         for name in on_file:

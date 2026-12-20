@@ -28,6 +28,7 @@ TABS: Final = (
     "reviewers",
     "month_end",
     "tax",
+    "pdf_excel",
 )
 
 #: علاقة التاب بالملف المفتوح — الخريطة اللي بتحدد مصير كل تاب:
@@ -49,8 +50,9 @@ TAB_NEEDS: Final[dict[str, TabNeed]] = {
     "cross_source": "feed",
     "bank": "feed",
     "month_end": "feed",
-    # مش على الملف: دليل المراجعين.
+    # مش على الملف: دليل المراجعين، و«PDF → إكسل» بياخد ملفه من نفسه.
     "reviewers": "tool",
+    "pdf_excel": "tool",
 }
 
 #: اسم كل منطقة كما يظهر في «كل التابات».
@@ -144,7 +146,16 @@ def all_tabs_label() -> str:
 RIBBON_PAGES: Final = ("home", "data", "analysis", "review", "reports")
 
 #: عناصر القائمة الجانبية، بنفس ترتيبها الحالي.
-NAV_KEYS: Final = ("home", "dashboards", "data", "import", "quality", "tax", "reviewers")
+NAV_KEYS: Final = (
+    "home",
+    "dashboards",
+    "data",
+    "import",
+    "quality",
+    "tax",
+    "reviewers",
+    "pdf_excel",
+)
 
 #: ترتيب الصفحات الظاهرة لكل نوع: الملف بيقدّم الشاشة اللي بتخدمه.
 _PAGE_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
@@ -162,10 +173,46 @@ _PAGE_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
 
 #: ترتيب القائمة الجانبية لكل نوع.
 _NAV_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
-    "accounting": ("home", "tax", "quality", "data", "import", "dashboards", "reviewers"),
-    "engineering": ("home", "data", "quality", "import", "dashboards", "tax", "reviewers"),
-    "text": ("home", "data", "import", "quality", "dashboards", "tax", "reviewers"),
-    "text_numbers": ("home", "data", "quality", "tax", "import", "dashboards", "reviewers"),
+    "accounting": (
+        "home",
+        "tax",
+        "quality",
+        "data",
+        "import",
+        "dashboards",
+        "reviewers",
+        "pdf_excel",
+    ),
+    "engineering": (
+        "home",
+        "data",
+        "quality",
+        "import",
+        "dashboards",
+        "tax",
+        "reviewers",
+        "pdf_excel",
+    ),
+    "text": (
+        "home",
+        "data",
+        "import",
+        "quality",
+        "dashboards",
+        "tax",
+        "reviewers",
+        "pdf_excel",
+    ),
+    "text_numbers": (
+        "home",
+        "data",
+        "quality",
+        "tax",
+        "import",
+        "dashboards",
+        "reviewers",
+        "pdf_excel",
+    ),
     "unsure": NAV_KEYS,
 }
 
