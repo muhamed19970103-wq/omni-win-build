@@ -185,7 +185,10 @@ class BankScreen(TokenWidget):
             self._rows = []
             self._table.set_rows([])
             self._summary.setText(
-                t("shell.bank.refused", reason=arabic_reason(error, doing="قراءة الكشف البنكي"))
+                t(
+                    "shell.bank.refused",
+                    reason=arabic_reason(error, doing=t("shell.doing.read_statement")),
+                )
             )
             self._status_label.setText("")
             return False
@@ -230,7 +233,10 @@ class BankScreen(TokenWidget):
             self._table.set_rows([])
             self._set_stats()
             self._summary.setText(
-                t("shell.bank.refused", reason=arabic_reason(error, doing="قراءة الكشف البنكي"))
+                t(
+                    "shell.bank.refused",
+                    reason=arabic_reason(error, doing=t("shell.doing.read_statement")),
+                )
             )
             self._status_label.setText("")
             self._run.setEnabled(bool(self._book))

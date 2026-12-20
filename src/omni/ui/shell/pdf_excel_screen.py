@@ -278,10 +278,12 @@ class PdfExcelScreen(TokenWidget):
             sheet = self._sheet.currentText()
             cell = self._cell.text().strip() or "A1"
         else:
+            stem = self._source.stem if self._source else t("shell.pdf_excel.tables_suffix")
+            suggested = str(Path.home() / f"{stem} {t('shell.pdf_excel.workbook_suffix')}")
             chosen, _filter = QFileDialog.getSaveFileName(
                 self,
                 t("shell.pdf_excel.write"),
-                str(Path.home() / f"{self._source.stem if self._source else 'جداول'} - جداول.xlsx"),
+                suggested,
                 t("shell.pdf_excel.xlsx_filter"),
             )
             if not chosen:

@@ -1285,5 +1285,13 @@
   "shell.ribbon.pdf_excel": "PDF to Excel",
   "shell.ribbon.pdf_excel_tip": "Tables from a PDF into an Excel workbook, linked by defined names",
   "shell.scope.needs.pdf_excel": "Needs no open file: choose a PDF and write its tables to Excel.",
-  "shell.pdf_excel.found_written": "«{name}»: {tables}, {rows}, on {pages}."
+  "shell.pdf_excel.found_written": "«{name}»: {tables}, {rows}, on {pages}.",
+  "shell.doing.read_statement": "reading the bank statement",
+  "shell.doing.save_report": "saving the report",
+  "shell.doing.open_analysis": "opening the analysis",
+  "shell.doing.open_project": "opening the project",
+  "shell.doing.find_duplicates": "finding duplicates",
+  "shell.doing.preview_file": "previewing the file",
+  "shell.pdf_excel.tables_suffix": "tables",
+  "shell.pdf_excel.workbook_suffix": "- tables.xlsx"
 }

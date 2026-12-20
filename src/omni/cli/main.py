@@ -1108,11 +1108,12 @@ def pdf_excel(
     cell: str = typer.Option("A1", "--cell", help="خلية البداية لما تلزق في شيت موجود"),
 ) -> None:
     """جداول الـPDF تتفرّغ وتتكتب في إكسل، وكل بلوك بياخد اسمًا معرّفًا في المصنف."""
-    from omni.export.pdf_workbook import ExportError, pdf_to_excel  # noqa: PLC0415
+    from omni.export.pdf_workbook import ExportError as PdfExportError  # noqa: PLC0415
+    from omni.export.pdf_workbook import pdf_to_excel  # noqa: PLC0415
 
     try:
         result = pdf_to_excel(source, out, sheet=sheet or None, cell=cell)
-    except ExportError as refusal:
+    except PdfExportError as refusal:
         typer.echo(refusal.message, err=True)
         raise typer.Exit(code=2) from refusal
     typer.echo(

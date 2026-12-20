@@ -228,7 +228,6 @@ _TAB_TITLES: tuple[tuple[str, str], ...] = (
     ("reviewers", t("shell.reviewers.title")),
     ("month_end", t("shell.month_end.title")),
     ("tax", t("shell.tax.title")),
-
 )
 
 
@@ -2068,7 +2067,7 @@ class Shell(QObject):
             self.notify(
                 t(
                     "shell.controller.report_failed",
-                    reason=arabic_reason(error, doing="حفظ التقرير"),
+                    reason=arabic_reason(error, doing=t("shell.doing.save_report")),
                 ),
                 "danger",
             )
@@ -2105,7 +2104,7 @@ class Shell(QObject):
             self.notify(
                 t(
                     "shell.controller.report_failed",
-                    reason=arabic_reason(error, doing="حفظ التقرير"),
+                    reason=arabic_reason(error, doing=t("shell.doing.save_report")),
                 ),
                 "danger",
             )
@@ -2212,7 +2211,7 @@ class Shell(QObject):
             self.notify(
                 t(
                     "shell.controller.dashboard_failed",
-                    reason=arabic_reason(error, doing="فتح التحليل"),
+                    reason=arabic_reason(error, doing=t("shell.doing.open_analysis")),
                 ),
                 "danger",
             )
@@ -2591,7 +2590,10 @@ class Shell(QObject):
             project = load_project(path)
         except (OSError, ValueError) as error:
             self.notify(
-                t("shell.project.open_failed", reason=arabic_reason(error, doing="فتح المشروع")),
+                t(
+                    "shell.project.open_failed",
+                    reason=arabic_reason(error, doing=t("shell.doing.open_project")),
+                ),
                 "danger",
             )
             return False

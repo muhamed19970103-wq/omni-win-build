@@ -1285,5 +1285,13 @@
   "shell.pdf_excel.pages.few": "{count} صفحات",
   "shell.pdf_excel.pages.many": "{count} صفحة",
   "shell.pdf_excel.pages.hundred": "{count} صفحة",
-  "shell.pdf_excel.found_written": "«{name}»: {tables}، {rows}، في {pages}."
+  "shell.pdf_excel.found_written": "«{name}»: {tables}، {rows}، في {pages}.",
+  "shell.doing.read_statement": "قراءة الكشف البنكي",
+  "shell.doing.save_report": "حفظ التقرير",
+  "shell.doing.open_analysis": "فتح التحليل",
+  "shell.doing.open_project": "فتح المشروع",
+  "shell.doing.find_duplicates": "كشف التكرار",
+  "shell.doing.preview_file": "معاينة الملف",
+  "shell.pdf_excel.tables_suffix": "جداول",
+  "shell.pdf_excel.workbook_suffix": "- جداول.xlsx"
 }

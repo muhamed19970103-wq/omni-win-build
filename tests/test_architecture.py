@@ -67,6 +67,7 @@ LAYERS: dict[str, int] = {
     "domain": 7,  # domain: the six pack names, loaded only when asked for
     "engineering": 7,  # engineering: engineering answers from dated tables
     "fiscal": 7,  # fiscal: ledger and tax answers from rules packs
+    "export": 7,  # export: writes a computed table into a workbook, with defined names
     "reporting": 7,  # reporting: renders computed numbers with their sources
     # layer 8 - imports: read a file, run it through normalization + validation,
     # hand back a preview; and the engine adapters the shell calls, which compose
