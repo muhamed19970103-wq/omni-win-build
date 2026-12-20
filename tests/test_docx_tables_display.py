@@ -42,3 +42,48 @@ def test_the_panel_titles_each_table_with_its_size() -> None:
     titles = [title for title, _rows in tables_of(_read_docx_inline(FIXTURE))]
     assert len(titles) == 2
     assert all("3" in title for title in titles)
+
+
+MEEZAN = Path(__file__).parent / "corpus" / "docx-fixtures" / "meezan-4col-nested.docx"
+
+
+def test_the_document_export_uses_the_pdf_writer_and_names(tmp_path) -> None:
+    """مسار واحد للتصدير: نفس كاتب PDF، وأسماء `DOC_جدول_N` لكل جدول وعمود رقمي."""
+    from omni.export.pdf_workbook import docx_to_excel  # noqa: PLC0415
+
+    target = tmp_path / "meezan.xlsx"
+    result = docx_to_excel(MEEZAN, target)
+    assert target.exists()
+    assert result.sheets == 4  # الفهرس + ٣ جداول
+    names = set(result.column_names)
+    assert "DOC_جدول_1_مدين" in names
+    assert "DOC_جدول_1_الرصيد" in names
+
+
+def test_numbers_land_as_numbers_and_text_stays_text(tmp_path) -> None:
+    import openpyxl  # noqa: PLC0415
+
+    from omni.export.pdf_workbook import docx_to_excel  # noqa: PLC0415
+
+    target = tmp_path / "meezan.xlsx"
+    docx_to_excel(MEEZAN, target)
+    sheet = openpyxl.load_workbook(target)["جدول 1"]
+    assert sheet.cell(row=2, column=1).value == "النقدية بالصندوق"
+    assert sheet.cell(row=2, column=2).value == 125000
+    assert sheet.cell(row=3, column=4).value == -10032.4
+
+
+def test_the_export_refuses_to_write_over_formulas(tmp_path) -> None:
+    """نفس حوار تعارض الصيغ بتاع PDF — مش نسخة تانية."""
+    import openpyxl  # noqa: PLC0415
+
+    from omni.export.pdf_workbook import ExportError, docx_to_excel  # noqa: PLC0415
+
+    target = tmp_path / "book.xlsx"
+    book = openpyxl.Workbook()
+    book.active.title = "ملخص"
+    book.active["A1"] = "=SUM(1,2)"
+    book.save(target)
+    with pytest.raises(ExportError) as refusal:
+        docx_to_excel(MEEZAN, target, sheet="ملخص", cell="A1")
+    assert refusal.value.code == "OMNI-EXP-034"

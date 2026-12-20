@@ -7,13 +7,23 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import QComboBox, QLabel, QTableView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QLabel,
+    QPushButton,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
+)
 
 from omni.branding.catalog import t
+from omni.export.pdf_workbook import docx_to_excel
 from omni.ui.components.qss import sheet_switcher_rules
 
 
@@ -47,7 +57,16 @@ class DocumentTables(QWidget):
         self.view.setAlternatingRowColors(True)
         self.view.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.view, 1)
+        # التصدير من نفس التاب: نفس كاتب PDF، ومسار واحد للأسماء المعرّفة.
+        self.export_button = QPushButton(t("shell.document_tables.export"), self)
+        self.export_button.setObjectName("documentTablesExport")
+        self.export_button.clicked.connect(self.export_to_excel)
+        layout.addWidget(self.export_button)
+        self.status = QLabel("", self)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
         self._tables: list[tuple[str, list[list[str]]]] = []
+        self._source: Path | None = None
         self.show_tables([])
 
     def show_tables(self, tables: list[tuple[str, list[list[str]]]]) -> int:
@@ -59,6 +78,7 @@ class DocumentTables(QWidget):
             self.chooser.addItem(title)
         self.chooser.blockSignals(False)
         has_tables = bool(tables)
+        self.export_button.setVisible(has_tables)
         self.chooser.setVisible(has_tables)
         self.chooser_label.setVisible(has_tables)
         self.view.setVisible(has_tables)
@@ -69,6 +89,39 @@ class DocumentTables(QWidget):
         else:
             self.view.setModel(None)
         return len(tables)
+
+    def show_source(self, source: Path) -> None:
+        """الملف المفتوح — التصدير بيقرا منه بنفسه، مش من الجدول المرسوم."""
+        self._source = Path(source)
+
+    def export_to_excel(self, target: Path | None = None) -> Path | None:
+        """اكتب جداول المستند في مصنف جديد، وارجّع المسار أو None لو مفيش ملف."""
+        if self._source is None:
+            self.status.setText(t("shell.document_tables.no_source"))
+            return None
+        chosen = target
+        if chosen is None:
+            suggested = self._source.with_suffix(".xlsx")
+            picked, _filter = QFileDialog.getSaveFileName(
+                self, t("shell.document_tables.export"), str(suggested), "*.xlsx"
+            )
+            if not picked:
+                return None
+            chosen = Path(picked)
+        try:
+            result = docx_to_excel(self._source, chosen)
+        except Exception as error:  # الرسالة بتوصل عربي، مش traceback
+            self.status.setText(t("shell.document_tables.export_failed", reason=str(error)))
+            return None
+        self.status.setText(
+            t(
+                "shell.document_tables.exported",
+                path=str(result.path),
+                rows=f"{result.rows}",
+                sheets=f"{result.sheets}",
+            )
+        )
+        return result.path
 
     def table_at(self, index: int) -> tuple[str, list[list[str]]] | None:
         """الجدول اللي على الشاشة دلوقتي، للاختبارات وللتقرير."""

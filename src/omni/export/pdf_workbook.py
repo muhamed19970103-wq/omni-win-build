@@ -33,6 +33,8 @@ MIN_COLUMNS_TO_MIRROR = 2
 NAME_PREFIX = "PDF_جدول_"
 #: اسم ورقة الفهرس في المصنف الجديد.
 INDEX_SHEET = "الفهرس"
+#: بادئة أسماء جداول المستند (وورد/بوربوينت) في المصنف.
+DOC_NAME_PREFIX = "DOC_جدول_"
 
 
 @dataclass(frozen=True)
@@ -279,6 +281,69 @@ def pdf_to_excel(
             context={"target": str(target), "sheet": sheet, "cell": cell},
         )
     return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
+
+
+def docx_to_excel(
+    source: str | Path,
+    target: str | Path,
+    *,
+    sheet: str | None = None,
+    cell: str = "A1",
+    index: bool = True,
+    overwrite_formulas: bool = False,
+) -> PdfExcelResult:
+    """جداول المستند (وورد/بوربوينت) للمصنف — بنفس كاتب PDF بالحرف.
+
+    مسار واحد للتصدير: نفس `_new_workbook` ونفس `_place_into` ونفس فحص
+    التعارض. الفرق الوحيد إن البلوكات بتيجي من قارئ المستند بدل قارئ الـPDF،
+    والأسماء المعرّفة بتبدأ بـ`DOC_جدول_` بدل `PDF_جدول_`.
+    """
+    from omni.readers.ooxml import read_docx, read_pptx  # noqa: PLC0415 - قارئ المستند
+
+    path = Path(source)
+    outline = read_docx(path) if path.suffix.lower() == ".docx" else read_pptx(path)
+    blocks = blocks_from_document(outline)
+    if not blocks:
+        raise ExportError(
+            "مفيش جداول في المستند ده — مفيش حاجة تتكتب في إكسل",
+            code="OMNI-EXP-030",
+            context={"source": str(source)},
+        )
+    if sheet is None:
+        return _new_workbook(blocks, Path(target), index=index)
+    conflicts = formula_conflicts(target, sheet, cell, blocks)
+    if conflicts and not overwrite_formulas:
+        raise ExportError(
+            "المساحة دي فيها صيغ: " + "، ".join(conflicts[:8]) + ". الكتابة هتغيّر قيمتها.",
+            code="OMNI-EXP-034",
+            context={"target": str(target), "sheet": sheet, "cell": cell},
+        )
+    return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
+
+
+def blocks_from_document(outline: Any) -> list[TableBlock]:
+    """جداول المستند بلوكات جاهزة للكتابة: أول صف عناوين والباقي صفوف."""
+    blocks: list[TableBlock] = []
+    for table in getattr(outline, "tables", ()) or ():
+        cells = [list(row) for row in table.cells]
+        if not cells:
+            continue
+        header = cells[0]
+        rows = cells[1:]
+        if not any(str(cell).strip() for cell in header):
+            # مستند من غير صف عناوين: العناوين بتتولّد من رقم العمود.
+            header = [f"عمود {index + 1}" for index in range(len(cells[0]))]
+            rows = cells
+        number = len(blocks) + 1
+        blocks.append(
+            TableBlock(
+                name=f"{DOC_NAME_PREFIX}{number}",
+                sheet=f"جدول {number}",
+                header=[str(cell) for cell in header],
+                rows=[[str(cell) for cell in row] for row in rows],
+            )
+        )
+    return blocks
 
 
 def _unique(workbook: Any, base: str) -> str:

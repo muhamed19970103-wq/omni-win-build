@@ -903,6 +903,7 @@ class MainWindow(QMainWindow):
             panel.show_tables([])
             self.tabs.setTabVisible(tab, False)
             return 0
+        panel.show_source(target)
         count = panel.show_tables(tables_of(outline))
         self.tabs.setTabVisible(tab, count > 0)
         return count
