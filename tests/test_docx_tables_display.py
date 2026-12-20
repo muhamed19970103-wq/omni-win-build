@@ -87,3 +87,15 @@ def test_the_export_refuses_to_write_over_formulas(tmp_path) -> None:
     with pytest.raises(ExportError) as refusal:
         docx_to_excel(MEEZAN, target, sheet="ملخص", cell="A1")
     assert refusal.value.code == "OMNI-EXP-034"
+
+
+def test_a_table_inside_a_cell_is_still_text_not_a_table() -> None:
+    """DF-274 مثبَّت: الجدول الابن بييجي نص في خلية واحدة، مش جدول مستقل.
+
+    البند مفتوح في `docs/OPEN-DEFECTS.md`؛ التست ده بيحرس الحالة الحالية عشان
+    ما تتغيّرش بالسكوت، وأول ما الجدول الابن يبقى جدول بيتغيّر مع البند.
+    """
+    outline = _read_docx_inline(MEEZAN)
+    assert len(outline.tables) == 3
+    nested = outline.tables[2]
+    assert nested.cells[1][1] == "أب12"
