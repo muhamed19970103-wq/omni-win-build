@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import itertools
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -163,13 +164,39 @@ def _word_rows(words: list[Any]) -> list[tuple[float, float, float, str]]:
     return rows
 
 
+#: حروف عربية: وجود أي واحد منهم بيقول إن الخلية عربية.
+_ARABIC_LETTER = re.compile(r"[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]")
+#: أشكال الحروف التقديمية (ﺍﻟﺒﻴﺎﻥ): النص بيها جاي بترتيب بصري.
+_PRESENTATION_LETTER = re.compile(r"[\ufb50-\ufdff\ufe70-\ufeff]")
+
+
 def _cell_text(words: list[tuple[float, float, float, str]]) -> str:
-    """نص خلية واحدة: الكلمات بترتيب السطر ثم الموضع، مفصولة بمسافة."""
+    """نص خلية واحدة بالترتيب **المنطقي**، مرة واحدة ومن غير أي عكس بعدها.
+
+    الكلمات بتترتب على محور x حسب اتجاه النص: عربي = الأيمن الأول، غيره =
+    الأيسر الأول. وكل كلمة بتتطبَّع (NFKC) وبتتعكس **هي بس** لو جاية بأشكال
+    تقديمية، فالخلية بتتكوّن من الترتيب ده مباشرة. قبل كده كانت الكلمات بتتجمع
+    بصريًا والنص كله بيتعكس بعدين، فخلية عربية ٣ كلمات رجعت «الموردين ض.ق.م
+    المستحقة على» — كلمة اتقدّمت والباقي اتعكس.
+    """
     ordered = sorted(words, key=lambda word: (round(word[2], 1), word[0]))
-    parts: list[str] = []
-    for word in ordered:
-        parts.append(word[3])
+    joined = " ".join(word[3] for word in ordered)
+    right_to_left = len(_ARABIC_LETTER.findall(joined)) > len(re.findall(r"[A-Za-z]", joined))
+    parts = [_logical_word(word[3], right_to_left=right_to_left) for word in ordered]
+    if right_to_left:
+        parts.reverse()
     return " ".join(" ".join(parts).split())
+
+
+def _logical_word(text: str, *, right_to_left: bool) -> str:
+    """كلمة واحدة بترتيبها المنطقي: NFKC، وعكس الحروف بس لو أشكال تقديمية."""
+    raw = str(text)
+    # الفحص قبل NFKC: التطبيع بيشيل الأشكال التقديمية، وبعدها مفيش حاجة تتعكس.
+    visual = bool(_PRESENTATION_LETTER.search(raw))
+    base = unicodedata.normalize("NFKC", raw)
+    if right_to_left and visual:
+        return base[::-1]
+    return base
 
 
 def _table_from_grid(

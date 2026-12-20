@@ -77,6 +77,9 @@ class PdfExcelResult:
 
 #: حروف عربية وأشكالها التقديمية: وجود أي واحد منهم بيقول إن الخلية عربية.
 _ARABIC = re.compile(r"[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]")
+#: أشكال الحروف العربية التقديمية (ﺍﻟﺒﻴﺎﻥ): وجودها معناه إن النص جاي من رسم
+#: الـPDF بترتيب بصري. غيابها معناه إنه منطقي بالفعل، ومينفعش يتعكس تاني.
+_PRESENTATION = re.compile(r"[\ufb50-\ufdff\ufe70-\ufeff]")
 #: مقطع لاتيني/رقمي جوه نص عربي: بيفضل مقروء من الشمال لليمين زي ما هو.
 _LTR_RUN = re.compile(r"[0-9A-Za-z][0-9A-Za-z.,:/\-]*")
 
@@ -90,8 +93,16 @@ def _logical(text: str) -> str:
     النص يرجّع الترتيب المنطقي، وعكس كل مقطع رقمي/لاتيني تاني بيرجّعه مقروء
     من الشمال لليمين — الرقم «12,500.00» بيفضل 12,500.00.
     """
-    base = unicodedata.normalize("NFKC", str(text)).strip()
+    raw = str(text)
+    # الفحص **قبل** NFKC: التطبيع بيحوّل الأشكال التقديمية لحروف عادية، فلو
+    # فحصنا بعده مش بنلاقيها أبدًا والنص البصري بيرجع زي ما هو.
+    visual = bool(_PRESENTATION.search(raw))
+    base = unicodedata.normalize("NFKC", raw).strip()
     if not _ARABIC.search(base):
+        return base
+    if not visual:
+        # مفيش أشكال تقديمية: النص **منطقي** أصلًا (اللي جاي من `_cell_text` بعد
+        # ما رتّب الكلمات بنفسه). عكسه هنا كان بيقلب «البيان» لـ«نايبلا».
         return base
     return _LTR_RUN.sub(lambda match: match.group()[::-1], base[::-1])
 

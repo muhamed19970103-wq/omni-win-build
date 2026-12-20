@@ -188,3 +188,53 @@ def test_a_long_cell_and_an_empty_middle_cell_keep_one_row(tmp_path: Path) -> No
     assert all(len(row) == 3 for row in cells), cells
     assert cells[1][0] == "Other Receivables From Related Parties", cells[1]
     assert cells[3] == ["Cash Account", "", "6,200.00"], cells[3]
+
+
+@pytest.mark.parametrize(
+    ("label", "words"),
+    [
+        ("ض.ق.م المستحقة على الموردين", 4),
+        ("ض.ق.م المستحقة على الموردين والمقاولين", 5),
+        ("النقدية بالصندوق", 2),
+    ],
+)
+def test_an_arabic_cell_keeps_its_word_order(tmp_path: Path, label: str, words: int) -> None:
+    """خلية عربية متعددة الكلمات بترجع بترتيبها المنطقي، مش مقلوبة ولا متقدّمة.
+
+    العيب اللي الفريق لقاه: «ض.ق.م المستحقة على الموردين» رجعت «الموردين ض.ق.م
+    المستحقة على» — كلمة اتقدّمت والباقي اتعكس. السبب كان عكس النص كله بعد ما
+    الكلمات اتجمعت بصريًا؛ دلوقتي الكلمات بتترتب على x حسب الاتجاه مرة واحدة.
+    """
+    assert len(label.split()) == words
+    rows = [
+        ["البيان", "مدين", "دائن"],
+        [label, "0.00", "10,032.40"],
+        ["النقدية بالصندوق", "125,000.00", "0.00"],
+        ["رأس المال", "0.00", "90,000.00"],
+    ]
+    path = _drawn_pdf(tmp_path / "order.pdf", rows, right_to_left=True)
+    tables = _tables_in(path)
+    assert tables
+    cells = tables[0].cells
+    from omni.export.pdf_workbook import _logical  # noqa: PLC0415 - نفس تحويل المنتج
+
+    first_column = [_logical(row[0]) for row in cells]
+    assert label in first_column, first_column
+    assert len(cells[0]) == 3, cells[0]
+
+
+def test_a_drawn_header_with_two_word_columns_stays_three(tmp_path: Path) -> None:
+    """عمودين عنوانهم كلمتين («Debit Amount») مش معناها إن الجدول ٤ أو ٦ أعمدة."""
+    rows = [
+        ("Account Name", "Debit Amount", "Credit Amount"),
+        ("Rent Expense", "5,000.00", "0.00"),
+        ("Cash Account", "0.00", "6,200.00"),
+        ("Utilities Expense", "1,200.00", "0.00"),
+    ]
+    path = _drawn_pdf(tmp_path / "spaces.pdf", rows)
+    tables = _tables_in(path)
+    assert tables, "مفيش جدول اتلقى"
+    cells = tables[0].cells
+    assert len(cells[0]) == 3, f"الأعمدة: {len(cells[0])} — {cells[0]}"
+    assert cells[0] == ["Account Name", "Debit Amount", "Credit Amount"], cells[0]
+    assert ["Rent Expense", "5,000.00", "0.00"] in cells, cells
