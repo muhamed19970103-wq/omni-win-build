@@ -312,6 +312,10 @@ class Shell(QObject):
                 measurement_previewer=self._measurement_preview,
             )
             self.import_screen.import_requested.connect(self._on_import_requested)
+            # تاب «جداول المستند» بيتعمر لحظة المعاينة كمان، مش بعد التحميل بس:
+            # محمد بيفتح الوورد ويشوف الفقرات، فكان لازم يشوف جداوله في نفس
+            # اللحظة بدل ما يستنى استيراد.
+            self.import_screen.preview_requested.connect(self._on_preview_requested)
             tabs.insertTab(1, self.import_screen, t("shell.common.import"))
             if self.templates_payload:
                 self.templates = TemplateGallery(
@@ -2395,6 +2399,12 @@ class Shell(QObject):
         self.show_tab(getattr(self.window, "designer_scroll", None))
         self.notify(t("shell.controller.template_applied", name=payload.get("name")), "success")
         return len(cards)
+
+    def _on_preview_requested(self, path: str) -> None:
+        """المعاينة بتملّي تاب «جداول المستند» من نفس الملف، لو المستند فيه جداول."""
+        filler = getattr(self.window, "show_document_tables", None)
+        if filler is not None:
+            filler(Path(path))
 
     def _measurement_preview(self, path: str) -> dict[str, Any]:
         """ملف قياس: القارئ بيتنادى صراحةً من زراره، والمعاينة بترجع كبيانات للشاشة."""

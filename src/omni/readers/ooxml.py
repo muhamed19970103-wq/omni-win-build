@@ -239,14 +239,41 @@ def _word_paragraph(node: Any, index: int) -> Paragraph:
     return Paragraph(index=index, text="".join(run.text for run in runs), runs=runs, style=style)
 
 
+def _cell_span(cell: Any) -> int:
+    """عدد الأعمدة اللي الخلية واخداها: `w:gridSpan` وإلا واحد."""
+    span = cell.find(f"{W}tcPr/{W}gridSpan")
+    if span is None:
+        return 1
+    try:
+        return max(1, int(span.get(f"{W}val", "1")))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _cell_continues(cell: Any) -> bool:
+    """الخلية مكمّلة لخلية فوقها (`w:vMerge` من غير `restart`)."""
+    merge = cell.find(f"{W}tcPr/{W}vMerge")
+    return merge is not None and merge.get(f"{W}val", "continue") == "continue"
+
+
 def _word_table(node: Any, index: int) -> TableBlock:
-    """One Word table as rows of cell text."""
+    """One Word table as rows of cell text.
+
+    الدمج بيتمدد مش بيتشال: خلية `gridSpan=2` بتاخد عمودين (التاني فاضي)،
+    والخلية اللي مكمّلة فوقها بتاخد مكانها فاضي كمان. من غير ده الصفوف بتطلع
+    بأطوال مختلفة، والشبكة اللي بتترسم في التاب بتطلع أعمدة ناقصة.
+    """
     rows: list[tuple[str, ...]] = []
     for row in node.findall(f"{W}tr"):
         cells: list[str] = []
         for cell in row.findall(f"{W}tc"):
-            cells.append("".join(part.text or "" for part in cell.iter(f"{W}t")).strip())
+            text = "".join(part.text or "" for part in cell.iter(f"{W}t")).strip()
+            span = _cell_span(cell)
+            cells.append("" if _cell_continues(cell) else text)
+            cells.extend([""] * (span - 1))
         rows.append(tuple(cells))
+    width = max((len(row) for row in rows), default=0)
+    rows = [row + ("",) * (width - len(row)) for row in rows]
     return TableBlock(index=index, cells=tuple(rows))
 
 
