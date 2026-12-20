@@ -13,6 +13,7 @@ from omni.analysis.split_merge import (
     plan_split,
     restore_split,
 )
+from omni.ui.shell.split_merge_dialog import MergeDialog
 
 
 def _invoices() -> duckdb.DuckDBPyConnection:
@@ -165,3 +166,26 @@ def test_the_ribbon_carries_split_and_merge_and_the_result_opens_in_the_grid() -
     # الشبكة بقت بتقرا الجدول الناتج، والأصل زي ما هو.
     assert window.grid.model().source == "copy"
     assert connection.execute("SELECT count(*) FROM invoices").fetchone()[0] == 4
+
+
+def test_the_merge_dialog_shows_the_name_the_user_knows() -> None:
+    """القايمة بتعرض اسم الملف، والجدول الداخلي بيتحفظ في بيانات العنصر.
+
+    كانت بتعرض `src_2` و`__omni_work__…` — أسماء مالهاش معنى للمستخدم
+    (2026-12-20).
+    """
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE src AS SELECT 1 AS id, 10 AS amount")
+    connection.execute("CREATE TABLE src_2 AS SELECT 1 AS id, 20 AS total")
+    dialog = MergeDialog(
+        connection,
+        "src",
+        ["src_2"],
+        ["id", "amount"],
+        None,
+        labels={"src_2": "ميزان 2025.xlsx"},
+    )
+    assert dialog.table.currentText() == "ميزان 2025.xlsx"
+    assert dialog.table.currentData() == "src_2"
+    assert dialog._right_table() == "src_2"
+    dialog.close()

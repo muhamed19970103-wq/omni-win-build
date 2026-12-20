@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from omni.fiscal.taxcase import compute_case
-from omni.format.reasons import GENERIC_AR, arabic_reason, has_english_sentence
+from omni.format.reasons import GENERIC_AR, GENERIC_DOING, arabic_reason, has_english_sentence
 from omni.imports.service import explain_failure
 
 REPO = Path(__file__).resolve().parents[1]
@@ -98,8 +98,14 @@ def test_the_raw_text_is_kept_for_the_log_and_not_shown() -> None:
 
 
 def test_an_unmapped_failure_still_gets_an_arabic_sentence() -> None:
+    """التست اتغيّر 2026-12-20 بعد ما الجملة العامة بقت بتقول العملية.
+
+    المنتج بقى يستبدل `{doing}` باسم العملية («حفظ التقرير»)، فالمقارنة بقت
+    بالجملة بعد الاستبدال بالعملية الافتراضية، والمعنى اللي بيتقاس هو هو:
+    رسالة عربية بلا إنجليزي.
+    """
     reason = arabic_reason(RuntimeError("something nobody mapped went wrong here"))
-    assert reason == GENERIC_AR
+    assert reason == GENERIC_AR.format(doing=GENERIC_DOING)
     assert not has_english_sentence(reason)
 
 

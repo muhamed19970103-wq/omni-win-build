@@ -40,7 +40,11 @@ _TWO_WORDS = 2
 _PLACEHOLDER = re.compile(r"\{[^}]*\}")
 
 #: الجملة العامة لما مفيش حاجة أدق. بتقول اللي يعمله، مش اسم كلاس بايثون.
-GENERIC_AR = "حصل خطأ واحنا بنقرا الملف. جرّب تاني، ولو اتكرر ابعت الملف نفسه عشان نفحصه."
+#: الشكل فيه «{doing}»: العملية اللي كانت بتتنفّذ، لأن «حصل خطأ واحنا بنقرا
+#: الملف» كانت بتظهر كمان لما الحفظ أو التصدير يفشل (2026-12-20).
+GENERIC_AR = "الخطوة «{doing}» ما تمّتش. جرّبها تاني، ولو اتكرر ابعت ملف السجل عشان نفحصه."
+#: العملية الافتراضية لما محدش يقول إيه اللي كان بيحصل.
+GENERIC_DOING = "الملف"
 
 #: نوع الخطأ ← الجملة العربية اللي بتقول السبب والخطوة اللي بعدها.
 ARABIC_BY_EXCEPTION: dict[str, str] = {
@@ -84,26 +88,45 @@ def has_english_sentence(text: str) -> bool:
     return not _ARABIC_LETTER.search(body) and len(_LATIN_WORD.findall(body)) >= _TWO_WORDS
 
 
-def _clean(candidate: str) -> str:
+def _looks_arabic(text: str) -> bool:
+    """النص عربي فعلًا: حروفه العربية أكتر من اللاتينية، ومفيهوش `[Errno`."""
+    if "[Errno" in text:
+        return False
+    arabic = len(_ARABIC_LETTER.findall(text))
+    latin = len(_LATIN_WORD.findall(text))
+    return arabic > 0 and arabic >= latin
+
+
+def _clean(candidate: str, *, doing: str = GENERIC_DOING) -> str:
     """جملة عربية آمنة: لو فيها جملة إنجليزي بترجع الجملة العامة."""
-    return candidate if candidate and not has_english_sentence(candidate) else GENERIC_AR
+    if candidate and not has_english_sentence(candidate):
+        return candidate
+    return GENERIC_AR.format(doing=doing)
 
 
-def arabic_reason(error: Any, *, fallback_ar: str = GENERIC_AR) -> str:
+def arabic_reason(error: Any, *, fallback_ar: str = "", doing: str = GENERIC_DOING) -> str:
     """رسالة عربية بس عن سبب الفشل — من استثناء، أو من نص جاي من عملية تانية.
 
     ``OmniError`` بيرجّع رسالته هو (مكتوبة عربي)، والباقي بيتختار بنوع الخطأ.
     النص الخام مش بيرجع هنا أبدًا: مكانه `context` بتاع الاستثناء أو اللوج.
+    ``doing`` هي العملية اللي كانت بتتنفّذ («حفظ التقرير»، «دمج الجدولين»)،
+    فالرسالة العامة بتقول إيه اللي ما تمّش بدل «حصل خطأ».
     """
+    fallback = fallback_ar or GENERIC_AR.format(doing=doing)
     if isinstance(error, OmniError):
-        return _clean(error.message)
+        return _clean(error.message, doing=doing)
     if isinstance(error, str):
         # نص جاي من عملية تانية: لو عربي مقروء بيفضل زي ما هو (هو الأدق)،
         # ولو فيه جملة إنجليزي بيتشال.
-        return _clean(error.strip())
-    # رسالة الاستثناء نفسه: لو مكتوبة عربي بيفضل، لأنها الأقرب للحالة.
+        return _clean(error.strip(), doing=doing)
+    # رسالة الاستثناء نفسه: بتفضل بس لو مكتوبة **عربي**. نص إنجليزي زي
+    # «boom» أو «Bad CRC» كان بيوصل للمستخدم كما هو لأنه مش «جملة»، والمستخدم
+    # مالوش دعوة بيه (2026-12-20).
     own = str(error).strip()
-    if own and not has_english_sentence(own):
+    # «عربي» يعني حروفه العربية أكتر من اللاتينية: رسالة زي
+    # «[Errno 17] File exists: '/tmp/ملف.txt'» فيها حرف عربي (اسم الملف) وهي
+    # إنجليزي خام، وكانت بتوصل للمستخدم زي ما هي.
+    if own and not has_english_sentence(own) and _looks_arabic(own):
         return own
     name = type(error).__name__
     mapped = ARABIC_BY_EXCEPTION.get(name)
@@ -113,4 +136,4 @@ def arabic_reason(error: Any, *, fallback_ar: str = GENERIC_AR) -> str:
             mapped = ARABIC_BY_EXCEPTION.get(base.__name__)
             if mapped is not None:
                 break
-    return _clean(mapped or fallback_ar)
+    return _clean(mapped or fallback, doing=doing)

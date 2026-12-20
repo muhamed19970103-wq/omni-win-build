@@ -184,7 +184,9 @@ class BankScreen(TokenWidget):
             self._walk = None
             self._rows = []
             self._table.set_rows([])
-            self._summary.setText(t("shell.bank.refused", reason=arabic_reason(error)))
+            self._summary.setText(
+                t("shell.bank.refused", reason=arabic_reason(error, doing="قراءة الكشف البنكي"))
+            )
             self._status_label.setText("")
             return False
         # `ingest` بيرجّع جدول pyarrow، والتحليل بيتكلم polars.
@@ -227,7 +229,9 @@ class BankScreen(TokenWidget):
             self._result = None
             self._table.set_rows([])
             self._set_stats()
-            self._summary.setText(t("shell.bank.refused", reason=arabic_reason(error)))
+            self._summary.setText(
+                t("shell.bank.refused", reason=arabic_reason(error, doing="قراءة الكشف البنكي"))
+            )
             self._status_label.setText("")
             self._run.setEnabled(bool(self._book))
             return False

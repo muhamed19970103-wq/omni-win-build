@@ -193,7 +193,9 @@ class ImportScreen(QWidget):
         except Exception as error:
             # أي حاجة تانية من القارئ (ملف تالف، محرك ناقص) بتوصل كسطر عربي.
             # قبل كده كانت بتطلع من الزرار كاستثناء، فالمستخدم ما يشوفش أي رسالة.
-            self.status.setText(t("shell.import.preview_failed", reason=arabic_reason(error)))
+            self.status.setText(
+                t("shell.import.preview_failed", reason=arabic_reason(error, doing="معاينة الملف"))
+            )
             return None
         self.set_preview(payload)
         return payload
@@ -216,7 +218,9 @@ class ImportScreen(QWidget):
             self.show_refusal(refusal)
             return None
         except Exception as error:
-            self.status.setText(t("shell.import.preview_failed", reason=arabic_reason(error)))
+            self.status.setText(
+                t("shell.import.preview_failed", reason=arabic_reason(error, doing="معاينة الملف"))
+            )
             return None
         self.set_preview(payload)
         return payload

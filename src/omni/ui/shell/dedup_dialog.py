@@ -74,7 +74,9 @@ class DedupDialog(QDialog):
         try:
             plan = plan_duplicates(self._connection, self._source, column, mode=mode)
         except (DedupError, Exception) as error:
-            self.summary.setText(t("shell.dedup.failed", reason=arabic_reason(error)))
+            self.summary.setText(
+                t("shell.dedup.failed", reason=arabic_reason(error, doing="كشف التكرار"))
+            )
             self.apply_button.setEnabled(False)
             return None
         self._plan = plan

@@ -147,8 +147,14 @@ class MergeDialog(QDialog):
         tables: list[str],
         left_columns: list[str],
         parent: QWidget | None = None,
+        *,
+        labels: dict[str, str] | None = None,
     ) -> None:
-        """Build the dialog around the open table and the tables next to it."""
+        """Build the dialog around the open table and the tables next to it.
+
+        ``labels`` هي أسماء الملفات اللي المستخدم عارفها لكل جدول: القايمة كانت
+        بتعرض الأسماء الداخلية (`src_2`، `__omni_work__…`) وهو مالوش دعوة بيها.
+        """
         super().__init__(parent)
         self.setWindowTitle(t("shell.merge.title"))
         self._connection = connection
@@ -159,7 +165,9 @@ class MergeDialog(QDialog):
         layout = prepare(self)
         layout.addWidget(heading(t("shell.dialog.heading.merge"), self))
         self.table = QComboBox(self)
-        self.table.addItems(tables)
+        shown = labels or {}
+        for name in tables:
+            self.table.addItem(shown.get(name, name), name)
         self.table.currentTextChanged.connect(lambda _text: self._refill_keys())
         layout.addWidget(field_label(t("shell.dialog.label.table"), self))
         layout.addWidget(self.table)
@@ -187,9 +195,13 @@ class MergeDialog(QDialog):
         layout.addStretch(1)
         layout.addLayout(buttons_row(self, self.apply_button, self.preview_button))
 
+    def _right_table(self) -> str:
+        """اسم الجدول اليمين الداخلي، واللي على الشاشة هو اسم الملف."""
+        return str(self.table.currentData() or self.table.currentText())
+
     def _right_columns(self) -> list[str]:
         """أعمدة الجدول اليمين."""
-        right = self.table.currentText()
+        right = self._right_table()
         described = self._connection.execute(f'DESCRIBE "{right}"').fetchall()
         return [str(row[0]) for row in described]
 
@@ -205,7 +217,7 @@ class MergeDialog(QDialog):
 
     def preview(self) -> Any:
         """احسب خطة الدمج واعرض الأرقام — مفيش جدول بيتعمل هنا."""
-        right = self.table.currentText()
+        right = self._right_table()
         key = self.key.currentText()
         if not right or not key:
             self.summary.setText(t("shell.merge.pick"))

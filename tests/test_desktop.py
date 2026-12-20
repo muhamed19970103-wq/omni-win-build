@@ -123,3 +123,18 @@ def test_the_sample_folder_is_removed_when_the_program_exits(monkeypatch) -> Non
 def test_the_selftest_reports_ok_and_says_what_it_checked() -> None:
     """`--selftest` هو اللي الـworkflow بيسأله على الـexe المبني والمثبت."""
     assert desktop.report_selftest() == 0
+
+
+def test_an_unexpected_failure_says_what_stopped_and_what_to_do(tmp_path, monkeypatch) -> None:
+    """الرسالة العامة بتقول العملية والسبب ومكان السجل والخطوة اللي بعدها.
+
+    «حصل خطأ غير متوقع، والتفاصيل في ملف السجل» كانت بتسيب المستخدم ماعنده
+    أي فكرة عن اللي وقف ولا يعمل إيه (2026-12-20).
+    """
+    log = tmp_path / "startup.log"
+    monkeypatch.setenv("OMNI_STARTUP_LOG", str(log))
+    message = desktop.unexpected_message("حفظ التقرير")
+    assert "حفظ التقرير" in message, "اسم العملية اللي وقفت"
+    assert str(log) in message, "مكان السجل اللي فيه السبب"
+    assert "ابعت" in message, "الخطوة اللي بعدها"
+    assert "خطأ غير متوقع" not in message

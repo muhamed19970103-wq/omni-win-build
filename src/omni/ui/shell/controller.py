@@ -253,6 +253,9 @@ class Shell(QObject):
         super().__init__(window)
         self.window = window
         self.dataset_label = dataset_label
+        #: اسم المستخدم لكل جدول داخلي (`src_2` → «ميزان 2025.xlsx»)، عشان
+        #: القوايم ما تعرضش أسماء داخلية.
+        self.table_labels: dict[str, str] = {}
         self.theme_name = theme_name
         self.templates_payload = list(templates or [])
         self.previewer = previewer
@@ -1227,7 +1230,15 @@ class Shell(QObject):
         if not others:
             self.notify(t("shell.merge.no_tables"), "warning")
             return None
-        dialog = MergeDialog(model.connection, model.source, others, list(model.columns), window)
+        labels = {name: self.table_labels.get(name, name) for name in others}
+        dialog = MergeDialog(
+            model.connection,
+            model.source,
+            others,
+            list(model.columns),
+            window,
+            labels=labels,
+        )
         dialog.exec()
         self._merge_dialog = dialog
         if dialog.result_table:
@@ -1288,6 +1299,9 @@ class Shell(QObject):
         if model is None:
             return 0
         model.reload(name)
+        # الاسم اللي المستخدم شايفه لكل جدول: القوايم (دمج، مقارنة) بتعرض ده
+        # بدل الأسماء الداخلية زي `src_2`.
+        self.table_labels[name] = label or self.dataset_label or name
         window = cast(Any, self.window)
         grid = getattr(window, "grid", None)
         if grid is not None and hasattr(grid, "rebuild_filter_row"):
@@ -2022,10 +2036,18 @@ class Shell(QObject):
                 # اسم المشروع/العميل على الورق: كان بيتبعت فاضي، فالتقرير
                 # بيوصل للعميل من غير اسمه (DF-128).
                 client=str(getattr(window, "_dataset_label", "") or ""),
+                # اسم الملف اللي محمد فتحه، مش نسخة الأدلة اللي جنب التقرير.
+                source_name=str(getattr(self, "_loaded_file_name", "") or ""),
             )
             written = write_report(built.report, target)
         except Exception as error:
-            self.notify(t("shell.controller.report_failed", reason=arabic_reason(error)), "danger")
+            self.notify(
+                t(
+                    "shell.controller.report_failed",
+                    reason=arabic_reason(error, doing="حفظ التقرير"),
+                ),
+                "danger",
+            )
             return None
         window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
@@ -2056,7 +2078,13 @@ class Shell(QObject):
         try:
             written: Path = Path(writer(target))
         except Exception as error:
-            self.notify(t("shell.controller.report_failed", reason=arabic_reason(error)), "danger")
+            self.notify(
+                t(
+                    "shell.controller.report_failed",
+                    reason=arabic_reason(error, doing="حفظ التقرير"),
+                ),
+                "danger",
+            )
             return None
         window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
@@ -2158,7 +2186,11 @@ class Shell(QObject):
             written = export_html(screen, target)
         except Exception as error:
             self.notify(
-                t("shell.controller.dashboard_failed", reason=arabic_reason(error)), "danger"
+                t(
+                    "shell.controller.dashboard_failed",
+                    reason=arabic_reason(error, doing="فتح التحليل"),
+                ),
+                "danger",
             )
             return None
         window.statusBar().showMessage(t("shell.controller.dashboard_saved", name=written.name))
@@ -2534,7 +2566,10 @@ class Shell(QObject):
         try:
             project = load_project(path)
         except (OSError, ValueError) as error:
-            self.notify(t("shell.project.open_failed", reason=arabic_reason(error)), "danger")
+            self.notify(
+                t("shell.project.open_failed", reason=arabic_reason(error, doing="فتح المشروع")),
+                "danger",
+            )
             return False
         matches, message = verify_source(project)
         if not matches and not choice:

@@ -114,7 +114,21 @@ prepare_bundled_ocr()
 #: The one line a reader sees when the program fails at something it did not
 #: expect. The traceback goes to the log; a windowed build has no console anyway.
 UNEXPECTED_CODE = "OMNI-CORE-000"
-UNEXPECTED_ARABIC = "حصل خطأ غير متوقع، والتفاصيل في ملف السجل"
+#: الرسالة بتقول **إيه اللي ما تمّش**، و**إن السبب في السجل**، و**إيه اللي
+#: يتعمل** — مش «حصل خطأ غير متوقع» وبس. `{doing}` هي العملية اللي كانت شغالة.
+UNEXPECTED_ARABIC = (
+    "البرنامج وقف وهو بينفّذ «{doing}» قبل ما يخلص. السبب مسجّل في ملف السجل: {log}. "
+    "ابعت الملف ده مع وصف اللي كنت بتعمله، وافتح البرنامج تاني. "
+    "الشغل اللي اتحفظ قبل كده مش متأثر."
+)
+#: العملية الافتراضية لما محدش يعرف إيه اللي كان بيحصل.
+UNEXPECTED_DOING = "العملية الحالية"
+
+
+def unexpected_message(doing: str = UNEXPECTED_DOING) -> str:
+    """السطر اللي بيتقال للمستخدم لما يقع خطأ مش متوقع، ومعاه مكان السجل."""
+    log = startup_log_path()
+    return UNEXPECTED_ARABIC.format(doing=doing, log=str(log) if log else "مجلد البرنامج")
 
 
 def startup_log_path() -> Path | None:
@@ -256,7 +270,7 @@ def _install_excepthook() -> None:
         log_startup("".join(traceback.format_exception(kind, error, tb)))
         crashdump.write_dump(kind, error, tb)
         # A traceback is for the log, not for the person in front of the window.
-        sys.stderr.write(f"خطأ: {UNEXPECTED_ARABIC} ({UNEXPECTED_CODE})\n")
+        sys.stderr.write(f"خطأ: {unexpected_message()} ({UNEXPECTED_CODE})\n")
 
     sys.excepthook = hook
 
@@ -665,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # the windowed build has no console to print to
         log_startup(f"{FAILED_MARKER} {type(error).__name__}: {error}")
         log_startup(traceback.format_exc())
-        sys.stderr.write(f"خطأ: {UNEXPECTED_ARABIC} ({UNEXPECTED_CODE})\n")
+        sys.stderr.write(f"خطأ: {unexpected_message()} ({UNEXPECTED_CODE})\n")
         return EXIT_FAILURE
 
 

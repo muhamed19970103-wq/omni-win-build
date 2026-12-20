@@ -397,8 +397,14 @@ def build_from_table(
     vat: VatEvidence | None = None,
     moment: datetime | None = None,
     client: str = "",
+    source_name: str = "",
 ) -> TableReport:
-    """ابنِ تقرير الجدول المفتوح بالقالب المختار، واكتبه، ورجّع مكانه."""
+    """ابنِ تقرير الجدول المفتوح بالقالب المختار، واكتبه، ورجّع مكانه.
+
+    ``source_name`` هو اسم الملف اللي المستخدم فتحه. من غيره التقرير كان
+    بيقول للعميل إن الجدول المقروء هو نسخة الأدلة اللي البرنامج بيكتبها جنبه
+    (`<اسم التقرير>-source.xlsx`) — اسم ملف مش موجود على جهاز حد (2026-12-20).
+    """
     view = _plain(view)
     target = Path(out)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -417,7 +423,9 @@ def build_from_table(
     headings_en = list(template.sections_en)
     # كل قسم بياخد اللي بيخصه، والقسم اللي ماله حاجة بيتشال بالكامل: تقرير
     # فيه قسم فاضي بيبان ناقص، وتقرير فيه صفر كاذب أسوأ من الاتنين.
-    summary = [paragraph(_identity(connection, view, source, sha, stamp, source.name), "")]
+    summary = [
+        paragraph(_identity(connection, view, source, sha, stamp, source_name or source.name), "")
+    ]
     figures = [_figures(connection, view, columns, ref)] if columns else []
     notes = _findings_block(findings)
     fiscal, vat_source = _vat_block(vat, target) if vat is not None else ([], {})
