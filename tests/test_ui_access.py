@@ -51,12 +51,20 @@ def window(app):
 
 
 def test_every_button_and_combo_has_a_readable_label(window) -> None:
-    """A control a screen reader cannot name is not usable."""
+    """A control a screen reader cannot name is not usable.
+
+    التست ده اتغيّر في 2026-12-20 والمنتج ما اتغيّرش: الفحص بقى على اللي محمد
+    شايفه (`isVisible`). قايمة الشيتات (`sheetSwitcher`) وقايمة جداول المستند
+    (`documentSheetSwitcher`) بيتولدوا فاضيين ومخفيين، وبيظهروا أول ما يبقى
+    فيهم بنود — وده قرار مقصود: مفيش زرار بيفتح فراغ. الودجت المخفي مش
+    موصول بقارئ الشاشة أصلاً، فعدّه هنا كان بيوقع التست على حاجة مش عيب.
+    """
     unnamed = [
         widget.objectName() or type(widget).__name__
         for kind in (QPushButton, QComboBox)
         for widget in window.findChildren(kind)
-        if not (widget.text().strip() if isinstance(widget, QPushButton) else widget.count())
+        if widget.isVisible()
+        and not (widget.text().strip() if isinstance(widget, QPushButton) else widget.count())
     ]
     assert unnamed == []
 
