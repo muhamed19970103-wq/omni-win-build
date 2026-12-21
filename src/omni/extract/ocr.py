@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import os
 import shutil
 import subprocess
@@ -33,6 +34,8 @@ from omni.core.exceptions import OmniError
 from omni.extract.models import BBox, Word
 from omni.extract.workers import register
 from omni.pdf.document import Page, PdfDocument
+
+LOGGER = logging.getLogger(__name__)
 
 TESSERACT = shutil.which("tesseract") or ""
 DEFAULT_LANG = "ara+eng"
@@ -428,6 +431,11 @@ def ocr_image(
     requested = [item for item in lang.split("+") if item]
     missing = [item for item in requested if item not in languages]
     if missing:
+        # التفاصيل (أنهي لغات ناقصة والموجود إيه) مكانها اللوج؛ اللي على الشاشة
+        # جملة عربية واحدة مفهومة من `format/reasons.py`.
+        LOGGER.warning(
+            "OCR language data missing: missing=%s available=%s", missing, list(languages)
+        )
         raise OcrError(
             "the OCR engine is missing language data",
             code="OMNI-EXT-034",

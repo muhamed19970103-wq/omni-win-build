@@ -200,10 +200,7 @@ def formula_conflicts(
             except ExportError:
                 continue
             overlaps = not (
-                right < start_column
-                or left > last_column
-                or bottom < start_row
-                or top > last_row
+                right < start_column or left > last_column or bottom < start_row or top > last_row
             )
             if overlaps:
                 found.append(f"الاسم {name}")
@@ -243,7 +240,9 @@ def _blocks(tables: list[TableGrid], *, minimum_confidence: float) -> list[Table
 
 def read_tables(source: str | Path, *, minimum_confidence: float = 0.5) -> list[TableBlock]:
     """جداول الـPDF كبلوكات جاهزة للكتابة (مفيش كتابة هنا)."""
-    result = extract_document(Path(source), ExtractOptions(ocr=False))
+    # بلوك لكل جدول في صفحته: كشف ١١ صفحة كان بيتلحّم في ورقة واحدة
+    # بـ275 صف، والمستخدم مش عارف فين صفحة ٢ تبدأ.
+    result = extract_document(Path(source), ExtractOptions(ocr=False, stitch=False))
     return _blocks(list(result.report.tables), minimum_confidence=minimum_confidence)
 
 
@@ -500,9 +499,7 @@ def _write_index(
         row += 1
 
 
-def _new_workbook(
-    blocks: list[TableBlock], target: Path, *, index: bool = True
-) -> PdfExcelResult:
+def _new_workbook(blocks: list[TableBlock], target: Path, *, index: bool = True) -> PdfExcelResult:
     """مصنف جديد: ورقة لكل جدول، اسم معرّف على كل بلوك وكل عمود رقمي، وفهرس."""
     import xlsxwriter  # noqa: PLC0415 - الكاتب بيتحمّل عند التصدير بس
 
@@ -614,8 +611,7 @@ def _place_into(
             workbook.defined_names[column_name] = DefinedName(
                 column_name,
                 attr_text=(
-                    f"'{target_sheet}'!${letter}${first_data}"
-                    f":${letter}${max(row - 1, first_data)}"
+                    f"'{target_sheet}'!${letter}${first_data}:${letter}${max(row - 1, first_data)}"
                 ),
             )
             placed_columns.append(column_name)

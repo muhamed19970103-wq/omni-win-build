@@ -2534,7 +2534,13 @@ class Shell(QObject):
         sheet = None
         if self.import_screen is not None:
             sheet = self.import_screen.chosen_sheet()
-        self.load_path(path, table_name or "src", sheet=sheet)
+        try:
+            self.load_path(path, table_name or "src", sheet=sheet)
+        finally:
+            # «يستورد: …» كانت بتفضل على الشاشة بعد ما الاستيراد يخلص أو يفشل،
+            # فالمستخدم بيفضل مستني شغل خلص.
+            if self.import_screen is not None:
+                self.import_screen.clear_status()
 
     def set_demo(self, session: DemoSession) -> Badge:
         """Say on every tab that this is a demonstration, and whose data it shows.

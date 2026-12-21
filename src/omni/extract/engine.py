@@ -140,6 +140,10 @@ class ExtractOptions:
     review_threshold: float = 0.9
     max_pages: int | None = None
     tables: bool = True
+    #: دمج جدول بيكمّل في الصفحة اللي بعدها في جدول واحد. التحليل بيفضله
+    #: (كشف البنك جدول واحد طويل)، لكن التصدير لإكسل بيقفله: كشف ١١ صفحة
+    #: كان بيطلع ورقة واحدة بـ275 صف، والمراجع شاف ده عيب.
+    stitch: bool = True
     #: Read the Arabic-Indic numerals of a scanned page with the numeral reader
     #: and put them where the OCR engine's wrong ones were. The engine cannot
     #: read those digits at all, so this is the difference between a scanned
@@ -452,7 +456,8 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
     finally:
         document.close()
 
-    tables = stitch_multipage([table for page in pages for table in page.tables])
+    page_tables = [table for page in pages for table in page.tables]
+    tables = stitch_multipage(page_tables) if settings.stitch else page_tables
     repeated = repeated_texts(pages)
     lines: list[TextLine] = []
     furniture_lines: list[TextLine] = []

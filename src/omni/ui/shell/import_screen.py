@@ -380,3 +380,7 @@ class ImportScreen(QWidget):
         self.import_requested.emit(path, name)
         self.status.setText(t("shell.import.imports", name=name))
         return (path, name)
+
+    def clear_status(self) -> None:
+        """امسح سطر «يستورد: …» — الشغل خلص، والسطر مش بيقول حاجة صح بعده."""
+        self.status.setText("")

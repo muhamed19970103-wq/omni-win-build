@@ -180,3 +180,19 @@ def test_a_locked_pdf_says_so_and_does_not_ask_for_a_retry() -> None:
     )
     assert "تالف" in broken, broken
     assert "جرّبها تاني" not in broken, broken
+
+
+def test_the_missing_arabic_ocr_data_is_explained_without_library_details() -> None:
+    """OMNI-EXT-034: جملة عربية مفهومة — من غير أسماء لغات ولا قوايم في الشاشة."""
+    from omni.extract.ocr import OcrError  # noqa: PLC0415 - الكود اللي بيطلع الرسالة
+    from omni.format.reasons import arabic_reason  # noqa: PLC0415
+
+    error = OcrError(
+        "the OCR engine is missing language data",
+        code="OMNI-EXT-034",
+        context={"missing": ["ara"], "available": ["eng", "osd"]},
+    )
+    sentence = arabic_reason(error, fallback_ar="تعذّر قراءة الملف")
+    assert "اللغة العربية" in sentence, sentence
+    for leak in ("ara", "eng", "osd", "[", "]"):
+        assert leak not in sentence, (leak, sentence)
