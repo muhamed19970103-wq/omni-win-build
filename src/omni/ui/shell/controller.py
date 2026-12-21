@@ -3141,6 +3141,18 @@ class Shell(QObject):
         analysis = getattr(self, "analysis", None)
         if analysis is not None:
             analysis.set_source(model.connection, model.source)
+        # نوع المستند من الجدول المفتوح: الشيب، والتاب اللي بيفتح، وتحليله.
+        # مكانه هنا (بعد ما الشاشات اتوجّهت للجدول) وبره `if bar is not None`:
+        # البلوك ده كان مربوط بوجود شريط الملف، فلو الشريط مش موجود (أو في مسار
+        # فتح تاني) التصنيف والتحليل ما كانوش بيوصلوا للشاشة — اللي حصل في
+        # مراجعة 0.1.23. وبيتقال قبل توصيل كشف البنك لأنه بيقرا `_document_kind`.
+        kind, profile = self.open_table_profile(model)
+        self.apply_content_kind(kind)
+        classification = self.classify_open_document(model)
+        self.apply_document_kind(classification)
+        self.apply_screen_defaults(model, kind, profile)
+        self.apply_document_tab(classification)
+        self.apply_kind_analysis(model, classification)
         review = getattr(self, "review_screen", None)
         if review is not None:
             review.set_model(model)
@@ -3173,20 +3185,6 @@ class Shell(QObject):
                 # عدد الشيتات من القايمة اللي اتعمرت من المصنف، مش تقدير.
                 sheets=len(getattr(self, "_sheet_names", ()) or ()) or 1,
             )
-            # الملف هو اللي يحدد الشاشات: النوع بيتقرا من الجدول المفتوح نفسه
-            # لحظة ما يتحمّل، مش بإعداد بيتحفظ ولا بسؤال.
-            kind, profile = self.open_table_profile(model)
-            self.apply_content_kind(kind)
-            # نوع المستند المحاسبي الدقيق (ميزان مراجعة، كشف بنك، …) بيتقال
-            # جنبه في نفس الشيب: الملف بيقول هو إيه، مش اسمه.
-            classification = self.classify_open_document(model)
-            self.apply_document_kind(classification)
-            self.apply_screen_defaults(model, kind, profile)
-            # نوع المستند بيفتح تاب تحليله: ميزان المراجعة يفتح على «قفل الشهر»
-            # اللي فيه بطاقة الميزان محسوبة من نفس الجدول، مش على شبكة عامة.
-            self.apply_document_tab(classification)
-            # والخمسة التانية تحليلها كارت فوق شاشة التحليل، من نفس الجدول.
-            self.apply_kind_analysis(model, classification)
         # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
         # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
         bank = getattr(self, "bank", None)

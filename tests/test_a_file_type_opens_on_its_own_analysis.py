@@ -73,6 +73,9 @@ def test_an_invoice_file_opens_on_the_analysis_with_its_own_numbers(tmp_path: Pa
         assert report.breaks[0].reference == "INV-2"
         assert round(report.breaks[0].difference, 2) == 10.00
         assert "مكسور" in report.matching_sentence()
+        # سطر الفلوس كان بيقول «مفيش عمود مبلغ في الجدول» وفيه ٣ أعمدة مبالغ
+        # (صافي/ضريبة/إجمالي) — لأن «إجمالي» بلا «ال» مكانش معروف كاسم مبلغ.
+        assert "مفيش عمود مبلغ" not in shell.analysis.summary()
     finally:
         window.close()
 
@@ -209,5 +212,26 @@ def test_a_two_row_table_is_not_a_single_document(tmp_path: Path) -> None:
     try:
         report = window.shell.analysis.kind_card.report
         assert not (report is not None and getattr(report, "kind", "") in {"شيك", "إيصال"})
+    finally:
+        window.close()
+
+
+def test_opening_a_workbook_does_not_claim_the_sheet_was_swapped(tmp_path: Path) -> None:
+    """فتح مصنف عادي ما بيقولش «فتحتلك ورقة بدلها» — مفيش ورقة اتطلبت أصلًا.
+
+    اللي حصل في مراجعة 0.1.23: ملف عادي (٣ صفوف) طلع سطر «الورقة «بيانات» فيها
+    عنوان بس — فتحتلك «بيانات» بدلها»، والورقة هي هي.
+    """
+    path = _book(
+        tmp_path / "عادي2.xlsx",
+        (("ملاحظة", "قيمة"), ("سطر أول", 1), ("سطر تاني", 2)),
+    )
+    _app, window, _facts = build_window(["--file", str(path)])
+    try:
+        # نفس المسار اللي الشاشة بتقرا منه، بالحرف: فتح من غير ورقة مطلوبة.
+        prepared = window.prepare_load(path, sheet=None)
+        assert prepared["sheet"] == "Sheet"
+        # مفيش ورقة اتطلبت، فمفيش «بدّلتلك» — الرسالة دي كانت بتطلع هنا.
+        assert prepared["sheet_substituted"] is False
     finally:
         window.close()
