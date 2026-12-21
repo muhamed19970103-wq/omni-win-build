@@ -1346,10 +1346,19 @@ def _image_lines(path: Path, limit: int | None = None) -> list[list[Any]]:
     try:
         words, _meta = ocr_image(path.read_bytes(), page=0, dpi=300)
     except OcrError as error:
+        # نص الاستثناء الخام إنجليزي («the OCR engine is missing language
+        # data»)، وكان بيوصل للمستخدم ملزوق في جملة عربية. الجملة العربية
+        # موجودة في `format/reasons.py` بكودها، والتفاصيل مكانها `context`.
+        from omni.format.reasons import arabic_reason  # noqa: PLC0415
+
         raise OmniValueError(
-            f"تعذّر تشغيل OCR على الصورة: {error}",
-            code="OMNI-IO-013",
-            context={"path": str(path), "reason": type(error).__name__},
+            arabic_reason(error, fallback_ar="تعذّر تشغيل OCR على الصورة."),
+            code=str(getattr(error, "code", "") or "OMNI-IO-013"),
+            context={
+                "path": str(path),
+                "reason": type(error).__name__,
+                "detail": str(error)[:300],
+            },
         ) from error
 
     lines: dict[int, list[tuple[float, str]]] = {}

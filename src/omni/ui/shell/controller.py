@@ -2540,13 +2540,10 @@ class Shell(QObject):
         sheet = None
         if self.import_screen is not None:
             sheet = self.import_screen.chosen_sheet()
-        try:
-            self.load_path(path, table_name or "src", sheet=sheet)
-        finally:
-            # «يستورد: …» كانت بتفضل على الشاشة بعد ما الاستيراد يخلص أو يفشل،
-            # فالمستخدم بيفضل مستني شغل خلص.
-            if self.import_screen is not None:
-                self.import_screen.clear_status()
+        # سطر «يستورد: …» بيتنضف لما القراءة تخلص — في `_after_load` أو
+        # `_on_load_failed`. التنضيف هنا كان بيسبق كتابة السطر نفسه: الشاشة
+        # بتبعت الإشارة الأول وبعدها بتكتب «يستورد»، فالكتابة كانت بتغلب.
+        self.load_path(path, table_name or "src", sheet=sheet)
 
     def _asks_for_password(self, target: Path) -> bool:
         """هل الملف ده مقفول بكلمة سر فعلية (مش مشفّر بصلاحيات)؟."""
@@ -3093,6 +3090,12 @@ class Shell(QObject):
             application.processEvents()
         return self.load_state.get("facts")
 
+    def _clear_import_status(self) -> None:
+        """امسح «يستورد: …» بعد ما القراءة تخلص — نجحت أو فشلت."""
+        screen = getattr(self, "import_screen", None)
+        if screen is not None:
+            screen.clear_status()
+
     def _on_load_read(self, prepared: dict[str, Any]) -> None:
         """The read is done: put the table on screen, here on the interface thread."""
         apply_load = getattr(self.window, "apply_load", None)
@@ -3105,6 +3108,7 @@ class Shell(QObject):
             return
         self.load_state["facts"] = facts
         self._after_load(facts)
+        self._clear_import_status()
 
     def _on_load_failed(self, message: str) -> None:
         """A read that failed is reported with the reason, and never silently."""
@@ -3116,6 +3120,7 @@ class Shell(QObject):
         # النص العربي اللي الخدمة بنته بيوصل زي ما هو؛ `explain` للاستثناءات
         # اللي لسه إنجليزي.
         self.report_problem(t("shell.controller.load_failed", source=name), user_reason(message))
+        self._clear_import_status()
 
     def update_project_bar(self, facts: dict[str, Any] | None = None) -> int:
         """Put the open project on its bar: which file, how many rows, how many columns.
