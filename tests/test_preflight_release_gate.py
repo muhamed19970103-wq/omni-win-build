@@ -16,6 +16,7 @@ from scripts.preflight_release import (
     PreflightError,
     check_changelog,
     check_docs,
+    check_package_agrees_with_build_record,
     check_trees_match,
     version_of,
 )
@@ -110,3 +111,81 @@ def test_the_build_record_file_does_not_fail_the_comparison(tmp_path: Path) -> N
     work = _repo(tmp_path / "work", {"a.py": "1\n"})
     build = _repo(tmp_path / "build", {"a.py": "1\n", "BUILD-RECORD.md": "record\n"})
     check_trees_match(work, build)
+
+
+def _package(
+    root: Path, *, installer_size: str, sha256: str, md5: str, version: str = "0.1.26"
+) -> Path:
+    """حزمة صغيرة: BUILD-RECORD + اقرأني + MD5.txt، زي اللي بتترفع على درايف."""
+    root.mkdir(parents=True, exist_ok=True)
+    record = (
+        f"version: {version}\n"
+        "sha: d8529eda6e24231e37ef6ce83001aa057eb8a274\n\n"
+        "the release asset:\n"
+        f"  OmniAnalyzer-Setup-{version}.exe, {installer_size} bytes,\n"
+        f"  sha256 {sha256}\n"
+        f"  md5 {md5}\n"
+    )
+    (root / "BUILD-RECORD - d8529ed.md").write_text(record, encoding="utf-8")
+    return root
+
+
+def _readme(root: Path, *, version: str, size: str, sha256: str, md5: str) -> None:
+    """«اقرأني» بالأرقام اللي بتتقال للمستخدم."""
+    text = (
+        f"الاستعادة الكاملة — OmniAnalyzer {version}\n\n"
+        f"المثبت الجاهز (OmniAnalyzer-Setup-{version}.exe)\n"
+        f"  الحجم: {size} بايت\n"
+        f"  SHA-256: {sha256}\n"
+        f"  MD5:     {md5}\n"
+    )
+    (root / "اقرأني - الاستعادة.txt").write_text(text, encoding="utf-8")
+
+
+SHA = "1a5a494e8d4ac41ac805fd166ba7492bb61dda5007d5b8f095a66520d874c5de"
+MD5 = "5948865b70d81bc507bbe0f364d993b6"
+
+
+def test_a_package_whose_numbers_agree_passes(tmp_path: Path) -> None:
+    """الكونترول الموجب: اقرأني بيقول نفس أرقام السجل."""
+    root = _package(tmp_path / "pkg", installer_size="205,386,657", sha256=SHA, md5=MD5)
+    _readme(root, version="0.1.26", size="205,386,657", sha256=SHA, md5=MD5)
+    check_package_agrees_with_build_record(root)
+
+
+def test_a_readme_with_the_previous_versions_fingerprints_is_refused(tmp_path: Path) -> None:
+    """اللي حصل فعلًا في 0.1.23: اقرأني نسخة من 0.1.21 — حجم وبصمة إصدار تاني."""
+    root = _package(tmp_path / "pkg", installer_size="205,386,657", sha256=SHA, md5=MD5)
+    _readme(
+        root,
+        version="0.1.26",
+        size="205,362,847",
+        sha256="d41845cb76c0e0b8a1196b25febd896ccab4bf8b36461cc12e244889082dd48a",
+        md5="699dbdb3ce079c1436ba66158ccb2d5b",
+    )
+    with pytest.raises(PreflightError) as raised:
+        check_package_agrees_with_build_record(root)
+    assert "حجم المثبت" in str(raised.value)
+    assert "sha256" in str(raised.value)
+
+
+def test_a_readme_that_names_another_version_is_refused(tmp_path: Path) -> None:
+    """«اقرأني» بيقول نسخة والسجل بيقول غيرها."""
+    root = _package(tmp_path / "pkg", installer_size="205,386,657", sha256=SHA, md5=MD5)
+    _readme(root, version="0.1.21", size="205,386,657", sha256=SHA, md5=MD5)
+    with pytest.raises(PreflightError) as raised:
+        check_package_agrees_with_build_record(root)
+    assert "نسخة 0.1.21" in str(raised.value)
+
+
+def test_an_md5_list_that_disagrees_with_the_files_is_refused(tmp_path: Path) -> None:
+    """MD5.txt بيشيل بصمة قديمة للملف اللي جنبه."""
+    root = _package(tmp_path / "pkg", installer_size="205,386,657", sha256=SHA, md5=MD5)
+    _readme(root, version="0.1.26", size="205,386,657", sha256=SHA, md5=MD5)
+    (root / "bundle.bin").write_bytes(b"real bytes\n")
+    (root / "MD5.txt").write_text(
+        "00000000000000000000000000000000  bundle.bin\n", encoding="utf-8"
+    )
+    with pytest.raises(PreflightError) as raised:
+        check_package_agrees_with_build_record(root)
+    assert "MD5.txt" in str(raised.value)

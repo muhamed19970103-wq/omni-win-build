@@ -20,6 +20,12 @@
 5. أرقام السجل متجددة: السكربتات بتاعة الأرقام بتتأكد بـ`--check` من غير ما
    تغيّر حاجة.
 6. لو أي واحد فشل: بيتطبع إيه بالظبط، والخروج بكود 1 — والرن ما بيتشغّلش.
+
+وفيه فحص سادس اختياري (`--package-dir`): بصمات وأرقام أي ملف نصي جوه حزمة
+التسليم (اقرأني، MD5.txt، رابط المثبت) لازم تطابق `BUILD-RECORD` جوه نفس
+الحزمة. السبب: حزمة 0.1.23 كان «اقرأني» بتاعها نسخة من 0.1.21 — كل أرقامها
+بتوع إصدار تاني، والملف الوحيد اللي كان صح هو السجل، فبقى فيه تناقض جوه
+نفس الفولدر.
 """
 
 from __future__ import annotations
@@ -30,8 +36,9 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -190,15 +197,142 @@ def check_numbers(repo: Path) -> None:
             raise PreflightError(f"{' '.join(command)} رفض:\n" + "\n".join(tail))
 
 
-def run(work: Path, build: Path) -> int:
-    """نفّذ الفحوصات الستة بالترتيب، واطبع سطر لكل واحد."""
-    checks = (
+#: امتدادات الملفات النصية اللي بتشيل بصمات جوه حزمة التسليم.
+PACKAGE_TEXT_SUFFIXES: Final[tuple[str, ...]] = (".txt", ".md")
+
+#: طول المسافة اللي بعد اسم المثبت اللي بيتدور فيها على بصمته.
+FINGERPRINT_WINDOW: Final = 400
+
+
+class InstallerFacts(NamedTuple):
+    """اللي `BUILD-RECORD` بيقوله عن المثبت المسلَّم."""
+
+    version: str
+    name: str
+    size: int
+    sha256: str
+    md5: str
+
+
+def read_build_record(package: Path) -> InstallerFacts:
+    """أرقام المثبت من `BUILD-RECORD` جوه الحزمة."""
+    records = sorted(package.glob("BUILD-RECORD*.md"))
+    if not records:
+        raise PreflightError(f"مفيش BUILD-RECORD في {package}")
+    text = records[0].read_text(encoding="utf-8")
+    version = re.search(r"^version: (\S+)$", text, re.MULTILINE)
+    asset = re.search(
+        r"the release asset:\s*\n\s*(\S+), ([\d,]+) bytes,\s*\n\s*sha256 ([0-9a-fA-F]{64})"
+        r"\s*\n\s*md5 ([0-9a-fA-F]{32})",
+        text,
+    )
+    if version is None or asset is None:
+        raise PreflightError(f"BUILD-RECORD مش مفهوم: {records[0].name}")
+    return InstallerFacts(
+        version=version.group(1),
+        name=asset.group(1),
+        size=int(asset.group(2).replace(",", "")),
+        sha256=asset.group(3).lower(),
+        md5=asset.group(4).lower(),
+    )
+
+
+def _package_text_files(package: Path) -> list[Path]:
+    """ملفات الحزمة النصية على المستوى الأول.
+
+    فولدر «الكود الكامل بلغة واحدة لكل ملف» مستثنى: ده نص السورس نفسه، وفيه
+    ذكر لكل إصدار قديم في CHANGELOG — مقارنته بالسجل بتطلع ضوضاء مش غلط.
+    """
+    found = [
+        path
+        for path in sorted(package.iterdir())
+        if path.is_file()
+        and path.suffix.lower() in PACKAGE_TEXT_SUFFIXES
+        and not path.name.startswith("BUILD-RECORD")
+    ]
+    if not found:
+        raise PreflightError(f"مفيش ملفات نصية في {package}")
+    return found
+
+
+def check_package_agrees_with_build_record(package: Path) -> None:
+    """أي بصمة أو حجم في أي ملف نصي جوه الحزمة يطابق `BUILD-RECORD`.
+
+    السبب: حزمة 0.1.23 كان «اقرأني» بتاعها نسخة من 0.1.21 — حجم المثبت
+    وبصمتين وسويت كاملة كلهم بتوع إصدار تاني، ومحمد بيدوّر على الرقم في
+    الملفات مش في السجل. الفحص ده بيمنع رفع حزمة فيها رقمين متضاربين.
+    """
+    facts = read_build_record(package)
+    problems: list[str] = []
+    named_installer = False
+    for path in _package_text_files(package):
+        text = path.read_text(encoding="utf-8")
+        relative = path.relative_to(package).as_posix()
+        for match in re.finditer(re.escape(facts.name), text):
+            named_installer = True
+            window = text[match.end() : match.end() + FINGERPRINT_WINDOW]
+            for sha in re.findall(r"\b[0-9a-fA-F]{64}\b", window):
+                if sha.lower() != facts.sha256:
+                    problems.append(f"{relative}: sha256 للمثبت {sha[:12]}… ≠ {facts.sha256[:12]}…")
+            for md5 in re.findall(r"\b[0-9a-fA-F]{32}\b", window):
+                if md5.lower() != facts.md5:
+                    problems.append(f"{relative}: md5 للمثبت {md5} ≠ {facts.md5}")
+            for size in re.findall(r"([\d,]{9,})\s*(?:بايت|bytes)", window):
+                if int(size.replace(",", "")) != facts.size:
+                    problems.append(f"{relative}: حجم المثبت {size} ≠ {facts.size:,}")
+        # الإصدار بيتقاس في سطر العنوان بس: باقي الملف بيذكر إصدارات قديمة عن قصد.
+        title = "\n".join(text.splitlines()[:3])
+        for claimed in re.findall(r"OmniAnalyzer (\d+\.\d+\.\d+)", title):
+            if claimed != facts.version:
+                problems.append(f"{relative}: بيقول نسخة {claimed} والسجل {facts.version}")
+    if not named_installer:
+        problems.append(f"مفيش ملف في الحزمة بيذكر اسم المثبت {facts.name}")
+    if problems:
+        raise PreflightError(
+            "الحزمة بتقول أرقام غير BUILD-RECORD:\n" + "\n".join(sorted(set(problems))[:10])
+        )
+    _check_md5_list(package)
+
+
+def _check_md5_list(package: Path) -> None:
+    """`MD5.txt` جوه الحزمة: كل سطر بيتحسب من الملف نفسه."""
+    listing = package / "MD5.txt"
+    if not listing.is_file():
+        return
+    stale: list[str] = []
+    for line in listing.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^([0-9a-f]{32})  (.+)$", line.strip())
+        if match is None:
+            continue
+        expected, name = match.group(1), match.group(2)
+        target = package / name
+        if not target.is_file():
+            continue
+        # md5 هنا للتحقق من ملف بصمات المستخدم، مش لحماية — مش سر ولا توقيع.
+        actual = hashlib.md5(target.read_bytes()).hexdigest()  # noqa: S324
+        if actual != expected:
+            stale.append(f"MD5.txt: {name} = {expected} والملف {actual}")
+    if stale:
+        raise PreflightError("بصمات MD5.txt مش مطابقة للملفات:\n" + "\n".join(stale[:10]))
+
+
+def run(work: Path, build: Path, package: Path | None = None) -> int:
+    """نفّذ الفحوصات بالترتيب، واطبع سطر لكل واحد."""
+    checks: tuple[tuple[str, Callable[[], object] | None], ...] = (
         ("١ الإصدار في شجرة البناء", lambda: version_of(build)),
         ("٢ الوثائق", None),
         ("٣ CHANGELOG", None),
         ("٤ شجرة البناء = شجرة العمل", lambda: check_trees_match(work, build)),
         ("٥ أرقام السجل", lambda: check_numbers(work)),
     )
+    if package is not None:
+        checks = (
+            *checks,
+            (
+                "٦ أرقام الحزمة تطابق BUILD-RECORD",
+                lambda: check_package_agrees_with_build_record(package),
+            ),
+        )
     version = ""
     for label, action in checks:
         try:
@@ -230,8 +364,14 @@ def main(argv: list[str] | None = None) -> int:
         help="مسار شجرة ريبو البناء (اللي الرن بيبني منها)",
     )
     parser.add_argument("--work-repo", default=str(ROOT), help="شجرة العمل (افتراضي: الريبو ده)")
+    parser.add_argument(
+        "--package-dir",
+        default=None,
+        help="فولدر حزمة التسليم: يضيف فحص إن بصماتها ونسختها تطابق BUILD-RECORD",
+    )
     args = parser.parse_args(argv)
-    return run(Path(args.work_repo).resolve(), Path(args.build_repo).resolve())
+    package = Path(args.package_dir).resolve() if args.package_dir else None
+    return run(Path(args.work_repo).resolve(), Path(args.build_repo).resolve(), package)
 
 
 if __name__ == "__main__":
