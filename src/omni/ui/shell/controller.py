@@ -666,6 +666,33 @@ class Shell(QObject):
         chip.setText(t("shell.controller.chip_prefix", label=label_for(classification)))
         return str(chip.text())
 
+    def apply_document_tab(self, classification: Any) -> str:
+        """افتح تاب التحليل اللي نوع المستند بيطلبه، وقدّمه لأول الشريط.
+
+        القاعدة: مفيش تاب بيتشال، والتصنيف اللي مش متأكد ما بيفتحش حاجة. اللي
+        بيتغيّر: التاب اللي بيفتح، وترتيبه. التحليل نفسه بيتحسب من الجدول
+        المستورد (`_point_balance_at_model` للميزان)، فمفيش استيراد تاني.
+        """
+        if classification is None or not getattr(classification, "sure", False):
+            return ""
+        from omni.ui.shell.tab_policy import document_tab_for  # noqa: PLC0415
+
+        key = document_tab_for(getattr(classification, "kind", None))
+        if key is None:
+            return ""
+        tabs = getattr(self, "_tabs", None)
+        widgets = getattr(self, "_tab_widgets", {})
+        widget = widgets.get(key) if isinstance(widgets, dict) else None
+        if tabs is None or widget is None:
+            return ""
+        index = tabs.indexOf(widget)
+        if index < 0:
+            return ""
+        if index != 0:
+            tabs.tabBar().moveTab(index, 0)
+        tabs.setCurrentWidget(widget)
+        return key
+
     def open_table_profile(self, model: Any) -> tuple[Any, Any]:
         """نوع الجدول المفتوح وتوصيف أعمدته، من صفوفه نفسها.
 
@@ -3082,8 +3109,12 @@ class Shell(QObject):
             self.apply_content_kind(kind)
             # نوع المستند المحاسبي الدقيق (ميزان مراجعة، كشف بنك، …) بيتقال
             # جنبه في نفس الشيب: الملف بيقول هو إيه، مش اسمه.
-            self.apply_document_kind(self.classify_open_document(model))
+            classification = self.classify_open_document(model)
+            self.apply_document_kind(classification)
             self.apply_screen_defaults(model, kind, profile)
+            # نوع المستند بيفتح تاب تحليله: ميزان المراجعة يفتح على «قفل الشهر»
+            # اللي فيه بطاقة الميزان محسوبة من نفس الجدول، مش على شبكة عامة.
+            self.apply_document_tab(classification)
         # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
         # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
         bank = getattr(self, "bank", None)

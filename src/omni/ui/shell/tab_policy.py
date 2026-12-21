@@ -129,6 +129,20 @@ _PRIMARY: Final[dict[ContentKind, tuple[tuple[str, ...], str]]] = {
 }
 
 
+#: نوع المستند المحاسبي بيفتح على تاب التحليل بتاعه: الملف هو اللي بيقول هو
+#: إيه، والتحليل بيقع على الجدول المستورد نفسه. التصنيف بيغيّر التاب اللي
+#: بيفتح وترتيبه — ومش بيشيل تاب، ومش بيتقال على نوع مش متأكد.
+DOCUMENT_TABS: Final[dict[str, str]] = {
+    "trial_balance": "month_end",
+    "bank_statement": "bank",
+}
+
+
+def document_tab_for(kind: str | None) -> str | None:
+    """تاب التحليل اللي نوع المستند ده بيفتح عليه، أو None لو مفيش تاب مخصص."""
+    return DOCUMENT_TABS.get(str(kind or ""))
+
+
 def layout_for(kind: ContentKind) -> TabLayout:
     """ترتيب التابات لنوع ملف."""
     primary, default = _PRIMARY[kind]
