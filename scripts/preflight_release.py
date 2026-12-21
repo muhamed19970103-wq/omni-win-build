@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -167,6 +168,14 @@ def _numbers_free(repo: Path) -> str:
 
 def check_numbers(repo: Path) -> None:
     """أرقام السجل متجددة: أوامر `--check` بترفض لو الملفات متأخرة."""
+    # البيئة بتتظبط هنا: الفحوصات بتشغّل pytest وruff على الريبو، ولو
+    # PYTHONPATH جايّ من الشيل بيتقاس على شجرة تانية غير اللي بنفحصها.
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(
+            [str(repo / "src"), str(repo), os.environ.get("PYTHONPATH", "")]
+        ).strip(os.pathsep),
+    }
     for command in NUMBER_CHECKS:
         done = subprocess.run(
             [sys.executable, *command],
@@ -174,6 +183,7 @@ def check_numbers(repo: Path) -> None:
             capture_output=True,
             text=True,
             check=False,
+            env=env,
         )
         if done.returncode != 0:
             tail = (done.stdout + done.stderr).strip().splitlines()[-6:]
