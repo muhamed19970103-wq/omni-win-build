@@ -74,10 +74,16 @@ def open_document(path: Path) -> PdfDocument:
                 code="OMNI-EXT-013",
                 context={"path": str(source)},
             ) from exc
+        # الاتنين فشلوا: الرسالة بتقول كده بصراحة وبخطوة عملية، بدل «ممكن
+        # يكون تالف أو محمي» — جملة بتخمّن على ملف المستخدم.
         raise PdfError(
-            "the PDF cannot be opened; it may be damaged or password protected",
-            code="OMNI-EXT-012",
-            context={"path": str(source), "reason": type(exc).__name__},
+            "the PDF cannot be opened by either reader",
+            code="OMNI-EXT-017",
+            context={
+                "path": str(source),
+                "reason": type(exc).__name__,
+                "detail": str(exc)[:300],
+            },
         ) from exc
     try:
         needs_pass = document.needs_pass

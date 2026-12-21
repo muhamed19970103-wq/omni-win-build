@@ -265,8 +265,24 @@ class PdfDocument:
     @property
     @_guarded
     def page_count(self) -> int:
-        """عدد الصفحات."""
-        return len(self._pypdf_reader().pages)
+        """عدد الصفحات — وبيسأل pdfium لو pypdf رفض الملف.
+
+        ملف كشف حساب حقيقي كان بيتقرا في مسار PDF→إكسل (pdfium) ويترفض في
+        مسار الفتح (pypdf)، والرسالة اللي وصلت للمستخدم كانت «ممكن يكون
+        تالف». الاتنين محرّكات لنفس النوع: pypdf للبنية وpdfium للرسم
+        والجداول — فلو واحد منهم قرا الملف، الملف مقروء، والفشل بيتقال
+        بالسببين لما الاتنين يفشلوا.
+        """
+        try:
+            return len(self._pypdf_reader().pages)
+        except Exception as pypdf_error:
+            try:
+                return len(self._pdfium_document())
+            except Exception as pdfium_error:
+                raise PdfReadError(
+                    f"الملف مش مقروء بأي محرّك: {self.path} "
+                    f"(pypdf: {pypdf_error}; pdfium: {pdfium_error})"
+                ) from pdfium_error
 
     @property
     def needs_pass(self) -> bool:
@@ -385,9 +401,7 @@ class PdfDocument:
         """نص الصفحة كله كسطر واحد، زي `get_text()` في pdfplumber."""
         blocks = _layout_text_blocks(self._layout(index), self.page_size(index)[1])
         return "\n".join(
-            "".join(span.text for span in line.spans)
-            for block in blocks
-            for line in block.lines
+            "".join(span.text for span in line.spans) for block in blocks for line in block.lines
         )
 
     @_guarded
