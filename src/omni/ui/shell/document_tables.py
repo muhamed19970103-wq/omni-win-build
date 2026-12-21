@@ -16,7 +16,9 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QLabel,
+    QMessageBox,
     QPushButton,
+    QStackedWidget,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -37,32 +39,47 @@ class DocumentTables(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
+        # حالتين، وواحدة بس منهم بتترسم: صفحة الجداول وصفحة «مفيش جدول».
+        # التبديل بينهم بـQStackedWidget عشان رسالة «لا يوجد جدول» مستحيل
+        # تظهر جنب قايمة مليانة — مش مسألة إخفاء وليبل سايح في نفس الليّاوت.
+        self._pages = QStackedWidget(self)
+        self._table_page = QWidget(self._pages)
+        page = QVBoxLayout(self._table_page)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(8)
         # ليبل + سهم: خانة نص عادية مش بتبان قايمة، وده نفس اللي اتصلح في
         # قايمة الشيتات.
-        self.chooser_label = QLabel(t("shell.document_tables.choose"), self)
-        layout.addWidget(self.chooser_label)
-        self.chooser = QComboBox(self)
+        self.chooser_label = QLabel(t("shell.document_tables.choose"), self._table_page)
+        page.addWidget(self.chooser_label)
+        self.chooser = QComboBox(self._table_page)
         self.chooser.setObjectName("documentSheetSwitcher")
         self.chooser.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         # الستايل من مكان واحد مع قايمة الورقة: نفس الشكل، ومفيش أرقام بكسل في
         # كود الشاشة (token_lint بيمنعها).
         self.chooser.setStyleSheet(sheet_switcher_rules())
         self.chooser.currentIndexChanged.connect(self._show_current)
-        layout.addWidget(self.chooser)
-        self.empty = QLabel(t("shell.document_tables.none"), self)
-        self.empty.setWordWrap(True)
-        layout.addWidget(self.empty)
-        self.view = QTableView(self)
+        page.addWidget(self.chooser)
+        self.view = QTableView(self._table_page)
         self.view.setObjectName("documentTableView")
         self.view.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.view.setAlternatingRowColors(True)
         self.view.horizontalHeader().setStretchLastSection(True)
-        layout.addWidget(self.view, 1)
+        page.addWidget(self.view, 1)
         # التصدير من نفس التاب: نفس كاتب PDF، ومسار واحد للأسماء المعرّفة.
-        self.export_button = QPushButton(t("shell.document_tables.export"), self)
+        self.export_button = QPushButton(t("shell.document_tables.export"), self._table_page)
         self.export_button.setObjectName("documentTablesExport")
         self.export_button.clicked.connect(self.export_to_excel)
-        layout.addWidget(self.export_button)
+        page.addWidget(self.export_button)
+        self._pages.addWidget(self._table_page)
+        self._empty_page = QWidget(self._pages)
+        empty_layout = QVBoxLayout(self._empty_page)
+        empty_layout.setContentsMargins(0, 0, 0, 0)
+        self.empty = QLabel(t("shell.document_tables.none"), self._empty_page)
+        self.empty.setWordWrap(True)
+        empty_layout.addWidget(self.empty)
+        empty_layout.addStretch(1)
+        self._pages.addWidget(self._empty_page)
+        layout.addWidget(self._pages, 1)
         self.status = QLabel("", self)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -83,7 +100,8 @@ class DocumentTables(QWidget):
         self.chooser.setVisible(has_tables)
         self.chooser_label.setVisible(has_tables)
         self.view.setVisible(has_tables)
-        self.empty.setVisible(not has_tables)
+        # صفحة واحدة بس بتترسم: القايمة أو رسالة «مفيش جدول»، مش الاتنين.
+        self._pages.setCurrentIndex(0 if has_tables else 1)
         if has_tables:
             self.chooser.setCurrentIndex(0)
             self._show_current()
@@ -109,6 +127,8 @@ class DocumentTables(QWidget):
             if not picked:
                 return None
             chosen = Path(picked)
+        if chosen.exists() and not self._confirm_add_inside(chosen):
+            return None
         try:
             result = docx_to_excel(self._source, chosen)
         except Exception as error:  # الرسالة بتوصل عربي، مش traceback
@@ -128,6 +148,21 @@ class DocumentTables(QWidget):
             )
         )
         return result.path
+
+    def _confirm_add_inside(self, chosen: Path) -> bool:
+        """المصنف موجود: نقول بوضوح إننا **هنضيف جواه**، مش هنحل محله.
+
+        السؤال ده مش تزيين: المسار القديم كان بيعمل مصنف جديد بنفس الاسم،
+        فشيتات وصيغ الملف القديم تختفي من غير ما حد يسأل.
+        """
+        answer = QMessageBox.question(
+            self,
+            t("shell.document_tables.add_inside_title"),
+            t("shell.document_tables.add_inside", path=chosen.name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def table_at(self, index: int) -> tuple[str, list[list[str]]] | None:
         """الجدول اللي على الشاشة دلوقتي، للاختبارات وللتقرير."""

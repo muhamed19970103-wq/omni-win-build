@@ -309,8 +309,14 @@ def docx_to_excel(
             code="OMNI-EXP-030",
             context={"source": str(source)},
         )
+    destination = Path(target)
+    if sheet is None and destination.exists():
+        # مصنف موجود: الأوراق الجديدة بتتضاف جواه، والملف القديم ما بيتكتبش من
+        # الأول. المسار القديم كان بيعمل مصنف جديد ويحل محل الملف — يعني شيتات
+        # وصيغ محمد بتختفي من غير سؤال.
+        return _place_into(blocks, destination, sheet=None, cell=cell)
     if sheet is None:
-        return _new_workbook(blocks, Path(target), index=index)
+        return _new_workbook(blocks, destination, index=index)
     conflicts = formula_conflicts(target, sheet, cell, blocks)
     if conflicts and not overwrite_formulas:
         raise ExportError(
@@ -318,7 +324,13 @@ def docx_to_excel(
             code="OMNI-EXP-034",
             context={"target": str(target), "sheet": sheet, "cell": cell},
         )
-    return _place_into(blocks, Path(target), sheet=sheet, cell=cell)
+    return _place_into(blocks, destination, sheet=sheet, cell=cell)
+
+
+def _is_a_title_row(row: list[str]) -> bool:
+    """صف فيه عنوان واحد بس على أعمدة كتير = عنوان جدول، مش صف عناوين أعمدة."""
+    filled = [str(cell).strip() for cell in row if str(cell).strip()]
+    return len(row) > 1 and len(filled) == 1
 
 
 def blocks_from_document(outline: Any) -> list[TableBlock]:
@@ -330,10 +342,16 @@ def blocks_from_document(outline: Any) -> list[TableBlock]:
             continue
         header = cells[0]
         rows = cells[1:]
-        if not any(str(cell).strip() for cell in header):
-            # مستند من غير صف عناوين: العناوين بتتولّد من رقم العمود.
-            header = [f"عمود {index + 1}" for index in range(len(cells[0]))]
-            rows = cells
+        if _is_a_title_row(header):
+            # صف عنوان مدموج (خلية واحدة على كل الأعمدة) مش صف عناوين: ده اسم
+            # الجدول، وصف الأعمدة هو اللي بعده.
+            header = rows[0] if rows else []
+            rows = rows[1:] if rows else []
+        width = max((len(row) for row in cells), default=0)
+        header = [str(cell).strip() for cell in header] + [""] * (width - len(header))
+        # كل عمود بياخد اسمًا: العمود اللي مالهوش عنوان بيتسمّى برقمه، وإلا
+        # `=SUM()` على العمود ده متبقاش موجودة أصلًا.
+        header = [title or f"عمود {index + 1}" for index, title in enumerate(header)]
         number = len(blocks) + 1
         blocks.append(
             TableBlock(
@@ -407,7 +425,7 @@ def _define_column_names(workbook: Any, block: TableBlock) -> list[tuple[str, st
     last_data_row = max(first_data_row + len(block.rows) - 1, first_data_row)
     for column, title in _numeric_columns(block):
         letter = _letter(column + 1)
-        column_name = f"{block.name}_{_name_part(title)}"
+        column_name = f"{block.name}_{_column_part(title, column)}"
         workbook.define_name(
             column_name,
             f"='{block.sheet}'!${letter}${first_data_row}:${letter}${last_data_row}",
@@ -488,8 +506,24 @@ def _new_workbook(
     )
 
 
-def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str) -> PdfExcelResult:
-    """لزق البلوكات في مصنف موجود عند خلية محددة، وباقي الشيتات زي ما هي."""
+def _new_sheet_in(workbook: Any, block: TableBlock) -> tuple[Any, str, int, int]:
+    """ورقة جديدة جوه مصنف موجود، باسم البلوك ومش متكرر: (الورقة، اسمها، عمود، صف)."""
+    name = block.sheet
+    suffix = 1
+    while name in workbook.sheetnames:
+        suffix += 1
+        name = f"{block.sheet} ({suffix})"
+    return workbook.create_sheet(name), name, 1, 1
+
+
+def _place_into(
+    blocks: list[TableBlock], target: Path, *, sheet: str | None, cell: str
+) -> PdfExcelResult:
+    """اكتب البلوكات في مصنف موجود، وباقي الشيتات زي ما هي.
+
+    `sheet=None` معناه **أوراق جديدة جوه نفس المصنف** — مفيش ورقة قديمة
+    بتتلمس ومفيش شيت بيتمسح. واسم شيت معناه لزق عند الخلية `cell` في الورقة دي.
+    """
     from openpyxl import load_workbook  # noqa: PLC0415 - قراءة مصنف موجود
     from openpyxl.styles import Font  # noqa: PLC0415
     from openpyxl.utils import get_column_letter  # noqa: PLC0415
@@ -505,20 +539,22 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
             context={"target": str(target)},
         )
     workbook = load_workbook(target)
-    if sheet not in workbook.sheetnames:
+    if sheet is not None and sheet not in workbook.sheetnames:
         raise ExportError(
             "الشيت المطلوب مش في المصنف",
             code="OMNI-EXP-032",
             context={"target": str(target), "sheet": sheet, "sheets": workbook.sheetnames},
         )
-    worksheet = workbook[sheet]
-    start_column, start_row = _split_cell(cell)
     started = time.perf_counter()
     written = 0
-    row = start_row
     placed: list[TableBlock] = []
     placed_columns: list[str] = []
+    start_column, row = _split_cell(cell) if sheet is not None else (1, 1)
     for block in blocks:
+        if sheet is None:
+            worksheet, target_sheet, start_column, row = _new_sheet_in(workbook, block)
+        else:
+            worksheet, target_sheet = workbook[sheet], sheet
         if block.header:
             for offset, title in enumerate(block.header):
                 worksheet.cell(row=row, column=start_column + offset, value=title).font = Font(
@@ -535,18 +571,18 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
             written += 1
         last_column = start_column + max(block.columns, 1) - 1
         reference = (
-            f"'{sheet}'!${get_column_letter(start_column)}${first_data}"
+            f"'{target_sheet}'!${get_column_letter(start_column)}${first_data}"
             f":${get_column_letter(last_column)}${max(row - 1, first_data)}"
         )
         name = _unique(workbook, block.name)
         workbook.defined_names[name] = DefinedName(name, attr_text=reference)
         for column, title in _numeric_columns(block):
             letter = get_column_letter(start_column + column)
-            column_name = _unique(workbook, f"{name}_{_name_part(title)}")
+            column_name = _unique(workbook, f"{name}_{_column_part(title, column)}")
             workbook.defined_names[column_name] = DefinedName(
                 column_name,
                 attr_text=(
-                    f"'{sheet}'!${letter}${first_data}"
+                    f"'{target_sheet}'!${letter}${first_data}"
                     f":${letter}${max(row - 1, first_data)}"
                 ),
             )
@@ -554,7 +590,7 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
         placed.append(
             TableBlock(
                 name=name,
-                sheet=block.sheet,
+                sheet=target_sheet,
                 header=block.header,
                 rows=block.rows,
                 pages=block.pages,
@@ -572,6 +608,16 @@ def _place_into(blocks: list[TableBlock], target: Path, *, sheet: str, cell: str
         bytes=target.stat().st_size,
         seconds=time.perf_counter() - started,
     )
+
+
+def _column_part(title: str, column: int) -> str:
+    """اسم الجزء الأخير من الاسم المعرّف: عنوان العمود، أو رقمه لو مفيش عنوان.
+
+    عمود من غير عنوان مش معناه عمود من غير اسم: `=SUM(DOC_جدول_1_عمود_2)` لازم
+    تشتغل زي `=SUM(DOC_جدول_1_المبلغ)`.
+    """
+    cleaned = re.sub(r"[^\w\u0600-\u06FF]+", "_", str(title).strip()).strip("_")
+    return cleaned or f"عمود_{column + 1}"
 
 
 def _split_cell(cell: str) -> tuple[int, int]:

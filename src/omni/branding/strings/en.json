@@ -1301,5 +1301,7 @@
   "shell.pdf_excel.conflict_title": "That area holds formulas",
   "shell.pdf_excel.conflict_body": "That area holds formulas: {cells}. Writing there changes their values. Continue?",
   "shell.pdf_excel.conflict_sep": ", ",
-  "shell.pdf_excel.cancelled": "Cancelled — nothing was written."
+  "shell.pdf_excel.cancelled": "Cancelled — nothing was written.",
+  "shell.document_tables.add_inside_title": "Workbook already exists",
+  "shell.document_tables.add_inside": "“{path}” already exists. The document tables will be added inside it as new sheets, and its own sheets and formulas stay as they are. Continue?"
 }

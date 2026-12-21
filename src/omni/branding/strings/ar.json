@@ -1301,5 +1301,7 @@
   "shell.pdf_excel.conflict_title": "فيه صيغ في المساحة دي",
   "shell.pdf_excel.conflict_body": "المساحة دي فيها صيغ: {cells}. الكتابة هتغيّر قيمتها. أكمل؟",
   "shell.pdf_excel.conflict_sep": "، ",
-  "shell.pdf_excel.cancelled": "اتلغى — مفيش حاجة اتكتبت."
+  "shell.pdf_excel.cancelled": "اتلغى — مفيش حاجة اتكتبت.",
+  "shell.document_tables.add_inside_title": "المصنف موجود",
+  "shell.document_tables.add_inside": "«{path}» موجود. هنضيف جداول المستند جواه كأوراق جديدة، وشيتاته وصيغه هتفضل زي ما هي. نكمّل؟"
 }
