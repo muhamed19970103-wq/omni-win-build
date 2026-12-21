@@ -135,6 +135,12 @@ _PRIMARY: Final[dict[ContentKind, tuple[tuple[str, ...], str]]] = {
 DOCUMENT_TABS: Final[dict[str, str]] = {
     "trial_balance": "month_end",
     "bank_statement": "bank",
+    # الخمسة التانية تحليلها في شاشة «التحليل»: كارت النوع فوق الجدول.
+    "invoice": "analysis",
+    "expenses": "analysis",
+    "revenues": "analysis",
+    "line_items": "analysis",
+    "contract": "analysis",
 }
 
 

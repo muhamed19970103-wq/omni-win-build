@@ -32,6 +32,7 @@ from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable, _as_number
+from omni.ui.shell.kind_card import KindCard
 
 __all__ = ["AnalysisScreen"]
 
@@ -70,7 +71,9 @@ INDEX_COLUMN = "index"
 class AnalysisScreen(TokenWidget):
     """تحليل الجدول المفتوح: توزيعات، ارتباط، شواذ، وترتيب."""
 
-    def __init__(self, frame: Any = None, theme_name: str = "light", parent: Any = None) -> None:
+    def __init__(  # noqa: PLR0915 - بناء الشاشة كلها في مكان واحد أقرأ
+        self, frame: Any = None, theme_name: str = "light", parent: Any = None
+    ) -> None:
         """شاشة فارغة تقول إنها تنتظر جدولًا، ثم تُملأ بـ`set_frame`."""
         super().__init__(theme_name, parent)
         self.setObjectName("analysisScreen")
@@ -171,6 +174,10 @@ class AnalysisScreen(TokenWidget):
             4,
         )
         self._layout.setSpacing(0)
+        # كارت تحليل النوع فوق: بيظهر لما الملف يتعرف عليه (فاتورة/عقد/بنود)،
+        # وبيختفي على الملف اللي نوعه مش معروف — مفيش كارت فاضي.
+        self.kind_card = KindCard(theme_name, self)
+        self._layout.addWidget(self.kind_card, 0)
         self._layout.addWidget(self._card, 1)
         # الكارت اللي فوق بيتنازل عن الارتفاع للوحة التعريف: الجدول بيمرّر جواه،
         # ولو التعريف طلع بره الشاشة يبقى القارئ بيدوّر عليه بشريط تمرير.
@@ -357,6 +364,14 @@ class AnalysisScreen(TokenWidget):
         self._sync_details_height()
         self._refit_page()
         return len(self._rows)
+
+    def show_kind_report(self, kind: str, label: str, report: Any) -> bool:
+        """اعرض تحليل نوع الملف فوق شاشة التحليل (فاتورة/عقد/بنود)."""
+        return self.kind_card.show_report(kind, label, report)
+
+    def clear_kind_report(self) -> None:
+        """نوع مش معروف: الكارت بيتخفي، والشاشة تفضل زي ما هي."""
+        self.kind_card.clear()
 
     def set_money_direction(self, direction: str) -> int:
         """مصاريف ولا إيرادات: الكلمة في السطر بتتغيّر، والحساب واحد."""

@@ -1,0 +1,165 @@
+"""كل نوع ملف بيفتح على تحليل حقيقي من الجدول المستورد، مش تاب عام.
+
+طلب محمد (فويس ١٩ ديسمبر، عبر الأب): «ميزان المراجعة · تحليل المصاريف · تحليل
+الإيرادات · تحليل البنود · الفواتير والإقرارات · كشوف البنك · المستندات المفردة ·
+العقود — كل نوع لازم يفتح على تحليل حقيقي من الجدول المستورد».
+
+الميزان والكشف ليهم تستات لوحدهم (`test_a_trial_balance_file_opens_on_its_analysis`
+و`test_a_bank_statement_file_opens_on_its_analysis`). هنا الخمسة التانية: كارت
+النوع فوق شاشة التحليل، بأرقام محسوبة من نفس الجدول.
+
+وكل نوع ليه كونترول سالب: رقم غلط في الملف لازم يطلع «مكسور/غير مطابق».
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import openpyxl
+
+from omni.desktop import build_window
+
+# التواريخ في التست بتتحسب من النهاردة، عشان «خلص» و«هيخلص» يبقوا ثابتين.
+TODAY = datetime.now(UTC).date()
+
+
+def _book(path: Path, rows: tuple[tuple[object, ...], ...]) -> Path:
+    """مصنف من صفوف مكتوبة بالإيد — مفيش بيانات عميل حقيقية."""
+    book = openpyxl.Workbook()
+    sheet = book.active
+    for row in rows:
+        sheet.append(list(row))
+    book.save(path)
+    return path
+
+
+def _open(path: Path) -> tuple[object, object]:
+    _app, window, _facts = build_window(["--file", str(path)])
+    return _app, window
+
+
+def test_an_invoice_file_opens_on_the_analysis_with_its_own_numbers(tmp_path: Path) -> None:
+    """فاتورة: الشيب بيقول النوع، والتاب التحليل، والكارت فيه مطابقة الضريبة."""
+    path = _book(
+        tmp_path / "فواتير.xlsx",
+        (
+            ("رقم الفاتورة", "التاريخ", "صافي", "ضريبة", "إجمالي"),
+            ("INV-1", "2026-08-01", 1000.0, 140.0, 1140.0),
+            ("INV-2", "2026-08-02", 2000.0, 280.0, 2290.0),
+            ("", "2026-08-03", 500.0, 70.0, 570.0),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        shell = window.shell
+        assert "فاتورة" in shell.kind_chip.text()
+        assert window.tabs.tabText(window.tabs.currentIndex()) == "التحليل"
+        report = shell.analysis.kind_card.report
+        assert report is not None
+        assert report.counted == 3
+        assert round(report.gross_total, 2) == 4000.00
+        assert round(report.net_total, 2) == 3500.00
+        assert round(report.tax_total, 2) == 490.00
+        assert report.missing_number == 1
+        # كونترول سالب: الفاتورة اللي إجماليها غلط بتطلع بالفرق.
+        assert len(report.breaks) == 1
+        assert report.breaks[0].reference == "INV-2"
+        assert round(report.breaks[0].difference, 2) == 10.00
+        assert "مكسور" in report.matching_sentence()
+    finally:
+        window.close()
+
+
+def test_contracts_open_on_the_analysis_and_a_finished_one_is_named(tmp_path: Path) -> None:
+    """عقد: التواريخ والقيم من الجدول، والعقد اللي خلص بيتسمّى."""
+    path = _book(
+        tmp_path / "عقود.xlsx",
+        (
+            ("رقم العقد", "الطرف التاني", "تاريخ النهاية", "قيمة العقد"),
+            ("C-1", "شركة أ", (TODAY - timedelta(days=10)).isoformat(), 100000.0),
+            ("C-2", "شركة ب", (TODAY + timedelta(days=200)).isoformat(), 50000.0),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        report = window.shell.analysis.kind_card.report
+        assert report is not None
+        assert report.counted == 2
+        assert round(report.total_value, 2) == 150000.00
+        # كونترول سالب: العقد اللي نهايته عدّت بيتحسب «خلص»، مش يتعدّى.
+        assert report.expired == ("C-1",)
+        assert report.expiring == ()
+        assert "C-1" in report.dates_sentence()
+    finally:
+        window.close()
+
+
+def test_line_items_open_on_the_analysis_with_balances_and_aging(tmp_path: Path) -> None:
+    """بنود: مدين ودائن وأعمار، والإشارة المقلوبة بتطلع بالصف."""
+    path = _book(
+        tmp_path / "بنود.xlsx",
+        (
+            ("اسم البند", "البيان", "التاريخ", "مدين", "دائن"),
+            ("أ", "إيجار", (TODAY - timedelta(days=10)).isoformat(), 1000.0, 0.0),
+            ("ب", "كهرباء", (TODAY - timedelta(days=200)).isoformat(), 500.0, 0.0),
+            ("ج", "مرتجع", (TODAY - timedelta(days=5)).isoformat(), -100.0, 0.0),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        report = window.shell.analysis.kind_card.report
+        assert report is not None
+        assert round(report.debit_total, 2) == 1400.00
+        assert round(report.net, 2) == 1400.00
+        assert report.aging.get("0-30") == 1100.00  # 1000 + 100 (المبلغ المطلق)
+        assert report.aging.get("أكثر من 90") == 500.00
+        # كونترول سالب: المدين السالب بيتقال بصفه.
+        assert len(report.abnormal) == 1
+        assert "صف 3" in report.abnormal[0]
+    finally:
+        window.close()
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        (
+            (("البند", "التاريخ", "المبلغ"), ("إيجار", "2026-08-01", 5000.0)),
+            "expense",
+        ),
+        (
+            (("البند", "التاريخ", "المبلغ"), ("مبيعات", "2026-08-01", 9000.0)),
+            "expense",
+        ),
+    ],
+)
+def test_expenses_and_revenues_set_the_money_direction(
+    tmp_path: Path, rows: tuple[tuple[object, ...], ...], expected: str
+) -> None:
+    """مصاريف/إيرادات: اتجاه تحليل الفلوس بيتظبط من النوع، والكارت بيتخفي."""
+    path = _book(tmp_path / "فلوس.xlsx", rows)
+    _app, window = _open(path)
+    try:
+        analysis = window.shell.analysis
+        assert analysis._money_direction == expected
+        assert analysis.kind_card.report is None
+    finally:
+        window.close()
+
+
+def test_a_plain_table_shows_no_kind_card(tmp_path: Path) -> None:
+    """ملف مش معروف نوعه: مفيش كارت، والشاشة ما بتتقلبش."""
+    path = _book(tmp_path / "عادي.xlsx", (("ملاحظة", "قيمة"), ("سطر أول", 1)))
+    _app, window = _open(path)
+    try:
+        assert window.shell.analysis.kind_card.report is None
+        assert window.shell.analysis.kind_card.text() == ""
+    finally:
+        window.close()

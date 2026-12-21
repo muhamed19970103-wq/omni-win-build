@@ -666,6 +666,66 @@ class Shell(QObject):
         chip.setText(t("shell.controller.chip_prefix", label=label_for(classification)))
         return str(chip.text())
 
+    def apply_kind_analysis(self, model: Any, classification: Any) -> str:
+        """تحليل نوع المستند على الجدول المستورد: كارت للنوع، واتجاه للفلوس.
+
+        الفاتورة والعقد والبنود ليهم حسابات خاصة (مطابقة ضريبة، تواريخ، أعمار)،
+        والمصاريف والإيرادات ليهم اتجاه في تحليل الفلوس الموجود. النوع اللي مش
+        متأكد منه ما بيعملش حاجة: الكارت بيتخفي بدل ما يعرض تحليل غلط.
+        """
+        analysis = getattr(self, "analysis", None)
+        if analysis is None:
+            return ""
+        sure = classification is not None and getattr(classification, "sure", False)
+        kind = str(getattr(classification, "kind", "")) if sure else ""
+        if kind in {"expenses", "revenues"}:
+            analysis.set_money_direction("expense" if kind == "expenses" else "revenue")
+            analysis.clear_kind_report()
+            return kind
+        if kind not in {"invoice", "contract", "line_items"}:
+            analysis.clear_kind_report()
+            return ""
+        frame = self._open_frame(model)
+        if frame is None:
+            analysis.clear_kind_report()
+            return ""
+        from omni.analysis.document_kind import DOCUMENT_LABELS  # noqa: PLC0415
+
+        if kind == "invoice":
+            from omni.analysis.invoice_table import analyse_invoice_table  # noqa: PLC0415
+
+            report: Any = analyse_invoice_table(frame)
+        elif kind == "contract":
+            from omni.analysis.contract_table import analyse_contract_table  # noqa: PLC0415
+
+            report = analyse_contract_table(frame)
+        else:
+            from omni.analysis.line_items_table import (  # noqa: PLC0415
+                analyse_line_items_table,
+            )
+
+            report = analyse_line_items_table(frame)
+        analysis.show_kind_report(kind, DOCUMENT_LABELS[kind], report)
+        return kind
+
+    def _open_frame(self, model: Any) -> Any:
+        """الجدول المفتوح كإطار polars، أو None لو مقدرناش نقراه."""
+        try:
+            import polars as pl  # noqa: PLC0415 - عند الحاجة بس
+
+            from omni.analysis.derived import without_derived  # noqa: PLC0415
+
+            source = str(getattr(model, "source", "") or "")
+            if not source:
+                return None
+            query = 'SELECT * FROM "{}"'.format(source.replace('"', '""'))  # noqa: S608
+            frame = pl.from_arrow(model.connection.execute(query).arrow())
+            if not isinstance(frame, pl.DataFrame):
+                return None
+            return without_derived(frame)
+        except Exception:
+            return None
+
     def apply_document_tab(self, classification: Any) -> str:
         """افتح تاب التحليل اللي نوع المستند بيطلبه، وقدّمه لأول الشريط.
 
@@ -3115,6 +3175,8 @@ class Shell(QObject):
             # نوع المستند بيفتح تاب تحليله: ميزان المراجعة يفتح على «قفل الشهر»
             # اللي فيه بطاقة الميزان محسوبة من نفس الجدول، مش على شبكة عامة.
             self.apply_document_tab(classification)
+            # والخمسة التانية تحليلها كارت فوق شاشة التحليل، من نفس الجدول.
+            self.apply_kind_analysis(model, classification)
         # البنوك: الدفاتر من الجدول المفتوح، والكشف من ملف. لو الجدول مش دفاتر
         # الشاشة بتقول كده، وسطر النطاق بيرجع يقول إنها محتاجة الاتنين.
         bank = getattr(self, "bank", None)
