@@ -692,10 +692,15 @@ class MainWindow(QMainWindow):
             "hidden_rows": hidden_rows,
             "sheet": opened_sheet or sheet or (names[0] if names else None),
             "requested_sheet": sheet or (names[0] if names else None),
-            # «بدّلتلك الورقة» بتقال بس لما تكون فيه ورقة **مطلوبة** بالاسم
-            # واتفتح غيرها. قبل كده كانت بتطلع لما `sheet` فاضي (فتح عادي)،
-            # فبتقول «فتحتلك «بيانات» بدلها» والورقة هي هي.
-            "sheet_substituted": bool(opened_sheet and sheet and str(opened_sheet) != str(sheet)),
+            # «بدّلتلك الورقة» بتقال لما الورقة اللي **كانت هتفتح** غير اللي
+            # فتحت فعلًا: يا إما المستخدم طلب ورقة بالاسم واتفتح غيرها، يا إما
+            # الافتراضية (أول ورقة) كانت غلاف اتخطّى. المقارنة مع `sheet or ""`
+            # كانت بتطلع الرسالة في الفتح العادي (ورقة مطلوبة فاضية)، والمقارنة
+            # بـ`sheet` بس كانت بتخفيها لما الغلاف يتخطّى — الاتنين غلط.
+            "sheet_substituted": bool(
+                opened_sheet
+                and str(opened_sheet) != str(sheet or (names[0] if names else ""))
+            ),
             "frame": frame,
             "sheets": names,
             "hidden_sheets": hidden,
