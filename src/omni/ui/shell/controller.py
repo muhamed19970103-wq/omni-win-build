@@ -669,9 +669,10 @@ class Shell(QObject):
     def apply_kind_analysis(self, model: Any, classification: Any) -> str:
         """تحليل نوع المستند على الجدول المستورد: كارت للنوع، واتجاه للفلوس.
 
-        الفاتورة والعقد والبنود ليهم حسابات خاصة (مطابقة ضريبة، تواريخ، أعمار)،
-        والمصاريف والإيرادات ليهم اتجاه في تحليل الفلوس الموجود. النوع اللي مش
-        متأكد منه ما بيعملش حاجة: الكارت بيتخفي بدل ما يعرض تحليل غلط.
+        الترتيب مقصود: الفاتورة والعقد ليهم حساباتهم الخاصة مهما كان عدد
+        الصفوف؛ وبعدهم الجدول اللي فيه **سطر واحد** مستند مفرد (شيك/إذن صرف/
+        إيصال) مش دفتر بنود؛ وبعدهم البنود. النوع اللي مش متأكد منه ما بيعملش
+        حاجة: الكارت بيتخفي بدل ما يعرض تحليل غلط.
         """
         analysis = getattr(self, "analysis", None)
         if analysis is None:
@@ -682,31 +683,40 @@ class Shell(QObject):
             analysis.set_money_direction("expense" if kind == "expenses" else "revenue")
             analysis.clear_kind_report()
             return kind
-        if kind not in {"invoice", "contract", "line_items"}:
-            analysis.clear_kind_report()
-            return ""
+        from omni.analysis.document_kind import DOCUMENT_LABELS  # noqa: PLC0415
+
         frame = self._open_frame(model)
         if frame is None:
             analysis.clear_kind_report()
             return ""
-        from omni.analysis.document_kind import DOCUMENT_LABELS  # noqa: PLC0415
-
+        report: Any = None
+        label = ""
+        chosen = ""
         if kind == "invoice":
             from omni.analysis.invoice_table import analyse_invoice_table  # noqa: PLC0415
 
-            report: Any = analyse_invoice_table(frame)
+            report, label, chosen = analyse_invoice_table(frame), DOCUMENT_LABELS[kind], kind
         elif kind == "contract":
             from omni.analysis.contract_table import analyse_contract_table  # noqa: PLC0415
 
-            report = analyse_contract_table(frame)
-        else:
+            report, label, chosen = analyse_contract_table(frame), DOCUMENT_LABELS[kind], kind
+        elif frame.height == 1:
+            from omni.analysis.single_document import analyse_single_document  # noqa: PLC0415
+
+            report = analyse_single_document(frame)
+            label, chosen = t("shell.kind_card.single"), "single_document"
+        elif kind == "line_items":
             from omni.analysis.line_items_table import (  # noqa: PLC0415
                 analyse_line_items_table,
             )
 
             report = analyse_line_items_table(frame)
-        analysis.show_kind_report(kind, DOCUMENT_LABELS[kind], report)
-        return kind
+            label, chosen = DOCUMENT_LABELS[kind], kind
+        if report is None or not getattr(report, "usable", False):
+            analysis.clear_kind_report()
+            return ""
+        analysis.show_kind_report(chosen, label, report)
+        return chosen
 
     def _open_frame(self, model: Any) -> Any:
         """الجدول المفتوح كإطار polars، أو None لو مقدرناش نقراه."""

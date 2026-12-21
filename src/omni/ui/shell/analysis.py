@@ -379,15 +379,36 @@ class AnalysisScreen(TokenWidget):
             return 0
         self._money_direction = direction
         if self._frame is not None:
-            self._money = analyse_money(self._frame, direction=direction)
-            self._summary = t(
-                "shell.analysis.summary.line",
-                rows=self._summary.split(" · ")[0],
-                columns=self._summary.split(" · ")[1] if " · " in self._summary else "",
-                money=self._money_text(self._money),
-            )
+            # السطر بيتبني من الأرقام المعروفة، مش بتقطيع نص السطر القديم:
+            # التقطيع كان بياخد «عمود» بدل «عمودين» فيبوّظ القالب (DF-190).
+            self._summary = self._summary_with_money()
             self._summary_label.setText(self._summary)
         return 1
+
+    def _summary_with_money(self) -> str:
+        """سطر الحصيلة بعد ما اتجاه الفلوس اتغيّر، من نفس عدّادات الشاشة."""
+        profile = profile_frame(self._frame)
+        self._money = analyse_money(self._frame, direction=self._money_direction)
+        duplicates = (
+            t(
+                "shell.analysis.summary.duplicates",
+                duplicates=count_of(
+                    profile.duplicate_rows,
+                    "shell.analysis.noun.duplicates",
+                    latin=True,
+                    group=True,
+                ),
+            )
+            if profile.duplicate_rows
+            else t("shell.analysis.summary.no_duplicates")
+        )
+        return t(
+            "shell.analysis.summary.line",
+            rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
+            columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
+            duplicates=duplicates,
+            money=self._money_text(self._money),
+        )
 
     def _money_text(self, report: MoneyReport) -> str:
         """سطر المبلغ: الإجمالي، مجموع أكبر بند، وأكبر شهر — أرقام بلا شرح.

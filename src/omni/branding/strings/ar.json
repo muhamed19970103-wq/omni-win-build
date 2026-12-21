@@ -1305,5 +1305,6 @@
   "shell.document_tables.add_inside_title": "المصنف موجود",
   "shell.document_tables.add_inside": "«{path}» موجود. هنضيف جداول المستند جواه كأوراق جديدة، وشيتاته وصيغه هتفضل زي ما هي. نكمّل؟",
   "shell.scope.needs.bank_statement_table": "دفاتر الحسابات للمطابقة (الكشف بيتقرا من الملف المفتوح)",
-  "shell.kind_card.title": "تحليل النوع"
+  "shell.kind_card.title": "تحليل النوع",
+  "shell.kind_card.single": "مستند مفرد"
 }

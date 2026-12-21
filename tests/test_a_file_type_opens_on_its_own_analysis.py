@@ -131,12 +131,20 @@ def test_line_items_open_on_the_analysis_with_balances_and_aging(tmp_path: Path)
     ("rows", "expected"),
     [
         (
-            (("البند", "التاريخ", "المبلغ"), ("إيجار", "2026-08-01", 5000.0)),
+            (
+                ("البند", "التاريخ", "المبلغ"),
+                ("إيجار", "2026-08-01", 5000.0),
+                ("رواتب", "2026-08-02", 20000.0),
+            ),
             "expense",
         ),
         (
-            (("البند", "التاريخ", "المبلغ"), ("مبيعات", "2026-08-01", 9000.0)),
-            "expense",
+            (
+                ("بند الإيراد", "التاريخ", "المبلغ"),
+                ("مبيعات", "2026-08-01", 9000.0),
+                ("خدمات", "2026-08-02", 4000.0),
+            ),
+            "revenue",
         ),
     ],
 )
@@ -161,5 +169,45 @@ def test_a_plain_table_shows_no_kind_card(tmp_path: Path) -> None:
     try:
         assert window.shell.analysis.kind_card.report is None
         assert window.shell.analysis.kind_card.text() == ""
+    finally:
+        window.close()
+
+
+def test_a_one_row_document_is_read_as_a_single_document(tmp_path: Path) -> None:
+    """شيك: سطر واحد بمبلغ بيتقرا مستند مفرد، ونوعه من نصه مش من اسم الملف."""
+    path = _book(
+        tmp_path / "شيك.xlsx",
+        (
+            ("رقم الشيك", "التاريخ", "المبلغ", "اسم المستفيد", "البيان"),
+            ("CH-901", "2026-12-10", 15000.0, "شركة النور", "شيك بمبلغ الإيجار"),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        report = window.shell.analysis.kind_card.report
+        assert report is not None
+        assert report.kind == "شيك"
+        assert report.number == "CH-901"
+        assert round(report.amount, 2) == 15000.00
+        assert report.party == "شركة النور"
+        assert "15,000.00" in report.headline()
+    finally:
+        window.close()
+
+
+def test_a_two_row_table_is_not_a_single_document(tmp_path: Path) -> None:
+    """كونترول سالب: سطرين مش مستند مفرد، حتى لو فيه مبلغ وتاريخ."""
+    path = _book(
+        tmp_path / "سطرين.xlsx",
+        (
+            ("رقم الشيك", "التاريخ", "المبلغ"),
+            ("CH-901", "2026-12-10", 15000.0),
+            ("CH-902", "2026-12-11", 2500.0),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        report = window.shell.analysis.kind_card.report
+        assert not (report is not None and getattr(report, "kind", "") in {"شيك", "إيصال"})
     finally:
         window.close()

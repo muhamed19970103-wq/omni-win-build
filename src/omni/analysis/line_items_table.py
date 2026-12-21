@@ -98,7 +98,8 @@ class LineItemsTableReport:
 
     def details(self) -> tuple[str, ...]:
         """سطور التفاصيل: البنود اللي إشارتها بالعكس، واللي بلا تاريخ."""
-        lines = list(self.abnormal)
+        # البنود المقلوبة اتقالت في `sign_sentence`، فمش بتتكرر هنا.
+        lines = []
         if self.without_date:
             lines.append(f"{self.without_date} بند بلا تاريخ (مش داخل الأعمار).")
         return tuple(lines)

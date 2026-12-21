@@ -1305,5 +1305,6 @@
   "shell.document_tables.add_inside_title": "Workbook already exists",
   "shell.document_tables.add_inside": "“{path}” already exists. The document tables will be added inside it as new sheets, and its own sheets and formulas stay as they are. Continue?",
   "shell.scope.needs.bank_statement_table": "ledgers to reconcile (the statement comes from the open file)",
-  "shell.kind_card.title": "File type analysis"
+  "shell.kind_card.title": "File type analysis",
+  "shell.kind_card.single": "Single document"
 }
