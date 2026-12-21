@@ -134,7 +134,16 @@ def main(argv: list[str]) -> int:
             report["outcome"] = "accepted"
         report["seconds"] = round(time.monotonic() - started, 2)
     report["peak_rss_mb"] = round(peak_rss_bytes() / (1024 * 1024), 1)
-    sys.stdout.write(json.dumps(report, ensure_ascii=False) + "\n")
+    # ويندوز ترميز stdout بتاعه cp1252، فأي عربي في التقرير كان بيرمي
+    # UnicodeEncodeError في الطفل (ظهوره: open_document:pdf_100k_page_tree).
+    # التقرير بيتكتب UTF-8 صريح، واللي بيقراه بيتعامل معاه على إنه UTF-8.
+    payload = json.dumps(report, ensure_ascii=False) + "\n"
+    stream = getattr(sys.stdout, "buffer", None)
+    if stream is not None:
+        stream.write(payload.encode("utf-8"))
+        stream.flush()
+    else:  # مفيش buffer (اختبار بيستبدل stdout): اكتبه زي ما هو
+        sys.stdout.write(payload)
     return 0
 
 

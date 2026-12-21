@@ -82,6 +82,10 @@ def test_a_heavy_hostile_file_is_bounded(reader: str, case: str) -> None:
             [sys.executable, "-m", "tests.fuzz._child", reader, case, str(CEILING_MB)],
             capture_output=True,
             text=True,
+            # الطفل بيكتب UTF-8، وويندوز بيفك بـcp1252 افتراضيًا: تقرير فيه
+            # عربي كان بيتحوّل لخطأ ترميز بدل نتيجة.
+            encoding="utf-8",
+            errors="replace",
             timeout=TIMEOUT_SECONDS,
             env=environment,
             cwd=REPO,
