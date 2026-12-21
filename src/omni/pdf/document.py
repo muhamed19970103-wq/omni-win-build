@@ -20,7 +20,7 @@ import io
 import itertools
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from omni.pdf.reading import (
     _MINIMUM_POINTS,
@@ -206,21 +206,40 @@ class Page:
         return self._document.page_pixmap(self._index, dpi)
 
 
-def is_password_protected(path: str | Path) -> bool:
-    """الملف مقفول بكلمة سر؟ — بنسأل قبل ما نقول «تالف».
+#: حالات قفل ملف PDF، بالفرق اللي بيفرق للمستخدم.
+PDF_LOCK_OPEN: Final = "open"
+PDF_LOCK_PERMISSIONS: Final = "permissions"
+PDF_LOCK_PASSWORD: Final = "password"  # noqa: S105 - اسم حالة، مش سر
 
-    الملف المشفّر بيرمي من الفتح (`PdfReadError`)، فالمسار كان بيقول
-    «OMNI-EXT-012 تالف أو مقفول» ويسيب الاتنين في جملة واحدة. السؤال ده بيرجّع
-    الجواب الصريح من pypdf، واللي بيحدد الرسالة اللي المستخدم بيقراها.
+
+def pdf_lock(path: str | Path) -> str:
+    """نوع قفل الملف: مفتوح، أو مشفّر بصلاحيات، أو محمي بكلمة سر.
+
+    `is_encrypted` بترجّع True للحالتين، والمسار كان بيقول للمستخدم «شيل
+    الحماية» على كشف بنك مشفّر بصلاحيات — وهو بيفتح عادي من غير كلمة سر.
+    السؤال الصح: `decrypt("")` بيرجّع رقم غير صفر (نجح) ولا صفر (كلمة سر
+    مطلوبة)؟ والجواب هو اللي بيحدد الرسالة، وبيخلي الملف يتفتح بدل ما يترفض.
     """
     try:
         from pypdf import PdfReader  # noqa: PLC0415 - عند الطلب
     except Exception:  # مفيش pypdf: مش هنقول حاجة مش متأكدين منها
-        return False
+        return PDF_LOCK_OPEN
     try:
-        return bool(PdfReader(str(path)).is_encrypted)
+        reader = PdfReader(str(path))
     except Exception:
-        return False
+        return PDF_LOCK_OPEN
+    if not getattr(reader, "is_encrypted", False):
+        return PDF_LOCK_OPEN
+    try:
+        unlocked = reader.decrypt("")
+    except Exception:
+        return PDF_LOCK_PASSWORD
+    return PDF_LOCK_PERMISSIONS if unlocked else PDF_LOCK_PASSWORD
+
+
+def is_password_protected(path: str | Path) -> bool:
+    """الملف بيطلب كلمة سر فعلًا؟ (المشفّر بصلاحيات بس مش محمي)."""
+    return pdf_lock(path) == PDF_LOCK_PASSWORD
 
 
 class PdfDocument:
@@ -250,14 +269,27 @@ class PdfDocument:
         return self._pdfium
 
     def _pypdf_reader(self) -> Any:
-        """مقبض pypdf واحد للبنية والميتاداتا والصور."""
+        """مقبض pypdf واحد للبنية والميتاداتا والصور.
+
+        ملف مشفّر بصلاحيات بيرمي من `pages` لحد ما يتفكّ، و`decrypt("")`
+        بتفكّه من غير كلمة سر. اللي بيطلب كلمة سر فعلًا بيرجع صفر، وساعتها
+        بس بنقول للمستخدم إن الملف محمي.
+        """
         if self._reader is None:
             from pypdf import PdfReader  # noqa: PLC0415 - عند الطلب
 
             try:
-                self._reader = PdfReader(str(self.path))
+                reader = PdfReader(str(self.path))
             except Exception as error:
                 raise PdfReadError(f"الملف مش PDF مقروء: {self.path} ({error})") from error
+            if getattr(reader, "is_encrypted", False):
+                try:
+                    unlocked = reader.decrypt("")
+                except Exception:
+                    unlocked = 0
+                if not unlocked:
+                    raise PdfReadError(f"الملف محمي بكلمة سر: {self.path}")
+            self._reader = reader
         return self._reader
 
     # -- المستند ---------------------------------------------------------

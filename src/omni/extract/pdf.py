@@ -13,7 +13,7 @@ from typing import Any
 
 from omni.core.exceptions import OmniError
 from omni.extract.models import BBox, Block, PageLayout, TextLine, Word
-from omni.pdf.document import Page, PdfDocument, is_password_protected
+from omni.pdf.document import PDF_LOCK_PASSWORD, Page, PdfDocument, pdf_lock
 from omni.pdf.reading import PdfReadError
 
 # A page whose text layer covers less than this many characters is treated as
@@ -68,7 +68,7 @@ def open_document(path: Path) -> PdfDocument:
     except PdfReadError as exc:
         # المشفّر بيرمي من الفتح، والرسالة كانت بتخلط «تالف» و«مقفول بكلمة سر»
         # في جملة واحدة. السؤال بيتسأل صريح، والكود بيتقال صح.
-        if is_password_protected(source):
+        if pdf_lock(source) == PDF_LOCK_PASSWORD:
             raise PdfError(
                 "the PDF is password protected",
                 code="OMNI-EXT-013",
@@ -94,7 +94,9 @@ def open_document(path: Path) -> PdfDocument:
             code="OMNI-EXT-015",
             context={"path": str(source), "reason": type(exc).__name__},
         ) from exc
-    if needs_pass:
+    if needs_pass and pdf_lock(source) == PDF_LOCK_PASSWORD:
+        # المشفّر بصلاحيات بس بيتفتح: `needs_pass` بتقول True للاتنين، والسؤال
+        # اللي بيفرق هو هل `decrypt("")` فشل.
         document.close()
         raise PdfError(
             "the PDF is password protected",

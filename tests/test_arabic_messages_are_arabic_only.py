@@ -168,7 +168,11 @@ def test_a_locked_pdf_says_so_and_does_not_ask_for_a_retry() -> None:
         PdfError("the PDF is password protected", code="OMNI-EXT-013"),
         doing="قراءة جداول PDF",
     )
-    assert "محمي بكلمة سر" in locked, locked
+    # الرسالة اتغيّرت مع إصلاح ٢١ ديسمبر: «محمي بكلمة سر، شيل الحماية» بقت
+    # «مقفول بكلمة سر — اكتب كلمة السر»، لأن المشفّر بصلاحيات بقى يتفتح
+    # واللي بيسأل كلمة سر فعلًا هو اللي بياخد الرسالة دي. اللي بيتقاس هنا
+    # زي ما هو: الرسالة تقول السبب ومتطلبش «جرّبها تاني».
+    assert "كلمة سر" in locked, locked
     assert "جرّبها تاني" not in locked, locked
 
     broken = arabic_reason(
