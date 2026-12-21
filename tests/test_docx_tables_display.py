@@ -260,3 +260,39 @@ def test_the_empty_message_never_sits_next_to_a_populated_list() -> None:
     panel.show_tables([])
     assert panel._pages.currentIndex() == 1
     assert panel.chooser.count() == 0
+
+
+def _docx_with_a_title_and_no_header(path: Path) -> None:
+    """جدول عنوانه مدموج وتحته بيانات على طول — مفيش صف عناوين خالص."""
+    import docx  # noqa: PLC0415
+
+    document = docx.Document()
+    table = document.add_table(rows=3, cols=2)
+    table.cell(0, 0).merge(table.cell(0, 1)).text = "حركة الحساب"
+    for row, values in enumerate([["125000.00", "0.00"], ["3000.00", "250.00"]], start=1):
+        for column, value in enumerate(values):
+            table.cell(row, column).text = value
+    document.save(path)
+
+
+def test_a_table_with_no_header_row_keeps_its_first_row_and_names_columns_by_number(
+    tmp_path,
+) -> None:
+    """بند من مراجعة الفريق (٢١ ديسمبر): الاسم كان بياخد أول قيمة بيانات.
+
+    اللي اتشاف: `DOC_جدول_2_125_000_00` — اسم معرّف فيه رقم مبلغ. السبب إن الصف
+    اللي بعد العنوان المدموج (وهو بيانات مش عناوين) كان بيتاخد صف عناوين، فاسم
+    العمود بيبقى قيمته، وأول صف بيانات بيضيع كمان.
+
+    المطلوب: الأسماء `DOC_جدول_1_عمود_2`، وعدد الصفوف كلها زي ما هي.
+    """
+    from omni.export.pdf_workbook import docx_to_excel  # noqa: PLC0415
+
+    source = tmp_path / "بلا-عناوين.docx"
+    _docx_with_a_title_and_no_header(source)
+    result = docx_to_excel(source, tmp_path / "بلا-عناوين.xlsx")
+
+    assert "DOC_جدول_1_عمود_1" in result.column_names
+    assert "DOC_جدول_1_عمود_2" in result.column_names
+    assert not [name for name in result.column_names if "125" in name]
+    assert result.rows == 2  # الصفين بيانات، مفيش صف اتاكل كعنوان

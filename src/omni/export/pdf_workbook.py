@@ -333,6 +333,33 @@ def _is_a_title_row(row: list[str]) -> bool:
     return len(row) > 1 and len(filled) == 1
 
 
+def _looks_like_a_header_row(row: list[str]) -> bool:
+    """صف عناوين حقيقي: فيه خلية واحدة على الأقل مش رقم.
+
+    صف كله أرقام مش عناوين — ده أول صف بيانات، ولو خدناه عنوان يبقى ضيّعنا صف
+    وكتبنا رقم مبلغ في اسم معرّف (`DOC_جدول_2_125_000_00` بدل `عمود_2`).
+    """
+    for cell in row:
+        text = str(cell).strip()
+        if text and not _is_a_number(text):
+            return True
+    return False
+
+
+def _is_a_number(text: str) -> bool:
+    """«125,000.00» و«(10,032.40)» أرقام، و«البند» لأ."""
+    cleaned = str(text).strip().replace(",", "").replace("٬", "")
+    negative = cleaned.startswith("(") and cleaned.endswith(")")
+    if negative:
+        cleaned = cleaned[1:-1]
+    cleaned = cleaned.lstrip("+-").strip()
+    try:
+        float(cleaned)
+    except ValueError:
+        return False
+    return True
+
+
 def blocks_from_document(outline: Any) -> list[TableBlock]:
     """جداول المستند بلوكات جاهزة للكتابة: أول صف عناوين والباقي صفوف."""
     blocks: list[TableBlock] = []
@@ -344,9 +371,14 @@ def blocks_from_document(outline: Any) -> list[TableBlock]:
         rows = cells[1:]
         if _is_a_title_row(header):
             # صف عنوان مدموج (خلية واحدة على كل الأعمدة) مش صف عناوين: ده اسم
-            # الجدول، وصف الأعمدة هو اللي بعده.
+            # الجدول، وصف الأعمدة هو اللي بعده — بشرط إنه فعلًا صف عناوين.
             header = rows[0] if rows else []
             rows = rows[1:] if rows else []
+        if not _looks_like_a_header_row(header):
+            # مفيش صف عناوين حقيقي (كله أرقام): الصف اللي اتاخد عنوان هو نفسه
+            # بيانات، فبيرجع مكانه في الجدول — وإلا أول صف بيتاكل.
+            rows = [header, *rows] if header else rows
+            header = []
         width = max((len(row) for row in cells), default=0)
         header = [str(cell).strip() for cell in header] + [""] * (width - len(header))
         # كل عمود بياخد اسمًا: العمود اللي مالهوش عنوان بيتسمّى برقمه، وإلا
