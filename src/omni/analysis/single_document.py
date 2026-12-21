@@ -21,6 +21,9 @@ from omni.analysis.roles import assign_roles
 from omni.analysis.trial_balance import parse_amount
 from omni.format.numbers import number_text
 
+#: أقصى عدد صفوف يعتبر «مستند واحد»: سطر البيانات، وممكن صف عنوان فوقه أو تحته.
+MAX_DOCUMENT_ROWS: Final = 3
+
 #: كلمات النوع، الأطول الأول عشان «إذن صرف» تغلب «صرف».
 KIND_WORDS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
     ("شيك", ("شيك", "cheque", "check")),
@@ -54,8 +57,12 @@ class SingleDocumentReport:
 
     @property
     def usable(self) -> bool:
-        """سطر واحد فيه مبلغ؟ من غير كده مش مستند مفرد."""
-        return self.rows == 1 and self.amount is not None
+        """مستند بسطر واحد فيه مبلغ؟ من غير كده مش مستند مفرد.
+
+        الملف ممكن يكون فيه صف عنوان فوق البيانات (٢–٣ صفوف)، فالمستند لسه
+        واحد: السطر اللي فيه المبلغ هو المستند.
+        """
+        return 1 <= self.rows <= MAX_DOCUMENT_ROWS and self.amount is not None
 
     def headline(self) -> str:
         """سطر الحصيلة: النوع، والمبلغ، والتاريخ، والطرف."""

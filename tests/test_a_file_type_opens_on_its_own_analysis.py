@@ -113,15 +113,16 @@ def test_line_items_open_on_the_analysis_with_balances_and_aging(tmp_path: Path)
             ("أ", "إيجار", (TODAY - timedelta(days=10)).isoformat(), 1000.0, 0.0),
             ("ب", "كهرباء", (TODAY - timedelta(days=200)).isoformat(), 500.0, 0.0),
             ("ج", "مرتجع", (TODAY - timedelta(days=5)).isoformat(), -100.0, 0.0),
+            ("د", "صيانة", (TODAY - timedelta(days=20)).isoformat(), 250.0, 0.0),
         ),
     )
     _app, window = _open(path)
     try:
         report = window.shell.analysis.kind_card.report
         assert report is not None
-        assert round(report.debit_total, 2) == 1400.00
-        assert round(report.net, 2) == 1400.00
-        assert report.aging.get("0-30") == 1100.00  # 1000 + 100 (المبلغ المطلق)
+        assert round(report.debit_total, 2) == 1650.00
+        assert round(report.net, 2) == 1650.00
+        assert report.aging.get("0-30") == 1350.00  # 1000 + 100 + 250 (المبلغ المطلق)
         assert report.aging.get("أكثر من 90") == 500.00
         # كونترول سالب: المدين السالب بيتقال بصفه.
         assert len(report.abnormal) == 1
@@ -233,5 +234,108 @@ def test_opening_a_workbook_does_not_claim_the_sheet_was_swapped(tmp_path: Path)
         assert prepared["sheet"] == "Sheet"
         # مفيش ورقة اتطلبت، فمفيش «بدّلتلك» — الرسالة دي كانت بتطلع هنا.
         assert prepared["sheet_substituted"] is False
+    finally:
+        window.close()
+
+
+def test_eta_invoice_column_names_are_read_as_a_net_column(tmp_path: Path) -> None:
+    """أسماء ETA: «قبل الضريبة · ض.ق.م · إجمالي الفاتورة» — نفس اللي بيطلع من ETA.
+
+    الكود كان بيعرف «الصافي قبل الضريبة» و«المبلغ قبل الضريبة» بس، فملف ETA
+    بأعمدة «قبل الضريبة» مكانش بيتقرا خالص (`usable=False`) ومفيش كارت.
+    """
+    path = _book(
+        tmp_path / "فواتير-eta.xlsx",
+        (
+            ("رقم الفاتورة", "التاريخ", "قبل الضريبة", "ض.ق.م", "إجمالي الفاتورة"),
+            ("ETA-1", "2026-08-01", 1000.0, 140.0, 1140.0),
+            ("ETA-2", "2026-08-02", 2000.0, 280.0, 2280.0),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        report = window.shell.analysis.kind_card.report
+        assert report is not None, "ملف ETA بأسماء أعمدة ETA مطلعش كارت"
+        assert report.usable is True
+        assert report.roles["net"] == "قبل الضريبة"
+        assert round(report.net_total, 2) == 3000.00
+        assert round(report.tax_total, 2) == 420.00
+        assert round(report.gross_total, 2) == 3420.00
+        assert report.balanced is True
+    finally:
+        window.close()
+
+
+@pytest.mark.parametrize(
+    ("rows", "kind"),
+    [
+        (
+            (
+                ("رقم الإيصال", "التاريخ", "المبلغ", "الاسم", "البيان"),
+                ("REC-77", "2026-03-01", 4500.0, "شركة النور", "إيصال استلام"),
+            ),
+            "إيصال",
+        ),
+        (
+            (
+                ("رقم الشيك", "التاريخ", "المبلغ", "اسم المستفيد", "البيان"),
+                ("CH-901", "2026-12-10", 15000.0, "شركة النور", "شيك بمبلغ الإيجار"),
+            ),
+            "شيك",
+        ),
+    ],
+)
+def test_a_single_document_that_the_classifier_cannot_name_still_gets_its_card(
+    tmp_path: Path, rows: tuple[tuple[object, ...], ...], kind: str
+) -> None:
+    """إيصال وشيك: المصنّف بيقول `unknown`، والكارت لازم يظهر والتاب يفتح عليه.
+
+    الكارت كان بيتحط في تاب «التحليل» والشاشة فاضلة على «البيانات»، فالمستخدم
+    ما كانش بيشوفه. دلوقتي المستند المفرد بيفتح على تاب التحليل بكارتّه.
+    """
+    path = _book(tmp_path / f"{kind}.xlsx", rows)
+    _app, window = _open(path)
+    try:
+        shell = window.shell
+        report = shell.analysis.kind_card.report
+        assert report is not None, f"{kind}: مفيش كارت"
+        assert report.kind == kind
+        assert report.usable is True
+        assert window.tabs.tabText(window.tabs.currentIndex()) == "التحليل"
+        assert window.tabs.tabText(0) == "التحليل"
+    finally:
+        window.close()
+
+
+def test_a_receipt_with_a_title_row_still_gets_its_card(tmp_path: Path) -> None:
+    """إيصال بصف عنوان فوق البيانات: المستند لسه واحد، والكارت بيظهر."""
+    path = _book(
+        tmp_path / "إيصال-بعنوان.xlsx",
+        (
+            ("إيصال استلام", None, None, None, None),
+            ("رقم الإيصال", "التاريخ", "المبلغ", "الاسم", "البيان"),
+            ("REC-77", "2026-03-01", 4500.0, "شركة النور", "إيصال استلام"),
+        ),
+    )
+    _app, window = _open(path)
+    try:
+        report = window.shell.analysis.kind_card.report
+        assert report is not None, "إيصال بصف عنوان مطلعش كارت"
+        assert report.usable is True
+        assert report.number == "REC-77"
+        assert round(report.amount, 2) == 4500.00
+    finally:
+        window.close()
+
+
+def test_a_three_row_text_table_is_not_a_single_document(tmp_path: Path) -> None:
+    """كونترول سالب: ٣ صفوف نص مش مستند — مفيش مبلغ، فمفيش كارت."""
+    path = _book(
+        tmp_path / "نص.xlsx",
+        (("ملاحظة", "قيمة"), ("سطر أول", "أ"), ("سطر تاني", "ب")),
+    )
+    _app, window = _open(path)
+    try:
+        assert window.shell.analysis.kind_card.report is None
     finally:
         window.close()

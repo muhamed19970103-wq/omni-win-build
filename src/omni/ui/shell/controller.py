@@ -692,6 +692,8 @@ class Shell(QObject):
         report: Any = None
         label = ""
         chosen = ""
+        from omni.analysis.single_document import MAX_DOCUMENT_ROWS  # noqa: PLC0415
+
         if kind == "invoice":
             from omni.analysis.invoice_table import analyse_invoice_table  # noqa: PLC0415
 
@@ -700,7 +702,7 @@ class Shell(QObject):
             from omni.analysis.contract_table import analyse_contract_table  # noqa: PLC0415
 
             report, label, chosen = analyse_contract_table(frame), DOCUMENT_LABELS[kind], kind
-        elif frame.height == 1:
+        elif frame.height <= MAX_DOCUMENT_ROWS:
             from omni.analysis.single_document import analyse_single_document  # noqa: PLC0415
 
             report = analyse_single_document(frame)
@@ -716,6 +718,10 @@ class Shell(QObject):
             analysis.clear_kind_report()
             return ""
         analysis.show_kind_report(chosen, label, report)
+        if chosen == "single_document":
+            # المستند المفرد نوعه مش معروف للمصنّف، فالشاشة بتفتح على «البيانات»
+            # والكارت مستخبي في تاب تاني. الكارت هو التحليل، فبياخد الشاشة.
+            self.promote_tab("analysis")
         return chosen
 
     def _open_frame(self, model: Any) -> Any:
@@ -735,6 +741,21 @@ class Shell(QObject):
             return without_derived(frame)
         except Exception:
             return None
+
+    def promote_tab(self, key: str) -> str:
+        """قدّم تاب لأول الشريط وافتحه — مفيش تاب بيتشال، الترتيب بس بيتغيّر."""
+        tabs = getattr(self, "_tabs", None)
+        widgets = getattr(self, "_tab_widgets", {})
+        widget = widgets.get(key) if isinstance(widgets, dict) else None
+        if tabs is None or widget is None:
+            return ""
+        index = tabs.indexOf(widget)
+        if index < 0:
+            return ""
+        if index != 0:
+            tabs.tabBar().moveTab(index, 0)
+        tabs.setCurrentWidget(widget)
+        return key
 
     def apply_document_tab(self, classification: Any) -> str:
         """افتح تاب التحليل اللي نوع المستند بيطلبه، وقدّمه لأول الشريط.
