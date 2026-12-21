@@ -46,6 +46,8 @@ class ImportScreen(QWidget):
     """
 
     import_requested = Signal(str, str)
+    # كلمة سر الملف، لما الملف يطلبها فعلًا: (اسم الملف، كلمة السر).
+    password_submitted = Signal(str, str)
     preview_requested = Signal(str)
 
     def __init__(  # noqa: PLR0915
@@ -108,6 +110,20 @@ class ImportScreen(QWidget):
         self.name_field.setPlaceholderText(t("shell.import.table_name"))
         self.import_button = Button(t("shell.common.import"), kind="primary", parent=self)
         self.import_button.clicked.connect(self.request_import)
+        # حقل كلمة السر: مخفي دايمًا إلا لما الملف يطلب كلمة سر فعلية. الملف
+        # اللي مش مقفول مايشوفش الحقل ده أصلًا، واللي مقفول بيقوله في سطر واحد
+        # بدل رسالة «تالف» (DF-الملف المقفول).
+        self.password_label = QLabel(t("shell.import.password_label_plain"), self)
+        self.password_field = QLineEdit(self)
+        self.password_field.setEchoMode(QLineEdit.EchoMode.Password)
+        self.password_field.setPlaceholderText(t("shell.import.password_hint"))
+        self.password_button = Button(t("shell.import.password_open"), kind="primary", parent=self)
+        self.password_button.clicked.connect(self.submit_password)
+        self.password_field.returnPressed.connect(self.submit_password)
+        self.password_label.setVisible(False)
+        self.password_field.setVisible(False)
+        self.password_button.setVisible(False)
+        self._password_file = ""
         self.status = QLabel("", self)
         self.status.setObjectName("muted")
         # القراءة بتجري على خيط تاني، فالشاشة محتاجة تقول إنها شغالة بدل ما تتجمّد
@@ -131,6 +147,10 @@ class ImportScreen(QWidget):
         top.addWidget(self.busy, 0, 4)
         top.addWidget(self.kind_badge, 0, 5)
         top.addWidget(self.db_button, 0, 6)
+        self.password_row = QGridLayout()
+        self.password_row.addWidget(self.password_label, 0, 0)
+        self.password_row.addWidget(self.password_field, 0, 1)
+        self.password_row.addWidget(self.password_button, 0, 2)
         bottom = QGridLayout()
         bottom.addWidget(self.sheet_label, 0, 0)
         bottom.addWidget(self.sheet_box, 0, 1)
@@ -152,6 +172,7 @@ class ImportScreen(QWidget):
         layout.addWidget(self.notes)
         layout.addWidget(self.table, 1)
         layout.addLayout(bottom)
+        layout.addLayout(self.password_row)
         layout.addWidget(self.status)
 
     def toggle_database(self) -> bool:
@@ -384,3 +405,31 @@ class ImportScreen(QWidget):
     def clear_status(self) -> None:
         """امسح سطر «يستورد: …» — الشغل خلص، والسطر مش بيقول حاجة صح بعده."""
         self.status.setText("")
+
+    def ask_for_password(self, file_name: str) -> None:
+        """الملف طلب كلمة سر: اعرض الحقل وخلّي المؤشر فيه."""
+        self._password_file = file_name
+        self.password_label.setText(t("shell.import.password_label", name=file_name))
+        for widget in (self.password_label, self.password_field, self.password_button):
+            widget.setVisible(True)
+        self.status.setText(t("shell.import.password_needed", name=file_name))
+        self.password_field.clear()
+        self.password_field.setFocus()
+
+    def hide_password(self) -> None:
+        """اخفي حقل كلمة السر، وامسح اللي فيه."""
+        self.password_field.clear()
+        for widget in (self.password_label, self.password_field, self.password_button):
+            widget.setVisible(False)
+
+    def submit_password(self) -> tuple[str, str] | None:
+        """المستخدم كتب كلمة السر وضغط «افتح»."""
+        secret = self.password_field.text()
+        if not secret:
+            self.status.setText(t("shell.import.password_empty"))
+            return None
+        file_name = self._password_file
+        self.status.setText(t("shell.import.password_trying", name=file_name))
+        self.hide_password()
+        self.password_submitted.emit(file_name, secret)
+        return (file_name, secret)

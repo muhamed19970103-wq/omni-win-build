@@ -212,7 +212,7 @@ PDF_LOCK_PERMISSIONS: Final = "permissions"
 PDF_LOCK_PASSWORD: Final = "password"  # noqa: S105 - اسم حالة، مش سر
 
 
-def pdf_lock(path: str | Path) -> str:
+def pdf_lock(path: str | Path, password: str | None = None) -> str:
     """نوع قفل الملف: مفتوح، أو مشفّر بصلاحيات، أو محمي بكلمة سر.
 
     `is_encrypted` بترجّع True للحالتين، والمسار كان بيقول للمستخدم «شيل
@@ -231,7 +231,7 @@ def pdf_lock(path: str | Path) -> str:
     if not getattr(reader, "is_encrypted", False):
         return PDF_LOCK_OPEN
     try:
-        unlocked = reader.decrypt("")
+        unlocked = reader.decrypt(password or session_password(path) or "")
     except Exception:
         return PDF_LOCK_PASSWORD
     return PDF_LOCK_PERMISSIONS if unlocked else PDF_LOCK_PASSWORD
@@ -242,12 +242,53 @@ def is_password_protected(path: str | Path) -> bool:
     return pdf_lock(path) == PDF_LOCK_PASSWORD
 
 
+#: كلمة السر اللي نجحت لملف، في الذاكرة بس ولنفس الملف.
+#: المفتاح هو الملف نفسه (المسار + الحجم + وقت التعديل): الملف اللي بيتغيّر
+#: مابياخدش كلمة سر قديمة. مفيش كتابة على القرص ومفيش لوج — السر ده بتاع
+#: المستخدم، وبيعيش في عمر البرنامج بس.
+_PASSWORDS: dict[tuple[str, int, int], str] = {}
+
+
+def _identity(path: str | Path) -> tuple[str, int, int] | None:
+    """هوية الملف اللي كلمة السر بتتربط بيها."""
+    try:
+        target = Path(path)
+        stat = target.stat()
+        return (str(target.resolve()), int(stat.st_size), int(stat.st_mtime_ns))
+    except OSError:
+        return None
+
+
+def remember_password(path: str | Path, password: str | None) -> None:
+    """احفظ كلمة سر نجحت، عشان باقي مسارات القراءة في نفس الجلسة تفتح الملف."""
+    key = _identity(path)
+    if key is None or not password:
+        return
+    _PASSWORDS[key] = password
+
+
+def session_password(path: str | Path) -> str | None:
+    """كلمة السر اللي المستخدم كتبها للملف ده في الجلسة دي، لو فيه."""
+    key = _identity(path)
+    return None if key is None else _PASSWORDS.get(key)
+
+
 class PdfDocument:
     """مستند مفتوح: عدد الصفحات وميتاداتا وصفحات بتتقرا عند الطلب."""
 
-    def __init__(self, path: str | Path) -> None:
-        """افتح الملف مرة واحدة، وخلي كل قراية بعد كده على نفس المقبض."""
+    def __init__(self, path: str | Path, password: str | None = None) -> None:
+        """افتح الملف مرة واحدة، وخلي كل قراية بعد كده على نفس المقبض.
+
+        `password` هي كلمة السر اللي المستخدم كتبها في الشاشة لما الملف طلبها.
+        من غيرها الملف اللي بيتطلب كلمة سر بيرمي `PdfReadError` زي الأول.
+        """
         self.path = Path(path)
+        # الكلمة اللي المستخدم كتبها مرة واحدة بتخدم كل قراية بعد كده لنفس
+        # الملف: الجداول والصور والـOCR بيفتحوا الملف بأنفسهم، وكل واحد فيهم
+        # كان هيسأل تاني لو الكلمة مقصورة على أول نداء.
+        self.password = password if password is not None else session_password(self.path)
+        if password:
+            remember_password(self.path, password)
         self._pdfium: Any = None
         self._reader: Any = None
         self._walker: Any = None
@@ -263,7 +304,7 @@ class PdfDocument:
             import pypdfium2 as pdfium  # noqa: PLC0415 - PDFium عند الطلب
 
             try:
-                self._pdfium = pdfium.PdfDocument(str(self.path))
+                self._pdfium = pdfium.PdfDocument(str(self.path), password=self.password)
             except Exception as error:
                 raise PdfReadError(f"الملف مش PDF مقروء: {self.path} ({error})") from error
         return self._pdfium
@@ -283,8 +324,9 @@ class PdfDocument:
             except Exception as error:
                 raise PdfReadError(f"الملف مش PDF مقروء: {self.path} ({error})") from error
             if getattr(reader, "is_encrypted", False):
+                unlocked: Any = 0
                 try:
-                    unlocked = reader.decrypt("")
+                    unlocked = reader.decrypt(self.password or "")
                 except Exception:
                     unlocked = 0
                 if not unlocked:
@@ -419,7 +461,10 @@ class PdfDocument:
         from pdfminer.high_level import extract_pages  # noqa: PLC0415 - pdfminer عند الطلب
 
         if self._walker is None or index < self._walker_index:
-            self._walker = extract_pages(str(self.path))
+            # كلمة السر بتوصل لpdfminer كمان: الملف اللي بيتطلب كلمة سر بيرمي
+            # `PDFPasswordIncorrect` (نص فاضي) من غيرها، والرسالة كانت بتقول
+            # «الملف مش مقروء ()» على ملف سليم المستخدم لسه كاتب كلمته.
+            self._walker = extract_pages(str(self.path), password=self.password or "")
             self._walker_index = 0
         for number, layout in enumerate(self._walker, start=self._walker_index):
             self._layouts[number] = layout

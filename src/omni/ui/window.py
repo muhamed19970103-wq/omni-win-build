@@ -584,9 +584,7 @@ class MainWindow(QMainWindow):
         swallowed: a file that cannot be read raises, and the caller tells the
         user why.
         """
-        return self.apply_load(
-            self.prepare_load(path, table=table, sheet=sheet, block=block)
-        )
+        return self.apply_load(self.prepare_load(path, table=table, sheet=sheet, block=block))
 
     def prepare_load(  # noqa: PLR0912 - قراءة ملف: فرع لكل صيغة
         self,
@@ -594,6 +592,7 @@ class MainWindow(QMainWindow):
         table: str = "src",
         sheet: str | None = None,
         block: int = 1,
+        password: str | None = None,
     ) -> dict[str, Any]:
         """Read the file: everything a load needs and nothing a widget owns.
 
@@ -652,7 +651,7 @@ class MainWindow(QMainWindow):
                 target.stat().st_size <= PRELOAD_MAX_BYTES
                 and len(other_names) <= PRELOAD_MAX_SHEETS
             )
-            for other in (other_names if eager else []):
+            for other in other_names if eager else []:
                 other_key = (str(target), other)
                 if other_key not in cache:
                     read = _read_sheet(target, table, other)
@@ -669,7 +668,7 @@ class MainWindow(QMainWindow):
         else:
             # A text file is read by DuckDB itself when it is registered, so the
             # only check that belongs here is the one that explains a broken file.
-            preview(ImportRequest(target, table, sheet=sheet), limit=1)
+            preview(ImportRequest(target, table, sheet=sheet, password=password), limit=1)
         # أسماء الشيتات من ميتاداتا المصنف نفسها (بدون قراءة الخلايا)، عشان
         # قايمة التنقل تتعمر من غير ما نقرا الملف مرتين.
         names: list[str] = []
@@ -698,8 +697,7 @@ class MainWindow(QMainWindow):
             # كانت بتطلع الرسالة في الفتح العادي (ورقة مطلوبة فاضية)، والمقارنة
             # بـ`sheet` بس كانت بتخفيها لما الغلاف يتخطّى — الاتنين غلط.
             "sheet_substituted": bool(
-                opened_sheet
-                and str(opened_sheet) != str(sheet or (names[0] if names else ""))
+                opened_sheet and str(opened_sheet) != str(sheet or (names[0] if names else ""))
             ),
             "frame": frame,
             "sheets": names,

@@ -109,7 +109,10 @@ def page_size(path: str | Path, index: int) -> tuple[float, float]:
     """
     from pypdfium2 import PdfDocument  # noqa: PLC0415 - PDFium عند الطلب
 
-    document = PdfDocument(str(path))
+    # الاستيراد هنا: `document.py` بيستورد من الملف ده، فالاستيراد من فوق بيعمل حلقة.
+    from omni.pdf.document import session_password  # noqa: PLC0415
+
+    document = PdfDocument(str(path), password=session_password(path))
     try:
         page = document[index]
         width, height = page.get_size()
@@ -628,7 +631,9 @@ def pages_info(path: str | Path) -> list[PageInfo]:
     import pypdfium2 as pdfium  # noqa: PLC0415 - PDFium عند الطلب
 
     sizes: list[tuple[float, float, int]] = []
-    document = pdfium.PdfDocument(str(path))
+    from omni.pdf.document import session_password  # noqa: PLC0415 - حلقة استيراد
+
+    document = pdfium.PdfDocument(str(path), password=session_password(path))
     try:
         for index in range(len(document)):
             page = document[index]

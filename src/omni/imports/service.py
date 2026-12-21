@@ -155,6 +155,9 @@ class ImportRequest:
     header_row: int = 0
     #: أي جدول من الورقة (1-based) لما الورقة فيها أكتر من بلوك — شهر لكل بلوك.
     block: int = 1
+    #: كلمة سر الملف، لما المستخدم يكتبها للملف المقفول. مش بتتكتب في `as_dict`
+    #: ولا في أي لوج: السر ده بتاع المستخدم.
+    password: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """The request as plain data, for a log or a saved recipe."""
@@ -166,6 +169,7 @@ class ImportRequest:
             "encoding": self.encoding or "تلقائي",
             "header_row": self.header_row,
             "block": self.block,
+            "password": "•••" if self.password else "",
         }
 
 
@@ -806,9 +810,11 @@ def _pdf_table_rows(rows: list[list[Any]]) -> list[list[Any]]:
     return [[*row[:2], _text_layer_cell(bool(row[2]))] for row in rows]
 
 
-def _pdf_rows(path: Path, limit: int | None) -> tuple[list[list[Any]], int]:
+def _pdf_rows(
+    path: Path, limit: int | None, password: str | None = None
+) -> tuple[list[list[Any]], int]:
     """Pages of a PDF as (page number, text) through the Phase 4 extractor."""
-    document = open_document(path)
+    document = open_document(path, password=password)
     try:
         pages = len(document)
         rows: list[list[Any]] = []
@@ -825,7 +831,7 @@ def _pdf_rows(path: Path, limit: int | None) -> tuple[list[list[Any]], int]:
 
 def _preview_pdf(request: ImportRequest, limit: int) -> ImportPreview:
     """Preview the first pages of a PDF and say how many pages it has."""
-    rows, pages = _pdf_rows(request.path, limit)
+    rows, pages = _pdf_rows(request.path, limit, request.password)
     notes = ["طبقة نص: " + ("موجودة" if any(row[2] for row in rows) else "غير موجودة (يحتاج OCR)")]
     unread = ", ".join(str(row[0]) for row in rows if not row[2])
     if unread:
@@ -1945,7 +1951,7 @@ def _execute_rows(request: ImportRequest, connection: duckdb.DuckDBPyConnection,
     if kind in STATEMENT_KINDS:
         return _execute_statement(request, connection)
     if kind == "pdf":
-        rows, _pages = _pdf_rows(request.path, None)
+        rows, _pages = _pdf_rows(request.path, None, request.password)
         table = _table_from_rows(("الصفحة", "النص", "طبقة نص"), _pdf_table_rows(rows))
     elif kind in {"docx", "pptx"}:
         table = _table_from_rows(("الترتيب", "النص"), _document_rows(request.path, None))

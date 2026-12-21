@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+from omni.pdf.document import session_password
 from omni.pdf.reading import PdfReadError
 
 
@@ -17,7 +18,7 @@ def render_gray(path: str | Path, index: int, dpi: int = 300) -> bytes:
     import pypdfium2 as pdfium  # noqa: PLC0415 - PDFium عند الطلب
 
     try:
-        document = pdfium.PdfDocument(str(path))
+        document = pdfium.PdfDocument(str(path), password=session_password(path))
     except Exception as error:
         raise PdfReadError(f"الملف مش PDF مقروء: {path} ({error})") from error
     try:

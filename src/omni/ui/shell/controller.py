@@ -283,6 +283,9 @@ class Shell(QObject):
         self.screens: dict[str, Any] = {}
         self.loader: TaskRunner | None = None
         self.load_state: dict[str, Any] = {}
+        # الملف اللي طلب كلمة سر، مستني المستخدم يكتبها: (الملف، الجدول،
+        # الورقة، البلوك).
+        self._pending_password: tuple[Path, str, str | None, int] | None = None
 
     def _wire_grid_sort(self) -> int:
         """ضغطة رأس العمود بتروح لترتيب في الخيط الخلفي، مش لترتيب في الواجهة."""
@@ -312,6 +315,9 @@ class Shell(QObject):
                 measurement_previewer=self._measurement_preview,
             )
             self.import_screen.import_requested.connect(self._on_import_requested)
+            # الملف المقفول بكلمة سر: الحقل في الشاشة هو اللي بيرجّع الكلمة،
+            # وبعدها بنحاول نفتح تاني — مفيش رسالة «تالف» على ملف سليم مقفول.
+            self.import_screen.password_submitted.connect(self._on_password_submitted)
             # تاب «جداول المستند» بيتعمر لحظة المعاينة كمان، مش بعد التحميل بس:
             # محمد بيفتح الوورد ويشوف الفقرات، فكان لازم يشوف جداوله في نفس
             # اللحظة بدل ما يستنى استيراد.
@@ -2542,6 +2548,46 @@ class Shell(QObject):
             if self.import_screen is not None:
                 self.import_screen.clear_status()
 
+    def _asks_for_password(self, target: Path) -> bool:
+        """هل الملف ده مقفول بكلمة سر فعلية (مش مشفّر بصلاحيات)؟."""
+        if target.suffix.lower() != ".pdf":
+            return False
+        from omni.pdf.document import PDF_LOCK_PASSWORD, pdf_lock  # noqa: PLC0415
+
+        try:
+            return pdf_lock(target) == PDF_LOCK_PASSWORD
+        except Exception:  # ملف مش مقروء للميتاداتا: الفتح نفسه هيقول السبب
+            return False
+
+    def _on_password_submitted(self, file_name: str, secret: str) -> None:
+        """المستخدم كتب كلمة السر: افتح نفس الملف اللي طلبها، بنفس الورقة والبلوك."""
+        pending = getattr(self, "_pending_password", None)
+        # الكلمة بتخص الملف اللي طلبها؛ لو الحقل اتعمر لملف تاني في النص،
+        # منفتحش ملف غير اللي المستخدم شايف اسمه.
+        if pending is None or pending[0].name != file_name:
+            return
+        target, table, sheet, block = pending
+        from omni.pdf.document import (  # noqa: PLC0415 - عند الحاجة بس
+            PDF_LOCK_PASSWORD,
+            pdf_lock,
+            remember_password,
+        )
+
+        if pdf_lock(target, secret) == PDF_LOCK_PASSWORD:
+            # الكلمة غلط: الحقل بيفضل ظاهر، والسطر بيقول — مش رحلة فاشلة
+            # بتقول للمستخدم إن الملف تالف.
+            if self.import_screen is not None:
+                self.import_screen.ask_for_password(target.name)
+                self.import_screen.status.setText(
+                    t("shell.import.password_wrong", name=target.name)
+                )
+            return
+        # الكلمة الصح بتفضل متاحة لبقية مسارات القراءة لنفس الملف في الجلسة
+        # (الجداول والصور)، من غير ما تتكتب في لوج أو على القرص.
+        remember_password(target, secret)
+        self._pending_password = None
+        self.load_path(target, table, sheet=sheet, block=block, password=secret)
+
     def set_demo(self, session: DemoSession) -> Badge:
         """Say on every tab that this is a demonstration, and whose data it shows.
 
@@ -2977,6 +3023,7 @@ class Shell(QObject):
         table: str | None = None,
         sheet: str | None = None,
         block: int = 1,
+        password: str | None = None,
     ) -> dict[str, Any] | None:
         """Open one file without stopping the window while it is read.
 
@@ -2997,6 +3044,13 @@ class Shell(QObject):
         if self.loader is not None and self.loader.is_running():
             self.notify(t("shell.controller.load_busy"), "warning")
             return None
+        # ملف مقفول بكلمة سر فعلية: الحقل بيظهر في الشاشة، ومفيش رسالة خطأ
+        # بتقول «تالف» ولا رحلة فاشلة للخيط العامل قبل ما نسأل.
+        if password is None and self._asks_for_password(target):
+            self._pending_password = (target, table or "src", sheet, block)
+            if self.import_screen is not None:
+                self.import_screen.ask_for_password(target.name)
+            return None
         self.load_state = {
             "target": target,
             "table": table or "src",
@@ -3016,7 +3070,7 @@ class Shell(QObject):
 
         def work(report: Any, should_cancel: Any) -> dict[str, Any]:
             report(5)
-            prepared = prepare(target, base_table, sheet=sheet, block=block)
+            prepared = prepare(target, base_table, sheet=sheet, block=block, password=password)
             report(80)
             if should_cancel():
                 raise JobCancelledError

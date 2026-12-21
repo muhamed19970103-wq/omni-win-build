@@ -48,8 +48,12 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def open_document(path: Path) -> PdfDocument:
-    """Open a PDF, translating every failure into a typed error."""
+def open_document(path: Path, password: str | None = None) -> PdfDocument:
+    """Open a PDF, translating every failure into a typed error.
+
+    `password` هي اللي كتبها المستخدم لما الملف طلب كلمة سر؛ من غيرها السلوك
+    زي الأول: الملف المحمي بيتقال عليه محمي، مش تالف.
+    """
     source = Path(path)
     if not source.exists():
         raise PdfError(
@@ -63,12 +67,12 @@ def open_document(path: Path) -> PdfDocument:
             context={"path": str(source), "size": size, "limit": PDF_MAX_BYTES},
         )
     try:
-        document = PdfDocument(source)
+        document = PdfDocument(source, password=password)
         page_count = document.page_count
     except PdfReadError as exc:
         # المشفّر بيرمي من الفتح، والرسالة كانت بتخلط «تالف» و«مقفول بكلمة سر»
         # في جملة واحدة. السؤال بيتسأل صريح، والكود بيتقال صح.
-        if pdf_lock(source) == PDF_LOCK_PASSWORD:
+        if pdf_lock(source, password) == PDF_LOCK_PASSWORD:
             raise PdfError(
                 "the PDF is password protected",
                 code="OMNI-EXT-013",
@@ -94,7 +98,7 @@ def open_document(path: Path) -> PdfDocument:
             code="OMNI-EXT-015",
             context={"path": str(source), "reason": type(exc).__name__},
         ) from exc
-    if needs_pass and pdf_lock(source) == PDF_LOCK_PASSWORD:
+    if needs_pass and pdf_lock(source, password) == PDF_LOCK_PASSWORD:
         # المشفّر بصلاحيات بس بيتفتح: `needs_pass` بتقول True للاتنين، والسؤال
         # اللي بيفرق هو هل `decrypt("")` فشل.
         document.close()
