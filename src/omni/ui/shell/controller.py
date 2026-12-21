@@ -3121,6 +3121,18 @@ class Shell(QObject):
         self._bank_book_lines = 0
         if bank is not None and hasattr(bank, "set_book_from_table"):
             self._bank_book_lines = int(bank.set_book_from_table(model.connection, model.source))
+        # الكشف نفسه من الجدول المفتوح لما يكون الملف كشف بنك: نفس التحليل
+        # (تتابع الرصيد صف بصف) على الجدول المستورد، مش استيراد تاني.
+        self._bank_statement_lines = 0
+        kind = getattr(getattr(self, "_document_kind", None), "kind", None)
+        if (
+            bank is not None
+            and kind == "bank_statement"
+            and hasattr(bank, "set_statement_from_table")
+        ):
+            self._bank_statement_lines = int(
+                bank.set_statement_from_table(model.connection, model.source)
+            )
         # الإقفال: سجل الأصول من الجدول المفتوح لما يكون سجل أصول؛ ملف
         # الاستحقاقات يفضل ملف.
         month_end = getattr(self, "month_end", None)
@@ -3203,7 +3215,11 @@ class Shell(QObject):
             "bank": (
                 t("shell.scope.needs.bank_table")
                 if int(getattr(self, "_bank_book_lines", 0))
-                else t("shell.scope.needs.bank")
+                else (
+                    t("shell.scope.needs.bank_statement_table")
+                    if int(getattr(self, "_bank_statement_lines", 0))
+                    else t("shell.scope.needs.bank")
+                )
             ),
             "month_end": (
                 t("shell.scope.needs.month_end_table")

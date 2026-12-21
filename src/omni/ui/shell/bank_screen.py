@@ -196,6 +196,33 @@ class BankScreen(TokenWidget):
         raw: Any = table.table
         frame = cast("pl.DataFrame", raw if isinstance(raw, pl.DataFrame) else pl.from_arrow(raw))
         report = analyse_bank_statement(frame)
+        return self.show_statement_report(report)
+
+    def set_statement_from_table(self, connection: Any, source: str) -> int:
+        """الكشف من **الجدول المفتوح نفسه**: الحركة وتتابع الرصيد من غير استيراد تاني.
+
+        الملف اللي بيتعرف عليه إنه «كشف بنك» بيتحلل هنا على طول — نفس الجدول
+        اللي المستخدم فاتحه، مش ملف تاني يختاره من القرص. بيرجّع عدد الحركات،
+        وصفر معناه «الجدول ده مش كشف» فالشاشة تفضل على حالها.
+        """
+        try:
+            import polars as pl  # noqa: PLC0415 - عند الحاجة بس
+
+            table = str(source).replace('"', '""')
+            query = f'SELECT * FROM "{table}"'  # noqa: S608 - اسم الجدول من الشبكة ومهروب
+            frame = pl.from_arrow(connection.execute(query).arrow())
+            if not isinstance(frame, pl.DataFrame):
+                return 0
+            report = analyse_bank_statement(frame)
+        except Exception:
+            return 0
+        if not report.usable:
+            return 0
+        self.show_statement_report(report)
+        return int(report.counted)
+
+    def show_statement_report(self, report: BankStatementReport) -> bool:
+        """اعرض كشف متحلّل: الحركة، والحكم على تتابع الرصيد، والأرقام."""
         self._walk = report
         self._rows = []
         self._format = "table"
