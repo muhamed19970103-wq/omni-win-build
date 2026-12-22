@@ -80,6 +80,48 @@ def _score(read_text: str, truth: list[str]) -> tuple[int, float]:
     return hit, hit / max(1, len(truth))
 
 
+
+def _collect_paddle_text(node: object, out: list[str], depth: int = 0) -> None:
+    """اجمع نصوص PaddleOCR من أي شكل نتيجة (2.x · 3.x · OCRResult)."""
+    if depth > 6 or node is None:
+        return
+    if isinstance(node, str):
+        return
+    if isinstance(node, dict) or hasattr(node, "get"):
+        try:
+            texts = node.get("rec_texts")  # type: ignore[union-attr]
+        except Exception:
+            texts = None
+        if texts:
+            out.extend(str(text) for text in texts)
+            return
+        try:
+            items = list(node.items())  # type: ignore[union-attr]
+        except Exception:
+            items = []
+        for _key, value in items:
+            _collect_paddle_text(value, out, depth + 1)
+        return
+    if isinstance(node, (list, tuple)):
+        if (
+            len(node) > 1
+            and isinstance(node[0], (list, tuple))
+            and isinstance(node[1], (list, tuple))
+            and node[1]
+            and isinstance(node[1][0], str)
+        ):
+            out.append(node[1][0])
+            return
+        for item in node:
+            _collect_paddle_text(item, out, depth + 1)
+        return
+    # كائن OCRResult: بندوّر على `rec_texts` جواه أو على `res` بتاعته.
+    for attribute in ("rec_texts", "res", "json"):
+        value = getattr(node, attribute, None)
+        if value is not None:
+            _collect_paddle_text(value, out, depth + 1)
+
+
 def test_the_source_page_is_there() -> None:
     """الصفحة اللي بنقيس عليها موجودة، وطبقة نصها فيها أرقام — وإلا القياس بلا معنى."""
     assert SOURCE.exists(), f"مصدر القياس مش موجود: {SOURCE}"
@@ -114,17 +156,13 @@ def test_paddleocr_reads_the_page() -> None:
         result = engine.ocr(_page_png(), cls=True)
     except TypeError:
         result = engine.ocr(_page_png())
-    # شكل النتيجة اتغيّر في 3.x: بقت dicts فيها `rec_texts`، مش [box, (text, conf)].
+    # شكل النتيجة اتغيّر أكتر من مرة بين 2.x و3.x: [box, (text, conf)]، وبعدها
+    # dicts فيها `rec_texts`، وبعدها كائنات `OCRResult`. بدل ما نطارد كل شكل،
+    # بنمشي على النتيجة كلها ونجمع أي نص تحت مفتاح `rec_texts` أو أي زوج
+    # (text, conf) — واللي مالوش شكل معروف بيتطبع في اللوج عشان يبان.
     pieces: list[str] = []
-    for block in result or []:
-        if isinstance(block, dict):
-            pieces.extend(str(text) for text in block.get("rec_texts") or [])
-            continue
-        for line in block or []:
-            if isinstance(line, dict):
-                pieces.extend(str(text) for text in line.get("rec_texts") or [])
-            elif len(line) > 1 and isinstance(line[1], (list, tuple)):
-                pieces.append(str(line[1][0]))
+    _collect_paddle_text(result, pieces)
+    print("PaddleOCR result type:", type(result).__name__, "| items:", len(result or []))
     text = " ".join(pieces)
     hit, ratio = _score(text, truth)
     print(f"\nPaddleOCR: hits {hit}/{len(truth)} = {ratio:.3f}")
