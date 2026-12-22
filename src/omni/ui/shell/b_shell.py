@@ -52,15 +52,16 @@ __all__ = [
 #: worse than a button that is not there. «الضرائب» بقت وراها شاشة
 #: (`ui/shell/tax_screen.py`)، و«التقارير» بترجع لما شاشتها تيجي.
 NAV_ITEMS: tuple[tuple[str, str], ...] = (
-    ("home", t("shell.nav.home")),
-    ("dashboards", t("shell.nav.dashboards")),
-    ("data", t("shell.nav.data")),
     ("import", t("shell.nav.import")),
     ("quality", t("shell.nav.quality")),
     ("tax", t("shell.nav.tax")),
-    # شاشة إعدادات: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة. مش تحليل،
-    # فمكانها آخر القايمة مش جنب «الفحص والضمان».
+    # الشاشات اللي مالهاش صفحة في الشريط: مكانها هنا، وإلا تفضل مستخبية.
+    ("bank", t("shell.bank.title")),
+    ("month_end", t("shell.month_end.title")),
+    ("cross_source", t("shell.cross_source.title")),
+    # شاشة إعدادات: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة.
     ("reviewers", t("shell.reviewers.title")),
+    ("pdf_excel", t("shell.pdf_excel.title")),
 )
 
 #: Counts beside a destination, once something counts them. Empty until then:
@@ -69,13 +70,14 @@ NAV_COUNTS: dict[str, int] = {}
 
 #: The mark the design draws at the start of each destination's row.
 NAV_ICONS: dict[str, str] = {
-    "home": "⌂",
-    "dashboards": "▦",
-    "data": "▤",
     "import": "⇩",
     "quality": "✓",
     "tax": "%",
+    "bank": "▥",
+    "month_end": "▣",
+    "cross_source": "⇄",
     "reviewers": "✎",
+    "pdf_excel": "⇨",
 }
 
 #: The account groups the sidebar's tree lists. The counts the design drew beside
@@ -224,7 +226,7 @@ class SideNav(QFrame):
             layout.addLayout(row)
             self.rows[key] = row
             self.buttons[key] = button
-        self.select("home")
+        self.select("")
 
         tree_title = QLabel(t("shell.sidebar.account_tree"), self)
         tree_title.setObjectName("SidebarGroup")
@@ -382,25 +384,17 @@ class SideNav(QFrame):
 
 
 class StepLabel(QLabel):
-    """خطوة في شريط المراحل، وبتتقري بالضغط عليها.
+    """خطوة في شريط المراحل: مؤشر تقدّم، مش زرار.
 
-    الشريط كان بيقول «إنت في خطوة كذا» وبس؛ دلوقتي كل خطوة بتوصل للشاشة
-    اللي بتعملها. الشكل زي ما هو — اللي اتغيّر إنها بقت قابلة للضغط.
+    الشريط كان قابلاً للضغط وبيودّي شاشات؛ بقى مؤشر بس، عشان التنقّل يبقى
+    من مكانين واضحين: القائمة اليمين وصفحات الشريط. الضغط مالوش أي أثر.
     """
 
-    clicked = Signal(int)
-
     def __init__(self, index: int, text: str, parent: QWidget | None = None) -> None:
-        """Build one step label that reports its own index when clicked."""
+        """Build one step label that only shows its own state."""
         super().__init__(text, parent)
         self.index = index
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-    def mouseReleaseEvent(self, event: Any) -> None:  # noqa: N802 - Qt override
-        """Report the step when the user lets go of the mouse over it."""
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self.index)
-        super().mouseReleaseEvent(event)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
 
 
 class StepBar(QFrame):
@@ -420,8 +414,7 @@ class StepBar(QFrame):
         for index, name in enumerate(STEPS):
             label = StepLabel(index, f"{index + 1}. {name}", self)
             label.setObjectName("StepLabel")
-            label.setToolTip(t("shell.steps.tip", name=name))
-            label.clicked.connect(self.step_selected.emit)
+            label.setToolTip(name)
             layout.addWidget(label)
             self.labels.append(label)
             if index < len(STEPS) - 1:
@@ -452,7 +445,7 @@ class StepBar(QFrame):
         self._step = index
         return index
 
-    def current(self) -> int:
+    def current_step(self) -> int:
         """Which step is marked now."""
         return int(getattr(self, "_step", 0))
 

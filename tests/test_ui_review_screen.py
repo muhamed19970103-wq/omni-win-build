@@ -140,11 +140,14 @@ def test_the_nav_lights_the_screen_in_front_not_the_home_entry(window) -> None:
     shell = window.shell
 
     shell.show_tab(shell.assurance)
-    assert shell.side_nav.current() == "quality", "الفحص مش مضوّي على «الفحص والضمان»"
+    assert shell.side_nav.current() == "quality", "الفحص مش مضوّي على «فحص الجدول»"
+    # 2026-12-22: «الجداول والتحليل» و«الرئيسية» طلعوا من القائمة بقرار محمد
+    # (مكانهم الشريط)، فالشاشة اللي مالهاش عنصر في القائمة مابتضيء عنصر غلط:
+    # بتسيب القائمة من غير تحديد. المنتج اتغيّر، والحارس بقى على الحالتين.
     shell.show_tab(shell.analysis)
-    assert shell.side_nav.current() == "data", "التحليل مش مضوّي على «الجداول والتحليل»"
+    assert shell.side_nav.current() == "", "التحليل مضوّي عنصر في القائمة ومكانه الشريط"
     shell.show_tab(shell.home)
-    assert shell.side_nav.current() == "home"
+    assert shell.side_nav.current() == "", "الرئيسية مضوّية عنصر في القائمة ومكانها الشريط"
 
 
 def test_the_reason_line_names_the_reason_once(window) -> None:

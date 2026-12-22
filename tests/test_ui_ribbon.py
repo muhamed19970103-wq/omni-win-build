@@ -59,12 +59,15 @@ def test_the_ribbon_has_the_design_five_tabs(window) -> None:
     """One tab per area of the work, and one page of commands behind each."""
     ribbon = window.shell.ribbon
     assert ribbon.pages() == ["home", "data", "analysis", "review", "reports"]
+    # 2026-12-22: اسمين الصفحتين اتغيّروا بقرار محمد («المراجعة» بقت «قرارات
+    # الصفوف»، و«التقارير» بقت «القوالب») عشان الاسم يقول اللي جواه لمحاسب.
+    # الصفحات نفسها خمسة زي ما هي، والمفاتيح ماغيّرتش، فالتأكيد على الأسماء بس.
     assert [ribbon.tab(key).text() for key in ribbon.pages()] == [
         "الرئيسية",
         "البيانات",
         "التحليل",
-        "المراجعة",
-        "التقارير",
+        "قرارات الصفوف",
+        "القوالب",
     ]
     assert ribbon.page() == "home"
 
@@ -127,7 +130,11 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # وله معالج حقيقي، والعدد القديم كان 44.
     # 46: أمر «PDF → إكسل» في «المزيد» بقى معروض في 0.1.19 (الفلاج اتفتح بعد
     # PASS الفريق)، والعدد القديم كان 45.
-    assert len(fired) == 46
+    # 45 مش 46 (2026-12-22): «المسار» بقى مايتضافش للشريط لما مفيش مسار
+    # وراه. المنتج اتغيّر عشان قاعدة «مفيش زرار ميت»: النافذة اللي بتتبني من
+    # غير رسم مالهاش `pipeline`، فالزرار كان بيتضاف وضغطه مايعملش حاجة.
+    # لما يكون فيه مسار، الزرار بيتضاف زي الأول، فالنافذة الكاملة بتفضل 46.
+    assert len(fired) == 45
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:

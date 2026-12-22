@@ -465,6 +465,11 @@ class Ribbon(QWidget):
         """The page the reader is looking at."""
         return self._page_key
 
+    def page_title(self, key: str) -> str:
+        """The title the strip draws on one page's tab, or empty when it has none."""
+        tab = self._tabs.get(key)
+        return tab.text() if tab is not None else ""
+
     def set_page_order(self, keys: tuple[str, ...]) -> int:
         """رتّب تابات الصفحات الظاهرة على ترتيب معيّن، وأي تاب مش مذكور يفضل.
 

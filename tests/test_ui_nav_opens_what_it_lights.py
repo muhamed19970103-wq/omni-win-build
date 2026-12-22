@@ -57,14 +57,18 @@ def test_every_built_destination_opens_its_own_screen(shell) -> None:
         if shell.side_nav.current():
             opened[label] = type(widget).__name__
 
-    assert opened["الرئيسية"] == "HomeScreen"
-    assert opened["اللوحات"] == "DashboardScreen"
-    # تبويب البيانات بقى كارت التصميم اللي جواه الجدول، فالنوع اللي بيفتح هو الكارت.
-    assert opened["الجداول والتحليل"] == "Card"
-    assert window.data_card.isAncestorOf(window.grid)
+    # 2026-12-22 (قرار محمد): القائمة اليمين بقت للشاشات اللي مالهاش صفحة في
+    # الشريط. الرئيسية واللوحات والجداول اتشالوا منها، فالتأكيد عليهم بقى في
+    # tests/test_navigation_split.py («اللوحات» زرار جوه صفحة التحليل، والرئيسية
+    # صفحة في الشريط). اللي هنا بقى: الشاشات الثمانية اللي القائمة بتوصلها.
     assert opened["الاستيراد"] == "ImportScreen"
-    assert opened["الفحص والضمان"] == "AssuranceScreen"
+    assert opened["فحص الجدول"] == "AssuranceScreen"
+    assert opened["الضرائب"] == "TaxScreen"
+    assert opened["كشف البنك والمطابقة"] == "BankScreen"
+    assert opened["قفل الشهر"] == "MonthEndScreen"
+    assert opened["مقارنة المصادر"] == "CrossSourceScreen"
     assert opened["الخبراء المعتمدون"] == "ReviewersScreen"
+    assert opened["PDF → إكسل"] == "PdfExcelScreen"
 
 
 def test_the_nav_and_the_tab_agree(shell) -> None:
@@ -85,16 +89,20 @@ def test_a_destination_with_no_screen_is_not_in_the_bar_at_all(shell) -> None:
     # «الضرائب» بقت ليها شاشة (DF-74)، فبقت وجهة مشروعة في الشريط؛ «التقارير»
     # لسه من غير شاشة، ومكانهاش هنا.
     assert "التقارير" not in labels
+    # 2026-12-22: المجموعة اتغيّرت بقرار محمد — القائمة للشاشات بس، والرئيسية
+    # واللوحات والجداول طلعوا منها للشريط. كل عنصر هنا ليه شاشة بتفتح،
+    # والاختبار اللي فوق بيثبت ده عنصر عنصر.
     assert labels == {
-        "الرئيسية",
-        "اللوحات",
-        "الجداول والتحليل",
         "الاستيراد",
-        "الفحص والضمان",
+        "فحص الجدول",
+        "الضرائب",
+        "كشف البنك والمطابقة",
+        "قفل الشهر",
+        "مقارنة المصادر",
         # The approved-reviewers screen has a screen behind it, so it is a destination
         # the bar may carry. Measured 2026-12-11: this set stayed at five when the
         # destination was added and the bar became six, so the guard failed on the
         # count rather than on a destination with no screen.
         "الخبراء المعتمدون",
-        "الضرائب",
+        "PDF → إكسل",
     }

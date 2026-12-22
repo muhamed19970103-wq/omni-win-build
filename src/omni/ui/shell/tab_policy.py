@@ -169,14 +169,19 @@ def all_tabs_label() -> str:
 #: صفحات الشريط العلوي الظاهرة — دي اللي محمد بيشوفها قبل أي قائمة.
 RIBBON_PAGES: Final = ("home", "data", "analysis", "review", "reports")
 
-#: عناصر القائمة الجانبية، بنفس ترتيبها الحالي.
+#: عناصر القائمة الجانبية بترتيبها الثابت (قرار محمد، 2026-12-22).
+#:
+#: القائمة للشاشات بس: الرئيسية والبيانات والتحليل واللوحات مكانهم الشريط،
+#: وشريط المراحل مؤشر مش مدخل. الترتيب واحد لكل أنواع الملفات: قايمة المحاسب
+#: اللي بتتغيّر مع نوع الملف كانت بتخلي الواحد يدوّر على نفس الشاشة في مكان
+#: مختلف كل مرة.
 NAV_KEYS: Final = (
-    "home",
-    "dashboards",
-    "data",
     "import",
     "quality",
     "tax",
+    "bank",
+    "month_end",
+    "cross_source",
     "reviewers",
     "pdf_excel",
 )
@@ -195,48 +200,13 @@ _PAGE_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
     "unsure": RIBBON_PAGES,
 }
 
-#: ترتيب القائمة الجانبية لكل نوع.
+#: ترتيب القائمة الجانبية: واحد لكل الأنواع، عشان مكان الشاشة مايتغيّرش
+#: مع نوع الملف المفتوح.
 _NAV_ORDER: Final[dict[ContentKind, tuple[str, ...]]] = {
-    "accounting": (
-        "home",
-        "tax",
-        "quality",
-        "data",
-        "import",
-        "dashboards",
-        "reviewers",
-        "pdf_excel",
-    ),
-    "engineering": (
-        "home",
-        "data",
-        "quality",
-        "import",
-        "dashboards",
-        "tax",
-        "reviewers",
-        "pdf_excel",
-    ),
-    "text": (
-        "home",
-        "data",
-        "import",
-        "quality",
-        "dashboards",
-        "tax",
-        "reviewers",
-        "pdf_excel",
-    ),
-    "text_numbers": (
-        "home",
-        "data",
-        "quality",
-        "tax",
-        "import",
-        "dashboards",
-        "reviewers",
-        "pdf_excel",
-    ),
+    "accounting": NAV_KEYS,
+    "engineering": NAV_KEYS,
+    "text": NAV_KEYS,
+    "text_numbers": NAV_KEYS,
     "unsure": NAV_KEYS,
 }
 

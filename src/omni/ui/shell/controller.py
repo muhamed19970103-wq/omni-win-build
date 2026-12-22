@@ -438,7 +438,8 @@ class Shell(QObject):
 
         self.steps = StepBar(self.window)
         # شريط المراحل بيوصل لشاشات حقيقية، مش زينة.
-        self.steps.step_selected.connect(self._on_step_selected)
+        # الشريط مؤشر تقدّم: الضغط عليه مابيودّيش حتة، عشان مايبقاش مدخل تالت
+        # لنفس الشاشتين اللي في الشريط والقائمة.
         step_row = QToolBar(t("shell.controller.steps_toolbar"), self.window)
         step_row.setObjectName("stepBarRow")
         step_row.setMovable(False)
@@ -1080,9 +1081,12 @@ class Shell(QObject):
             table.park(key, t("shell.ribbon.more"))
 
         views = ribbon.add_group("analysis", t("shell.ribbon.views"))
-        views.add_button("dashboard", t("shell.ribbon.dashboard"), t("shell.ribbon.dashboard_tip"))
+        # «اللوحات» زرار واحد جوه صفحة التحليل، بدل ما كانت صفحة في القائمة.
+        views.add_button("dashboard", t("shell.nav.dashboards"), t("shell.ribbon.dashboard_tip"))
         views.add_button("design", t("shell.ribbon.design"), t("shell.ribbon.design_tip"))
-        views.add_button("pipeline", t("shell.ribbon.pipeline"), t("shell.ribbon.pipeline_tip"))
+        # «المسار» زرار بلا شاشة لما النافذة تتبني من غير رسم: مايتضافش أصلًا.
+        if getattr(self.window, "pipeline", None) is not None:
+            views.add_button("pipeline", t("shell.ribbon.pipeline"), t("shell.ribbon.pipeline_tip"))
 
         queue = ribbon.add_group("review", t("shell.nav.review"))
         queue.add_button(
@@ -1172,11 +1176,10 @@ class Shell(QObject):
                 self.side_nav.select(key)
                 break
         else:
-            # «الجداول والتحليل» is one destination with two halves: the table
-            # and the analysis of it. The entry opens the table, and standing on
-            # the analysis keeps that entry lit rather than leaving none lit.
-            if current is getattr(self, "analysis", None):
-                self.side_nav.select("data")
+            # الرئيسية والبيانات والتحليل واللوحات بقوا في الشريط، فمفيش عنصر
+            # في القائمة يتنوّر معاهم: القائمة بتفضل من غير تحديد.
+            self.side_nav.select("")
+        self._sync_step_to(current)
         # The queue panel in the left column and the review screen show the same
         # items. Only one of them is on screen at a time, or every cell is listed
         # twice; the panel steps aside while its own screen is in front.
@@ -1214,19 +1217,16 @@ class Shell(QObject):
         # The keys are the side nav's own (see NAV_ITEMS): «الجداول والتحليل» is
         # where the analysis screen belongs, and «الفحص والضمان» is where the
         # review queue belongs.
+        # القائمة اليمين للشاشات اللي مالهاش صفحة في الشريط. الرئيسية والبيانات
+        # والتحليل واللوحات بقوا في الشريط، فمش بيتكرروا هنا.
+        del window
         screens: dict[str, Any] = {
-            "home": getattr(self, "home", None),
-            # «اللوحات» answers with the table's dashboard, the one screen that
-            # computes its cards from the data. The design mock is not wired and
-            # does not stand in for it.
-            "dashboards": getattr(self, "dashboard", None),
-            # «الجداول والتحليل» opens the table itself; the analysis screen is
-            # the next tab along, so both are one click away. The grid now sits
-            # inside the design card, so the card is what the tab holds.
-            "data": getattr(window, "data_card", None) or getattr(window, "grid", None),
             "import": getattr(self, "import_screen", None),
             "quality": getattr(self, "assurance", None),
             "tax": getattr(self, "tax", None),
+            "bank": getattr(self, "bank", None),
+            "month_end": getattr(self, "month_end", None),
+            "cross_source": getattr(self, "cross_source", None),
             "reviewers": getattr(self, "reviewers", None),
             "pdf_excel": getattr(self, "pdf_excel", None),
         }
@@ -1425,6 +1425,22 @@ class Shell(QObject):
                 t("shell.clean.done", name=result) if result else t("shell.clean.unchanged")
             )
         return result
+
+    def _sync_step_to(self, current: Any) -> None:
+        """شريط المراحل مؤشر: يعلّم المرحلة اللي الشاشة اللي قدام بتنتمي لها.
+
+        الشاشات اللي مالهاش مرحلة (كشف البنك، الضرائب، مقارنة المصادر…)
+        مابتغيّرش المؤشر، فمايقولش «تقرير» وإنت في شاشة إعدادات.
+        """
+        stages: tuple[tuple[str, int], ...] = (
+            ("import_screen", 0),
+            ("assurance", 1),
+            ("analysis", 3),
+        )
+        for attribute, step in stages:
+            if current is getattr(self, attribute, None):
+                self.steps.set_step(step)
+                return
 
     def _on_step_selected(self, index: int) -> bool:
         """خطوة من شريط المراحل: ودّي المستخدم للشاشة اللي بتعملها فعلًا."""
@@ -1895,11 +1911,15 @@ class Shell(QObject):
             return None
         return command()
 
-    def _on_ribbon_command(self, key: str) -> Any:
-        """Answer one ribbon key with the operation it stands for."""
+    def _ribbon_actions(self) -> dict[str, Any]:
+        """The operation behind every ribbon key, in one map.
+
+        A test reads this map against the buttons the strip actually draws, so a
+        button with nothing behind it fails before it reaches a screen.
+        """
         window = cast(Any, self.window)
         grid = getattr(window, "grid", None)
-        actions: dict[str, Any] = {
+        return {
             "import": self.choose_file,
             "refresh": window.refresh_data,
             "last_row": window.go_to_last_row,
@@ -1944,8 +1964,16 @@ class Shell(QObject):
             "sort": self.sort_current_column,
             "cancel_sort": self.cancel_sort,
             "restore_order": self.restore_original_table,
+            # «نظّف» و«شيل التكرار» كانوا في الشريط من غير أي فعل مربوط:
+            # الضغط عليهم كان بيرجع None وخلاص. الفعلين موجودين أصلًا،
+            # اللي كان ناقص هو الربط.
+            "clean": self.open_clean,
+            "dedup": self.open_dedup,
         }
-        action = actions.get(key)
+
+    def _on_ribbon_command(self, key: str) -> Any:
+        """Answer one ribbon key with the operation it stands for."""
+        action = self._ribbon_actions().get(key)
         if action is None:
             return None
         return action()
@@ -2694,7 +2722,8 @@ class Shell(QObject):
             return False
         self.side_nav.select(key)
         self.show_tab(target)
-        self.steps.set_step({"home": 0, "import": 1, "quality": 2, "data": 3}.get(key, 0))
+        # شريط المراحل مؤشر: بيتحرك مع الشاشة اللي قدام (في _apply_focus_mode)
+        # مش مع ضغطة التنقّل، عشان مايقولش «استيراد» وإنت في كشف البنك.
         return True
 
     # ---------- the project file ----------
