@@ -68,7 +68,9 @@ class DocumentTables(QWidget):
         # التصدير من نفس التاب: نفس كاتب PDF، ومسار واحد للأسماء المعرّفة.
         self.export_button = QPushButton(t("shell.document_tables.export"), self._table_page)
         self.export_button.setObjectName("documentTablesExport")
-        self.export_button.clicked.connect(self.export_to_excel)
+        # `checked: bool` كان بيوصل كـ`target`، فالتصدير كان بيفيض بـ
+        # `'bool' object has no attribute 'exists'` بدل ما يسأل عن اسم ملف.
+        self.export_button.clicked.connect(lambda: self.export_to_excel())  # noqa: PLW0108
         page.addWidget(self.export_button)
         self._pages.addWidget(self._table_page)
         self._empty_page = QWidget(self._pages)

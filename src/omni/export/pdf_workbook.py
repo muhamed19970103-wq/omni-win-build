@@ -20,6 +20,8 @@ from typing import Any
 
 from omni.extract import ExtractOptions, extract_document
 from omni.extract.models import TableGrid
+from omni.extract.pdf import open_document
+from omni.extract.tables import detect_page_tables
 from omni.storage.xlsx_stream import ExportError, sheet_name
 
 #: أسماء الأعمدة اللي بتتكتب كأرقام: رقم عربي أو لاتيني، بفاصلة آلاف، بكسور،
@@ -244,6 +246,19 @@ def read_tables(source: str | Path, *, minimum_confidence: float = 0.5) -> list[
     # بـ275 صف، والمستخدم مش عارف فين صفحة ٢ تبدأ.
     result = extract_document(Path(source), ExtractOptions(ocr=False, stitch=False))
     return _blocks(list(result.report.tables), minimum_confidence=minimum_confidence)
+
+
+def preview_first_page_tables(
+    source: str | Path, *, minimum_confidence: float = 0.5
+) -> list[TableBlock]:
+    """Read only first-page tables; full-document metadata and signatures can wait."""
+    document = open_document(Path(source))
+    try:
+        if not document.page_count:
+            return []
+        return _blocks(detect_page_tables(document[0], 0), minimum_confidence=minimum_confidence)
+    finally:
+        document.close()
 
 
 def pdf_to_excel(

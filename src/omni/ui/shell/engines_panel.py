@@ -149,7 +149,11 @@ class EnginesPanel(QWidget):
         self.export_button = QPushButton(t("shell.engines.export"), self.card)
         self.export_button.setObjectName("exportEngineResult")
         self.export_button.setEnabled(False)
-        self.export_button.clicked.connect(self.export_result)
+        # الزرار بيبعت `checked: bool` مع الإشارة، والدالة بتاخد `path` أول
+        # أرجومنت — فكانت بتاخد `False` كمسار وتفيض بـTypeError بدل ما تسأل
+        # عن الملف. اللامبدا بتوصّل الزرار بدالة بلا أرجومنت.
+        # اللامبدا مقصودة: رَفّ الدالة مباشرةً هو العيب نفسه.
+        self.export_button.clicked.connect(lambda: self.export_result())  # noqa: PLW0108
         row.addWidget(self.export_button)
         holder = QWidget(self.card)
         holder.setLayout(row)
@@ -194,7 +198,9 @@ class EnginesPanel(QWidget):
         bank_row.setSpacing(self._tokens.space["sm"])
         self.bank_button = QPushButton(t("shell.engines.load_statement"), self.bank_card)
         self.bank_button.setObjectName("loadStatement")
-        self.bank_button.clicked.connect(self.load_statement)
+        # نفس الحكاية: `checked` كان بيتقرا كمسار كشف، فالزرار يرمي بدل
+        # ما يفتح حوار الملف.
+        self.bank_button.clicked.connect(lambda: self.load_statement())  # noqa: PLW0108
         bank_row.addWidget(self.bank_button)
         self.bank_notes = QLabel(
             t("shell.engines.bank_note"),

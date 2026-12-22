@@ -10,8 +10,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from queue import Empty, SimpleQueue
 from typing import Any, cast
 
 import polars as pl
@@ -37,11 +39,11 @@ from omni.fiscal.bank import (
 )
 from omni.fiscal.money import as_decimal
 from omni.format.reasons import arabic_reason
+from omni.imports.pdf_statement import PdfReviewIssue, PdfStatementReview, review_pdf_statement
 from omni.imports.statement import (
     STATEMENT_COLUMNS,
     STATEMENT_FIELDS,
     read_statement_table,
-    statement_rows_from_blocks,
 )
 from omni.ingest import ingest
 from omni.ui.components.base import TokenWidget
@@ -79,7 +81,9 @@ class BankScreen(TokenWidget):
     #: عدد البنود اللي ملهاش مقابل بعد كل مطابقة.
     reconcile_finished = Signal(int)
 
-    def __init__(self, theme_name: str = "light", parent: QWidget | None = None) -> None:
+    def __init__(  # noqa: PLR0915 - بناء الشاشة كلها في مكان واحد أوضح من تقسيمه
+        self, theme_name: str = "light", parent: QWidget | None = None
+    ) -> None:
         """شاشة فاضية تقول تفتح كشف، لحد ما `open_statement` تتنده."""
         super().__init__(theme_name, parent)
         self.setObjectName("bankScreen")
@@ -91,6 +95,11 @@ class BankScreen(TokenWidget):
         self._result: Reconciliation | None = None
         #: آخر كشف اتقرا من إكسل/CSV، ومعاه نتيجة التحقق من تتابع الرصيد.
         self._walk: BankStatementReport | None = None
+        #: نص آخر فشل في قراءة PDF — للوج، مش للشاشة.
+        self._last_pdf_error: str | None = None
+        self._pdf_preview: SimpleQueue[PdfStatementReview] = SimpleQueue()
+        self._pdf_issues: tuple[PdfReviewIssue, ...] = ()
+        self._pdf_issue_index = 0
 
         self._card = Card(t("shell.bank.title"), theme_name, self, stretch=False)
         self._summary = QLabel(t("shell.bank.empty"), self._card)
@@ -105,6 +114,7 @@ class BankScreen(TokenWidget):
         #: قراءة كشف PDF على خيط تاني: كشف ١١ صفحة بياخد ~٢٠ ثانية، وعلى خيط
         #: الواجهة الشاشة بتتجمّد والزرار بيبان ميت.
         self._reader = TaskRunner(self)
+        self._reader.progress.connect(self._on_pdf_preview)
         self._reader.finished.connect(self._on_pdf_read)
         self._reader.failed.connect(self._on_pdf_failed)
         self._run = Button(t("shell.bank.reconcile"), "secondary", parent=self._card)
@@ -117,6 +127,10 @@ class BankScreen(TokenWidget):
         row.addWidget(self._open)
         row.addWidget(self._open_table)
         row.addWidget(self._run)
+        self._pdf_jump = Button(t("shell.bank.pdf_jump"), "secondary", parent=self._card)
+        self._pdf_jump.clicked.connect(self._jump_pdf_issue)
+        self._pdf_jump.hide()
+        row.addWidget(self._pdf_jump)
         row.addStretch(1)
         self._card.body.addWidget(tools, 0)
         # سطر الحالة أهم سطر في الشاشة، فبياخد صف لوحده تحت الزراير بدل ما
@@ -240,6 +254,7 @@ class BankScreen(TokenWidget):
 
     def show_statement_report(self, report: BankStatementReport) -> bool:
         """اعرض كشف متحلّل: الحركة، والحكم على تتابع الرصيد، والأرقام."""
+        self._reset_pdf_preview()
         self._walk = report
         self._rows = []
         self._format = "table"
@@ -268,62 +283,140 @@ class BankScreen(TokenWidget):
     def open_pdf_statement(self, path: Path) -> bool:
         """كشف PDF: اقرا جداوله وحوّلها لحركات (تاريخ · بيان · مدين · دائن · رصيد).
 
-        كشوف PDF مش نص OFX، فبنتعامل معاها كجدول: نقرا الجداول، نختار الجدول
-        اللي شكله كشف (عمود تاريخ + عمود مبلغ/مدين/دائن)، ونحوّله لصفوف
-        الحركة اللي الشاشة بتعرضها. لو مفيش جدول بالشكل ده، الشاشة بتقول
-        السبب وبتدّي طريق «PDF → إكسل» بدل ما تسيب الشاشة فاضية.
+        بنراجع كل الجداول وبنقول إيه اللي اتقرا وإيه اللي محتاج مراجعة.
+        مش بنعرض جزء من الكشف كأنه جاهز للمطابقة.
         """
         if self._reader.is_running():
             return False
+        self._show_no_pdf_table()
         self._open.setEnabled(False)
+        self._open_table.setEnabled(False)
         self._summary.setText(t("shell.bank.pdf_reading", name=path.name))
-        started = self._reader.start(lambda _report, _cancelled: self._read_pdf_rows(path))
+        started = self._reader.start(lambda report, _cancelled: self._read_pdf_rows(path, report))
         if not started:
             self._open.setEnabled(True)
+            self._open_table.setEnabled(True)
             return False
         return True
 
-    def _read_pdf_rows(self, path: Path) -> list[tuple[object, ...]]:
-        """على الخيط التاني: قراءة جداول الـPDF وتحويلها لصفوف حركة."""
-        from omni.export.pdf_workbook import read_tables  # noqa: PLC0415 - وقت الحاجة
+    def _read_pdf_rows(self, path: Path, report: Callable[[int], None]) -> PdfStatementReview:
+        """Send the first page ahead, then review the full document on the worker."""
+        from omni.export.pdf_workbook import preview_first_page_tables, read_tables  # noqa: PLC0415
 
-        return statement_rows_from_blocks(read_tables(path))
+        preview = review_pdf_statement(preview_first_page_tables(path))
+        if preview.rows:
+            self._pdf_preview.put(preview)
+            report(1)
+        return review_pdf_statement(read_tables(path))
 
-    def _on_pdf_read(self, rows: list[tuple[object, ...]]) -> None:
-        """على خيط الواجهة: صفوف الكشف وصلت، اعرضها أو قول ليه مفيش."""
-        self._open.setEnabled(True)
-        if not rows:
-            self._show_no_pdf_table()
+    def _on_pdf_preview(self, _progress: int) -> None:
+        """Expose the first readable page while the rest of the file is checked."""
+        try:
+            preview = self._pdf_preview.get_nowait()
+        except Empty:
             return
-        self._rows = list(rows)
-        self._format = "PDF"
-        self._result = None
-        self._table.set_rows([self._shown(row) for row in self._rows])
-        self._summary.setText(t("shell.bank.loaded", format="PDF", rows=rows_word(len(self._rows))))
-        self._line_count = len(self._rows)
-        self._status_label.setText("")
-        self._set_stats()
-        self._run.setEnabled(bool(self._book))
+        self._fill_pdf_preview(preview)
+        self._summary.setText(t("shell.bank.pdf_first_page", count=len(preview.rows)))
+
+    def _fill_pdf_preview(self, review: PdfStatementReview) -> None:
+        """Preview data never enters the underlying rows used for reconciliation."""
+        flagged = {issue.position for issue in review.issues}
+        rows = []
+        for position, movement in enumerate(review.entries):
+            row: dict[str, Any] = {
+                "shell.bank.columns.reference": t("shell.bank.pdf_mark")
+                if position in flagged
+                else "",
+                "_tone": "statement-review" if position in flagged else "",
+            }
+            if movement is not None:
+                row.update(
+                    {
+                        "shell.bank.columns.date": movement.day.isoformat(),
+                        "shell.bank.columns.description": movement.description,
+                        "shell.bank.columns.debit": movement.debit or "",
+                        "shell.bank.columns.credit": movement.credit or "",
+                        "shell.bank.columns.balance": movement.balance,
+                    }
+                )
+            rows.append(row)
+        self._table.view.horizontalHeader().setSectionsClickable(False)
+        self._table.set_rows(rows)
+
+    def _on_pdf_read(self, review: PdfStatementReview) -> None:
+        """Show what was read, but do not make PDF candidates matchable."""
+        self._open.setEnabled(True)
+        self._open_table.setEnabled(True)
+        self._show_no_pdf_table()
+        if not review.movement_tables:
+            return
+        self._fill_pdf_preview(review)
+        self._pdf_issues = review.issues
+        self._pdf_issue_index = 0
+        self._pdf_jump.setVisible(bool(self._pdf_issues))
+        key = "shell.bank.pdf_check_issues" if self._pdf_issues else "shell.bank.pdf_check_clean"
+        self._summary.setText(t(key, count=len(review.rows), issues=len(self._pdf_issues)))
+        self._stats_note.setText(
+            t(
+                "shell.bank.pdf_details",
+                tables=review.tables,
+                movement_tables=review.movement_tables,
+            )
+        )
+
+    def _jump_pdf_issue(self) -> None:
+        """Jump to the next marked row, and show the three figures used for review."""
+        if not self._pdf_issues:
+            return
+        issue = self._pdf_issues[self._pdf_issue_index]
+        self._pdf_issue_index = (self._pdf_issue_index + 1) % len(self._pdf_issues)
+        page, local_row = divmod(issue.position, self._table.page_size)
+        self._table.set_page(page + 1)
+        self._table.view.selectRow(local_row)
+        if issue.expected is None or issue.read is None or issue.previous is None:
+            self._status_label.setText(t("shell.bank.pdf_unreadable", row=issue.position + 1))
+        else:
+            self._status_label.setText(
+                t(
+                    "shell.bank.pdf_break",
+                    row=issue.position + 1,
+                    previous=issue.previous + 1,
+                    expected=_money(issue.expected),
+                    read=_money(issue.read),
+                )
+            )
+
+    def _reset_pdf_preview(self) -> None:
+        """Restore the ordinary bank table after switching away from PDF."""
+        self._pdf_issues = ()
+        self._pdf_jump.hide()
+        self._table.view.horizontalHeader().setSectionsClickable(True)
+        self._stats_note.setText(t("shell.bank.no_reconcile"))
 
     def _on_pdf_failed(self, error: str) -> None:
-        """على خيط الواجهة: القراءة سقطت، قول السبب."""
+        """على خيط الواجهة: القراءة سقطت، قول السبب بالعربي من غير كود داخلي."""
         self._open.setEnabled(True)
-        self._show_no_pdf_table(reason=error)
+        # نص الاستثناء الخام (`TypeError: …` أو كود `OMNI-…`) مكانه اللوج،
+        # مش شاشة المستخدم؛ اللي بيتقال هو إن مفيش جدول حركات في الملف
+        # والطريق البديل.
+        self._open_table.setEnabled(True)
+        self._last_pdf_error = error
+        self._show_no_pdf_table()
 
-    def _show_no_pdf_table(self, reason: str = "") -> None:
+    def _show_no_pdf_table(self) -> None:
         """مفيش جدول حركات في الـPDF: الشاشة تقول السبب والطريق البديل."""
+        self._reset_pdf_preview()
         self._rows = []
         self._line_count = None
         self._format = ""
         self._result = None
+        self._walk = None
         self._table.set_rows([])
         self._set_stats()
         message = t("shell.bank.pdf_no_table")
-        if reason:
-            message = f"{message} ({reason})"
         self._summary.setText(message)
         self._status_label.setText("")
-        self._run.setEnabled(bool(self._book))
+        self._run.setEnabled(False)
 
     def _refuse_statement(self, error: Exception) -> bool:
         """كشف ماتقراش: الشاشة تقول السبب، والجدول يفضل فاضي."""
@@ -345,6 +438,7 @@ class BankScreen(TokenWidget):
 
     def open_statement(self, path: Path) -> bool:
         """اقرا كشف من مسار. الرفض بيتقال على الشاشة، والجدول بيفضل فاضي."""
+        self._reset_pdf_preview()
         try:
             fmt, rows = read_statement_table(path)
         except Exception as error:  # الرفض من القارئ رسالة للمستخدم، مش انهيار

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from omni.export.pdf_workbook import read_tables
+from omni.export.pdf_workbook import preview_first_page_tables, read_tables
 
 
 def _statement(path: Path, *, pages: int = 3) -> Path:
@@ -49,3 +49,9 @@ def test_a_statement_that_repeats_its_header_comes_out_page_by_page(tmp_path: Pa
     assert len(blocks) == 3
     assert [block.pages for block in blocks] == [(0,), (1,), (2,)]
     assert all(block.rows for block in blocks)
+
+
+def test_first_page_preview_matches_the_full_reader(tmp_path: Path) -> None:
+    """The fast bank preview returns first-page tables, not different extraction rules."""
+    source = _statement(tmp_path / "statement.pdf")
+    assert preview_first_page_tables(source) == read_tables(source)[:1]

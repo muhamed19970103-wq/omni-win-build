@@ -579,6 +579,8 @@ class CellDelegate(QStyledItemDelegate):
             fill = design.colour("bg_selected", self._mode)
         elif index.data(int(ROW_TONE_ROLE)) == "total":
             fill = design.colour("table_total_row_bg", self._mode)
+        elif index.data(int(ROW_TONE_ROLE)) == "statement-review":
+            fill = design.colour("danger_bg", self._mode)
         elif index.row() % 2:
             fill = design.colour("bg_row_alt", self._mode)
         else:

@@ -366,14 +366,13 @@ class MonthEndScreen(TokenWidget):
         """اكتب سبب الرفض على الكارت اللي جربه، وسيّب جدوله فاضي."""
         label = self._assets_summary if assets else self._accruals_summary
         table = self._assets_table if assets else self._accruals_table
-        label.setText(f"{error.message} — {error.code}")
+        # كود الرفض (`OMNI-…`) داخلي: مكانه اللوج، مش شاشة المستخدم.
+        label.setText(error.message)
         self._fill_table(table, [])
         self.scan_finished.emit(self._finding_count())
 
     def _ask(self, title: str) -> Path | None:
-        # PDF كمان: ميزان المراجعة بيوصل مطبوع من برنامج المحاسبة، والحوار
-        # اللي بيقبل إكسل بس بيخلي الملف مايظهرش.
-        path, _filter = QFileDialog.getOpenFileName(self, title, "", "*.xlsx *.xlsm *.csv *.pdf")
+        path, _filter = QFileDialog.getOpenFileName(self, title, "", "*.xlsx *.xlsm *.csv")
         return Path(path) if path else None
 
     def load_assets(self, path: Path, period_end: date | None = None) -> DepreciationReport | None:
@@ -467,7 +466,11 @@ class MonthEndScreen(TokenWidget):
             self.export_balance(Path(path))
 
     def load_balance(self, path: Path) -> TrialBalanceReport | None:
-        """اقرأ ميزان المراجعة من ملف، واعرض المطابقة وسطر لكل حساب."""
+        """اقرأ ميزان المراجعة من ملف إكسل أو CSV واعرض المطابقة."""
+        if path.suffix.lower() == ".pdf":
+            self.clear_balance()
+            self._balance_summary.setText(t("shell.balance.pdf_unsupported"))
+            return None
         try:
             result = ingest(path)
             [table] = result.tables
@@ -488,18 +491,16 @@ class MonthEndScreen(TokenWidget):
         """رجّع البطاقة لحالة «افتح ملف» لما الجدول المفتوح مش ميزان مراجعة."""
         self._balance = None
         self._balance_rows = []
+        self._balance_export.setEnabled(False)
         self._fill_table(self._balance_table, [])
         self._balance_summary.setText(t("shell.balance.empty"))
         self._balance_note.setText("")
 
     def _show_balance_error(self, error: Any) -> None:
         """الملف اللي مش مقروء بيقول سببه، وجدوله بيفضل فاضي."""
-        message = getattr(error, "message", str(error))
-        code = getattr(error, "code", "")
-        self._balance_summary.setText(f"{message} — {code}" if code else message)
-        self._balance_note.setText("")
-        self._balance_rows = []
-        self._fill_table(self._balance_table, [])
+        self.clear_balance()
+        # كود الرفض داخلي: بيتكتب في اللوج مش على الشاشة.
+        self._balance_summary.setText(getattr(error, "message", str(error)))
 
     def set_balance_pending(self) -> None:
         """الشاشة بتقول إن الميزان بيتحسب دلوقتي، مش إن مفيش ملف.
