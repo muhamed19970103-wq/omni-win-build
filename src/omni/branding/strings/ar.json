@@ -318,7 +318,7 @@
   "shell.bank.columns.debit": "مدين",
   "shell.bank.columns.description": "البيان",
   "shell.bank.columns.reference": "المرجع",
-  "shell.bank.empty": "افتح كشف بنك (OFX أو MT940 أو كامت) عشان تشوف حركاته وتطابقها.",
+  "shell.bank.empty": "افتح كشف بنك (PDF أو OFX أو MT940 أو كامت) أو كشف إكسل/CSV عشان تشوف حركاته وتطابقها.",
   "shell.bank.loaded": "كشف {format}: {rows}.",
   "shell.bank.no_book": "مفيش جدول دفاتر مفتوح، فمفيش مطابقة. افتح جدول الدفاتر الأول.",
   "shell.bank.no_reconcile": "المطابقة مع الدفاتر لسه ما اتعملتش — افتح الدفاتر وطابق",

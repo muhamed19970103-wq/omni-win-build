@@ -318,7 +318,7 @@
   "shell.bank.columns.debit": "Debit",
   "shell.bank.columns.description": "Description",
   "shell.bank.columns.reference": "Reference",
-  "shell.bank.empty": "Open a bank statement (OFX, MT940 or CAMT) to see its lines and reconcile them.",
+  "shell.bank.empty": "Open a bank statement (PDF, OFX, MT940, or CAMT) or an Excel/CSV statement to see its transactions and match them.",
   "shell.bank.loaded": "Statement {format}: {rows}.",
   "shell.bank.no_book": "No book table is open, so there is nothing to reconcile against.",
   "shell.bank.no_reconcile": "The books have not been reconciled yet — open the books and match",
