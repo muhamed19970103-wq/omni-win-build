@@ -109,7 +109,11 @@ def test_paddleocr_reads_the_page() -> None:
         engine = paddleocr.PaddleOCR(lang="ar", use_textline_orientation=True)
     except TypeError:
         engine = paddleocr.PaddleOCR(lang="ar", use_angle_cls=True, show_log=False)
-    result = engine.ocr(_page_png(), cls=True)
+    # واجهة PaddleOCR اتغيّرت بين 2.x و3.x: `cls` اتشال من `ocr/predict`.
+    try:
+        result = engine.ocr(_page_png(), cls=True)
+    except TypeError:
+        result = engine.ocr(_page_png())
     pieces: list[str] = []
     for block in result or []:
         for line in block or []:
