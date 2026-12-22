@@ -228,6 +228,9 @@ _TAB_TITLES: tuple[tuple[str, str], ...] = (
     ("reviewers", t("shell.reviewers.title")),
     ("month_end", t("shell.month_end.title")),
     ("tax", t("shell.tax.title")),
+    # «PDF → إكسل» كان بيظهر في «كل التابات» بمفتاحه الخام (`pdf_excel`):
+    # التاب موجود في `TABS` ومش في الخريطة دي، فالقايمة كانت بتكتب المفتاح.
+    ("pdf_excel", t("shell.pdf_excel.title")),
 )
 
 
