@@ -200,9 +200,12 @@ def test_the_side_bar_opens_the_tab_it_names() -> None:
     window = _window()
     assert window.shell is not None
     shell = window.shell
-    assert shell.navigate_side("data") is True
-    # تبويب البيانات بقى كارت التصميم اللي جواه الجدول، مش الجدول لوحده.
-    assert window.tabs.currentWidget() is window.data_card
+    # 2026-12-22: «البيانات» طلع من القائمة اليمين بقرار محمد (مكانه صفحة في
+    # الشريط)، فالمفتاح اللي القائمة بتفتحه بقى «كشف البنك» اللي ليه شاشة.
+    # والبيانات نفسها بقى لها تأكيد في tests/test_navigation_split.py (صفحة
+    # الشريط بتفتح كارت الجدول). المنتج اتغيّر، والحارس اتنقل معاه.
+    assert shell.navigate_side("bank") is True
+    assert window.tabs.currentWidget() is shell.bank
     assert window.data_card.isAncestorOf(window.grid)
     before = window.tabs.currentIndex()
     # a key with no screen behind it opens nothing and does not move the tab.

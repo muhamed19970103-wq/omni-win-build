@@ -62,7 +62,10 @@ def _window() -> Any:
         },
     )
     # الشاشة الرئيسية هي اللي بتفتح الأول؛ الاختبار ده عن تبويب البيانات.
-    window.shell.navigate_side("data")
+    # 2026-12-22: «البيانات» مابقاش عنصر في القائمة اليمين (مكانه صفحة في
+    # الشريط)، فالاختبار بيفتحه من الشريط زي المستخدم ما بيعمل.
+    window.shell.ribbon.set_page("data")
+    window.shell._on_ribbon_page("data")
     return window
 
 

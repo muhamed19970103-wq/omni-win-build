@@ -137,11 +137,11 @@ def test_step_marks_the_screen_that_is_in_front(window) -> None:
     """المؤشر بيتبع الشاشة اللي قدام، وبيسيب مكانه في الشاشات اللي مالهاش مرحلة."""
     shell = window.shell
     shell.show_tab(shell.import_screen)
-    assert shell.steps.current_step() == 0
+    assert shell.steps.current() == 0
     shell.show_tab(shell.analysis)
-    assert shell.steps.current_step() == 3
+    assert shell.steps.current() == 3
     shell.show_tab(shell.bank)
-    assert shell.steps.current_step() == 3, "شاشة مالهاش مرحلة ماغيّرتش المؤشر"
+    assert shell.steps.current() == 3, "شاشة مالهاش مرحلة ماغيّرتش المؤشر"
 
 
 def _click() -> object:

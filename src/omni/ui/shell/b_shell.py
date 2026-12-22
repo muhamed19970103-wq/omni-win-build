@@ -445,7 +445,7 @@ class StepBar(QFrame):
         self._step = index
         return index
 
-    def current_step(self) -> int:
+    def current(self) -> int:
         """Which step is marked now."""
         return int(getattr(self, "_step", 0))
 
