@@ -10,6 +10,10 @@ on:
         description: "ملفات أو تستات pytest مفصولة بمسافات"
         required: true
         default: "tests/test_startup_imports.py"
+      extra_packages:
+        description: "حزم pip إضافية للرن ده (مسافات) — بتتحقن قبل التستات. سيبه فاضي للسلوك القديم."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -39,11 +43,23 @@ jobs:
           python -m pip install -e ".[dev]"
           if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
           python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+      - name: Extra packages for this diagnostic run
+        if: ${{ inputs.extra_packages != '' }}
+        shell: pwsh
+        env:
+          EXTRA_PACKAGES: ${{ inputs.extra_packages }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $packages = @($env:EXTRA_PACKAGES -split '\s+' | Where-Object { $_ })
+          Write-Host ("extra packages: " + ($packages -join " "))
+          python -m pip install --disable-pip-version-check $packages
+          if ($LASTEXITCODE -ne 0) { throw "extra packages failed to install" }
       - uses: ./.github/actions/vendor-ocr
       - name: The named tests, full tracebacks, no truncation
         shell: pwsh
         env:
           TARGETS: ${{ inputs.targets }}
+          OMNI_OCR_ENGINE_MEASURE: ${{ contains(inputs.extra_packages, 'easyocr') && '1' || '0' }}
         run: |
           $ErrorActionPreference = "Continue"
           $targets = @($env:TARGETS -split '\s+' | Where-Object { $_ })
