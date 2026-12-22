@@ -535,6 +535,7 @@
   "shell.cross_source.run": "قارن",
   "shell.cross_source.source_first": "الملف الأول",
   "shell.cross_source.source_second": "الملف التاني",
+  "shell.cross_source.source_number": "الملف {number}",
   "shell.cross_source.sources_word.few": "{count} مصادر",
   "shell.cross_source.sources_word.hundred": "{count} مصدر",
   "shell.cross_source.sources_word.many": "{count} مصدرًا",

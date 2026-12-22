@@ -535,6 +535,7 @@
   "shell.cross_source.run": "Compare",
   "shell.cross_source.source_first": "First file",
   "shell.cross_source.source_second": "Second file",
+  "shell.cross_source.source_number": "File {number}",
   "shell.cross_source.sources_word.few": "{count} sources",
   "shell.cross_source.sources_word.hundred": "{count} sources",
   "shell.cross_source.sources_word.many": "{count} sources",

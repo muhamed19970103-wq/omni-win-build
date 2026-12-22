@@ -112,15 +112,23 @@ def test_one_row_per_entity_although_three_sources_saw_it(window) -> None:
     # الخلية بتقول القيمة الأولى وبعدها كلمة بالعربي بعدد الباقي — «1+» كانت
     # شكل علامة تقنية في جدول محاسب — والتفاصيل التلاتة في اللوحة تحت الجدول.
     assert any("قيمتين تانيتين" in str(cell) for cell in nile)
+    # اتغيّر في المنتج: عمود «المصدر» في وضع السجل بقى يقول «الملف 1/2/3»
+    # بدل اسم الجدول الداخلي (`sales`, `invoice`, `ledger`) — محمد قال إن
+    # الأسماء دي مش مفهومة. الاسم القديم ما ينفعش يبان تاني، والتلاتة لازم
+    # ياخدوا تلات أسماء مختلفة.
     detail = _detail_text(screen)
-    assert all(source in detail for source in ("sales", "invoice", "ledger"))
+    for number in (1, 2, 3):
+        assert t("shell.cross_source.source_number", number=number) in detail
+    assert not any(name in detail for name in ("sales", "invoice", "ledger"))
 
 
 def test_a_value_carries_the_page_it_was_read_from(window) -> None:
     """قيمة الاسم من الفاتورة بتقول الصفحة اللي اتقرأت منها."""
     screen = _pick(_open(window), ("sales", "invoice", "ledger"))
     screen.link()
-    assert "invoice 3" in _detail_text(screen)
+    # اتغيّر في المنتج: بدل `invoice 3` (اسم الجدول + الصفحة) بقى
+    # «الملف 2 3» — الصفحة زي ما هي، واسم المصدر بقى بالعربي.
+    assert f"{t('shell.cross_source.source_number', number=2)} 3" in _detail_text(screen)
 
 
 def test_a_conflicting_name_is_marked_and_both_values_stay() -> None:
@@ -181,7 +189,14 @@ def test_the_detail_panel_is_adjustable_and_every_row_is_reachable() -> None:
         last = detail.visualItemRect(detail.item(detail.rowCount() - 1, 0))
         assert last.bottom() <= detail.viewport().height()
         # مكان القراءة بقى بالعربي زي باقي الشاشة: «صف 2» مش `row 1`.
-        assert detail.rows[-1] == ["المبلغ", "410.40", "sales", "صف 2"]
+        # اتغيّر في المنتج: عمود المصدر بقى «الملف 1» بدل `sales`؛ القيمة
+        # ومكان القراءة زي ما هما.
+        assert detail.rows[-1] == [
+            "المبلغ",
+            "410.40",
+            t("shell.cross_source.source_number", number=1),
+            "صف 2",
+        ]
     finally:
         win.close()
 

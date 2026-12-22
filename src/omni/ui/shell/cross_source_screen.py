@@ -963,7 +963,7 @@ class CrossSourceScreen(QWidget):
             more = count_of(len(values) - 1, "shell.cross_source.linked.more_word", latin=True)
             text = f"{first.value} — {more}"
         else:
-            text = f"{first.value} ({first.source} {first.location})"
+            text = f"{first.value} ({self._source_label(first.source)} {first.location})"
         if field in row.conflicts:
             return f"{t('shell.cross_source.linked.conflict')} {text}"
         return text
@@ -994,7 +994,7 @@ class CrossSourceScreen(QWidget):
                     {
                         "field": label,
                         "value": item.value,
-                        "source": item.source,
+                        "source": self._source_label(item.source),
                         "place": item.location,
                     }
                 )
@@ -1426,6 +1426,27 @@ class CrossSourceScreen(QWidget):
                 found.append((label, keys))
         return found
 
+    def _source_label(self, key: str) -> str:
+        """اسم المصدر اللي بيتعرض: «الملف الأول / الملف التاني» بدل `src1`.
+
+        أسماء الجداول الداخلية كانت بتوصل للمستخدم في وضع الربط، ومحمد قال إن
+        «SRC1 / SRC2» مش مفهومة. الترتيب هو ترتيب المصادر زي ما هي معروضة.
+        """
+        linked = self._linked
+        order = [str(name) for name in getattr(linked, "sources", ()) or ()]
+        if key not in order or not order:
+            return key
+        position = order.index(key)
+        if len(order) == 2:
+            return t(
+                "shell.cross_source.source_first"
+                if position == 0
+                else "shell.cross_source.source_second"
+            )
+        # تلاتة مصادر وأكتر: «الملف 1/2/3». لازم كل مصدر ياخد اسم مختلف، وإلا
+        # اتنين مصادر بيظهروا بنفس الاسم واللي بيقرا مش عارف مين فيهم.
+        return t("shell.cross_source.source_number", number=position + 1)
+
     def _show_inferred(self, comparison: SourceComparison) -> None:
         """سطر تحذير فوق الجدول، مرة واحدة لكل مصدر، والعداد بعدد الصفوف."""
         self._inferred_mode = _MODE_COMPARE
@@ -1518,7 +1539,7 @@ class CrossSourceScreen(QWidget):
                 row.entity_id
                 for row in linked.rows
                 if any(
-                    value.source == source
+                    self._source_label(value.source) == self._source_label(source)
                     and any(warning.startswith(_INFERRED_PREFIXES) for warning in value.warnings)
                     for value in row.values
                 )
