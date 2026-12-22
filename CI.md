@@ -28,7 +28,7 @@ the files themselves so it cannot go stale.
 | `connectors-db-extra.yml` | `workflow_dispatch` | `real-servers-mssql-oracle` |
 | `connectors-db.yml` | `workflow_dispatch` | `real-servers` |
 | `nightly.yml` | `schedule` · `workflow_dispatch` | `fuzz` · `soak-smoke` · `soak-24h` · `benchmarks` |
-| `public-build.yml` | `workflow_dispatch` | `suite` · `installer` · `release` |
+| `public-build.yml` | `workflow_dispatch` | `suite` · `button-sweep` · `installer` · `release` |
 | `crash-ab-windows.yml` | `workflow_dispatch` | `crash-plain` · `crash-pumped` |
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
 | `goldens-windows.yml` | `push` (next, main) · `pull_request` (main) · `workflow_dispatch` | `goldens` · `skips` · `crash` |
@@ -39,6 +39,12 @@ the files themselves so it cannot go stale.
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |
 | `windows.yml` | `workflow_dispatch` | `build-and-gate` · `ui-linux` · `suite-linux` |
 <!-- workflows:end -->
+
+`public-build.yml` runs `button-sweep` on Windows before packaging. It launches the
+application from source with synthetic data and clicks each enabled control in its
+tab sweep, one process per tab. A failed click blocks the installer and release.
+This is separate from the checks that run after installing the built application.
+
 
 ## اللي بيشتغل لوحده / What starts by itself
 

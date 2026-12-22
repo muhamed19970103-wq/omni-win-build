@@ -3632,6 +3632,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 السطر لسه غير مؤكد، فلا ينفع نزوده كحركة أو نقول إن الكشف كامل. نسخة
 المراجعة بتعرض الصفوف المقروءة فقط، ولا تشغّل المطابقة على PDF. عشان نقفل
 العيب: نميّز السطر من أصله، ونثبت عدّ الحركات والرصيد الختامي بقراءة مستقلة.
+- **التست:** `tests/test_pdf_excel_keeps_pages_apart.py::test_first_page_pdf_review_retains_the_financial_line_outside_the_grid` — PDF اصطناعي فيه سطر مالي تحت حدّ الجدول، واختبار `xfail(strict=True)` بيثبت فقدانه رغم وجوده في طبقة النص. ده مش حكم على نوع السطر في الملف الحقيقي.
 
 ## DF-276 [A5 · كشف البنك] — صف على الحد بين الصفحات وصل من غير تاريخ حركة
 
@@ -3640,3 +3641,4 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 مش بيخمّن تاريخ، وبيعلّم الصف والفرق في المعاينة من غير ما يحوّلهم لأرقام
 مطابقة. عشان نقفل العيب: نثبت التاريخ من نفس سطر الأصل، ونختبر تتابع الرصيد
 عند حد الصفحة باستخدام fixture اصطناعي.
+- **التست:** `tests/test_pdf_excel_keeps_pages_apart.py::test_page_ten_pdf_review_retains_the_printed_date_of_the_boundary_row` — PDF اصطناعي فيه تاريخ مطبوع بجوار صف الصفحة العاشرة خارج الخلية، واختبار `xfail(strict=True)` بيثبت فقد التاريخ وفرق الرصيد. ده مش إثبات لتاريخ الملف الحقيقي.

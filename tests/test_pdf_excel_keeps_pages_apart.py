@@ -7,9 +7,14 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
+import pytest
+from pypdf import PdfReader
+
 from omni.export.pdf_workbook import preview_first_page_tables, read_tables
+from omni.imports.pdf_statement import review_pdf_statement
 
 
 def _statement(path: Path, *, pages: int = 3) -> Path:
@@ -55,3 +60,91 @@ def test_first_page_preview_matches_the_full_reader(tmp_path: Path) -> None:
     """The fast bank preview returns first-page tables, not different extraction rules."""
     source = _statement(tmp_path / "statement.pdf")
     assert preview_first_page_tables(source) == read_tables(source)[:1]
+
+
+class _FirstPageLineMissingError(AssertionError):
+    """The first-page movement exists in the PDF text but not in the review."""
+
+
+class _PageTenDateMissingError(AssertionError):
+    """The transaction date exists in the PDF text but was lost in extraction."""
+
+
+def _ledger_with_boundary_lines(path: Path, *, orphan_line: bool = False) -> Path:
+    """Synthetic ruled ledger with a line or a transaction date outside the grid."""
+    from reportlab.lib.pagesizes import A4  # noqa: PLC0415 - only generate on demand
+    from reportlab.pdfgen import canvas  # noqa: PLC0415 - only generate on demand
+
+    sheet = canvas.Canvas(str(path), pagesize=A4)
+    headers = ("date", "description", "debit", "credit", "balance")
+    for page in range(1, 12):
+        left, top, width, height = 90, 780, 92, 22
+        opening = 500 + (page - 1) * 4 + (19 if orphan_line and page > 1 else 0)
+        body = (
+            (f"2026-08-{page * 2 - 1:02d}", f"movement {page}", "0", "7", str(opening + 7)),
+            (f"2026-08-{page * 2:02d}", f"charge {page}", "3", "0", str(opening + 4)),
+        )
+        for line in range(len(body) + 2):
+            y = top - line * height
+            sheet.line(left, y, left + len(headers) * width, y)
+        for column in range(len(headers) + 1):
+            x = left + column * width
+            sheet.line(x, top, x, top - (len(body) + 1) * height)
+        for row, cells in enumerate((headers, *body)):
+            for column, value in enumerate(cells):
+                x = left + column * width + 5
+                if not orphan_line and page == 10 and row == 1 and column == 0:
+                    x = 20  # This date is printed beside its row, outside the ruled cell.
+                sheet.drawString(x, top - row * height - 16, value)
+        if orphan_line and page == 1:
+            orphan = ("2026-08-02", "edge movement", "0", "19", "523")
+            for column, value in enumerate(orphan):
+                sheet.drawString(left + column * width + 5, top - 90, value)
+        sheet.showPage()
+    sheet.save()
+    return path
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=_FirstPageLineMissingError,
+    reason="DF-275: a movement-like line below the first-page grid is not extracted",
+)
+def test_first_page_pdf_review_retains_the_financial_line_outside_the_grid(tmp_path: Path) -> None:
+    source = _ledger_with_boundary_lines(tmp_path / "synthetic-statement.pdf", orphan_line=True)
+    text = PdfReader(source).pages[0].extract_text()
+    assert "edge movement" in text
+    assert "523" in text
+    review = review_pdf_statement(read_tables(source))
+    assert any(row.description == "movement 1" for row in review.rows)
+    if not any(row.description == "edge movement" and row.credit == 19 for row in review.rows):
+        raise _FirstPageLineMissingError("page-one text has the financial line; the review lost it")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=_PageTenDateMissingError,
+    reason="DF-276: a printed transaction date beside a page-ten row does not enter its cell",
+)
+def test_page_ten_pdf_review_retains_the_printed_date_of_the_boundary_row(tmp_path: Path) -> None:
+    source = _ledger_with_boundary_lines(tmp_path / "synthetic-statement.pdf")
+    text = PdfReader(source).pages[9].extract_text()
+    assert "2026-08-19" in text
+    assert "movement 10" in text
+    blocks = read_tables(source)
+    page_ten = [block for block in blocks if block.pages == (9,)]
+    assert page_ten
+    assert any("movement 10" in cells for block in page_ten for cells in block.rows)
+    review = review_pdf_statement(blocks)
+    assert any(row.description == "movement 9" for row in review.rows)
+    assert any(row.description == "movement 11" for row in review.rows)
+    matches = [row for row in review.rows if row.description == "movement 10"]
+    if not matches:
+        raw = next(cells for block in page_ten for cells in block.rows if "movement 10" in cells)
+        assert not raw[page_ten[0].header.index("date")].strip()
+        assert review.unreadable == 1
+        assert review.balance_breaks == 1
+        raise _PageTenDateMissingError("page-ten row survives, but its printed date does not")
+    assert [row.day for row in matches] == [date(2026, 8, 19)]
+    assert review.unreadable == 0
+    assert review.balance_breaks == 0
