@@ -148,3 +148,40 @@ def test_page_ten_pdf_review_retains_the_printed_date_of_the_boundary_row(tmp_pa
     assert [row.day for row in matches] == [date(2026, 8, 19)]
     assert review.unreadable == 0
     assert review.balance_breaks == 0
+
+
+def test_page_footer_cannot_be_joined_into_the_last_transaction_date(tmp_path: Path) -> None:
+    """DF-276: horizontally adjacent, vertically separate text is not one word."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth  # noqa: PLC0415
+    from reportlab.pdfgen import canvas  # noqa: PLC0415
+
+    source = tmp_path / "synthetic-page-boundary.pdf"
+    sheet = canvas.Canvas(str(source), pagesize=(610, 805))
+    columns = ("balance", "credit", "debit", "description", "date")
+    left, top, width, height = 50, 760, 100, 22
+    for page in range(1, 12):
+        day = f"2026-07-{page:02d}"
+        for row in range(3):
+            y = top - row * height
+            sheet.line(left, y, left + len(columns) * width, y)
+        for column in range(len(columns) + 1):
+            x = left + column * width
+            sheet.line(x, top, x, top - 2 * height)
+        for column, values in enumerate(
+            zip(columns, (str(500 + page * 7), "7", "0", f"payment {page}", day), strict=True)
+        ):
+            x = left + column * width + 5
+            sheet.drawString(x, top - 16, values[0])
+            sheet.drawString(x, top - height - 16, values[1])
+        if page == 10:
+            date_x = left + (len(columns) - 1) * width + 5
+            footer_x = date_x + stringWidth(day, "Helvetica", 12)
+            sheet.drawString(footer_x, top - 88, "10")
+        sheet.showPage()
+    sheet.save()
+    review = review_pdf_statement(read_tables(source))
+    assert len(review.rows) == 11
+    assert review.rows[9].day == date(2026, 7, 10)
+    assert review.rows[9].description == "payment 10"
+    assert review.unreadable == 0
+    assert review.balance_breaks == 0

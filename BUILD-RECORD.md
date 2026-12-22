@@ -1,15 +1,15 @@
-version: 0.1.32
-sha: bba6055e53c4390dc7da43cb7e5e164b1e226696
-cut_at: 2026-12-22
-built_by: .github/workflows/public-build.yml, run 51163842114 on bba6055e53c4390dc7da43cb7e5e164b1e226696.
+version: 0.1.23
+sha: 755350e14b8921a0e7c1e36a1383ed7ccf2b0098
+cut_at: 2026-12-21
+built_by: .github/workflows/public-build.yml, run 50753561649 on 755350e14b8921a0e7c1e36a1383ed7ccf2b0098.
 
-changes: 0.1.32 — الشاشات اللي كانت «مش شغالة» (22 ديسمبر 2026)
+changes: 0.1.23 — اسم العمود بالرقم مش بقيمة أول صف بيانات (21 ديسمبر 2026)
 
 the release asset:
-  OmniAnalyzer-Setup-0.1.32.exe, 205,447,819 bytes,
-  sha256 654b9ba97f08cbacbde54eeb646c6eb1707597b91342f60601e4776eb8dd2828
-  md5 d2f0bf77511bf84b1779eaae17c67149
+  OmniAnalyzer-Setup-0.1.23.exe, 205,427,243 bytes,
+  sha256 64b93f1a99418ddeb9421d7b63597da72b07357873ae0ccbfa0e4dd5ffbbbd49
+  md5 765ec3e3a3696fe30144e49a98e3087c
 
 measured:
-  suite: 8408 passed, 115 skipped, 3 xfailed in 5192.92s (1:26:32)
-  installer: installed --version: OmniAnalyzer 0.1.32 · --check: OmniAnalyzer 0.1.32: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
+  suite: 8314 passed, 109 skipped, 1 xfailed in 4299.26s (1:11:39)
+  installer: installed --version: OmniAnalyzer 0.1.23 · --check: OmniAnalyzer 0.1.23: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly

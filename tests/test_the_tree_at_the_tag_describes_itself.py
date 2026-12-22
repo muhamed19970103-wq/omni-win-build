@@ -138,3 +138,47 @@ def test_the_golden_round_compares_and_never_regenerates_by_default() -> None:
     assert comparing, "خطوة المقارنة مش موجودة"
     for step in comparing:
         assert "OMNI_REGEN_GOLDEN" not in (step.get("env") or {}), "المقارنة ما تولّدش"
+
+
+def installed_selftest_is_a_gate(steps: list[dict]) -> bool:
+    """`--selftest` runs on the installed exe, gates it, and keeps its log."""
+    run = _runs(steps)
+    invocation = "-FilePath $installed -ArgumentList '--selftest'"
+    exit_check = '$selftestCode -ne 0) { throw "the installed exe failed --selftest:'
+    artifacts = [
+        step
+        for step in steps
+        if str(step.get("with", {}).get("path", "")) == "installed-selftest.log"
+    ]
+    ordered = (
+        run.find(invocation) < run.find(exit_check) < run.find("Start-Process -FilePath $uninst")
+    )
+    return (
+        invocation in run
+        and exit_check in run
+        and "the installed exe did not finish --selftest" in run
+        and "'^selftest: ok$'" in run
+        and run.find("Start-Process -FilePath $uninst") >= 0
+        and ordered
+        and bool(artifacts)
+        and artifacts[0].get("if") == "always()"
+    )
+
+
+def test_the_installed_executable_must_pass_its_selftest_before_release() -> None:
+    """Booting is not enough: the installed exe must pass its own self-test."""
+    jobs = yaml.safe_load(PUBLIC_BUILD.read_text(encoding="utf-8"))["jobs"]
+    assert installed_selftest_is_a_gate(jobs["installer"]["steps"])
+    assert "installer" in jobs["release"]["needs"], "the release must need the installer job"
+
+
+def test_removing_the_installed_selftest_step_is_refused() -> None:
+    """الضابط السالب: الشكل اللي كان قبل البند لازم يفشل الحارس."""
+    jobs = yaml.safe_load(PUBLIC_BUILD.read_text(encoding="utf-8"))["jobs"]
+    old_steps = [
+        step
+        for step in jobs["installer"]["steps"]
+        if "'--selftest'" not in step.get("run", "")
+        and step.get("with", {}).get("path") != "installed-selftest.log"
+    ]
+    assert not installed_selftest_is_a_gate(old_steps)

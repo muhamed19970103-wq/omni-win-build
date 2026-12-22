@@ -351,13 +351,24 @@ def _join_characters(characters: list[Word]) -> list[Word]:
     words: list[Word] = []
     current: list[Word] = []
     for character in characters:
-        if current and abs(character.x0 - current[-1].x1) > _CHARACTER_GAP:
+        if current and not _characters_share_word(current[-1], character):
             words.append(_merge(current))
             current = []
         current.append(character)
     if current:
         words.append(_merge(current))
     return words
+
+
+def _characters_share_word(left: Word, right: Word) -> bool:
+    """A close x-coordinate cannot join glyphs painted on different baselines."""
+    overlap = min(left.y1, right.y1) - max(left.y0, right.y0)
+    height = min(left.y1 - left.y0, right.y1 - right.y0)
+    return (
+        height > 0
+        and overlap >= height * _LINE_OVERLAP_SHARE
+        and abs(right.x0 - left.x1) <= _CHARACTER_GAP
+    )
 
 
 def _merge(parts: list[Word]) -> Word:

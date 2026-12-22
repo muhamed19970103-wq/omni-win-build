@@ -45,6 +45,16 @@ application from source with synthetic data and clicks each enabled control in i
 tab sweep, one process per tab. A failed click blocks the installer and release.
 This is separate from the checks that run after installing the built application.
 
+The installer job then runs `--selftest` on the **installed** executable, after the
+silent install and before the heavy check and the uninstall: a 120-second timeout,
+stdout, stderr and the exit code written to `installed-selftest.log`, a non-zero
+code or a missing `selftest: ok` line stops the job, and the log is uploaded as the
+`installed-selftest-log` artifact with `if: always()` so a failed run still carries
+its evidence. The release job needs the installer job, so a build whose installed
+exe cannot open its own window, take the table and export rows never becomes a
+release. The guard is
+`tests/test_the_tree_at_the_tag_describes_itself.py::test_the_installed_executable_must_pass_its_selftest_before_release`.
+
 
 ## اللي بيشتغل لوحده / What starts by itself
 

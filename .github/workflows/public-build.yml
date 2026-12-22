@@ -241,6 +241,31 @@ jobs:
           if (-not $checkProc.WaitForExit(90000)) { $checkProc.Kill(); throw "the installed exe never answered --check" }
           "installed --check: " + (((Get-Content $checkOut -Raw) -replace '\s+', ' ').Trim())
 
+          # شغّل الاختبار الذاتي من مسار التثبيت. سجّل المخرجات حتى لو وقف الجوب.
+          $selftestLog = Join-Path $PWD 'installed-selftest.log'
+          $selftestOut = Join-Path $env:RUNNER_TEMP 'installed-selftest.out.txt'
+          $selftestErr = Join-Path $env:RUNNER_TEMP 'installed-selftest.err.txt'
+          "Running the installed executable with --selftest" | Set-Content $selftestLog -Encoding utf8
+          $selftest = Start-Process -FilePath $installed -ArgumentList '--selftest' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $selftestOut -RedirectStandardError $selftestErr
+          $selftestFinished = $selftest.WaitForExit(120000)
+          if (-not $selftestFinished) { Stop-Process -Id $selftest.Id -Force -ErrorAction SilentlyContinue }
+          foreach ($output in @($selftestOut, $selftestErr)) {
+            if (Test-Path $output) { Get-Content $output -Encoding utf8 | Add-Content $selftestLog -Encoding utf8 }
+          }
+          if (-not $selftestFinished) {
+            "TIMEOUT: the installed exe did not finish --selftest within 120 seconds" | Add-Content $selftestLog
+            Get-Content $selftestLog -Encoding utf8
+            throw "the installed exe did not finish --selftest"
+          }
+          $selftestCode = $selftest.ExitCode
+          "selftest exit code: $selftestCode" | Add-Content $selftestLog -Encoding utf8
+          Get-Content $selftestLog -Encoding utf8
+          if ($null -eq $selftestCode -or $selftestCode -ne 0) { throw "the installed exe failed --selftest: $selftestCode" }
+          if (-not (Select-String -Path $selftestOut -Pattern '^selftest: ok$' -Quiet)) {
+            throw "the installed exe did not report selftest: ok"
+          }
+
           # المسار التقيل من المثبت نفسه: ١٠ مليون نقطة ← تجميع ← صورة.
           # السطر بيقول عدد الخلايا وزمن التجميع وأول رسم، والصورة بتترفع
           # كأرتيفاكت عشان تتراجع بالعين مش بالكلام.
@@ -268,6 +293,12 @@ jobs:
           $summary = "installed --version: $verShort · --check: $checkShort · uninstalled cleanly"
           $summary | Set-Content installer-check.txt -Encoding utf8
           "installer-check: $summary"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-selftest-log
+          path: installed-selftest.log
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: success()
         with:
