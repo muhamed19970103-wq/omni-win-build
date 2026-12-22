@@ -1,15 +1,15 @@
-version: 0.1.31
-sha: 71b8e3fbdd6eb793ec3f475b88bb30518d6e6631
+version: 0.1.32
+sha: bba6055e53c4390dc7da43cb7e5e164b1e226696
 cut_at: 2026-12-22
-built_by: .github/workflows/public-build.yml, run 51052701855 on 71b8e3fbdd6eb793ec3f475b88bb30518d6e6631.
+built_by: .github/workflows/public-build.yml, run 51163842114 on bba6055e53c4390dc7da43cb7e5e164b1e226696.
 
-changes: 0.1.31 — التنقّل: القائمة للشاشات، والشريط خمس صفحات (22 ديسمبر 2026)
+changes: 0.1.32 — الشاشات اللي كانت «مش شغالة» (22 ديسمبر 2026)
 
 the release asset:
-  OmniAnalyzer-Setup-0.1.31.exe, 205,410,632 bytes,
-  sha256 2085809b8508bc6f9a06a957e9249c43f6f146b99ee693904e5f0c03ec653fac
-  md5 8c13c8e16a7df87939c3688abfcbd92b
+  OmniAnalyzer-Setup-0.1.32.exe, 205,447,819 bytes,
+  sha256 654b9ba97f08cbacbde54eeb646c6eb1707597b91342f60601e4776eb8dd2828
+  md5 d2f0bf77511bf84b1779eaae17c67149
 
 measured:
-  suite: 8384 passed, 112 skipped, 1 xfailed in 5086.35s (1:24:46)
-  installer: installed --version: OmniAnalyzer 0.1.31 · --check: OmniAnalyzer 0.1.31: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
+  suite: 8408 passed, 115 skipped, 3 xfailed in 5192.92s (1:26:32)
+  installer: installed --version: OmniAnalyzer 0.1.32 · --check: OmniAnalyzer 0.1.32: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
