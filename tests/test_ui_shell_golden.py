@@ -121,21 +121,6 @@ def test_the_dashboard_matches_its_golden(theme: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("theme", THEMES)
-def test_the_all_tabs_menu_matches_its_golden(theme: str, tmp_path: Path) -> None:
-    """«كل التابات» مفتوحة: المناطق التلاتة والشاشات التسعة في صورة واحدة."""
-    captured = _screens(tmp_path, "shell-menu-")[theme]
-    golden = SHELL_GOLDEN_DIR / f"menu-{theme}.png"
-    if os.environ.get("OMNI_REGEN_GOLDEN"):
-        golden.parent.mkdir(parents=True, exist_ok=True)
-        golden.write_bytes(captured.read_bytes())
-    assert golden.exists(), f"no menu golden for {theme}; run with OMNI_REGEN_GOLDEN=1"
-
-    assert _difference(golden, captured) <= SHELL_TOLERANCE
-    assert _strong_fraction(golden, captured) <= STRONG_LIMIT_FRACTION
-
-
-@pytest.mark.slow
 def test_a_moved_layout_is_caught(tmp_path: Path) -> None:
     """Negative control: a shifted copy of the same screen breaks the strong limit.
 

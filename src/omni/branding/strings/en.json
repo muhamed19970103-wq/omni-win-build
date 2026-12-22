@@ -1062,6 +1062,8 @@
   "shell.ribbon.dedup_tip": "Remove duplicate rows with a preview and an undo",
   "shell.ribbon.design": "Design",
   "shell.ribbon.design_tip": "Open the design screen",
+  "shell.ribbon.engines": "Engines",
+  "shell.ribbon.engines_tip": "Analysis engines that run on the open table",
   "shell.ribbon.export_all_sheets": "Export every sheet",
   "shell.ribbon.export_all_sheets_tip": "One workbook, one sheet per sheet in the file, named after it",
   "shell.ribbon.export_excel": "Export Excel",

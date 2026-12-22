@@ -7,15 +7,12 @@
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
 from omni.analysis.content_kind import ContentKind
 from omni.ui.shell.tab_policy import (
     TAB_NEEDS,
     TABS,
-    all_tabs_label,
     content_kind_label,
     layout_for,
     layout_for_choice,
@@ -85,12 +82,6 @@ def test_the_type_is_written_next_to_the_file_bar(kind: ContentKind) -> None:
     assert layout.chip == f"الملف ده: {content_kind_label(kind)}"
 
 
-def test_the_all_tabs_button_has_one_name() -> None:
-    """اسم زرار «كل التابات» واحد في كل الأنواع."""
-    # اسم الزرار من الكتالوج؛ التست بيثبت النص العربي اللي محمد بيشوفه.
-    assert all_tabs_label() == "كل التابات"
-
-
 def test_every_tab_has_exactly_one_zone() -> None:
     """خريطة التابات: التسعة كلهم لهم منطقة، ومفيش تاب في الخريطة مش موجود."""
     from omni.ui.shell.tab_policy import zone_problems  # noqa: PLC0415
@@ -114,38 +105,3 @@ def test_a_tab_that_reads_the_file_is_never_a_tool() -> None:
     assert zone_for("analysis") == "file"
     assert zone_for("bank") == "feed"
     assert zone_for("reviewers") == "tool"
-
-
-def test_the_menu_groups_tabs_and_says_when_a_file_is_needed() -> None:
-    """«كل التابات» بتتعرض بثلاث مناطق، و«محتاج ملف» بتظهر قبل أي استيراد."""
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication, QMenu  # noqa: PLC0415
-
-    from omni.ui.app import create_app  # noqa: PLC0415
-    from omni.ui.shell.controller import Shell  # noqa: PLC0415
-
-    _app = QApplication.instance() or create_app([])
-    shell = Shell.__new__(Shell)
-    menu = QMenu()
-
-    class _Button:
-        """زرار «كل التابات» بلا واجهة: القائمة اللي الدالة بتبنيها هي المهمة."""
-
-        def menu(self) -> QMenu:
-            return menu
-
-        def set_menu(self, _menu: QMenu) -> None:
-            return None
-
-    button = _Button()
-    shell.all_tabs_button = button
-    shell._loaded_file_name = ""
-    count = Shell._rebuild_all_tabs_menu(shell)
-    # 10: «PDF → إكسل» اتفتح في 0.1.19 بعد PASS الفريق على `96bf5c3`
-    # (`PDF_TO_EXCEL_ENABLED = True`) — تاب عاشر في منطقة «أدوات».
-    assert count == 10
-    titles = [action.text() for action in menu.actions() if not action.isSeparator()]
-    assert any("محتاج ملف" in title for title in titles)
-    headers = [action.text() for action in menu.actions() if not action.isEnabled()]
-    assert headers == ["على الملف المفتوح", "بتغذّي الملف", "أدوات"]

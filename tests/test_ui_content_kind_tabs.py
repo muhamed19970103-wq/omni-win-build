@@ -17,7 +17,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
-from omni.ui.shell.tab_policy import TABS
 
 
 def _model() -> DuckTableModel:
@@ -40,37 +39,6 @@ def shell():
     window = main_window(_model(), dataset_label="مجموعة تجريبية", with_shell=True)
     yield window.shell
     window.close()
-
-
-def _screen_titles(shell) -> list[str]:
-    """عناوين الشاشات في «كل التابات» بترتيبها، من غير علامات المناطق.
-
-    القائمة بقت مقسومة على مناطق (على الملف · بتغذّي الملف · أدوات)، وعلامات
-    التقسيم مفصولة عن العناوين؛ التست بيسأل عن ترتيب الشاشات نفسها.
-    """
-    return [
-        action.text().split(" — ")[0]
-        for action in shell.all_tabs_button.menu().actions()
-        if action.isEnabled() and not action.isSeparator()
-    ]
-
-
-def test_the_menu_order_follows_the_kind(shell) -> None:
-    """«كل التابات» نفسه بيرتّب على النوع: المحاسبي بيبدأ بالمراجعة."""
-    shell.apply_content_kind("accounting")
-    first = _screen_titles(shell)[0]
-    assert first == shell._tabs.tabText(shell._tabs.indexOf(shell._tab_widgets["review"]))
-    shell.apply_content_kind("engineering")
-    second = _screen_titles(shell)[0]
-    assert second == shell._tabs.tabText(shell._tabs.indexOf(shell._tab_widgets["analysis"]))
-    assert first != second
-
-
-def test_the_all_tabs_button_lists_every_screen(shell) -> None:
-    """«كل التابات» بيسرد التسعة — مش اللي على الشريط بس."""
-    titles = _screen_titles(shell)
-    assert len(titles) == len(TABS)
-    assert len(set(titles)) == len(TABS)
 
 
 def test_the_two_screens_that_had_no_route_open_from_the_button(shell) -> None:

@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QStatusBar,
     QToolBar,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -89,15 +88,10 @@ from omni.ui.shell.scope_note import refresh_scope_note
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.tab_policy import (
     PDF_TO_EXCEL_ENABLED,
-    TABS,
-    all_tabs_label,
     content_kind_label,
     layout_for_choice,
     nav_order,
     page_order,
-    tabs_by_zone,
-    visible_tabs,
-    zone_label,
 )
 from omni.ui.shell.table_columns_dialog import TableColumnsDialog
 from omni.ui.shell.table_group_dialog import TableGroupDialog
@@ -563,26 +557,13 @@ class Shell(QObject):
         return self
 
     def _build_navigation_tabs(self) -> None:
-        """«كل التابات» والشيب اللي بيقول نوع الملف — ظاهرين على كل الصفحات.
+        """الشيب اللي بيقول نوع الملف — ظاهر على كل الصفحات.
 
-        «كل التابات» مكان واحد بيسرد التسعة كلهم: كان فيه تلات أسطح تنقّل
-        (قائمة شمال · شريط · شريط مراحل)، وشاشتين (البنك والإهلاك) مفيش لهم
-        طريق في أي واحد فيهم. القائمة دي هي الطريق المضمون، والقائمة والشريط
-        بيفضلوا اختصارات لنفس الأماكن.
+        «كل التابات» اتشال بقرار محمد (2026-12-22): القائمة اليمين للشاشات
+        والشريط للصفحات، والقائمة اللي كانت بتسرد كل الشاشات كانت بتلبّس عليه.
+        كل شاشة في ``TABS`` ليها مدخل واحد واضح: عنصر في القائمة، أو صفحة في
+        الشريط، أو «اللوحات»/«المحرّكات» جوه صفحة التحليل.
         """
-        self.all_tabs_button = QToolButton(self.window)
-        self.all_tabs_button.setObjectName("AllTabsButton")
-        self.all_tabs_button.setText(all_tabs_label())
-        self.all_tabs_button.setToolTip(t("shell.tabs.all_tip"))
-        self.all_tabs_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        menu = QMenu(self.all_tabs_button)
-        self.all_tabs_button.setMenu(menu)
-        self._rebuild_all_tabs_menu()
-
-        ribbon = getattr(self, "ribbon", None)
-        if ribbon is not None:
-            # «كل التابات» أول عنصر في صف التابات نفسه — مش في الشريط اللي فوقه.
-            ribbon.add_leading(self.all_tabs_button)
         # الشيب في صف شريط الملف، وبيظهر لما يكون فيه ملف مفتوح بس.
         bar = getattr(self, "project_bar", None)
         if bar is not None:
@@ -591,39 +572,6 @@ class Shell(QObject):
             bar.chip_row.addWidget(self.kind_chip)
         self.kind_chip.setVisible(False)
         self.apply_content_kind("unsure")
-
-    def _rebuild_all_tabs_menu(self) -> int:
-        """«كل التابات» مقسومة على مناطقها: على الملف · بتغذّي الملف · أدوات.
-
-        التاب اللي بيشتغل على الملف ولسه مفيش ملف بيتقال جنبه «محتاج ملف» بدل
-        ما يفتح فراغ. القائمة بتتبني من الخريطة نفسها، مش من قائمة مكتوبة بالإيد.
-        """
-        button = getattr(self, "all_tabs_button", None)
-        menu = button.menu() if button is not None else None
-        if menu is None:
-            return 0
-        menu.clear()
-        titles = dict(_TAB_TITLES)
-        order = getattr(self, "_tab_layout", None)
-        order = order.order if order is not None else TABS
-        order = visible_tabs(tuple(order))
-        loaded = bool(getattr(self, "_loaded_file_name", ""))
-        count = 0
-        for zone, tabs in tabs_by_zone(tuple(order)).items():
-            if not tabs:
-                continue
-            # عنوان المنطقة عنصر معطّل مش فاصل: `addSection` بيرسم خط بس،
-            # والعنوان بيضيع في أغلب الستايلات — والتقسيم من غيره مش مفهوم.
-            header = menu.addAction(zone_label(zone))
-            header.setEnabled(False)
-            for key in tabs:
-                title = titles.get(key, key)
-                if zone == "file" and not loaded:
-                    title = t("shell.controller.needs_file_suffix", title=title)
-                action = menu.addAction(title)
-                action.triggered.connect(lambda _checked=False, tab=key: self.open_screen(tab))
-                count += 1
-        return count
 
     def file_display_name(self) -> str:
         """اسم الملف اللي البرنامج شغال عليه، أو اسم الجدول لو مش من ملف.
@@ -890,11 +838,7 @@ class Shell(QObject):
         side = getattr(self, "side_nav", None)
         if side is not None:
             side.set_order(nav_order(layout.kind))
-        # «كل التابات» بيرتّب على النوع كمان: ده سطح التنقّل اللي بيشوفه المستخدم،
-        # فترتيب صفحات مخفية لوحده مش تغيير بيبان. والقائمة نفسها مقسومة على
-        # مناطق: على الملف · بتغذّي الملف · أدوات.
         self._tab_layout = layout
-        self._rebuild_all_tabs_menu()
         tabs = getattr(self, "_tabs", None)
         widgets = getattr(self, "_tab_widgets", {})
         if tabs is None or not widgets:
@@ -1083,6 +1027,9 @@ class Shell(QObject):
         views = ribbon.add_group("analysis", t("shell.ribbon.views"))
         # «اللوحات» زرار واحد جوه صفحة التحليل، بدل ما كانت صفحة في القائمة.
         views.add_button("dashboard", t("shell.nav.dashboards"), t("shell.ribbon.dashboard_tip"))
+        # «المحرّكات» تاب كان موجود في النافذة ومفيش أي طريق ظاهر ليه غير
+        # Ctrl+Tab. مكانه الطبيعي جنب التحليل: بيشتغل على نفس الجدول.
+        views.add_button("engines", t("shell.ribbon.engines"), t("shell.ribbon.engines_tip"))
         views.add_button("design", t("shell.ribbon.design"), t("shell.ribbon.design_tip"))
         # «المسار» زرار بلا شاشة لما النافذة تتبني من غير رسم: مايتضافش أصلًا.
         if getattr(self.window, "pipeline", None) is not None:
@@ -1933,6 +1880,7 @@ class Shell(QObject):
             "top": lambda: grid.scrollToTop() if grid is not None else None,
             "bottom": window.go_to_last_row,
             "dashboard": lambda: self.show_tab(getattr(self, "dashboard", None)),
+            "engines": lambda: self.show_tab(getattr(window, "engines", None)),
             "design": lambda: self.show_tab(getattr(window, "designer_scroll", None)),
             "pipeline": lambda: self.show_tab(getattr(window, "pipeline", None)),
             "review_queue": self._show_left_column,
@@ -3241,8 +3189,6 @@ class Shell(QObject):
             # Picking a cell is the user asking for its source: that opens it.
             grid.clicked.connect(lambda *_: opener())
             self._source_wired = True
-        # ملف جديد: «محتاج ملف» بتتشال من «كل التابات» في نفس اللحظة.
-        self._rebuild_all_tabs_menu()
         self.refresh_breadcrumbs()
         self.update_kpis()
 

@@ -24,7 +24,9 @@ def test_every_theme_yields_five_readable_screens(tmp_path: Path) -> None:
     # خمس شاشات لكل ثيم بعد ما اتضافت لوحة المعلومات وقايمة «كل التابات»
     # وسطر الإشعارات للقطات (كانوا ٣: الرئيسية والقايمة والتبويبات).
     written = capture(tmp_path)
-    assert len(written) == 5 * len(THEMES)
+    # 4 مش 5 (2026-12-22): لقطة «كل التابات» اتشالت مع الزرار نفسه — محمد
+    # قال «مفيش تاب اسمها كده في البرنامج أصلا»، فالقايمة خرجت من المنتج.
+    assert len(written) == 4 * len(THEMES)
     for path in written:
         assert path.is_file()
         assert path.stat().st_size > 1_000, f"{path.name} is too small to be a screen"

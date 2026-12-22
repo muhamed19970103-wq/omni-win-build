@@ -90,7 +90,6 @@ def capture_report(out: Path) -> list[tuple[Path, str]]:
             palette.grab().save(str(target))
             written.append((target, _direction(palette)))
             _capture_dashboard(window, out, theme, written)
-            _capture_all_tabs_menu(window, out, theme, written)
             window.shell.notify("انتهى استيراد: src • 36 صفًا", tone="success")
             if window.shell.notifications is not None:
                 window.shell.notifications.repaint()
@@ -117,44 +116,6 @@ def _capture_dashboard(window: Any, out: Path, theme: str, written: list[tuple[P
         window.repaint()
     target = out / f"shell-dashboard-{theme}.png"
     window.grab().save(str(target))
-    written.append((target, _direction(window)))
-
-
-def _capture_all_tabs_menu(
-    window: Any, out: Path, theme: str, written: list[tuple[Path, str]]
-) -> None:
-    """«كل التابات» مفتوحة: القائمة نافذة منفصلة، فبتتلقط لوحدها وتتلزق.
-
-    `grab()` بيرسم النافذة بس، فالقائمة كانت بتغيب من أي لقطة. اللزق هنا هو
-    نفس اللي بيحصل على الشاشة: القائمة تحت الزر اللي فتحها.
-    """
-    from PIL import Image
-
-    shell = window.shell
-    button = getattr(shell, "all_tabs_button", None) if shell is not None else None
-    if button is None:
-        return
-    menu = button.menu()
-    if menu is None:
-        return
-    menu.popup(button.mapToGlobal(button.rect().bottomLeft()))
-    menu.repaint()
-    target = out / f"shell-menu-{theme}.png"
-    menu.grab().save(str(target.with_suffix(".menu.png")))
-    base = out / f"shell-dashboard-{theme}.png"
-    if not base.exists():
-        base = out / f"shell-home-{theme}.png"
-    with Image.open(base) as picture, Image.open(target.with_suffix(".menu.png")) as popup:
-        canvas = picture.convert("RGBA")
-        corner = button.mapToGlobal(button.rect().bottomLeft())
-        origin = window.mapToGlobal(window.rect().topLeft())
-        left = max(
-            0, min(canvas.size[0] - popup.size[0], corner.x() - origin.x() - popup.size[0] + 60)
-        )
-        canvas.alpha_composite(popup.convert("RGBA"), (left, corner.y() - origin.y()))
-        canvas.convert("RGB").save(target)
-    target.with_suffix(".menu.png").unlink()
-    menu.close()
     written.append((target, _direction(window)))
 
 

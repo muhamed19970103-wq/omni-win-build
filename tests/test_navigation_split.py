@@ -17,12 +17,12 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication
 
-from omni.ui.app import create_app  # noqa: E402
-from omni.ui.grid import DuckTableModel  # noqa: E402
-from omni.ui.shell.b_shell import STEPS, StepLabel  # noqa: E402
-from omni.ui.window import MainWindow  # noqa: E402
+from omni.ui.app import create_app
+from omni.ui.grid import DuckTableModel
+from omni.ui.shell.b_shell import STEPS, StepLabel
+from omni.ui.window import MainWindow
 
 #: القائمة اليمين: الشاشات بس، بالترتيب اللي محمد طلبه.
 SIDE_SCREENS: tuple[tuple[str, str], ...] = (
@@ -47,7 +47,7 @@ def app():
 
 
 @pytest.fixture(scope="module")
-def window(app):
+def window(app):  # noqa: ARG001 - التطبيق لازم يتعمل قبل النافذة
     """A real window with the shell built, the way the application opens it."""
     connection = duckdb.connect()
     connection.execute("CREATE TABLE t AS SELECT range AS المبلغ FROM range(9)")
@@ -144,7 +144,7 @@ def test_step_marks_the_screen_that_is_in_front(window) -> None:
     assert shell.steps.current_step() == 3, "شاشة مالهاش مرحلة ماغيّرتش المؤشر"
 
 
-def _click():
+def _click() -> object:
     """A left-button release event, the one a label used to answer."""
     from PySide6.QtCore import QEvent, QPointF, Qt  # noqa: PLC0415 - وقت الحاجة
     from PySide6.QtGui import QMouseEvent  # noqa: PLC0415 - وقت الحاجة
@@ -157,3 +157,46 @@ def _click():
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
     )
+
+
+def test_every_screen_has_one_visible_way_in(window) -> None:
+    """مفيش شاشة يتيمة: كل تاب في الخريطة ليه مدخل ظاهر، والمحرّكات كمان.
+
+    2026-12-22: «كل التابات» اتشال بقرار محمد، فالحارس بقى إن كل شاشة ليها
+    مكان واحد واضح: عنصر في القائمة، أو صفحة في الشريط، أو زرار في صفحة
+    التحليل («اللوحات» و«المحرّكات»).
+    """
+    from omni.ui.shell.tab_policy import TABS  # noqa: PLC0415 - وقت الحاجة
+
+    shell = window.shell
+    ways: dict[str, set[str]] = {}
+    for key, screen in shell._nav_screens().items():
+        ways.setdefault(id(screen), set()).add(f"side:{key}")
+    for page in shell.ribbon.pages():
+        shell.ribbon.set_page(page)
+        before = window.tabs.currentIndex()
+        shell._on_ribbon_page(page)
+        for _ in range(3):
+            QApplication.processEvents()
+        ways.setdefault(id(window.tabs.currentWidget()), set()).add(f"ribbon:{page}")
+        window.tabs.setCurrentIndex(before)
+    for key in ("dashboard", "engines"):
+        shell._on_ribbon_command(key)
+        for _ in range(3):
+            QApplication.processEvents()
+        ways.setdefault(id(window.tabs.currentWidget()), set()).add(f"button:{key}")
+
+    assert hasattr(shell, "_tab_widgets"), "خريطة التابات اتغيّرت: التست محتاج مراجعة"
+    orphans = [key for key in TABS if id(shell._tab_widgets[key]) not in ways]
+    assert orphans == [], f"شاشات بلا مدخل ظاهر: {orphans}"
+    assert ways.get(id(window.engines)), "«المحرّكات» بلا مدخل ظاهر"
+
+
+def test_no_all_tabs_menu_anywhere(window) -> None:
+    """«كل التابات» خرجت من المنتج: مفيش زرار ولا قائمة اسمها كده."""
+    shell = window.shell
+    assert not hasattr(shell, "all_tabs_button")
+    from PySide6.QtWidgets import QToolButton  # noqa: PLC0415 - وقت الحاجة
+
+    texts = [b.text() for b in window.findChildren(QToolButton)]
+    assert "كل التابات" not in texts, texts
