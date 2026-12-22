@@ -29,7 +29,9 @@ from omni.ui.grid import DuckTableModel  # noqa: E402
 def main(argv: list[str] | None = None) -> int:  # noqa: PLR0915 - سكربت لقطة واحد
     """صوّر التاب على ملف، واطبع مسار المصنف والصورة."""
     parser = argparse.ArgumentParser(description="screenshot the PDF to Excel tab")
-    parser.add_argument("--pdf", default=str(ROOT / "tests" / "corpus" / "pdf-fixtures" / "ar6.pdf"))
+    parser.add_argument(
+        "--pdf", default=str(ROOT / "tests" / "corpus" / "pdf-fixtures" / "ar6.pdf")
+    )
     parser.add_argument("--out", default="/downloads/pdf-excel-tab-ar6.png")
     parser.add_argument(
         "--dialog",

@@ -100,8 +100,7 @@ def test_every_sheet_is_exported_with_all_its_rows(
         label = f"{name} (مخفي)" if original[name].sheet_state != "visible" else name
         assert label in exported.sheetnames, f"{name} is missing from the export"
         assert exported[label].max_row == original[name].max_row, (
-            f"{name}: exported {exported[label].max_row} rows "
-            f"of {original[name].max_row}"
+            f"{name}: exported {exported[label].max_row} rows of {original[name].max_row}"
         )
     window.close()
 

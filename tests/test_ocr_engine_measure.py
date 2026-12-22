@@ -80,7 +80,6 @@ def _score(read_text: str, truth: list[str]) -> tuple[int, float]:
     return hit, hit / max(1, len(truth))
 
 
-
 def _collect_paddle_text(node: object, out: list[str], depth: int = 0) -> None:
     """اجمع نصوص PaddleOCR من أي شكل نتيجة (2.x · 3.x · OCRResult)."""
     if depth > 6 or node is None:

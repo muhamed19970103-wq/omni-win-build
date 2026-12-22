@@ -96,9 +96,7 @@ def word_in_logical_order(
             continue
         if chunk:
             glued.append((chunk, is_arabic))
-    return "".join(
-        chunk[::-1] if is_arabic else chunk for chunk, is_arabic in reversed(glued)
-    )
+    return "".join(chunk[::-1] if is_arabic else chunk for chunk, is_arabic in reversed(glued))
 
 
 def page_char_positions(page: object) -> list[tuple[float, float, str]]:

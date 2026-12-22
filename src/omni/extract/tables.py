@@ -186,9 +186,7 @@ def grid_from_rules(page: Page, box: BBox) -> tuple[list[list[str]], BBox] | Non
     # مكان الحرف بيقول إذا كانت الكلمة مرسومة بعكس ترتيبها، فبنعكس اللي محتاج
     # عكس بس. كشف البنك بيرسم نفس الكلمة منطقية في مكان وبصرية في مكان تاني.
     positions = page_char_positions(page)
-    cells = [
-        [cell_text(bucket, positions=positions) for bucket in row] for row in buckets
-    ]
+    cells = [[cell_text(bucket, positions=positions) for bucket in row] for row in buckets]
     if not any(any(cell for cell in row) for row in cells):
         return None
     return [[_clean_cell(cell) for cell in row] for row in cells], grid_box

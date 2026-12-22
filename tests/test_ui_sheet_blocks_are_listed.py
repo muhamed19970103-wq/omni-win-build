@@ -80,9 +80,7 @@ def test_choosing_a_block_opens_that_block(tmp_path: Path) -> None:
     window.shell.wait_for_load()
     box = window.shell.sheet_box
     first = window.grid.model().rowCount()
-    third = next(
-        index for index in range(box.count()) if "جدول 3 من 3" in box.itemText(index)
-    )
+    third = next(index for index in range(box.count()) if "جدول 3 من 3" in box.itemText(index))
     box.setCurrentIndex(third)
     window.shell._on_sheet_chosen(third)
     window.shell.wait_for_load()

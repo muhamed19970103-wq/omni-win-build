@@ -139,6 +139,7 @@ def component_stylesheet(theme: Theme) -> str:
     """The rules the component library paints itself with."""
     return _paint(load_tokens(theme.name))
 
+
 def sheet_switcher_rules(name: str = "light") -> str:
     """قواعد قايمة اختيار الورقة، من التوكنز.
 

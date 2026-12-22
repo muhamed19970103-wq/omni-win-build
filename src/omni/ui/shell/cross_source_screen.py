@@ -96,6 +96,8 @@ _PICK: Final[str] = t("shell.cross_source.pick_one")
 #: وضع الشاشة: سجل واحد لكل كيان، أو مقارنة مصدرين زي الأول.
 _MODE_LINKED: Final[str] = "linked"
 _MODE_COMPARE: Final[str] = "compare"
+# مصدرين = «الملف الأول / الملف التاني»، وأكتر من كده بيتقرقم.
+_PAIR_OF_SOURCES: Final[int] = 2
 
 #: أسماء أعمدة المكان جاية من محرك المقارنة: أسماء أعمدة في ملف المستخدم، مش
 #: نص واجهة، فمش بتتكتب هنا.
@@ -1437,7 +1439,7 @@ class CrossSourceScreen(QWidget):
         if key not in order or not order:
             return key
         position = order.index(key)
-        if len(order) == 2:
+        if len(order) == _PAIR_OF_SOURCES:
             return t(
                 "shell.cross_source.source_first"
                 if position == 0

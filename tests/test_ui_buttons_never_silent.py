@@ -22,8 +22,8 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
-from PySide6.QtWidgets import (  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
@@ -34,8 +34,8 @@ from PySide6.QtWidgets import (  # noqa: E402
     QPushButton,
 )
 
-from omni.ui.app import create_app, main_window  # noqa: E402
-from omni.ui.grid import DuckTableModel  # noqa: E402
+from omni.ui.app import create_app, main_window
+from omni.ui.grid import DuckTableModel
 
 REASON = "الخلية فاضية في المصدر، والفاتورة الأصلية فيها القيمة"
 
@@ -114,39 +114,47 @@ def no_blocking_ui(monkeypatch):
     _DIALOGS.clear()
     _MENUS.clear()
     _NOTES.clear()
-    monkeypatch.setattr(QDialog, "exec", lambda self, *a, **k: _DIALOGS.append(type(self).__name__) or 0)
     monkeypatch.setattr(
-        QMenu, "exec", lambda self, *a, **k: _MENUS.append(type(self).__name__) or None
+        QDialog, "exec", lambda self, *_a, **_k: _DIALOGS.append(type(self).__name__) or 0
     )
-    monkeypatch.setattr(QMenu, "popup", lambda self, *a, **k: _MENUS.append("popup"))
-    monkeypatch.setattr(QMenu, "show", lambda self, *a, **k: _MENUS.append("show"))
+    monkeypatch.setattr(
+        QMenu, "exec", lambda self, *_a, **_k: _MENUS.append(type(self).__name__) or None
+    )
+    monkeypatch.setattr(QMenu, "popup", lambda _self, *_a, **_k: _MENUS.append("popup"))
+    monkeypatch.setattr(QMenu, "show", lambda _self, *_a, **_k: _MENUS.append("show"))
     for name in ("getOpenFileName", "getSaveFileName", "getExistingDirectory", "getOpenFileNames"):
         monkeypatch.setattr(
             QFileDialog,
             name,
-            staticmethod(lambda *a, _n=name, **k: _DIALOGS.append(f"QFileDialog.{_n}") or ("", "")),
+            staticmethod(
+                lambda *_a, _n=name, **_k: _DIALOGS.append(f"QFileDialog.{_n}") or ("", "")
+            ),
         )
     for name in ("information", "warning", "critical", "question"):
         monkeypatch.setattr(
             QMessageBox,
             name,
             staticmethod(
-                lambda *a, _n=name, **k: _DIALOGS.append(f"QMessageBox.{_n}")
-                or QMessageBox.StandardButton.Ok
+                lambda *_a, _n=name, **_k: (
+                    _DIALOGS.append(f"QMessageBox.{_n}") or QMessageBox.StandardButton.Ok
+                )
             ),
         )
     monkeypatch.setattr(
-        QInputDialog, "getText", staticmethod(lambda *a, **k: _DIALOGS.append("QInputDialog") or ("", False))
+        QInputDialog,
+        "getText",
+        staticmethod(lambda *_a, **_k: _DIALOGS.append("QInputDialog") or ("", False)),
     )
-    yield
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def record_notes(window, monkeypatch):
     """كل نوتِس بيدخل مركز التنبيهات بيتسجّل، عشان نعرف الزرار قال حاجة."""
     push = window.shell.notifications.push
     monkeypatch.setattr(
-        window.shell.notifications, "push", lambda text, tone="info": _NOTES.append(str(text)) or push(text, tone)
+        window.shell.notifications,
+        "push",
+        lambda text, tone="info": _NOTES.append(str(text)) or push(text, tone),
     )
     return _NOTES
 
@@ -171,9 +179,8 @@ def _visible_buttons(page) -> list[QPushButton]:
     ]
 
 
-def test_no_button_in_any_tab_is_silent(window, record_notes) -> None:
+def test_no_button_in_any_tab_is_silent(window) -> None:
     """كل زرار ظاهر ومفعّل: ضغطته بتغيّر حاجة أو بتقول سببها."""
-    shell = window.shell
     silent: list[str] = []
     checked = 0
     for index in range(window.tabs.count()):
@@ -196,7 +203,7 @@ def test_no_button_in_any_tab_is_silent(window, record_notes) -> None:
     assert silent == [], "أزرار ساكتة: " + " | ".join(silent)
 
 
-def test_accept_without_a_row_says_pick_a_row(window, record_notes) -> None:
+def test_accept_without_a_row_says_pick_a_row(window) -> None:
     """«قبول» بلا صف مختار: يقول اختار صف، ومابيسجّلش قرار على صف عشوائي."""
     review = window.shell.review_screen
     before = len(review.items())
@@ -208,7 +215,7 @@ def test_accept_without_a_row_says_pick_a_row(window, record_notes) -> None:
     assert _NOTES, "الزرار ماقالش للمستخدم إنه لازم يختار صف"
 
 
-def test_reject_without_a_row_says_pick_a_row(window, record_notes) -> None:
+def test_reject_without_a_row_says_pick_a_row(window) -> None:
     """«رفض» بلا صف مختار: نفس الرسالة، ومفيش قرار."""
     review = window.shell.review_screen
     before = len(review.items())
@@ -219,7 +226,7 @@ def test_reject_without_a_row_says_pick_a_row(window, record_notes) -> None:
     assert _NOTES, "الزرار ماقالش للمستخدم إنه لازم يختار صف"
 
 
-def test_accept_needs_no_reason_at_all(window, record_notes) -> None:
+def test_accept_needs_no_reason_at_all(window) -> None:
     """القبول بصف مختار وبلا سبب: ينفّذ فورًا — المحاسب بيقبل ٨ صفوف من ٨."""
     review = window.shell.review_screen
     before = len(review.items())
@@ -232,7 +239,7 @@ def test_accept_needs_no_reason_at_all(window, record_notes) -> None:
     assert review.log()[-1].reason, "القرار اتسجّل بلا أي نص في السجل"
 
 
-def test_reject_needs_a_reason_and_says_so(window, record_notes) -> None:
+def test_reject_needs_a_reason_and_says_so(window) -> None:
     """الرفض بلا سبب: يرفض التنفيذ ويقول اكتب سبب الرفض، ويوديه على الحقل."""
     review = window.shell.review_screen
     before = len(review.items())
@@ -245,7 +252,7 @@ def test_reject_needs_a_reason_and_says_so(window, record_notes) -> None:
     assert _NOTES, "الزرار ماقالش للمستخدم إن الرفض محتاج سبب"
 
 
-def test_accept_with_a_row_takes_it_out_and_counts_down(window, record_notes) -> None:
+def test_accept_with_a_row_takes_it_out_and_counts_down(window) -> None:
     """«قبول» على صف مختار: البند يتشال، العدد ينقص، والقرار يتسجّل."""
     review = window.shell.review_screen
     before = len(review.items())
@@ -262,7 +269,7 @@ def test_accept_with_a_row_takes_it_out_and_counts_down(window, record_notes) ->
     assert _NOTES, "مفيش تأكيد للمستخدم إن القرار اتسجّل"
 
 
-def test_reject_works_the_same_way(window, record_notes) -> None:
+def test_reject_works_the_same_way(window) -> None:
     """«رفض» على صف مختار: البند يتشال برضه، والقرار يتسجّل كرفض."""
     review = window.shell.review_screen
     before = len(review.items())
@@ -274,7 +281,7 @@ def test_reject_works_the_same_way(window, record_notes) -> None:
     assert len(review.items()) == before - 1
 
 
-def test_the_ribbon_accept_button_decides_on_the_same_queue(window, record_notes) -> None:
+def test_the_ribbon_accept_button_decides_on_the_same_queue(window) -> None:
     """زرار «قبول» في الشريط بيقرر على نفس الطابور، مش على قايمة تانية."""
     shell = window.shell
     review = shell.review_screen
@@ -300,7 +307,7 @@ def test_a_menu_button_opens_a_real_menu(window) -> None:
         assert button.menu().actions(), f"«{button.text()}» قايمته فاضية"
 
 
-def test_engine_export_without_a_result_says_why(window, record_notes) -> None:
+def test_engine_export_without_a_result_says_why(window) -> None:
     """«حمّل كشف» قبل أي تشغيل: يقول شغّل محرّك الأول، مش يسكت."""
     engines = window.engines
     if engines._result is not None:
@@ -310,7 +317,7 @@ def test_engine_export_without_a_result_says_why(window, record_notes) -> None:
     assert _NOTES, "زرار التصدير سكت بدل ما يقول إن مفيش نتيجة"
 
 
-def test_the_statement_button_asks_for_a_file(window, record_notes) -> None:
+def test_the_statement_button_asks_for_a_file(window) -> None:
     """«حمّل كشف» في المحرّكات بيفتح حوار اختيار ملف، مش زرار ساكت."""
     _DIALOGS.clear()
     window.engines.load_statement()

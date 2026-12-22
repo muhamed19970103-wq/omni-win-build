@@ -196,7 +196,9 @@ def _fixtures(folder: Path) -> list[Fixture]:
     broken = folder / "not-a-pdf.pdf"
     broken.write_bytes(b"not a pdf at all")
     return [
-        Fixture("ar_doc (وورد عربي حقيقي)", _docx_to_pdf(folder, "ar_doc", AR_DOC, rtl=True), AR_DOC),
+        Fixture(
+            "ar_doc (وورد عربي حقيقي)", _docx_to_pdf(folder, "ar_doc", AR_DOC, rtl=True), AR_DOC
+        ),
         Fixture("en_doc (وورد إنجليزي حقيقي)", _docx_to_pdf(folder, "en_doc", EN_DOC), EN_DOC),
         Fixture(
             "ar3_doc (وورد: خلية ٣ كلمات)",
@@ -236,9 +238,7 @@ def _fixtures(folder: Path) -> list[Fixture]:
             EN_THREE,
         ),
         Fixture("جدول جوه جدول", _nested(folder / "nested.pdf"), [], note="شكلين في صفحة"),
-        Fixture(
-            "محمي بكلمة سر", _locked(folder / "locked.pdf", folder), error_code="OMNI-EXT-013"
-        ),
+        Fixture("محمي بكلمة سر", _locked(folder / "locked.pdf", folder), error_code="OMNI-EXT-013"),
         Fixture("مش PDF", broken, error_code="OMNI-EXT-012"),
     ]
 

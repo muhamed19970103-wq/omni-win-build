@@ -373,9 +373,7 @@ class MonthEndScreen(TokenWidget):
     def _ask(self, title: str) -> Path | None:
         # PDF كمان: ميزان المراجعة بيوصل مطبوع من برنامج المحاسبة، والحوار
         # اللي بيقبل إكسل بس بيخلي الملف مايظهرش.
-        path, _filter = QFileDialog.getOpenFileName(
-            self, title, "", "*.xlsx *.xlsm *.csv *.pdf"
-        )
+        path, _filter = QFileDialog.getOpenFileName(self, title, "", "*.xlsx *.xlsm *.csv *.pdf")
         return Path(path) if path else None
 
     def load_assets(self, path: Path, period_end: date | None = None) -> DepreciationReport | None:
@@ -664,8 +662,12 @@ class MonthEndScreen(TokenWidget):
                     "rule": finding.title_ar,
                     "basis": t("shell.depreciation.basis_book"),
                     # سطر طويل: القيمة من وحدة التنسيق، والتقسيم للقراءة بس.
-                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",  # noqa: E501
-                    "booked": "" if finding.booked is None else f"{number_text(finding.booked, 'money')}",  # noqa: E501
+                    "expected": ""
+                    if finding.expected is None
+                    else f"{number_text(finding.expected, 'money')}",
+                    "booked": ""
+                    if finding.booked is None
+                    else f"{number_text(finding.booked, 'money')}",
                     "difference": (
                         ""
                         if finding.difference is None
@@ -707,8 +709,12 @@ class MonthEndScreen(TokenWidget):
                     "period": finding.period,
                     "rule": finding.title_ar,
                     # سطر طويل: القيمة من وحدة التنسيق، والتقسيم للقراءة بس.
-                    "expected": "" if finding.expected is None else f"{number_text(finding.expected, 'money')}",  # noqa: E501
-                    "actual": "" if finding.actual is None else f"{number_text(finding.actual, 'money')}",  # noqa: E501
+                    "expected": ""
+                    if finding.expected is None
+                    else f"{number_text(finding.expected, 'money')}",
+                    "actual": ""
+                    if finding.actual is None
+                    else f"{number_text(finding.actual, 'money')}",
                     "difference": (
                         ""
                         if finding.difference is None

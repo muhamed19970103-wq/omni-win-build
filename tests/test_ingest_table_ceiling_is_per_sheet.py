@@ -59,9 +59,7 @@ def test_a_sheet_over_the_ceiling_says_how_much_it_dropped(tmp_path: Path) -> No
     result = ingest(path, options=IngestOptions(include_hidden=True, max_tables=1))
     kept = [table for table in result.tables if str(table.sheet) == "ورقة 1"]
     assert len(kept) == 1
-    dropped = [
-        issue for issue in result.report.issues if issue.get("code") == "OMNI-ING-050"
-    ]
+    dropped = [issue for issue in result.report.issues if issue.get("code") == "OMNI-ING-050"]
     assert dropped, "a cut sheet must be reported, not silently shortened"
     assert dropped[0]["context"] == {
         "sheet": "ورقة 1",

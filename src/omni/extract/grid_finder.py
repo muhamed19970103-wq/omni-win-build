@@ -508,10 +508,7 @@ def find_text_tables(words: list[Any], *, expected_columns: int | None = None) -
     # المرسومة برمجيًا. جدول لقته التمريرة الأولى بيفضل زي ما هو — التغيير في
     # التمريرات التانية كان بيوصل لجدول جوه جدول ويقصّه (٨ خلايا من ١٢).
     candidates = [found]
-    if not found or (
-        expected_columns is not None
-        and abs(_widest(found) - expected_columns) > 1
-    ):
+    if not found or (expected_columns is not None and abs(_widest(found) - expected_columns) > 1):
         candidates += [
             _tables_from_blocks(_blocks_by_first_column(bands)),
             # الصفوف بالإحداثي y: الخانة الأولى في العربي بتطول وتقصر، فالمحاذاة
@@ -522,9 +519,7 @@ def find_text_tables(words: list[Any], *, expected_columns: int | None = None) -
     if expected_columns is not None:
         # عدد الأعمدة اللي الكشف شافه حَكَم على الترشيح: ترشيح بيطلّع ١٨ عمود
         # على جدول ١٠ ممرات مش ترشيح أحسن لمجرد إنه زوّد صف.
-        matching = [
-            tables for tables in candidates if abs(_widest(tables) - expected_columns) <= 1
-        ]
+        matching = [tables for tables in candidates if abs(_widest(tables) - expected_columns) <= 1]
         if matching:
             candidates = matching
     found = max(candidates, key=lambda tables: (sum(len(t.cells) for t in tables), _widest(tables)))
