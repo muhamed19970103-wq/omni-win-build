@@ -114,10 +114,16 @@ def test_paddleocr_reads_the_page() -> None:
         result = engine.ocr(_page_png(), cls=True)
     except TypeError:
         result = engine.ocr(_page_png())
+    # شكل النتيجة اتغيّر في 3.x: بقت dicts فيها `rec_texts`، مش [box, (text, conf)].
     pieces: list[str] = []
     for block in result or []:
+        if isinstance(block, dict):
+            pieces.extend(str(text) for text in block.get("rec_texts") or [])
+            continue
         for line in block or []:
-            if len(line) > 1 and isinstance(line[1], (list, tuple)):
+            if isinstance(line, dict):
+                pieces.extend(str(text) for text in line.get("rec_texts") or [])
+            elif len(line) > 1 and isinstance(line[1], (list, tuple)):
                 pieces.append(str(line[1][0]))
     text = " ".join(pieces)
     hit, ratio = _score(text, truth)
