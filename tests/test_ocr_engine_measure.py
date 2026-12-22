@@ -33,10 +33,17 @@ SOURCE = (
 
 RUN = re.compile(r"[٠-٩0-9][٠-٩0-9٬٫.,٪%]*[٠-٩0-9]|[٠-٩0-9]")
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("OMNI_OCR_ENGINE_MEASURE") != "1",
-    reason="قياس محرّكات OCR بيشتغل في رن التشخيص بس (OMNI_OCR_ENGINE_MEASURE=1)",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        os.environ.get("OMNI_OCR_ENGINE_MEASURE") != "1",
+        reason="قياس محرّكات OCR بيشتغل في رن التشخيص بس (OMNI_OCR_ENGINE_MEASURE=1)",
+    ),
+    # المشروع بيحوّل التحذيرات لأخطاء. المكتبتين بتحذّر من حاجات مالهاش علاقة
+    # بالقياس (pin_memory على مكنة بلا GPU، واسم بارامتر قديم في PaddleOCR)،
+    # وسقوط القياس بسببها كان هيخلي الجدول فاضي بدل ما يقول رقم.
+    pytest.mark.filterwarnings("ignore::UserWarning"),
+    pytest.mark.filterwarnings("ignore::DeprecationWarning"),
+]
 
 
 def _runs(text: str) -> list[str]:
@@ -97,7 +104,11 @@ def test_paddleocr_reads_the_page() -> None:
     """PaddleOCR على نفس الصفحة، بنفس المقياس."""
     paddleocr = pytest.importorskip("paddleocr", reason="paddleocr مش منصّب في الرن ده")
     truth = _truth()
-    engine = paddleocr.PaddleOCR(use_angle_cls=True, lang="ar", show_log=False)
+    try:
+        # الاسم الجديد في 3.x؛ القديم اتشال.
+        engine = paddleocr.PaddleOCR(lang="ar", use_textline_orientation=True)
+    except TypeError:
+        engine = paddleocr.PaddleOCR(lang="ar", use_angle_cls=True, show_log=False)
     result = engine.ocr(_page_png(), cls=True)
     pieces: list[str] = []
     for block in result or []:
