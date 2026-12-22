@@ -78,6 +78,16 @@ def open_document(path: Path, password: str | None = None) -> PdfDocument:
                 code="OMNI-EXT-013",
                 context={"path": str(source)},
             ) from exc
+        # ملف سحابي مش منزّل بالكامل: الفتح بيفشل لأن البايتات مش على الجهاز،
+        # مش لأن الملف تالف. الرسالة لازم تقول السبب الحقيقي والخطوة.
+        from omni.core.cloud_files import is_cloud_placeholder  # noqa: PLC0415
+
+        if is_cloud_placeholder(source):
+            raise PdfError(
+                "the PDF is a cloud placeholder that is not downloaded",
+                code="OMNI-EXT-038",
+                context={"path": str(source), "detail": str(exc)[:300]},
+            ) from exc
         # الاتنين فشلوا: الرسالة بتقول كده بصراحة وبخطوة عملية، بدل «ممكن
         # يكون تالف أو محمي» — جملة بتخمّن على ملف المستخدم.
         raise PdfError(

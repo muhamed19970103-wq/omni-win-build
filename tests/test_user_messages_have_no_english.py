@@ -17,7 +17,7 @@ from omni.format.reasons import ARABIC_BY_CODE, arabic_reason
 
 # أسماء مسموحة في جملة عربية: صيغة الملف (PDF)، واسم الميزة (OCR)، ومرجع
 # خلية زي C5 — دي أسماء بيستخدمها المستخدم بنفسه، مش نص إنجليزي.
-ALLOWED = re.compile(r"PDF|OCR|[A-Z]{1,2}\d+")
+ALLOWED = re.compile(r"PDF|OCR|OneDrive|[A-Z]{1,2}\d+")
 LATIN = re.compile(r"[A-Za-z]")
 BRACKETS = ("[", "]")
 

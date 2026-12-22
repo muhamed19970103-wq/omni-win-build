@@ -139,3 +139,24 @@ def test_a_statement_on_a_network_share_opens(tmp_path: Path) -> None:
             text=True,
             check=False,
         )
+
+
+@WINDOWS_ONLY
+def test_a_statement_with_cloud_attributes_still_opens(tmp_path: Path) -> None:
+    """محاكاة attributes بتاعة OneDrive — **مش** OneDrive حقيقي.
+
+    بنحط على نسخة من الكشف نفس الأعلام اللي OneDrive بيحطها
+    (OFFLINE | RECALL_ON_DATA_ACCESS) وبنقيس الفتح. لو الفتح نجح، يبقى
+    الأعلام لوحدها مش سبب عيب محمد؛ السبب يبقى إن البايتات نفسها مش موجودة.
+    """
+    import ctypes  # noqa: PLC0415
+
+    target = a_statement(tmp_path / "كشف حساب (1).pdf")
+    offline_and_recall = 0x00001000 | 0x00400000
+    ctypes.windll.kernel32.SetFileAttributesW(str(target), offline_and_recall)
+    try:
+        pages, blocks, _rows = opens_with_tables(target)
+        assert pages == 11
+        assert blocks == 11, blocks
+    finally:
+        ctypes.windll.kernel32.SetFileAttributesW(str(target), 0x80)  # NORMAL
