@@ -145,3 +145,76 @@ def read_statement_table(path: Path) -> tuple[str, list[tuple[Any, ...]]]:
     """الصيغة اللي اتقرا بيها الملف، وصفوفه."""
     statement = read_statement_file(path)
     return detect_statement_format(path) or statement.fmt, statement_rows(statement)
+
+
+#: أسماء الأعمدة اللي بنعرف بيها شكل الكشف في جدول PDF.
+_DATE_NAMES = ("التاريخ", "تاريخ", "date", "التاريخ الميلادي")
+_DESC_NAMES = ("البيان", "وصف", "الوصف", "بيان", "description", "details")
+_DEBIT_NAMES = ("مدين", "خصم", "debit", "withdrawal", "المسحوب")
+_CREDIT_NAMES = ("دائن", "إيداع", "credit", "deposit", "الموضوع")
+_AMOUNT_NAMES = ("المبلغ", "amount", "قيمة الحركة")
+_BALANCE_NAMES = ("الرصيد", "balance")
+
+
+def _pick_column(header: list[str], names: tuple[str, ...]) -> int | None:
+    """ترتيب أول عمود في `header` اسمه من `names` (مقارنة مشدّدة بعد التنظيف)."""
+    cleaned = [str(name).strip().lower() for name in header]
+    for wanted in names:
+        wanted_lower = wanted.strip().lower()
+        for position, name in enumerate(cleaned):
+            if name == wanted_lower or wanted_lower in name:
+                return position
+    return None
+
+
+def statement_rows_from_blocks(blocks: list[object]) -> list[tuple[object, ...]]:
+    """حوّل جداول PDF لصفوف كشف. بيرجّع [] لو مفيش جدول شكله كشف.
+
+    الشرط: عمود تاريخ + (مبلغ أو مدين/دائن). الكشف اللي مالوش تاريخ مش كشف،
+    واللي مالوش مبلغ مش حركة — بنرفضهم بدل ما نعرض جدول عام على إنه حركات.
+    """
+    best: list[tuple[object, ...]] = []
+    for block in blocks or []:
+        header = [str(name) for name in getattr(block, "header", []) or []]
+        rows = list(getattr(block, "rows", []) or [])
+        if not header or not rows:
+            continue
+        date_at = _pick_column(header, _DATE_NAMES)
+        debit_at = _pick_column(header, _DEBIT_NAMES)
+        credit_at = _pick_column(header, _CREDIT_NAMES)
+        amount_at = _pick_column(header, _AMOUNT_NAMES)
+        balance_at = _pick_column(header, _BALANCE_NAMES)
+        desc_at = _pick_column(header, _DESC_NAMES)
+        if date_at is None or (amount_at is None and debit_at is None and credit_at is None):
+            continue
+        built: list[tuple[object, ...]] = []
+        for row in rows:
+            cells = list(row)
+            if date_at >= len(cells):
+                continue
+            date = cells[date_at]
+            if date in (None, ""):
+                continue
+            description = cells[desc_at] if desc_at is not None and desc_at < len(cells) else ""
+            debit = cells[debit_at] if debit_at is not None and debit_at < len(cells) else None
+            credit = cells[credit_at] if credit_at is not None and credit_at < len(cells) else None
+            # جدول بعمود مبلغ واحد: الإشارة هي اللي بتقول مدين ولا دائن.
+            if (
+                amount_at is not None
+                and amount_at < len(cells)
+                and debit in (None, "")
+                and credit in (None, "")
+            ):
+                amount = cells[amount_at]
+                text = str(amount).strip()
+                if text.startswith("-"):
+                    debit, credit = text, None
+                else:
+                    debit, credit = None, text
+            balance = (
+                cells[balance_at] if balance_at is not None and balance_at < len(cells) else None
+            )
+            built.append((date, description, debit, credit, balance))
+        if len(built) > len(best):
+            best = built
+    return best

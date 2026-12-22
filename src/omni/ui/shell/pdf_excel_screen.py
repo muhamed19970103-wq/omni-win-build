@@ -41,6 +41,7 @@ from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.labels import rows_word
+from omni.ui.jobs import TaskRunner
 
 #: الأعمدة اللي بتتعرض في قايمة الجداول اللي اتلقت، بمفاتيح الكتالوج وبس.
 _SHOWN: tuple[tuple[str, str], ...] = (
@@ -67,6 +68,12 @@ class PdfExcelScreen(TokenWidget):
         self._source: Path | None = None
         self._blocks: list[TableBlock] = []
         self._target: Path | None = None
+        #: قراءة الجداول على خيط تاني: قراءة كشف ١١ صفحة بتاخد ~٢٥ ثانية على
+        #: خيط الواجهة، فالشاشة كانت بتتجمّد واللي داس «اختار ملف PDF» بيحس إن
+        #: الزرار مابيقراش الملف أصلًا (شكوى محمد على 0.1.31).
+        self._reader = TaskRunner(self)
+        self._reader.finished.connect(self._on_tables_read)
+        self._reader.failed.connect(self._on_read_failed)
 
         self._card = Card(t("shell.pdf_excel.title"), theme_name, self, stretch=False)
         self._intro = QLabel(t("shell.pdf_excel.no_file"), self._card)
@@ -174,23 +181,47 @@ class PdfExcelScreen(TokenWidget):
             self.load(Path(chosen))
 
     def load(self, path: Path) -> int:
-        """اقرا جداول `path` واعرضها؛ بيرجّع عددها. مفيش كتابة هنا."""
+        """اقرا جداول `path` على خيط تاني واعرضها لما تخلص.
+
+        بيرجّع 1 لو القراءة بدأت، و0 لو فيه قراءة شغالة أو الملف مش موجود.
+        الشاشة بتفضل حيّة، والزرار بيتقفل، وسطر الحالة بيقول «بقرا…».
+        """
+        if self._reader.is_running():
+            return 0
         self._source = Path(path)
-        self._status.setText(t("shell.pdf_excel.reading", name=self._source.name))
-        try:
-            blocks = read_tables(self._source)
-        except Exception as error:
-            self._blocks = []
-            self.show_tables([])
+        if not self._source.exists():
             self._status.setText(
-                t(
-                    "shell.pdf_excel.read_failed",
-                    reason=arabic_reason(error, doing=t("shell.pdf_excel.read_doing")),
-                )
+                t("shell.pdf_excel.read_failed", reason=t("shell.pdf_excel.missing"))
             )
             return 0
-        self.show_tables(blocks)
-        return len(blocks)
+        self._status.setText(t("shell.pdf_excel.reading", name=self._source.name))
+        self._pick.setEnabled(False)
+        started = self._reader.start(lambda _report, _cancelled: read_tables(self._source))
+        if not started:
+            self._pick.setEnabled(True)
+            return 0
+        return 1
+
+    def _on_tables_read(self, blocks: list[TableBlock]) -> None:
+        """على خيط الواجهة: الجداول وصلت، اعرضها."""
+        self._pick.setEnabled(True)
+        self.show_tables(list(blocks or []))
+
+    def _on_read_failed(self, error: str) -> None:
+        """على خيط الواجهة: القراءة سقطت، قول السبب بالعربي."""
+        self._pick.setEnabled(True)
+        self._blocks = []
+        self.show_tables([])
+        self._status.setText(
+            t(
+                "shell.pdf_excel.read_failed",
+                reason=arabic_reason(error, doing=t("shell.pdf_excel.read_doing")),
+            )
+        )
+
+    def is_reading(self) -> bool:
+        """فيه قراءة شغالة دلوقتي."""
+        return bool(self._reader.is_running())
 
     def show_tables(self, blocks: list[TableBlock]) -> int:
         """اعرض البلوكات على الشاشة؛ بيرجّع عددها."""

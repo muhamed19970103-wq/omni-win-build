@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -103,6 +103,9 @@ RESULT_VISIBLE_HEIGHT = 72
 
 class EnginesPanel(QWidget):
     """محركات تحليلية على الجدول المفتوح، وكروت حالة للباقي."""
+
+    #: ليه الزرار ماعملش حاجة: مفيش نتيجة بعد، أو مفيش جدول مفتوح.
+    refused = Signal(str)
 
     def __init__(  # noqa: PLR0915 - التبويب بيبني أجزاءه في مكان واحد
         self, model: Any, theme_name: str = "light", parent: QWidget | None = None
@@ -330,6 +333,8 @@ class EnginesPanel(QWidget):
     def export_result(self, path: str | None = None) -> Path | None:
         """صدّر النتيجة كـCSV بجوار المشروع."""
         if self._result is None:
+            # زرار التصدير قبل أي تشغيل كان بيسكت تمامًا؛ بقى يقول السبب.
+            self.refused.emit(t("shell.engines.needs_run"))
             return None
         target = path
         if target is None:

@@ -83,14 +83,44 @@ def test_the_summary_counts_in_their_own_form() -> None:
     assert count_of(2, "shell.review.decisions", latin=True) == "قراران مسجّلان"
 
 
-def test_a_decision_without_a_reason_is_refused(window) -> None:
+def _pick_first_row(shell) -> None:
+    """اختار أول صف في جدول الطابور.
+
+    2026-12-22: الشاشة بقت ترفض القرار من غير صف مختار (كانت بتاخد أول صف
+    بصمت، ومحمد داس «قبول» فمااتغيّرش حاجة). الاختبارات اللي بتقرر لازم
+    تختار زي المستخدم.
+    """
+    table = shell.review_screen._table.view
+    table.setCurrentIndex(table.model().index(0, 0))
+
+
+def test_a_rejection_without_a_reason_is_refused(window) -> None:
+    """2026-12-22 (قرار محمد): القبول مش محتاج سبب، الرفض بس.
+
+    الاختبار ده كان «أي قرار بلا سبب مرفوض». المنتج اتغيّر: المحاسب بيقبل
+    ٨ صفوف من ٨، فإجباره على سبب لكل قبول هو الاحتكاك اللي خلّى الزرار يبان
+    ميت. اللي بقى محروس: الرفض بلا سبب مايتمّش ومايتسجّلش.
+    """
     shell = window.shell
     shell._after_load({"dataset": "مجموعة تجريبية", "rows": 3})
     before = len(shell.review_screen.queue())
 
-    assert shell.review_screen.decide(True, "  ") is False
-    assert len(shell.review_screen.queue()) == before, "بند اتشال بقرار بلا سبب"
+    _pick_first_row(shell)
+    assert shell.review_screen.decide(False, "  ") is False
+    assert len(shell.review_screen.queue()) == before, "بند اترفض بلا سبب"
     assert shell.review_screen.log() == []
+
+
+def test_accepting_without_a_reason_goes_through(window) -> None:
+    """القبول بلا سبب ينفّذ، والسبب الفاضي بيتكتب «مقبول» في السجل."""
+    shell = window.shell
+    shell._after_load({"dataset": "مجموعة تجريبية", "rows": 3})
+    before = len(shell.review_screen.queue())
+
+    _pick_first_row(shell)
+    assert shell.review_screen.decide(True, "  ") is True
+    assert len(shell.review_screen.queue()) == before - 1
+    assert shell.review_screen.log()[0].reason
 
 
 def test_accepting_with_a_reason_moves_the_item_and_records_it(window) -> None:
@@ -98,6 +128,7 @@ def test_accepting_with_a_reason_moves_the_item_and_records_it(window) -> None:
     shell._after_load({"dataset": "مجموعة تجريبية", "rows": 3})
     before = shell.review_screen.queue()
 
+    _pick_first_row(shell)
     assert shell.review_screen.decide(True, REASON) is True
     assert len(shell.review_screen.queue()) == len(before) - 1
     decision = shell.review_screen.log()[0]
@@ -111,6 +142,7 @@ def test_rejecting_records_the_reason_too(window) -> None:
     shell = window.shell
     shell._after_load({"dataset": "مجموعة تجريبية", "rows": 3})
 
+    _pick_first_row(shell)
     assert shell.review_screen.decide(False, REASON) is True
     assert shell.review_screen.log()[0].accepted is False
     assert "رُفض" in shell.review_screen.log()[0].line()
@@ -132,6 +164,7 @@ def test_a_decision_on_the_screen_leaves_the_old_dock_too(window) -> None:
     shell._after_load({"dataset": "مجموعة تجريبية", "rows": 3})
     before = window.review.count()
 
+    _pick_first_row(shell)
     assert shell.review_screen.decide(True, REASON) is True
     assert window.review.count() == before - 1, "البند فضل في الطابور القديم بعد قرار الشاشة"
 

@@ -371,7 +371,11 @@ class MonthEndScreen(TokenWidget):
         self.scan_finished.emit(self._finding_count())
 
     def _ask(self, title: str) -> Path | None:
-        path, _filter = QFileDialog.getOpenFileName(self, title, "", " *.xlsx *.xlsm *.csv")
+        # PDF كمان: ميزان المراجعة بيوصل مطبوع من برنامج المحاسبة، والحوار
+        # اللي بيقبل إكسل بس بيخلي الملف مايظهرش.
+        path, _filter = QFileDialog.getOpenFileName(
+            self, title, "", "*.xlsx *.xlsm *.csv *.pdf"
+        )
         return Path(path) if path else None
 
     def load_assets(self, path: Path, period_end: date | None = None) -> DepreciationReport | None:

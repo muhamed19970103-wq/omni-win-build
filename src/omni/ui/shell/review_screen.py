@@ -67,6 +67,9 @@ class ReviewScreen(TokenWidget):
 
     #: الصف، العمود، هل قُبل. يُبَث حتى تتبع النسخة الأخرى من الطابور نفس القرار.
     decision_made = Signal(int, str, bool)
+    #: رسالة للمستخدم لما القرار مايتمّش: الشاشة بتقول السبب بصوت مسموع،
+    #: مش بتسيب الزرار يبان ميت.
+    refused = Signal(str)
     #: طلب الانتقال لشاشة الفحص: الطابور الفاضي بيقول منين البنود بتيجي.
     open_assurance = Signal()
 
@@ -389,21 +392,47 @@ class ReviewScreen(TokenWidget):
         """الطابور كامل، بأسسبابه."""
         return list(self._items)
 
+    def last_decided_row(self) -> int:
+        """رقم آخر صف اتقرر عليه (رقم المستخدم، يبدأ من 1)، أو صفر لو مفيش قرار."""
+        if not self._log:
+            return 0
+        return int(self._log[-1].row) + 1
+
+    def reason_text(self) -> str:
+        """السبب المكتوب في الحقل الآن."""
+        return str(self._reason.edit.text())
+
     def decide(self, accepted: bool, reason: str) -> bool:
-        """سجّل قرارًا على البند المختار. بلا سبب، أو بطابور فاضي، ما فيش قرار."""
+        """سجّل قرارًا على البند المختار، ولو مفيش اختيار قول للمستخدم يختار.
+
+        التلات رفض كلهم بيقولوا سببهم: طابور فاضي، ولا صف مختار، ولا سبب
+        مكتوب. قبل كده كان الصف بيتاخد تلقائي (أول صف) لو مفيش اختيار،
+        والحقل الفاضي كان بيكتب سطر صغير — فمحمد داس «قبول» والطابور مااتغيّرش
+        والشاشة مااتحركتش، وده اللي خلّى الزرار يبان ميت.
+        """
         cleaned = reason.strip()
-        if not cleaned or len(cleaned) < MIN_REASON_LENGTH:
-            self._summary.setText(t("shell.review.reason_required"))
-            return False
-        if not self._queue:
-            self._summary.setText(t("shell.review.queue_empty"))
-            return False
         visible = self._visible_items()
         if not visible:
-            self._summary.setText(t("shell.review.queue_empty"))
+            message = t("shell.review.queue_empty")
+            self._summary.setText(message)
+            self.refused.emit(message)
             return False
-        index = max(self._table.view.currentIndex().row(), 0)
-        index = min(index, len(visible) - 1)
+        index = self._table.view.currentIndex().row()
+        if index < 0 or index >= len(visible):
+            message = t("shell.review.pick_row")
+            self._summary.setText(message)
+            self.refused.emit(message)
+            self._table.view.setFocus()
+            return False
+        # القبول مش محتاج سبب: المحاسب بيقبل ٨ صفوف من ٨، وإجباره يكتب سبب
+        # لكل قبول هو نفس الاحتكاك اللي خلّى الزرار يبان ميت. الرفض لازم سبب
+        # لأنه قرار له أثر لازم يتوثّق. السبب لو مكتوب بيتسجّل مع القرار.
+        if not accepted and (not cleaned or len(cleaned) < MIN_REASON_LENGTH):
+            message = t("shell.review.reject_reason_required")
+            self._summary.setText(message)
+            self.refused.emit(message)
+            self._reason.edit.setFocus()
+            return False
         chosen = visible[index]
         row, column = chosen.row, chosen.column
         self._items = [item for item in self._items if item is not chosen]
@@ -415,7 +444,7 @@ class ReviewScreen(TokenWidget):
             ReviewDecision(
                 row=row,
                 column=column,
-                reason=cleaned,
+                reason=cleaned or t("shell.review.accepted"),
                 accepted=accepted,
                 decided_at=datetime.now(UTC).isoformat(timespec="seconds"),
             )

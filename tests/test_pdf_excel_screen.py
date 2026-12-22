@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from pathlib import Path
 
 import openpyxl
@@ -23,8 +24,28 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from PySide6.QtWidgets import QApplication
+
 from omni.ui.app import create_app
 from omni.ui.shell.pdf_excel_screen import PdfExcelScreen
+
+
+def _read(screen: object, path: Path) -> int:
+    """اقرا الملف وخلّي القراءة تخلص.
+
+    2026-12-22: القراءة بقت على خيط تاني (`TaskRunner`) لأن كشف ١١ صفحة كان
+    بيجمّد الشاشة ٢٥ ثانية والزرار كان بيبان ميت. الاختبار بيلف دورة أحداث
+    لحد ما القراءة تخلص، زي ما الواجهة بتعمل.
+    """
+    started = screen.load(path)
+    deadline = time.time() + 60
+    while screen.is_reading() and time.time() < deadline:
+        QApplication.processEvents()
+        time.sleep(0.01)
+    for _ in range(5):
+        QApplication.processEvents()
+    return started
+
 
 HEADER = ["Description", "Qty", "Price", "Amount"]
 FIRST = [["Paper A4", "2", "100.00", "200.00"], ["Toner black", "1", "120.00", "120.00"]]
@@ -66,7 +87,7 @@ def test_reading_a_pdf_writes_no_excel(two_tables: Path, tmp_path: Path) -> None
     """القراءة بتعرض بس: مفيش ملف إكسل جديد على القرص."""
     screen = _screen()
     before = set(tmp_path.iterdir())
-    found = screen.load(two_tables)
+    found = _read(screen, two_tables)
     assert found >= 1
     assert set(tmp_path.iterdir()) == before, "القراءة كتبت ملف"
     count = screen._count.text()
@@ -78,8 +99,11 @@ def test_reading_a_pdf_writes_no_excel(two_tables: Path, tmp_path: Path) -> None
 def test_the_screen_names_what_it_found(two_tables: Path) -> None:
     """سطر العدّ بيقول عدد الجداول والصفوف، والجدول بيعرض كل بلوك بسطر."""
     screen = _screen()
-    found = screen.load(two_tables)
-    assert screen._table.row_count == found
+    _read(screen, two_tables)
+    # `load` بقت بترجّع «بدأت القراءة» مش عدد الجداول (القراءة على خيط تاني)،
+    # فالعدد بيتقري من الشاشة نفسها بعد ما القراءة تخلص.
+    assert screen._table.row_count == len(screen._blocks)
+    assert len(screen._blocks) == 2
     assert two_tables.name in screen._count.text()
 
 
@@ -88,7 +112,7 @@ def test_writing_a_new_workbook_reports_where_and_which_names(
 ) -> None:
     """الحفظ بيقول الملف والورقة والأسماء المعرّفة اللي اتولدت."""
     screen = _screen()
-    screen.load(two_tables)
+    _read(screen, two_tables)
     target = tmp_path / "out.xlsx"
     monkeypatch.setattr(
         "omni.ui.shell.pdf_excel_screen.QFileDialog.getSaveFileName",
@@ -111,7 +135,7 @@ def test_no_index_sheet_when_the_user_unticks_it(
 ) -> None:
     """«الفهرس» اختياري: لو اتشال، المصنف فيه ورق الجداول بس."""
     screen = _screen()
-    screen.load(two_tables)
+    _read(screen, two_tables)
     screen._index.setChecked(False)
     target = tmp_path / "noindex.xlsx"
     monkeypatch.setattr(
@@ -135,7 +159,7 @@ def test_placing_into_an_existing_sheet_keeps_the_other_sheets(
     workbook.save(book)
 
     screen = _screen()
-    screen.load(two_tables)
+    _read(screen, two_tables)
     sheets = screen.set_target(book)
     assert sheets == ["بيانات", "تاني"]
     screen._existing.setChecked(True)
@@ -156,7 +180,10 @@ def test_a_broken_pdf_says_what_stopped(tmp_path: Path) -> None:
     broken = tmp_path / "مش.pdf"
     broken.write_bytes(b"not a pdf at all")
     screen = _screen()
-    assert screen.load(broken) == 0
+    _read(screen, broken)
+    # القراءة بتشتغل في الخلفية، فالسقوط بيتقاس بحالة الشاشة: مفيش جداول
+    # ومفيش زرار كتابة شغال.
+    assert screen._blocks == []
     assert not screen._write.isEnabled()
     text = screen._status.text()
     assert text
@@ -185,7 +212,7 @@ def test_a_block_over_a_formula_asks_first_and_writes_nothing_on_no(
     book = _book_with_formula(tmp_path / "book.xlsx")
     before = openpyxl.load_workbook(book)["ملخص"]["B1"].value
     screen = _screen()
-    screen.load(two_tables)
+    _read(screen, two_tables)
     screen.set_target(book)
     screen._existing.setChecked(True)
     screen._sheet.setCurrentText("ملخص")
@@ -214,7 +241,7 @@ def test_a_block_over_plain_data_writes_without_asking(
     workbook.active.title = "بيانات"
     workbook.save(book)
     screen = _screen()
-    screen.load(two_tables)
+    _read(screen, two_tables)
     screen.set_target(book)
     screen._existing.setChecked(True)
     screen._sheet.setCurrentText("بيانات")
@@ -233,7 +260,7 @@ def test_a_block_away_from_formulas_leaves_them_alone(
     """بلوك بعيد: مفيش حوار، والصيغة وقيمتها والأسماء سليمة."""
     book = _book_with_formula(tmp_path / "away.xlsx")
     screen = _screen()
-    screen.load(two_tables)
+    _read(screen, two_tables)
     screen.set_target(book)
     screen._existing.setChecked(True)
     screen._sheet.setCurrentText("ملخص")

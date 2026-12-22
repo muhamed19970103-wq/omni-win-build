@@ -247,7 +247,11 @@ class CrossSourceScreen(QWidget):
         self._card = Card(
             t("shell.cross_source.title"), theme_name, self, stretch=False, header=True
         )
-        self._summary = QLabel(t("shell.cross_source.empty"), self._card)
+        # سطر واحد يقول الشاشة بتعمل إيه، وبعده حالة الشاشة. في نفس الليبل:
+        # ليبل زيادة فوق الكارت كان بيزق لوحة التفاصيل بره حدوده.
+        self._summary = QLabel(
+            f"{t('shell.cross_source.intro')}\n{t('shell.cross_source.empty')}", self._card
+        )
         self._summary.setObjectName("CardSub")
 
         # الكومبو بيفتح بعنصر «— اختر —» مش فاضي: كومبو فاضي مالوش اسم يتقري،
@@ -683,7 +687,9 @@ class CrossSourceScreen(QWidget):
         """قارن المصدرين اللي على الشاشة، واملأ الجدول."""
         self._ensure_connection()
         if self._connection is None:
-            self._summary.setText(t("shell.cross_source.empty"))
+            self._summary.setText(
+                f"{t('shell.cross_source.intro')}\n{t('shell.cross_source.empty')}"
+            )
             return None
         left = self._spec(self._left, self._left_amount, self._left_key, self._left_key2)
         right = self._spec(self._right, self._right_amount, self._right_key, self._right_key2)

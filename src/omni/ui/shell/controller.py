@@ -293,7 +293,7 @@ class Shell(QObject):
         signal.connect(self.sort_open_table)
         return 1
 
-    def install(self) -> Shell:  # noqa: PLR0915 - one method builds the whole shell
+    def install(self) -> Shell:  # noqa: PLR0915,PLR0912 - one method builds the whole shell
         """Add the shell's parts to the window and wire them to each other."""
         self.home = HomeScreen(self.dataset_label, self.theme_name, self.window, self.samples)
         self.breadcrumbs = Breadcrumbs(self.theme_name, self.window)
@@ -374,6 +374,26 @@ class Shell(QObject):
         self.review_screen.open_assurance.connect(
             lambda: self.show_tab(getattr(self, "assurance", None))
         )
+        # القرار اللي مااتمّش بيقول سببه في نوتِس، مش في سطر صغير جوه الكارت.
+        self.review_screen.refused.connect(lambda message: self.notify(message, "warning"))
+        # القرار اللي بيتم من زرار الكارت بيقول إنه اتسجّل كمان: قبل كده كان
+        # بيسيب أثر صغير في الكارت، واللي داس ماكانش متأكد إنه حصل حاجة.
+        self.review_screen.decision_made.connect(
+            lambda row, _column, accepted: self.notify(
+                t(
+                    "shell.review.decided",
+                    verdict=t("shell.review.accepted" if accepted else "shell.review.rejected"),
+                    row=row + 1,
+                ),
+                "success",
+            )
+        )
+        # نفس القاعدة على شاشة الفحص: زرار الفحص بيقول ليه ماتشغّلش.
+        self.assurance.refused.connect(lambda message: self.notify(message, "warning"))
+        self.import_screen.refused.connect(lambda message: self.notify(message, "warning"))
+        engines = getattr(self.window, "engines", None)
+        if engines is not None:
+            engines.refused.connect(lambda message: self.notify(message, "warning"))
         if tabs is not None:
             tabs.addTab(self.dashboard, t("shell.tabs.dashboards"))
             tabs.addTab(self.analysis, t("shell.nav.analysis"))
@@ -1872,7 +1892,7 @@ class Shell(QObject):
             "last_row": window.go_to_last_row,
             "theme": window.toggle_theme,
             "copy": window.copy_cell,
-            "search": window.focus_catalog_filter,
+            "search": self._open_catalog_and_focus,
             "catalog": window.toggle_catalog,
             "filter": lambda: self._focus_filter(grid),
             "pin": lambda: grid.toggle_pinned() if grid is not None else 0,
@@ -1884,8 +1904,11 @@ class Shell(QObject):
             "design": lambda: self.show_tab(getattr(window, "designer_scroll", None)),
             "pipeline": lambda: self.show_tab(getattr(window, "pipeline", None)),
             "review_queue": self._show_left_column,
-            "accept": window.accept_review_item,
-            "reject": window.reject_review_item,
+            # زرارَي الشريط بيقروا على شاشة «قرارات الصفوف» نفسها: الطابور
+            # واحد، والسبب اللي المستخدم كتبه في الشاشة هو اللي بيتسجّل. قبل
+            # كده كانوا بيروحوا لقايمة تانية (الطابور الجانبي) وما بيعملوش حاجة.
+            "accept": lambda: self._decide_review(True),
+            "reject": lambda: self._decide_review(False),
             "provenance": lambda: self.show_provenance(self.provenance_for_selection()),
             "notices": self._show_left_column,
             "export": self.export_table,
@@ -1925,6 +1948,45 @@ class Shell(QObject):
         if action is None:
             return None
         return action()
+
+    def _open_catalog_and_focus(self) -> bool:
+        """«بحث»: يفتح كتالوج المشروع لو مقفول، وبعدها يحط المؤشر في مربع البحث."""
+        window = cast(Any, self.window)
+        catalog = getattr(window, "catalog", None)
+        hidden = catalog is not None and not catalog.isVisible()
+        if hidden:
+            toggle = getattr(window, "toggle_catalog", None)
+            if callable(toggle):
+                toggle()
+        focus = getattr(window, "focus_catalog_filter", None)
+        if callable(focus):
+            focus()
+        if hidden and catalog is not None and not catalog.isVisible():
+            self.notify(t("shell.search.no_catalog"), "warning")
+            return False
+        return True
+
+    def _decide_review(self, accepted: bool) -> bool:
+        """قرار من زرار الشريط: يروح لشاشة القرارات، ولو مفيش شاشة يقع على الطابور."""
+        screen = getattr(self, "review_screen", None)
+        if screen is not None:
+            decided = screen.decide(accepted, screen.reason_text())
+            if decided:
+                self.notify(
+                    t(
+                        "shell.review.decided",
+                        verdict=t("shell.review.accepted" if accepted else "shell.review.rejected"),
+                        row=screen.last_decided_row(),
+                    ),
+                    "success",
+                )
+            return decided
+        window = cast(Any, self.window)
+        accept = getattr(window, "accept_review_item" if accepted else "reject_review_item", None)
+        if accept is None:
+            return False
+        accept()
+        return True
 
     def cycle_tab(self, step: int) -> int:
         """Move to the next or previous screen with the keyboard, and say where."""
@@ -2624,6 +2686,9 @@ class Shell(QObject):
         elif role == "import":
             self.show_tab(self.import_screen)
         elif role == "template":
+            if self.templates is None:
+                self.notify(t("shell.home.no_templates"), "warning")
+                return None
             self.show_tab(self.templates)
         elif role == "demo":
             self.load_sample(self._first_sample_id())

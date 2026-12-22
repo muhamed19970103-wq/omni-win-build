@@ -49,6 +49,8 @@ class ImportScreen(QWidget):
     # كلمة سر الملف، لما الملف يطلبها فعلًا: (اسم الملف، كلمة السر).
     password_submitted = Signal(str, str)
     preview_requested = Signal(str)
+    #: سبب إن الزرار ماعملش حاجة (مسار فاضي، أو قارئ القياس مش موصول).
+    refused = Signal(str)
 
     def __init__(  # noqa: PLR0915
         self,
@@ -264,9 +266,11 @@ class ImportScreen(QWidget):
         path = self.path_field.text().strip()
         if not path:
             self.status.setText(t("shell.import.need_path"))
+            self.refused.emit(t("shell.import.need_path"))
             return False
         if self._measurement_previewer is None:
             self.status.setText(t("shell.import.measurement_off"))
+            self.refused.emit(t("shell.import.measurement_off"))
             return False
         self._set_busy(True)
         started = self._measurement_runner.start(

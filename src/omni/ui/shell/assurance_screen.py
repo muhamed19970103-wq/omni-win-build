@@ -218,6 +218,10 @@ class AssuranceScreen(TokenWidget):
     #: عدد النتائج بعد كل فحص، حتى تُحدَّث بطاقات الأرقام في الشِل.
     scan_finished = Signal(int)
 
+    #: ليه الفحص ماتشغّلش: مفيش جدول، ولا الأعمدة ماتعرفتش. الشاشة بتقول
+    #: السبب بصوت مسموع، عشان الزرار مايبانش ميت.
+    refused = Signal(str)
+
     #: حجم العينة الافتراضي، والبذرة اللي بتتكتب على الشاشة — العينة من غير بذرة
     #: مكتوبة مش عينة: محدش يقدر يعيدها ولا يراجعها.
     SAMPLE_SIZE = 50
@@ -560,6 +564,7 @@ class AssuranceScreen(TokenWidget):
         if self._source is None:
             self._format_report = None
             self._format_summary.setText(t("shell.format.not_run"))
+            self.refused.emit(t("shell.assurance.needs_table"))
             return 0
         connection, source = self._source
         try:
@@ -723,6 +728,7 @@ class AssuranceScreen(TokenWidget):
         if self._source is None:
             self._summary = t("shell.assurance.empty")
             self._summary_label.setText(self._summary)
+            self.refused.emit(t("shell.assurance.needs_table"))
             return 0
         connection, source = self._source
         described = connection.execute(f"DESCRIBE {quote_name(source)}").fetchall()

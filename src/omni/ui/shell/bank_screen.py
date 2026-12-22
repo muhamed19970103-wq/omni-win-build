@@ -37,7 +37,12 @@ from omni.fiscal.bank import (
 )
 from omni.fiscal.money import as_decimal
 from omni.format.reasons import arabic_reason
-from omni.imports.statement import STATEMENT_COLUMNS, STATEMENT_FIELDS, read_statement_table
+from omni.imports.statement import (
+    STATEMENT_COLUMNS,
+    STATEMENT_FIELDS,
+    read_statement_table,
+    statement_rows_from_blocks,
+)
 from omni.ingest import ingest
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
@@ -45,6 +50,7 @@ from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.kpi import Kpi, KpiStrip
 from omni.ui.components.labels import rows_word
+from omni.ui.jobs import TaskRunner
 
 #: الأعمدة اللي بتتعرض في جدول الكشف، بترتيبها، بمفاتيح الكتالوج وبس.
 #: المدين والدائن منفصلين — طريقة المراجعين.
@@ -96,6 +102,11 @@ class BankScreen(TokenWidget):
         self._open.clicked.connect(self.choose_statement)
         self._open_table = Button(t("shell.bank.open_table"), "secondary", parent=self._card)
         self._open_table.clicked.connect(self.choose_table_statement)
+        #: قراءة كشف PDF على خيط تاني: كشف ١١ صفحة بياخد ~٢٠ ثانية، وعلى خيط
+        #: الواجهة الشاشة بتتجمّد والزرار بيبان ميت.
+        self._reader = TaskRunner(self)
+        self._reader.finished.connect(self._on_pdf_read)
+        self._reader.failed.connect(self._on_pdf_failed)
         self._run = Button(t("shell.bank.reconcile"), "secondary", parent=self._card)
         self._run.setEnabled(False)
         self._run.clicked.connect(self.run_reconcile)
@@ -158,10 +169,16 @@ class BankScreen(TokenWidget):
             self,
             t("shell.bank.open"),
             "",
-            "*.ofx *.qfx *.mt940 *.sta *.camt *.xml",
+            # PDF كمان: كشوف البنوك المصرية بتوصل PDF، والحوار من غير PDF كان
+            # بيخلي ملف محمد مايظهرش خالص — «الزرار مابيفتحش».
+            "*.pdf *.ofx *.qfx *.mt940 *.sta *.camt *.xml",
         )
         if chosen:
-            self.open_statement(Path(chosen))
+            path = Path(chosen)
+            if path.suffix.lower() == ".pdf":
+                self.open_pdf_statement(path)
+                return
+            self.open_statement(path)
 
     def choose_table_statement(self) -> None:
         """اختار كشف إكسل/CSV من القرص، واعرضه مع التحقق من الرصيد."""
@@ -247,6 +264,84 @@ class BankScreen(TokenWidget):
         self._set_stats(lines=report.counted)
         self._run.setEnabled(bool(self._book))
         return True
+
+    def open_pdf_statement(self, path: Path) -> bool:
+        """كشف PDF: اقرا جداوله وحوّلها لحركات (تاريخ · بيان · مدين · دائن · رصيد).
+
+        كشوف PDF مش نص OFX، فبنتعامل معاها كجدول: نقرا الجداول، نختار الجدول
+        اللي شكله كشف (عمود تاريخ + عمود مبلغ/مدين/دائن)، ونحوّله لصفوف
+        الحركة اللي الشاشة بتعرضها. لو مفيش جدول بالشكل ده، الشاشة بتقول
+        السبب وبتدّي طريق «PDF → إكسل» بدل ما تسيب الشاشة فاضية.
+        """
+        if self._reader.is_running():
+            return False
+        self._open.setEnabled(False)
+        self._summary.setText(t("shell.bank.pdf_reading", name=path.name))
+        started = self._reader.start(lambda _report, _cancelled: self._read_pdf_rows(path))
+        if not started:
+            self._open.setEnabled(True)
+            return False
+        return True
+
+    def _read_pdf_rows(self, path: Path) -> list[tuple[object, ...]]:
+        """على الخيط التاني: قراءة جداول الـPDF وتحويلها لصفوف حركة."""
+        from omni.export.pdf_workbook import read_tables  # noqa: PLC0415 - وقت الحاجة
+
+        return statement_rows_from_blocks(read_tables(path))
+
+    def _on_pdf_read(self, rows: list[tuple[object, ...]]) -> None:
+        """على خيط الواجهة: صفوف الكشف وصلت، اعرضها أو قول ليه مفيش."""
+        self._open.setEnabled(True)
+        if not rows:
+            self._show_no_pdf_table()
+            return
+        self._rows = list(rows)
+        self._format = "PDF"
+        self._result = None
+        self._table.set_rows([self._shown(row) for row in self._rows])
+        self._summary.setText(t("shell.bank.loaded", format="PDF", rows=rows_word(len(self._rows))))
+        self._line_count = len(self._rows)
+        self._status_label.setText("")
+        self._set_stats()
+        self._run.setEnabled(bool(self._book))
+
+    def _on_pdf_failed(self, error: str) -> None:
+        """على خيط الواجهة: القراءة سقطت، قول السبب."""
+        self._open.setEnabled(True)
+        self._show_no_pdf_table(reason=error)
+
+    def _show_no_pdf_table(self, reason: str = "") -> None:
+        """مفيش جدول حركات في الـPDF: الشاشة تقول السبب والطريق البديل."""
+        self._rows = []
+        self._line_count = None
+        self._format = ""
+        self._result = None
+        self._table.set_rows([])
+        self._set_stats()
+        message = t("shell.bank.pdf_no_table")
+        if reason:
+            message = f"{message} ({reason})"
+        self._summary.setText(message)
+        self._status_label.setText("")
+        self._run.setEnabled(bool(self._book))
+
+    def _refuse_statement(self, error: Exception) -> bool:
+        """كشف ماتقراش: الشاشة تقول السبب، والجدول يفضل فاضي."""
+        self._rows = []
+        self._line_count = None
+        self._format = ""
+        self._result = None
+        self._table.set_rows([])
+        self._set_stats()
+        self._summary.setText(
+            t(
+                "shell.bank.refused",
+                reason=arabic_reason(error, doing=t("shell.doing.read_statement")),
+            )
+        )
+        self._status_label.setText("")
+        self._run.setEnabled(bool(self._book))
+        return False
 
     def open_statement(self, path: Path) -> bool:
         """اقرا كشف من مسار. الرفض بيتقال على الشاشة، والجدول بيفضل فاضي."""
