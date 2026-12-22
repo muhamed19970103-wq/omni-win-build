@@ -1259,10 +1259,15 @@ def explain_failure(kind: str, error: Exception) -> OmniValueError:
     reason_ar = arabic_reason(error, fallback_ar=base)
     if reason_ar == GENERIC_AR:
         reason_ar = base
+    # كود القارئ بيفضل معاه: الغلاف كان بيلبس `OMNI-IO-010` على كل حاجة، فالسبب
+    # الحقيقي (ملف مش موجود، بيانات لغة ناقصة، ملف سحابي) كان بيتوه في
+    # `detail` والشاشة تقول جملة عامة. الكود الداخلي هو الأدق، والغلاف بيتسجل
+    # في الـcontext لو حد محتاجه.
+    inner = str(getattr(error, "code", "") or "")
     return OmniValueError(
         reason_ar,
-        code="OMNI-IO-010",
-        context={**context, "detail": detail[:300]},
+        code=inner or "OMNI-IO-010",
+        context={**context, "detail": detail[:300], "wrapped_as": "OMNI-IO-010"},
     )
 
 
