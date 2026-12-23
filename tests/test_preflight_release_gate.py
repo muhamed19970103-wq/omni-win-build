@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from scripts.preflight_release import (
+    NUMBER_CHECKS,
     PreflightError,
     check_changelog,
     check_docs,
@@ -189,3 +190,13 @@ def test_an_md5_list_that_disagrees_with_the_files_is_refused(tmp_path: Path) ->
     with pytest.raises(PreflightError) as raised:
         check_package_agrees_with_build_record(root)
     assert "MD5.txt" in str(raised.value)
+
+
+def test_the_gate_refuses_a_stale_defect_citation() -> None:
+    """حارس إشارات العيوب جزء من البوابة، مش حاجة السويت تكتشفها بعد الرن.
+
+    الفشل الحقيقي: اسم تست اتغيّر، وسجل العيوب فضل بيشاور على الاسم القديم،
+    والبوابة عدّت والرن الأحمر جه من السويت.
+    """
+    commands = [" ".join(command) for command in NUMBER_CHECKS]
+    assert any("check_open_defects_cite_real_tests.py" in command for command in commands), commands
