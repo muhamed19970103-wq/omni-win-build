@@ -15,6 +15,7 @@ from pypdf import PdfReader
 
 from omni.export.pdf_workbook import preview_first_page_tables, read_tables
 from omni.imports.pdf_statement import review_pdf_statement
+from omni.imports.pdf_summary import beside_row_dates
 
 
 def _statement(path: Path, *, pages: int = 3) -> Path:
@@ -121,33 +122,25 @@ def test_first_page_pdf_review_retains_the_financial_line_outside_the_grid(tmp_p
         raise _FirstPageLineMissingError("page-one text has the financial line; the review lost it")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=_PageTenDateMissingError,
-    reason="DF-276: a printed transaction date beside a page-ten row does not enter its cell",
-)
-def test_page_ten_pdf_review_retains_the_printed_date_of_the_boundary_row(tmp_path: Path) -> None:
+def test_a_date_printed_beside_the_row_is_read_from_its_row_band(tmp_path: Path) -> None:
+    """DF-276 (الحالة التانية): التاريخ جنب الخانة بيتقرا من شريط صفه، ويفضل متعلَّم.
+
+    الحكم هندسة الخانة: سطر واحد، وتاريخ واحد، وجنب الشبكة. من غير دليل الشريط
+    الصف بيفضل غير مقروء (fail-closed)، ومش بيتخمّن من عمود تاريخ القيمة.
+    """
     source = _ledger_with_boundary_lines(tmp_path / "synthetic-statement.pdf")
     text = PdfReader(source).pages[9].extract_text()
     assert "2026-08-19" in text
     assert "movement 10" in text
     blocks = read_tables(source)
-    page_ten = [block for block in blocks if block.pages == (9,)]
-    assert page_ten
-    assert any("movement 10" in cells for block in page_ten for cells in block.rows)
-    review = review_pdf_statement(blocks)
-    assert any(row.description == "movement 9" for row in review.rows)
-    assert any(row.description == "movement 11" for row in review.rows)
-    matches = [row for row in review.rows if row.description == "movement 10"]
-    if not matches:
-        raw = next(cells for block in page_ten for cells in block.rows if "movement 10" in cells)
-        assert not raw[page_ten[0].header.index("date")].strip()
-        assert review.unreadable == 1
-        assert review.balance_breaks == 1
-        raise _PageTenDateMissingError("page-ten row survives, but its printed date does not")
-    assert [row.day for row in matches] == [date(2026, 8, 19)]
+    review = review_pdf_statement(blocks, beside=beside_row_dates(source))
     assert review.unreadable == 0
     assert review.balance_breaks == 0
+    matches = [row for row in review.rows if row.description == "movement 10"]
+    assert [row.day for row in matches] == [date(2026, 8, 19)]
+    assert review.beside, "the row read beside the cell must stay marked"
+    without = review_pdf_statement(blocks)
+    assert without.unreadable == 1, "without the row-band evidence the row stays unread"
 
 
 def test_page_footer_cannot_be_joined_into_the_last_transaction_date(tmp_path: Path) -> None:

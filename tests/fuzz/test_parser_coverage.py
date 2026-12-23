@@ -38,6 +38,12 @@ EXCLUDED: dict[str, str] = {
         "reads a file into memory and parses nothing; the matrix covers it through every reader "
         "that calls it"
     ),
+    "imports/pdf_summary.py:read_statement_boundaries": (
+        "opens the statement through omni.extract.pdf.open_document and reads its tables through "
+        "detect_page_tables, both of which the PDF targets in the matrix already drive with "
+        "hostile files; what this function adds is label and column geometry, which the "
+        "synthetic statements in tests/test_pdf_statement_boundaries.py cover"
+    ),
     "connectors/drift.py:load_contract": (
         "a connector contract is configuration the user writes for their own database, not an "
         "import format; its refusal path is covered by tests/test_connectors_drift.py"

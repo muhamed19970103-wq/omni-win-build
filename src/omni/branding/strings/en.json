@@ -1340,5 +1340,12 @@
   "viz.noun.categories.hundred": "{count} categories",
   "viz.noun.categories.many": "{count} categories",
   "viz.noun.categories.one": "1 category",
-  "viz.noun.categories.two": "2 categories"
+  "viz.noun.categories.two": "2 categories",
+  "shell.bank.pdf_boundaries_match": "Printed summary panel: opening {opening} · closing {closing} — both match the first and last movement in the statement.",
+  "shell.bank.pdf_boundaries_mismatch": "Printed balances: opening {opening} · closing {closing} — they do not match the first and last movement (expected opening {expected_opening} · closing {expected_closing}). Reconciliation is off.",
+  "shell.bank.pdf_boundaries_unproven": "The printed balances are not proven: {reasons}. Reconciliation is off.",
+  "shell.bank.pdf_outside": "{count} money line(s) sit outside the transaction grid and are unclassified — review them in the original statement before any reconciliation.",
+  "shell.bank.pdf_gate_open": "Reconciliation is open: {pages} pages · {rows} rows, with both printed balances matching.",
+  "shell.bank.pdf_coverage": "Coverage is incomplete: {reasons}. Reconciliation is off.",
+  "shell.bank.pdf_boundaries_noreason": "no readable reason"
 }

@@ -59,6 +59,8 @@ class PdfStatementReview:
     entries: tuple[PdfMovement | None, ...]
     issues: tuple[PdfReviewIssue, ...]
     descending: bool
+    #: صفوف اتقرا تاريخها من جوار الخانة (بره الشبكة) — بتتعرض متعلَّمة ومش بتدخل المطابقة.
+    beside: tuple[int, ...] = ()
 
     @property
     def rows(self) -> tuple[PdfMovement, ...]:
@@ -102,11 +104,16 @@ def _columns(block: TableBlock) -> tuple[int, int | None, int, int, int] | None:
     return day, _pick_column(block.header, _DESC_NAMES), debit, credit, balance
 
 
-def _movement(cells: list[str], roles: tuple[int, int | None, int, int, int]) -> PdfMovement | None:
+def _movement(
+    cells: list[str],
+    roles: tuple[int, int | None, int, int, int],
+    *,
+    day: date | None = None,
+) -> PdfMovement | None:
     day_at, description_at, debit_at, credit_at, balance_at = roles
     if max(day_at, debit_at, credit_at, balance_at) >= len(cells):
         return None
-    day = _day(cells[day_at].strip())
+    day = day or _day(cells[day_at].strip())
     if day is None:
         return None
     try:
@@ -139,7 +146,9 @@ def _breaks(entries: list[PdfMovement | None], *, descending: bool) -> tuple[Pdf
     )
 
 
-def review_pdf_statement(blocks: list[TableBlock]) -> PdfStatementReview:
+def review_pdf_statement(
+    blocks: list[TableBlock], *, beside: dict[int, list[str]] | None = None
+) -> PdfStatementReview:
     """Classify tables and review every movement-shaped row in document order.
 
     Keep all occurrences. Date, amount and description alone do not identify a
@@ -147,6 +156,8 @@ def review_pdf_statement(blocks: list[TableBlock]) -> PdfStatementReview:
     Balance continuity alone also cannot certify the first and last movement.
     """
     entries: list[PdfMovement | None] = []
+    beside_rows: list[int] = []
+    used: dict[int, int] = {}
     movements = 0
     ordered = sorted(enumerate(blocks), key=lambda pair: (pair[1].pages or (-1,), pair[0]))
     for _, block in ordered:
@@ -154,9 +165,24 @@ def review_pdf_statement(blocks: list[TableBlock]) -> PdfStatementReview:
         if roles is None:
             continue
         movements += 1
-        entries.extend(
-            _movement(cells, roles) for cells in block.rows if any(cell.strip() for cell in cells)
-        )
+        page = (block.pages or (-1,))[0]
+        for cells in block.rows:
+            if not any(cell.strip() for cell in cells):
+                continue
+            row = _movement(cells, roles)
+            if row is None and not cells[roles[0]].strip():
+                # تاريخ مرسوم بجوار الصف بره الخانة: بيتاخد من شريط الصف نفسه بس،
+                # وبيفضل متعلَّم عشان يبان للمراجع ومش يدخل المطابقة.
+                candidates = (beside or {}).get(page, [])
+                taken = used.get(page, 0)
+                if taken < len(candidates):
+                    printed = _day(candidates[taken])
+                    if printed is not None:
+                        row = _movement(cells, roles, day=printed)
+                        if row is not None:
+                            beside_rows.append(len(entries))
+                used[page] = taken + 1
+            entries.append(row)
     forward, backward = _breaks(entries, descending=False), _breaks(entries, descending=True)
     descending = len(backward) < len(forward)
     issues = [PdfReviewIssue(index) for index, row in enumerate(entries) if row is None]
@@ -167,4 +193,5 @@ def review_pdf_statement(blocks: list[TableBlock]) -> PdfStatementReview:
         tuple(entries),
         tuple(sorted(issues, key=lambda issue: issue.position)),
         descending,
+        tuple(beside_rows),
     )

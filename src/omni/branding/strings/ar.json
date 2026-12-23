@@ -1340,5 +1340,12 @@
   "viz.noun.categories.hundred": "{count} فئة",
   "viz.noun.categories.many": "{count} فئة",
   "viz.noun.categories.one": "فئة واحدة",
-  "viz.noun.categories.two": "فئتان"
+  "viz.noun.categories.two": "فئتان",
+  "shell.bank.pdf_boundaries_match": "الرصيدان المطبوعان في كارت الملخص: افتتاحي {opening} · ختامي {closing} — مطابقان لأول وآخر حركة في الكشف.",
+  "shell.bank.pdf_boundaries_mismatch": "الرصيدان المطبوعان: افتتاحي {opening} · ختامي {closing} — مش مطابقين لأول وآخر حركة (المتوقع افتتاحي {expected_opening} · ختامي {expected_closing}). المطابقة مقفولة.",
+  "shell.bank.pdf_boundaries_unproven": "مقدرتش أثبت الرصيدين المطبوعين: {reasons}. المطابقة مقفولة.",
+  "shell.bank.pdf_outside": "فيه {count} سطر مالي بره جدول الحركات ومش مصنّف — راجعه في الكشف الأصلي قبل أي مطابقة.",
+  "shell.bank.pdf_gate_open": "المطابقة اتفتحت: {pages} صفحة · {rows} صف، والرصيدان من الكارت مطابقين.",
+  "shell.bank.pdf_coverage": "التغطية مش مكتملة: {reasons}. المطابقة مقفولة.",
+  "shell.bank.pdf_boundaries_noreason": "مفيش سبب مقروء"
 }

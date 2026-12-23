@@ -40,6 +40,7 @@ from omni.fiscal.bank import (
 from omni.fiscal.money import as_decimal
 from omni.format.reasons import arabic_reason
 from omni.imports.pdf_statement import PdfReviewIssue, PdfStatementReview, review_pdf_statement
+from omni.imports.pdf_summary import statement_rows_from_pdf
 from omni.imports.statement import (
     STATEMENT_COLUMNS,
     STATEMENT_FIELDS,
@@ -88,6 +89,10 @@ class BankScreen(TokenWidget):
         super().__init__(theme_name, parent)
         self.setObjectName("bankScreen")
         self._rows: list[tuple[Any, ...]] = []
+        self._pdf_boundaries: Any = None
+        self._pdf_boundary_check: Any = None
+        self._pdf_coverage: Any = None
+        self._pdf_beside: Any = {}
         self._format = ""
         self._book: list[BookLine] = []
         self._book_balance: Decimal | None = None
@@ -302,12 +307,42 @@ class BankScreen(TokenWidget):
     def _read_pdf_rows(self, path: Path, report: Callable[[int], None]) -> PdfStatementReview:
         """Send the first page ahead, then review the full document on the worker."""
         from omni.export.pdf_workbook import preview_first_page_tables, read_tables  # noqa: PLC0415
+        from omni.extract.pdf import open_document  # noqa: PLC0415
 
+        document = open_document(path)
+        try:
+            pages = document.page_count
+        finally:
+            document.close()
         preview = review_pdf_statement(preview_first_page_tables(path))
         if preview.rows:
             self._pdf_preview.put(preview)
             report(1)
-        return review_pdf_statement(read_tables(path))
+        blocks = read_tables(path)
+        from omni.imports.pdf_summary import beside_row_dates  # noqa: PLC0415
+
+        self._pdf_beside = beside_row_dates(path)
+        review = review_pdf_statement(blocks, beside=self._pdf_beside)
+        # الرصيدان المطبوعان بيتقروا من عنوانيهما هنا، على نفس الخيط، لأن ده
+        # بيفتح الملف تاني. لو القراية نفسها سقطت، البند بيتقال غير مثبت.
+        from omni.imports.pdf_summary import (  # noqa: PLC0415
+            check_boundaries,
+            read_page_coverage,
+            read_statement_boundaries,
+        )
+
+        try:
+            self._pdf_boundaries = read_statement_boundaries(path)
+        except Exception:  # القراية اللي بتفشل مش دليل إن الرصيدين مطابقين
+            self._pdf_boundaries = None
+        self._pdf_boundary_check = (
+            check_boundaries(self._pdf_boundaries, review) if self._pdf_boundaries else None
+        )
+        try:
+            self._pdf_coverage = read_page_coverage(blocks, review, page_count=pages)
+        except Exception:
+            self._pdf_coverage = None
+        return review
 
     def _on_pdf_preview(self, _progress: int) -> None:
         """Expose the first readable page while the rest of the file is checked."""
@@ -320,7 +355,7 @@ class BankScreen(TokenWidget):
 
     def _fill_pdf_preview(self, review: PdfStatementReview) -> None:
         """Preview data never enters the underlying rows used for reconciliation."""
-        flagged = {issue.position for issue in review.issues}
+        flagged = {issue.position for issue in review.issues} | set(review.beside)
         rows = []
         for position, movement in enumerate(review.entries):
             row: dict[str, Any] = {
@@ -356,13 +391,85 @@ class BankScreen(TokenWidget):
         self._pdf_jump.setVisible(bool(self._pdf_issues))
         key = "shell.bank.pdf_check_issues" if self._pdf_issues else "shell.bank.pdf_check_clean"
         self._summary.setText(t(key, count=len(review.rows), issues=len(self._pdf_issues)))
-        self._stats_note.setText(
+        lines = [
             t(
                 "shell.bank.pdf_details",
                 tables=review.tables,
                 movement_tables=review.movement_tables,
             )
+        ]
+        lines.extend(self._pdf_boundary_lines())
+        if self._pdf_gate_open(review):
+            self._rows = statement_rows_from_pdf(self._pdf_boundaries, review)
+            lines.append(
+                t(
+                    "shell.bank.pdf_gate_open",
+                    pages=len(self._pdf_coverage.per_page),
+                    rows=len(self._rows),
+                )
+            )
+        elif self._pdf_coverage is not None and self._pdf_coverage.problems:
+            lines.append(
+                t("shell.bank.pdf_coverage", reasons=" · ".join(self._pdf_coverage.problems))
+            )
+        self._stats_note.setText("\n".join(lines))
+        self._run.setEnabled(bool(self._book) and bool(self._rows))
+
+    def _pdf_gate_open(self, review: Any) -> bool:
+        """المطابقة تتفتح لما: رصيدان مطابقان + تغطية كل الصفحات + مفيش صف مشكوك."""
+        boundaries, check, coverage = (
+            self._pdf_boundaries,
+            self._pdf_boundary_check,
+            self._pdf_coverage,
         )
+        if boundaries is None or check is None or coverage is None:
+            return False
+        if not (boundaries.complete and check.matches and coverage.complete):
+            return False
+        if boundaries.outside:
+            return False
+        return review.unreadable == 0 and review.balance_breaks == 0 and not review.beside
+
+    def _pdf_boundary_lines(self) -> list[str]:
+        """سطر الرصيدين المطبوعين وسطر السطور اللي بره الشبكة — بلا أي ادعاء زايد."""
+        boundaries = self._pdf_boundaries
+        check = self._pdf_boundary_check
+        reasons = " · ".join(boundaries.problems) if boundaries is not None else ""
+        lines: list[str] = []
+        if (
+            boundaries is None
+            or not boundaries.complete
+            or boundaries.opening is None
+            or boundaries.closing is None
+            or check is None
+        ):
+            lines.append(
+                t(
+                    "shell.bank.pdf_boundaries_unproven",
+                    reasons=reasons or t("shell.bank.pdf_boundaries_noreason"),
+                )
+            )
+        elif check.matches:
+            lines.append(
+                t(
+                    "shell.bank.pdf_boundaries_match",
+                    opening=_money(boundaries.opening.value),
+                    closing=_money(boundaries.closing.value),
+                )
+            )
+        else:
+            lines.append(
+                t(
+                    "shell.bank.pdf_boundaries_mismatch",
+                    opening=_money(boundaries.opening.value),
+                    closing=_money(boundaries.closing.value),
+                    expected_opening=_money(check.opening_expected),
+                    expected_closing=_money(check.closing_expected),
+                )
+            )
+        if boundaries is not None and boundaries.outside:
+            lines.append(t("shell.bank.pdf_outside", count=len(boundaries.outside)))
+        return lines
 
     def _jump_pdf_issue(self) -> None:
         """Jump to the next marked row, and show the three figures used for review."""
