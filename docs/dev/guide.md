@@ -78,7 +78,7 @@ python -c "import omni, sys; print(sys.version.split()[0]); print(omni.__file__)
 ## ٤. تشغيل البرنامج
 
 ```powershell
-omni version          # المتوقع: omni 0.1.35 (engine 0.1.0) + سطر «نسخة بلا مفتاح ثقة — الطبقة التجارية مش متفعلة»
+omni version          # المتوقع: omni 0.1.36 (engine 0.1.0) + سطر «نسخة بلا مفتاح ثقة — الطبقة التجارية مش متفعلة»
 omni demo             # مشروع تجريبي كامل بأمر واحد
 omni schema check     # المتوقع: schemas up to date (5 files)
 ```

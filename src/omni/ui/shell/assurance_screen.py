@@ -696,9 +696,7 @@ class AssuranceScreen(TokenWidget):
             label=t("shell.rules.check.title"),
         )
         self._rules_table.setVisible(False)
-        self._rules_check_run = Button(
-            t("shell.rules.check.run"), "secondary", parent=self._card
-        )
+        self._rules_check_run = Button(t("shell.rules.check.run"), "secondary", parent=self._card)
         self._rules_check_run.setObjectName("RulesCheckRun")
         self._rules_check_run.clicked.connect(self.run_rules_check)
         self._rules_check_export = Button(

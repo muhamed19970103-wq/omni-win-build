@@ -1043,6 +1043,20 @@ class Shell(QObject):
         # ظاهر والشريط يفضل تحت سقف اللابتوب (1000px). الاتنين لسه متاحين.
         for key in ("select_export", "export_selected"):
             table.park(key, t("shell.ribbon.more"))
+        # «قارن نسختين» قعد في «المزيد» جوه مجموعة الجدول: مجموعة سابعة في
+        # الشريط كانت بتوسّعه لـ1046px على لابتوب 1000px، والحارس منعها.
+        table.add_button(
+            "compare_versions",
+            t("shell.ribbon.compare_versions"),
+            t("shell.ribbon.compare_versions_tip"),
+        )
+        table.park("compare_versions", t("shell.ribbon.more"))
+        table.add_button(
+            "explain_values",
+            t("shell.ribbon.explain_values"),
+            t("shell.ribbon.explain_values_tip"),
+        )
+        table.park("explain_values", t("shell.ribbon.more"))
 
         views = ribbon.add_group("analysis", t("shell.ribbon.views"))
         # «اللوحات» زرار واحد جوه صفحة التحليل، بدل ما كانت صفحة في القائمة.
@@ -1930,6 +1944,8 @@ class Shell(QObject):
             "trial_balance": self.export_trial_balance,
             "account_statement": self.export_account_statement,
             "customer_statement": self.open_customer_statement,
+            "compare_versions": self.open_compare,
+            "explain_values": self.open_explain,
             "dashboard_export": self.export_dashboard,
             "cross_source": self.open_cross_source,
             "pdf_excel": lambda: self.show_tab(getattr(self, "pdf_excel", None)),
@@ -2327,6 +2343,34 @@ class Shell(QObject):
                 model.connection, model.source, path, customer_ar=label
             ),
         )
+
+    def open_explain(self) -> Any:
+        """ليه القيمة دي كده؟ — سجل التوحيد لكل قيمة في العمود."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            self.notify(t("shell.assurance.needs_table"), "warning")
+            return None
+        from omni.ui.shell.explain_dialog import ExplainDialog  # noqa: PLC0415 - وقت الحاجة
+
+        dialog = ExplainDialog(model.connection, model.source, list(model.columns), window)
+        dialog.exec()
+        self._explain_dialog = dialog
+        return dialog
+
+    def open_compare(self) -> Any:
+        """قارن الجدول المفتوح بملف تاني: صفوف اتضافت/اتشالت/اتغيّرت."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            self.notify(t("shell.assurance.needs_table"), "warning")
+            return None
+        from omni.ui.shell.compare_dialog import CompareDialog  # noqa: PLC0415 - وقت الحاجة
+
+        dialog = CompareDialog(model.connection, model.source, list(model.columns), window)
+        dialog.exec()
+        self._compare_dialog = dialog
+        return dialog
 
     def open_customer_statement(self) -> Any:
         """افتح كشف حساب عميل على الجدول المفتوح، بالرصيد الافتتاحي والأعمدة."""

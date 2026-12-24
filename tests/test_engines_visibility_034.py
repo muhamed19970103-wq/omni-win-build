@@ -145,7 +145,7 @@ def test_each_new_engine_runs_from_the_tab_button_and_exports() -> None:
     )
     panel = _panel(connection)
     connection.execute(
-        'CREATE TABLE flow AS SELECT * FROM (VALUES '
+        "CREATE TABLE flow AS SELECT * FROM (VALUES "
         "('تحصيل', '1000', 'operating'), ('شراء', '-300', 'investing')) "
         "AS t(البيان, المبلغ, القسم)"
     )
