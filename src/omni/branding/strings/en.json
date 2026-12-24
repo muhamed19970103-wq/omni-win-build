@@ -554,6 +554,7 @@
   "shell.cross_source.mode": "Mode",
   "shell.cross_source.mode.compare": "Compare two sources",
   "shell.cross_source.mode.linked": "One linked record",
+  "shell.cross_source.name_not_listed": "“{name}” is not in the list — pick one of the sources shown.",
   "shell.cross_source.new_source": "New source",
   "shell.cross_source.no_key": "No key",
   "shell.cross_source.note": "Difference = first source − second source",

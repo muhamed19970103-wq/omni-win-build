@@ -709,11 +709,12 @@ leaves the connection unset when the window has no grid model; the source combos
 are not editable, so setting a name that is not in the list leaves the pick
 empty; and the test asserted on the rows rather than on the comparison.
 
-**What "fixed" means:** a failed comparison says «المقارنة فشلت» with the reason,
+**What "fixed" means:** a failed comparison says «المقارنة ما اشتغلتش» with the reason,
 keeps the exception (`last_error()`) and logs it; the test asserts
 `comparison() is not None` and that no error was kept, so the next failure names
 its cause; a combo asked for a name it does not hold refuses instead of going
-empty.
+empty — `pick_source()` empties the pick, clears the table, says the name is not
+in the list and raises `refused`, so the shell shows a notice too.
 
 **Recorded:** 2026-12-10. Target: v0.1.6.
 

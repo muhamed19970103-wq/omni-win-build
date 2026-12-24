@@ -780,3 +780,41 @@ def test_a_failed_comparison_says_so_and_keeps_its_reason(window, monkeypatch) -
     assert "المقارنة ما اشتغلتش" in screen._summary.text()
     assert "المصدر مش مقروء" in screen._summary.text()
     assert screen._table.rows == []
+
+
+def test_a_source_name_the_list_does_not_hold_is_refused_out_loud(window) -> None:
+    """اسم مش في القايمة: بيتقال، الاختيار يتفضّى، والجدول يفضل فاضي."""
+    screen = _open(window)
+    assert screen.compare() is not None, screen.last_error()
+    assert screen._table.rows
+
+    heard: list[str] = []
+    screen.refused.connect(heard.append)
+
+    assert screen.pick_source("left", "ملف مش موجود") is False
+
+    assert heard
+    assert "ملف مش موجود" in heard[0]
+    # السبب مكتوب على السطرين: واحد منهم بس ظاهر حسب وضع الشاشة، واللي
+    # مكتوب على ليبل مخفي مش بيتقرا.
+    assert "ملف مش موجود" in screen._summary.text()
+    assert "ملف مش موجود" in screen._linked_summary.text()
+    assert screen._left.combo.currentText() == t("shell.cross_source.pick_one")
+    assert screen._table.rows == []
+    assert screen._linked_table.rows == []
+    # أرقام المقارنة القديمة مش بتفضل على الشاشة تحت جدول فاضي.
+    assert screen._totals.isHidden()
+    assert screen._gap.isHidden()
+    assert screen.comparison() is None
+
+
+def test_a_source_name_the_list_holds_is_picked_quietly(window) -> None:
+    """الاسم الموجود بيتاخد من غير ضجة: الرفض للغريب بس."""
+    screen = _open(window)
+    heard: list[str] = []
+    screen.refused.connect(heard.append)
+
+    assert screen.pick_source("left", "اكسل") is True
+
+    assert screen._left.combo.currentText() == "اكسل"
+    assert heard == []

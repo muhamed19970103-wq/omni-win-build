@@ -392,6 +392,7 @@ class Shell(QObject):
         self.assurance.refused.connect(lambda message: self.notify(message, "warning"))
         if self.import_screen is not None:
             self.import_screen.refused.connect(lambda message: self.notify(message, "warning"))
+        self.cross_source.refused.connect(lambda message: self.notify(message, "warning"))
         engines = getattr(self.window, "engines", None)
         if engines is not None:
             engines.refused.connect(lambda message: self.notify(message, "warning"))

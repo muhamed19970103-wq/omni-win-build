@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import shiboken6
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -224,6 +224,10 @@ class _LinkedDetail(QTableWidget):
 
 class CrossSourceScreen(QWidget):
     """شاشتين مصدر جنب بعض، وجدول الفروق بينهم."""
+
+    #: اسم مصدر اتطلب ومش في القايمة: الشاشة بتقول السبب بدل ما تكمّل على
+    #: اختيار قديم. سكوت هنا معناه إن محمد بيقارن مصدرًا هو مش اللي طلبه.
+    refused = Signal(str)
 
     def __init__(  # noqa: PLR0915 - one screen, built once
         self, theme_name: str = "light", parent: Any = None
@@ -542,6 +546,36 @@ class CrossSourceScreen(QWidget):
     def has_source(self) -> bool:
         """هل فيه اتصال وجدول مفتوح تقرأ منهم الشاشة."""
         return self._connection is not None and bool(getattr(self, "_open_view", ""))
+
+    def pick_source(self, side: str, name: str) -> bool:
+        """اختار مصدر بالاسم — والاسم اللي مش في القايمة بيترفض بصوت مسموع.
+
+        ``side`` إما ``left`` أو ``right``. الاسم الغريب بيفضّي الاختيار
+        («— اختر —») وبيمسح الجدول، عشان ما يفضلش على الشاشة نتيجة مصدر
+        تاني والناس تفتكره هو اللي طلبته.
+        """
+        field = self._left if side == "left" else self._right
+        names = [field.combo.itemText(index) for index in range(field.combo.count())]
+        if name not in names:
+            message = t("shell.cross_source.name_not_listed", name=name)
+            field.combo.setCurrentText(_PICK)
+            self._comparison = None
+            self._table.set_rows([])
+            self._linked_table.set_rows([])
+            self._totals.hide()
+            self._show_total_hints(())
+            self._unmapped.hide()
+            self._note.hide()
+            self._gap.hide()
+            # الشاشة فيها سطرين حالة: واحد لوضع المقارنة وواحد لوضع السجل،
+            # وواحد منهم بس ظاهر. السبب بيتكتب في الاتنين عشان مايتقالش في
+            # ليبل مخفي ومحمد مايشوفهوش.
+            self._summary.setText(message)
+            self._linked_summary.setText(message)
+            self.refused.emit(message)
+            return False
+        field.combo.setCurrentText(name)
+        return True
 
     def set_connection(self, connection: Any, view: str = "") -> None:
         """خُد الاتصال المفتوح، واملأ قايمة المصادر بأسماء العروض."""
