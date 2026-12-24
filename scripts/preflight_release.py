@@ -68,6 +68,16 @@ NUMBER_CHECKS: tuple[tuple[str, ...], ...] = (
 )
 
 
+#: فحوصات سياسة الشاشة: نص من الكتالوج، ورقم من وحدة الأرقام. التستين دول
+#: كانوا في السويت بس، فعيب في الشاشة عدّى البوّابة وسقط بعد ٩٠ دقيقة رن
+#: (رن 0.1.35). تشغيلهم هنا بيكلّف ثواني ويمنع الرن الأحمر.
+POLICY_TESTS: tuple[str, ...] = (
+    "tests/test_i18n.py",
+    "tests/test_format_numbers.py",
+    "tests/test_catalog_has_no_duplicate_keys.py",
+)
+
+
 class PreflightError(Exception):
     """فحص سقط: الرسالة هي اللي بتتطبع للمستخدم."""
 
@@ -203,6 +213,30 @@ def check_numbers(repo: Path) -> None:
             raise PreflightError(f"{' '.join(command)} رفض:\n" + "\n".join(tail))
 
 
+def check_policy(repo: Path) -> None:
+    """الشاشة ما بتحملش نص عربي ولا صيغة رقم بإيدها — بالتستات نفسها."""
+    if not all((repo / name).is_file() for name in POLICY_TESTS):
+        # شجرة اختبار مصغّرة مش فيها tests/: البوّابة بتفحص اللي موجود.
+        return
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(
+            [str(repo / "src"), str(repo), os.environ.get("PYTHONPATH", "")]
+        ).strip(os.pathsep),
+    }
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:randomly", *POLICY_TESTS],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    if done.returncode != 0:
+        tail = (done.stdout + done.stderr).strip().splitlines()[-8:]
+        raise PreflightError("سياسة الشاشة رفضت:\n" + "\n".join(tail))
+
+
 #: امتدادات الملفات النصية اللي بتشيل بصمات جوه حزمة التسليم.
 PACKAGE_TEXT_SUFFIXES: Final[tuple[str, ...]] = (".txt", ".md")
 
@@ -330,12 +364,13 @@ def run(work: Path, build: Path, package: Path | None = None) -> int:
         ("٣ CHANGELOG", None),
         ("٤ شجرة البناء = شجرة العمل", lambda: check_trees_match(work, build)),
         ("٥ أرقام السجل", lambda: check_numbers(work)),
+        ("٦ سياسة الشاشة (كتالوج وأرقام)", lambda: check_policy(work)),
     )
     if package is not None:
         checks = (
             *checks,
             (
-                "٦ أرقام الحزمة تطابق BUILD-RECORD",
+                "٧ أرقام الحزمة تطابق BUILD-RECORD",
                 lambda: check_package_agrees_with_build_record(package),
             ),
         )

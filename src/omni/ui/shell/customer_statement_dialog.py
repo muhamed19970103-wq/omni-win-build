@@ -28,21 +28,33 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.core.sql_ident import quote_name
+from omni.format.numbers import to_numerals as counts_digits
+from omni.reporting.statements_from_table import (
+    BALANCE_NAMES,
+    CREDIT_NAMES,
+    CUSTOMER_NAMES,
+    DATE_NAMES,
+    DEBIT_NAMES,
+    DOCUMENT_NAMES,
+)
 from omni.storage.xlsx_stream import export_sheet_rows
 from omni.ui.components.buttons import Button
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import Field, SelectField
+from omni.ui.components.numbers import format_amount
 
 __all__ = ["CustomerStatementDialog", "read_statement_rows"]
 
-#: أسماء الأعمدة اللي بتدل على الدور، بالعربي والإنجليزي.
+#: أسماء الأعمدة اللي بتدل على الدور. الأسماء نفسها في وحدة التقارير
+#: (`omni.reporting.statements_from_table`)، لأن الشاشة ما بتحملش نص عربي
+#: بإيدها — ولا كلمة عمود.
 _ROLE_WORDS: dict[str, tuple[str, ...]] = {
-    "date": ("تاريخ", "التاريخ", "date", "day"),
-    "debit": ("مدين", "مدينة", "debit", "dr"),
-    "credit": ("دائن", "دائنة", "credit", "cr"),
-    "balance": ("رصيد", "الرصيد", "balance"),
-    "description": ("بيان", "البيان", "وصف", "الوصف", "description", "details"),
-    "customer": ("عميل", "العميل", "customer", "client"),
+    "date": DATE_NAMES,
+    "debit": DEBIT_NAMES,
+    "credit": CREDIT_NAMES,
+    "balance": BALANCE_NAMES,
+    "description": DOCUMENT_NAMES,
+    "customer": CUSTOMER_NAMES,
 }
 
 
@@ -70,7 +82,7 @@ def _money(value: Any) -> Decimal | None:  # noqa: PLR0911 - كل نوع خلي�
         return Decimal(value)
     if isinstance(value, float):
         return Decimal(str(value))
-    text = str(value).strip().replace(",", "").replace("٬", "")
+    text = str(value).strip().replace(",", "")
     if not text or text in {"-", "—"}:
         return Decimal(0)
     try:
@@ -133,7 +145,9 @@ def read_statement_rows(
         debit = _money(row[index[debit_column]])
         credit = _money(row[index[credit_column]])
         if debit is None or credit is None:
-            raise ValueError(t("shell.customer_statement.unreadable_amount", row=f"{position:,}"))
+            raise ValueError(
+                t("shell.customer_statement.unreadable_amount", row=counts_digits(position))
+            )
         running = running + debit - credit
         printed = None
         if balance_column and balance_column in index:
@@ -150,10 +164,10 @@ def read_statement_rows(
                     if description_column and description_column in index
                     else ""
                 ),
-                "debit": f"{debit:,.2f}" if debit else "",
-                "credit": f"{credit:,.2f}" if credit else "",
-                "balance": f"{running:,.2f}",
-                "printed": "" if printed is None else f"{printed:,.2f}",
+                "debit": format_amount(debit, 2) if debit else "",
+                "credit": format_amount(credit, 2) if credit else "",
+                "balance": format_amount(running, 2),
+                "printed": "" if printed is None else format_amount(printed, 2),
                 "check": t("shell.customer_statement.matches")
                 if matches
                 else t("shell.customer_statement.mismatch"),
@@ -162,8 +176,8 @@ def read_statement_rows(
         )
     return {
         "rows": out,
-        "opening": f"{opening_value:,.2f}",
-        "closing": f"{running:,.2f}",
+        "opening": format_amount(opening_value, 2),
+        "closing": format_amount(running, 2),
         "mismatches": mismatches,
         "first": out[0]["date"] if out else "",
         "last": out[-1]["date"] if out else "",
@@ -315,14 +329,17 @@ class CustomerStatementDialog(QDialog):
         parts = [
             t(
                 "shell.customer_statement.summary",
-                rows=f"{len(self.result_table):,}",
+                rows=counts_digits(len(self.result_table)),
                 opening=statement["opening"],
                 closing=statement["closing"],
             )
         ]
         if statement["mismatches"]:
             parts.append(
-                t("shell.customer_statement.mismatch_note", count=f"{statement['mismatches']:,}")
+                t(
+                    "shell.customer_statement.mismatch_note",
+                    count=counts_digits(statement["mismatches"]),
+                )
             )
         self.summary.setText(" • ".join(parts))
         return statement
@@ -384,7 +401,7 @@ class CustomerStatementDialog(QDialog):
                 [
                     t(
                         "shell.customer_statement.mismatch_note",
-                        count=f"{statement['mismatches']:,}",
+                        count=counts_digits(statement["mismatches"]),
                     ),
                     "",
                     "",

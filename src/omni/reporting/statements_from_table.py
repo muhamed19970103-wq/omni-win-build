@@ -31,6 +31,10 @@ DEBIT_NAMES = ("مدين", "debit", "debits")
 #: عمود العملة اختياري: لو موجود، كل صف بياخد عملته والتقرير بيفصل الإجماليات.
 CURRENCY_NAMES = ("العملة", "currency", "cur", "ccy")
 CREDIT_NAMES = ("دائن", "credit", "credits")
+#: عمود الرصيد المطبوع، لو الجدول فيه واحد — بيتقارن بالمحسوب مش بيتصدّق.
+BALANCE_NAMES = ("رصيد", "الرصيد", "balance")
+#: عمود العميل: بيفصل الكشف لكل عميل لو الجدول فيه أكتر من واحد.
+CUSTOMER_NAMES = ("عميل", "العميل", "customer", "client")
 
 
 class StatementRouteError(ValueError):
