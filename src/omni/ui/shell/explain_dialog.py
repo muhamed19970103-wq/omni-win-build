@@ -46,45 +46,45 @@ def _steps(trace: Any) -> str:
     return " → ".join(f"{step.rule_id}: {step.after}" for step in changed)
 
 
-def explain_value(text: str, kind: str = "auto") -> dict[str, str]:
+def explain_value(text: str | None, kind: str = "auto") -> dict[str, Any]:
     """سجل قيمة واحدة: الأصلية · الموحدة · الخطوات · الشرح · النوع اللي اشتغل."""
     raw = "" if text is None else str(text)
     if kind in ("auto", "number"):
-        reading = read_number(raw)
-        if kind == "number" or reading.ok:
+        number = read_number(raw)
+        if kind == "number" or number.ok:
             return {
                 "original": raw,
-                "value": "" if reading.value is None else str(reading.value),
-                "steps": _steps(reading.trace),
-                "explanation": reading.explain_ar(),
+                "value": "" if number.value is None else str(number.value),
+                "steps": _steps(number.trace),
+                "explanation": number.explain_ar(),
                 "kind": t("shell.explain.kind.number"),
             }
     if kind in ("auto", "date"):
-        reading = read_date(raw)
-        if kind == "date" or reading.ok:
+        date = read_date(raw)
+        if kind == "date" or date.ok:
             return {
                 "original": raw,
-                "value": "" if reading.value is None else reading.value.isoformat(),
-                "steps": _steps(reading.trace),
-                "explanation": reading.explain_ar(),
+                "value": "" if date.value is None else date.value.isoformat(),
+                "steps": _steps(date.trace),
+                "explanation": date.explain_ar(),
                 "kind": t("shell.explain.kind.date"),
             }
     if kind in ("auto", "name"):
-        reading = read_name(raw)
-        if kind == "name" or reading.key:
+        name = read_name(raw)
+        if kind == "name" or name.key:
             return {
                 "original": raw,
-                "value": reading.key,
-                "steps": _steps(reading.trace),
-                "explanation": reading.explain_ar(),
+                "value": name.key,
+                "steps": _steps(name.trace),
+                "explanation": name.explain_ar(),
                 "kind": t("shell.explain.kind.name"),
             }
-    reading = normalize_arabic_text(raw)
+    normalized = normalize_arabic_text(raw)
     return {
         "original": raw,
-        "value": reading.key,
-        "steps": _steps(reading.trace),
-        "explanation": reading.explain_ar(),
+        "value": normalized.key,
+        "steps": _steps(normalized.trace),
+        "explanation": normalized.explain_ar(),
         "kind": t("shell.explain.kind.text"),
     }
 
