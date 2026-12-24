@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 #: حروف عربية: وجودهم بيقول إن الخلية عربية.
 ARABIC_LETTER = re.compile(r"[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]")
@@ -99,7 +100,7 @@ def word_in_logical_order(
     return "".join(chunk[::-1] if is_arabic else chunk for chunk, is_arabic in reversed(glued))
 
 
-def page_char_positions(page: object) -> list[tuple[float, float, str]]:
+def page_char_positions(page: Any) -> list[tuple[float, float, str]]:
     """كل حرف في الصفحة بـ(x, y, الحرف) — لمعرفة اتجاه رسم الكلمة."""
     positions: list[tuple[float, float, str]] = []
     try:

@@ -390,7 +390,8 @@ class Shell(QObject):
         )
         # نفس القاعدة على شاشة الفحص: زرار الفحص بيقول ليه ماتشغّلش.
         self.assurance.refused.connect(lambda message: self.notify(message, "warning"))
-        self.import_screen.refused.connect(lambda message: self.notify(message, "warning"))
+        if self.import_screen is not None:
+            self.import_screen.refused.connect(lambda message: self.notify(message, "warning"))
         engines = getattr(self.window, "engines", None)
         if engines is not None:
             engines.refused.connect(lambda message: self.notify(message, "warning"))
@@ -1589,9 +1590,9 @@ class Shell(QObject):
         # زرار بيفتح فراغ ممنوع.
         shown = bool(names) and len(names) > 1 and SHEET_SWITCH_READY
         box.setVisible(shown)
-        label = getattr(self, "sheet_label", None)
-        if label is not None:
-            label.setVisible(shown)
+        sheet_label = getattr(self, "sheet_label", None)
+        if sheet_label is not None:
+            sheet_label.setVisible(shown)
         export_all = getattr(self, "export_all_button", None)
         if export_all is not None:
             export_all.setVisible(shown)
@@ -2006,7 +2007,7 @@ class Shell(QObject):
                     ),
                     "success",
                 )
-            return decided
+            return bool(decided)
         window = cast(Any, self.window)
         accept = getattr(window, "accept_review_item" if accepted else "reject_review_item", None)
         if accept is None:

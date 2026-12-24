@@ -32,7 +32,7 @@ DocumentKind = Literal[
 ]
 
 #: اسم النوع كما يظهر لمحمد في الشيب.
-DOCUMENT_LABELS: Final[dict[DocumentKind, str]] = {
+DOCUMENT_LABELS: Final[dict[str, str]] = {
     "trial_balance": "ميزان مراجعة",
     "expenses": "تحليل مصاريف",
     "revenues": "تحليل إيرادات",

@@ -1171,10 +1171,8 @@ class VirtualGrid(_MarginView):
         # العرض الثابت: بنطرح عرض شريط التمرير الرأسي دايمًا، ظاهر أو لأ، عشان
         # ظهوره ما يغيّرش النتيجة فيدخلنا في حلقة.
         bar = self.verticalScrollBar()
-        reserved = bar.sizeHint().width() if bar is not None else 0
-        available = max(
-            0, self.viewport().width() - (0 if bar is not None and bar.isVisible() else reserved)
-        )
+        reserved = bar.sizeHint().width()
+        available = max(0, self.viewport().width() - (0 if bar.isVisible() else reserved))
         if not widths or total <= 0 or available <= total:
             return widths
         fixed = {
@@ -1219,7 +1217,7 @@ class VirtualGrid(_MarginView):
         # الدايم كان بيسيب ١٢ بكسل فراغ على حافة الشاشة في جدول صفين، والحارس
         # بيقيس إن الأعمدة بتغطي العرض كله. الحجز لسه بيمنع حلقة التخطيط لأنه
         # بيتحسب قبل أي تغيير، والرد ده بيتشال في الحسبة اللي بعدها لو الشريط ظهر.
-        if bar is not None and reserved and not bar.isVisible():
+        if reserved and not bar.isVisible():
             widest = max(flexible, key=lambda index: spread[index])
             spread[widest] += reserved
         return spread

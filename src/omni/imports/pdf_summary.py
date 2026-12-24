@@ -15,9 +15,11 @@ dropped and never turned into rows.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from omni.extract.normalize import normalize_text
 from omni.extract.pdf import open_document
@@ -419,12 +421,16 @@ def read_statement_boundaries(source: str | Path) -> PdfBoundaries:
         problems.append("no labelled opening balance above the movement grid")
     if not closings:
         problems.append("no labelled closing balance above the movement grid")
-    unique = lambda items: items[0] if len(items) == 1 else None  # noqa: E731
-    return PdfBoundaries(unique(openings), unique(closings), tuple(problems), tuple(outside))
+    return PdfBoundaries(_only(openings), _only(closings), tuple(problems), tuple(outside))
+
+
+def _only(items: list[Any]) -> Any | None:
+    """العنصر الوحيد لو فيه واحد بس، وإلا مفيش — غموض مش تخمين."""
+    return items[0] if len(items) == 1 else None
 
 
 def read_page_coverage(
-    blocks: list[object], review: object, page_count: int | None = None
+    blocks: Sequence[object], review: object, page_count: int | None = None
 ) -> PdfCoverage:
     """عدّ الحركات صفحة صفحة، ووصّل آخر صف في كل صفحة بأول صف في اللي بعدها.
 
@@ -450,8 +456,9 @@ def read_page_coverage(
         problems.append(f"the pages hold {counted} rows but the review read {len(entries)}")
     if read_rows != len(entries):
         problems.append(f"{len(entries) - read_rows} row(s) could not be read")
-    if getattr(review, "balance_breaks", 0):
-        problems.append(f"{review.balance_breaks} balance break(s) across the pages")
+    breaks = getattr(review, "balance_breaks", 0)
+    if breaks:
+        problems.append(f"{breaks} balance break(s) across the pages")
     if page_count is not None:
         seen = {page for page, _ in per_page}
         for page in range(page_count):
@@ -460,7 +467,7 @@ def read_page_coverage(
     pages_seen = [page for page, _ in per_page]
     if pages_seen != sorted(pages_seen):
         problems.append("the pages arrived out of order")
-    chain_links = max(len(per_page) - 1, 0) if not getattr(review, "balance_breaks", 0) else 0
+    chain_links = max(len(per_page) - 1, 0) if not breaks else 0
     return PdfCoverage(tuple(per_page), counted, chain_links, tuple(problems))
 
 

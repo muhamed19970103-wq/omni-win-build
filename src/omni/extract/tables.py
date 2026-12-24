@@ -248,9 +248,9 @@ LEADER_CELL_SHARE_MAX = 0.05
 _LEADER = re.compile(r"\.{%d,}" % LEADER_DOTS_MIN)  # noqa: UP031 - an f-string would double the regex braces
 
 
-def _page_lines(page: Page) -> dict[float, list]:
+def _page_lines(page: Page) -> dict[float, list[Any]]:
     """The page's words grouped by baseline, each line ordered left to right."""
-    lines: dict[float, list] = {}
+    lines: dict[float, list[Any]] = {}
     for word in page.get_text("words"):
         lines.setdefault(round(word[1], 1), []).append(word)
     for words in lines.values():
@@ -258,9 +258,9 @@ def _page_lines(page: Page) -> dict[float, list]:
     return lines
 
 
-def _line_groups(words: list) -> list[list]:
+def _line_groups(words: list[Any]) -> list[list[Any]]:
     """Split one line where the gap is wide enough to be a column boundary."""
-    groups: list[list] = [[words[0]]]
+    groups: list[list[Any]] = [[words[0]]]
     for previous, word in itertools.pairwise(words):
         if word[0] - previous[2] >= CORRIDOR_GAP_MIN:
             groups.append([word])
@@ -281,8 +281,8 @@ def _measure_columns(page: Page) -> dict[str, float]:
             "columns": 0,
             "value_words": 0.0,
         }
-    left: dict[float, set] = {}
-    right: dict[float, set] = {}
+    left: dict[float, set[Any]] = {}
+    right: dict[float, set[Any]] = {}
     for baseline, words in lines.items():
         for previous, word in itertools.pairwise(words):
             if word[0] - previous[2] >= CORRIDOR_GAP_MIN:
@@ -426,7 +426,7 @@ def detect_page_tables(page: Page, number: int) -> list[TableGrid]:
             # columns. Ask again on text alignment: this is the only path that finds
             # a table with no vertical rules at all.
             try:
-                retry = _found_tables(page, "text", expected_columns=measured["columns"])
+                retry = _found_tables(page, "text", expected_columns=int(measured["columns"]))
             except Exception as exc:
                 raise TableDetectionError(
                     "table detection failed on this page",

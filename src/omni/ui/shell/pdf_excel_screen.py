@@ -188,15 +188,15 @@ class PdfExcelScreen(TokenWidget):
         """
         if self._reader.is_running():
             return 0
-        self._source = Path(path)
-        if not self._source.exists():
+        self._source = source = Path(path)
+        if not source.exists():
             self._status.setText(
                 t("shell.pdf_excel.read_failed", reason=t("shell.pdf_excel.missing"))
             )
             return 0
-        self._status.setText(t("shell.pdf_excel.reading", name=self._source.name))
+        self._status.setText(t("shell.pdf_excel.reading", name=source.name))
         self._pick.setEnabled(False)
-        started = self._reader.start(lambda _report, _cancelled: read_tables(self._source))
+        started = self._reader.start(lambda _report, _cancelled: read_tables(source))
         if not started:
             self._pick.setEnabled(True)
             return 0
@@ -318,7 +318,7 @@ class PdfExcelScreen(TokenWidget):
 
     def write(self) -> Path | None:
         """اكتب البلوكات في إكسل، وقول إيه اللي اتكتب فين وبأي اسم."""
-        if not self._blocks:
+        if not self._blocks or self._source is None:
             self._status.setText(t("shell.pdf_excel.none", name=""))
             return None
         if self.destination() == "place":
@@ -329,7 +329,7 @@ class PdfExcelScreen(TokenWidget):
             sheet = self._sheet.currentText()
             cell = self._cell.text().strip() or "A1"
         else:
-            stem = self._source.stem if self._source else t("shell.pdf_excel.tables_suffix")
+            stem = self._source.stem
             suggested = str(Path.home() / f"{stem} {t('shell.pdf_excel.workbook_suffix')}")
             chosen, _filter = QFileDialog.getSaveFileName(
                 self,
