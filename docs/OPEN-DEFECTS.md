@@ -1001,6 +1001,14 @@ same false green in a smaller box.
 
 **Decision (2026-12-11):** not now. Recorded with its count, and scheduled last before the sale.
 
+**قياس 2026-12-24 (نفس الأمر والأداة):** `python -m mypy` بـmypy 2.4.1 على
+`src/omni` → **44 خطأ في 16 ملف**. الـbaseline اتحادّد على الـ44/16 بدل 66/19،
+يعني أي خطأ جديد في أي ملف — حتى لو الملف ده نزل عدده — بيسقّط خطوة
+`mypy baseline` في `scripts/gate.sh`. الضابط السالب: نقصان عدد ملف واحد في
+الـbaseline بواحد خلّى الفحص يقول `mypy debt grew in src/omni/bank/model.py:
+2 now, 1 in the baseline`. البند لسه مفتوح: الشرط بتاعه صفر، والـ44 هي الدَين
+المتبقّي (الأغلب في `reporting/pdf_arabic.py` و`ui/components/data_table.py`).
+
 **Recorded:** 2026-12-11.
 
 ---

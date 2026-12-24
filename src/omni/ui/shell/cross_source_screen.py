@@ -495,6 +495,14 @@ class CrossSourceScreen(QWidget):
         self._inferred_row = inferred_row
         self._body = body
         body.addLayout(inferred_row)
+        # سطر واحد في وسط مساحة الجدول لما مفيش نتيجة: جدول فاضي بهيدر وشارحَي
+        # تمرير بيتقرا «مفيش حاجة شغالة»، والسطر بيقول السبب والخطوة الجاية.
+        self._nothing = QLabel(t("shell.cross_source.nothing"), self._card)
+        self._nothing.setObjectName("TableEmpty")
+        self._nothing.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._nothing.setWordWrap(True)
+        self._nothing.hide()
+        body.addWidget(self._nothing, 1)
         body.addWidget(self._table, 1)
         # اتجاه الفرق لازم يتقال: «الفرق» لوحده مش بيقول مين ناقص مين.
         self._note = QLabel(t("shell.cross_source.note"), self._card)
@@ -547,6 +555,24 @@ class CrossSourceScreen(QWidget):
         """هل فيه اتصال وجدول مفتوح تقرأ منهم الشاشة."""
         return self._connection is not None and bool(getattr(self, "_open_view", ""))
 
+    def _show_nothing(self, message: str) -> None:
+        """مفيش نتيجة: سطر واحد في وسط المنطقة، ومفيش جدول فاضي ولا شارح تمرير."""
+        self._nothing.setText(message)
+        self._nothing.show()
+        self._table.hide()
+        self._linked_split.hide()
+        self._linked_detail_head.hide()
+        self._totals.hide()
+        self._gap.hide()
+        self._note.hide()
+        self._unmapped.hide()
+
+    def _restore_tables(self) -> None:
+        """رجّع الجدول اللي وضعه بيقوله، وشيل سطر «مفيش»."""
+        self._nothing.hide()
+        self._linked_detail_head.show()
+        self.set_mode(self.mode())
+
     def pick_source(self, side: str, name: str) -> bool:
         """اختار مصدر بالاسم — والاسم اللي مش في القايمة بيترفض بصوت مسموع.
 
@@ -572,6 +598,9 @@ class CrossSourceScreen(QWidget):
             # ليبل مخفي ومحمد مايشوفهوش.
             self._summary.setText(message)
             self._linked_summary.setText(message)
+            # السطر اللي تحت بيقول السبب بالاسم، والوسط بيقول الحالة العامة:
+            # نفس الجملة مرتين في شاشة واحدة بتقرا ازدواج مش تأكيد.
+            self._show_nothing(t("shell.cross_source.nothing"))
             self.refused.emit(message)
             return False
         field.combo.setCurrentText(name)
@@ -723,14 +752,15 @@ class CrossSourceScreen(QWidget):
         """قارن المصدرين اللي على الشاشة، واملأ الجدول."""
         self._ensure_connection()
         if self._connection is None:
-            self._summary.setText(
-                f"{t('shell.cross_source.intro')}\n{t('shell.cross_source.empty')}"
-            )
+            message = f"{t('shell.cross_source.intro')}\n{t('shell.cross_source.empty')}"
+            self._summary.setText(message)
+            self._show_nothing(message)
             return None
         left = self._spec(self._left, self._left_amount, self._left_key, self._left_key2)
         right = self._spec(self._right, self._right_amount, self._right_key, self._right_key2)
         if not left.view or not right.view or not left.amount_column or not right.amount_column:
             self._summary.setText(t("shell.cross_source.pick"))
+            self._show_nothing(t("shell.cross_source.pick"))
             return None
         try:
             comparison = compare_sources(self._connection, left, right)
@@ -747,6 +777,7 @@ class CrossSourceScreen(QWidget):
             return None
         self._comparison = comparison
         self._last_error = None
+        self._restore_tables()
         self._summary.setText(self._summary_text(comparison))
         self._show_unmapped(comparison)
         # العناوين بأسماء المصادر المختارة: «المصدر الأول» مش بيقول لمحمد هو
@@ -1615,6 +1646,7 @@ class CrossSourceScreen(QWidget):
                 if row.entity_id in affected
             ]
         self._linked_table.set_rows(rows)
+        self._restore_tables()
 
     def _refresh_current(self) -> None:
         """حدّث جدول الوضع اللي المستخدم واقف فيه."""

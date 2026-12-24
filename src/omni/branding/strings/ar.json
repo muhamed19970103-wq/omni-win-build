@@ -558,6 +558,7 @@
   "shell.cross_source.new_source": "مصدر جديد",
   "shell.cross_source.no_key": "بدون مفتاح",
   "shell.cross_source.note": "الفرق = المصدر الأول − المصدر التاني",
+  "shell.cross_source.nothing": "مفيش مقارنة — اختار مصدرين من اللي مكتوبين.",
   "shell.cross_source.pick": "اختار مصدرين وعمود مبلغ في الاتنين.",
   "shell.cross_source.pick_one": "— اختر —",
   "shell.cross_source.place.page": "صفحة {number}",

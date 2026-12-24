@@ -806,6 +806,11 @@ def test_a_source_name_the_list_does_not_hold_is_refused_out_loud(window) -> Non
     assert screen._totals.isHidden()
     assert screen._gap.isHidden()
     assert screen.comparison() is None
+    # ومفيش جدول فاضي بهيدر وشارحَي تمرير: سطر واحد في وسط المنطقة.
+    assert not screen._nothing.isHidden()
+    assert screen._nothing.text() == t("shell.cross_source.nothing")
+    assert screen._table.isHidden()
+    assert screen._linked_split.isHidden()
 
 
 def test_a_source_name_the_list_holds_is_picked_quietly(window) -> None:

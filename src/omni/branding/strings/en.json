@@ -558,6 +558,7 @@
   "shell.cross_source.new_source": "New source",
   "shell.cross_source.no_key": "No key",
   "shell.cross_source.note": "Difference = first source − second source",
+  "shell.cross_source.nothing": "Nothing to compare yet — pick two of the sources listed.",
   "shell.cross_source.pick": "Pick two sources and an amount column in each.",
   "shell.cross_source.pick_one": "- Choose -",
   "shell.cross_source.place.page": "page {number}",
