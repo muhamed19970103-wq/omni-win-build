@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final
 
@@ -467,6 +468,272 @@ def _timeseries_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> E
     )
 
 
+#: أسماء الأعمدة اللي بتدل على دور، بالعربي والإنجليزي. الاسم لازم يطابق
+#: الاسم بالكامل (مش «فيه كلمة») — عمود اسمه «ملاحظة الميزانية» مش ميزانية.
+_BUDGET_NAMES = ("الميزانية", "الموازنة", "المخطط", "budget", "plan")
+_ACTUAL_NAMES = ("الفعلي", "الفعلى", "المنفذ", "actual", "actuals")
+_DIRECTION_NAMES = ("الاتجاه", "النوع", "direction", "kind")
+_LINE_NAMES = ("البند", "البيان", "line", "item")
+_AMOUNT_NAMES = ("المبلغ", "القيمة", "amount", "value", "net")
+_SECTION_NAMES = ("القسم", "التصنيف", "section", "activity")
+_MEASURED_NAMES = ("القياس", "المقاس", "القيمة المقاسة", "measured")
+_NOMINAL_NAMES = ("الاسمي", "المستهدف", "nominal", "target")
+_TOLERANCE_NAMES = ("التفاوت", "السماحية", "tolerance")
+_CUSTOMER_NAMES = ("العميل", "customer", "client")
+_DATE_NAMES = ("التاريخ", "تاريخ", "date", "day")
+
+
+def _find(columns: Sequence[str], names: Sequence[str]) -> str:
+    """أول عمود اسمه واحد من الأسماء بالظبط، أو فاضي."""
+    for name in names:
+        for column in columns:
+            if str(column).strip().lower() == name.lower():
+                return str(column)
+    return ""
+
+
+def _numbers(rows: Sequence[Sequence[Any]], position: int) -> list[Decimal]:
+    """الأرقام في عمود، وبتفشل لو فيه خلية مش رقم — المحرك مش بيخمّن."""
+    out: list[Decimal] = []
+    for row in rows:
+        if position >= len(row):
+            continue
+        value = row[position]
+        if value is None or value == "":
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, str)):
+            raise EngineError(f"خلية مش رقم: «{value}» — المحرك مش بيخمّن.")
+        try:
+            out.append(Decimal(str(value)))
+        except Exception as error:
+            raise EngineError(f"خلية مش رقم: «{value}» — المحرك مش بيخمّن.") from error
+    return out
+
+
+def _budget_report(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """`omni.business.budget`: انحراف الفعلي عن الميزانية بند بند."""
+    from omni.business import budget  # noqa: PLC0415
+
+    budget_column = _find(columns, _BUDGET_NAMES)
+    actual_column = _find(columns, _ACTUAL_NAMES)
+    if not budget_column or not actual_column:
+        raise EngineError(
+            "انحراف الميزانية محتاج عمودين بأسمائهم: «الميزانية» و«الفعلي» "
+            f"(أو budget/actual). الموجود: {', '.join(str(c) for c in columns)}."
+        )
+    line_column = _find(columns, _LINE_NAMES)
+    direction_column = _find(columns, _DIRECTION_NAMES)
+    budget_at = list(columns).index(budget_column)
+    actual_at = list(columns).index(actual_column)
+    line_at = list(columns).index(line_column) if line_column else -1
+    direction_at = list(columns).index(direction_column) if direction_column else -1
+    records: list[dict[str, Any]] = []
+    for position, row in enumerate(rows, start=1):
+        name = str(row[line_at]) if line_at >= 0 and line_at < len(row) else f"صف {position}"
+        direction = "cost"
+        if direction_at >= 0 and direction_at < len(row):
+            word = str(row[direction_at]).strip().lower()
+            if word in ("revenue", "إيراد", "ايراد", "إيرادات"):
+                direction = "revenue"
+        records.append(
+            {
+                "line": name,
+                "budget": row[budget_at] if budget_at < len(row) else None,
+                "actual": row[actual_at] if actual_at < len(row) else None,
+                "direction": direction,
+            }
+        )
+    try:
+        report = budget.report(records)
+    except budget.BudgetError as error:
+        raise EngineError(f"الميزانية مش قابلة للمقارنة: {error}") from error
+    shown: list[tuple[str, ...]] = []
+    for line in report.lines:
+        shown.append(
+            (
+                line.line,
+                str(line.budget),
+                str(line.actual),
+                str(line.variance),
+                "—" if line.variance_pct is None else f"{line.variance_pct}%",
+                "ملائم" if line.favourable else "غير ملائم",
+            )
+        )
+    return EngineResult(
+        engine="business.budget",
+        title="انحراف الميزانية",
+        columns=("البند", "الميزانية", "الفعلي", "الفرق", "الفرق %", "الحالة"),
+        rows=tuple(shown),
+        notes=(
+            f"الميزانية {report.budget_total} · الفعلي {report.actual_total} · "
+            f"الفرق {report.variance_total}",
+            f"بنود غير ملائمة: {report.adverse_count} · أسوأها: {report.worst_line or '—'}",
+            "الفرق = الفعلي − الميزانية، والحكم على الاتجاه: الإيراد الزيادة فيه "
+            "ملائمة، والتكلفة الزيادة فيها غير ملائمة.",
+        ),
+    )
+
+
+def _cashflow_summary(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """`omni.business.cashflow`: تجميع الحركات على أقسام النشاط."""
+    from omni.business import cashflow  # noqa: PLC0415
+
+    amount_column = _find(columns, _AMOUNT_NAMES)
+    if not amount_column:
+        raise EngineError("التدفق النقدي محتاج عمود مبلغ اسمه «المبلغ» أو amount/value/net.")
+    section_column = _find(columns, _SECTION_NAMES)
+    amount_at = list(columns).index(amount_column)
+    section_at = list(columns).index(section_column) if section_column else -1
+    flows = []
+    unknown_sections = 0
+    for row in rows:
+        if amount_at >= len(row):
+            continue
+        raw = row[amount_at]
+        if raw is None or raw == "":
+            continue
+        section = "operating"
+        if section_at >= 0 and section_at < len(row):
+            word = str(row[section_at]).strip().lower()
+            if word in cashflow.SECTIONS:
+                section = word
+            elif word:
+                unknown_sections += 1
+                continue
+        try:
+            flows.append(cashflow.Flow(section=section, line=str(row[0]), amount=raw))
+        except Exception as error:
+            raise EngineError(f"مبلغ مش مقروء: «{raw}» — التدفق مش بيتخمّن.") from error
+    if not flows:
+        raise EngineError("مفيش حركات بمبالغ في الجدول — التدفق محتاج مبالغ.")
+    summary = cashflow.summarise(flows)
+    shown = tuple((section, str(value)) for section, value in summary.sections.items())
+    notes = [
+        f"صافي التغيير {summary.net_change} · الافتتاحي {summary.opening_balance} · "
+        f"الختامي {summary.closing_balance}",
+        "الافتتاحي صفر لأن المحرك مابيسألش عنه من الشاشة — الرقم بيبقى صافي التغيير.",
+    ]
+    if not section_column:
+        notes.append("مفيش عمود قسم، فكل الحركات اتحطت في التشغيل (operating).")
+    elif unknown_sections:
+        notes.append(f"صفوف اتخطّت لأن قسمها مش معروف: {unknown_sections}.")
+    return EngineResult(
+        engine="business.cashflow",
+        title="التدفق النقدي",
+        columns=("القسم", "المبلغ"),
+        rows=shown,
+        notes=tuple(notes),
+    )
+
+
+def _tolerance_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """`omni.engineering.tolerance`: مطابقة القياس بالاسمي تحت تفاوت معلن."""
+    from omni.engineering import tolerance  # noqa: PLC0415
+
+    measured_column = _find(columns, _MEASURED_NAMES)
+    nominal_column = _find(columns, _NOMINAL_NAMES)
+    tolerance_column = _find(columns, _TOLERANCE_NAMES)
+    if not measured_column or not nominal_column or not tolerance_column:
+        raise EngineError(
+            "التفاوت محتاج تلات أعمدة بأسمائهم: «القياس» و«الاسمي» و«التفاوت» "
+            "(أو measured/nominal/tolerance)."
+        )
+    measured_at = list(columns).index(measured_column)
+    nominal_at = list(columns).index(nominal_column)
+    tolerance_at = list(columns).index(tolerance_column)
+    shown: list[tuple[str, ...]] = []
+    inside = 0
+    for position, row in enumerate(rows, start=1):
+        if max(measured_at, nominal_at, tolerance_at) >= len(row):
+            continue
+        try:
+            result = tolerance.check(
+                row[measured_at],
+                row[nominal_at],
+                absolute_tolerance=row[tolerance_at],
+            )
+        except Exception as error:
+            raise EngineError(f"صف {position}: قيمة مش مقروءة — {error}") from error
+        passed = bool(result.passed)
+        inside += 1 if passed else 0
+        shown.append(
+            (
+                str(position),
+                str(row[measured_at]),
+                str(row[nominal_at]),
+                str(row[tolerance_at]),
+                str(getattr(result, "margin", "")),
+                "داخل التفاوت" if passed else "بره التفاوت",
+            )
+        )
+    if not shown:
+        raise EngineError("مفيش صفوف فيها قياس واسمي وتفاوت.")
+    return EngineResult(
+        engine="engineering.tolerance",
+        title="التفاوت الهندسي",
+        columns=("الصف", "القياس", "الاسمي", "التفاوت", "الهامش", "الحكم"),
+        rows=tuple(shown),
+        notes=(
+            f"داخل التفاوت: {inside} من {len(shown)}.",
+            "التفاوت المطلق من العمود نفسه — مفيش تفاوت مفترض من عند المحرك.",
+        ),
+    )
+
+
+def _moment(value: Any, *, row: int) -> datetime:
+    """تاريخ من خلية: كائن جاهز، أو نص ISO، أو يوم/شهر/سنة — وإلا بيقول السبب."""
+    from datetime import date, datetime  # noqa: PLC0415
+
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day)  # noqa: DTZ001
+    text = str(value or "").strip()
+    for shape in ("%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(text[:10], shape)  # noqa: DTZ007
+        except ValueError:
+            continue
+    raise EngineError(f"صف {row}: التاريخ «{text}» مش مقروء — التحليل الجماعي محتاج تواريخ.")
+
+
+def _cohort_scan(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> EngineResult:
+    """`omni.business.cohorts`: بقاء العملاء شهريًا من أحداثهم."""
+    from omni.business import cohorts  # noqa: PLC0415
+
+    customer_column = _find(columns, _CUSTOMER_NAMES)
+    date_column = _find(columns, _DATE_NAMES)
+    if not customer_column or not date_column:
+        raise EngineError("التحليل الجماعي محتاج عمود «العميل» وعمود «التاريخ» بأسمائهم.")
+    customer_at = list(columns).index(customer_column)
+    date_at = list(columns).index(date_column)
+    events = []
+    for position, row in enumerate(rows, start=1):
+        if max(customer_at, date_at) >= len(row):
+            continue
+        events.append({"customer": row[customer_at], "ts": _moment(row[date_at], row=position)})
+    try:
+        matrix = cohorts.build(events)
+    except Exception as error:
+        raise EngineError(f"الأحداث مش قابلة للبناء: {error}") from error
+    shown = tuple(
+        (row.cohort, str(row.size), *[("—" if rate is None else str(rate)) for rate in row.rates])
+        for row in matrix.rows
+    )
+    headers = ("الدفعة", "العدد", *[f"فترة {index + 1}" for index in range(matrix.periods)])
+    return EngineResult(
+        engine="business.cohorts",
+        title="بقاء العملاء (دفعات شهرية)",
+        columns=headers,
+        rows=shown,
+        notes=(
+            "كل عميل بينضم لدفعة أول حدث له، والفترة اللي لسه ماجتش بتتكتب «—» مش صفر.",
+            "متوسط البقاء لكل فترة: "
+            + " · ".join("—" if r is None else str(r) for r in matrix.average),
+        ),
+    )
+
+
 def _public_callables(module: Any) -> tuple[str, ...]:
     """أسماء الدوال والأصناف العامة في باك مش معلن `__all__`.
 
@@ -566,6 +833,34 @@ ADAPTERS: Final[dict[str, Adapter]] = {
             title="سلسلة زمنية",
             needs="عمود تاريخ + عمود رقمي (٦ صفوف على الأقل)",
             run=_timeseries_scan,
+        ),
+        Adapter(
+            key="budget",
+            pack="omni.business",
+            title="انحراف الميزانية",
+            needs="عمود «الميزانية» + عمود «الفعلي» (والبند والاتجاه لو موجودين)",
+            run=_budget_report,
+        ),
+        Adapter(
+            key="cashflow",
+            pack="omni.business",
+            title="التدفق النقدي",
+            needs="عمود مبلغ (وعمود قسم operating/investing/financing لو موجود)",
+            run=_cashflow_summary,
+        ),
+        Adapter(
+            key="tolerance",
+            pack="omni.engineering",
+            title="التفاوت الهندسي",
+            needs="أعمدة «القياس» و«الاسمي» و«التفاوت»",
+            run=_tolerance_scan,
+        ),
+        Adapter(
+            key="cohorts",
+            pack="omni.business",
+            title="بقاء العملاء",
+            needs="عمود «العميل» + عمود «التاريخ»",
+            run=_cohort_scan,
         ),
         Adapter(
             key="baseline",

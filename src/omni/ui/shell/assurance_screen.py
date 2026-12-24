@@ -14,10 +14,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Final
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from omni.analysis.format_check import FormatCheckError, FormatReport, check_format
 from omni.assurance.engine import (
@@ -38,15 +46,26 @@ from omni.fiscal.money import as_decimal
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, ThreeWayVat, VatDoc, reconcile_three_way
 from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
 from omni.format.numbers import number_text
+from omni.format.reasons import arabic_reason
+from omni.storage.xlsx_stream import export_sheet_rows
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import SelectField
 from omni.ui.rules_panel import RulesPanel
+from omni.validation import ADMIT, ImportVerdict, check_frame
 
 #: المثنى في العربي بيغيّر الفعل كمان، مش الاسم بس («قاعدتان وقفتا»).
 _DUAL = 2
+
+#: أقصى عدد صفوف يقراها فحص القواعد: الطبقة نفسها بتفحص أول `SCAN_ROWS`،
+#: وسحب الجدول كله في الذاكرة لمحل ما بيفحصوش كلفة بلا فايدة.
+RULES_SCAN_ROWS: Final[int] = 5000
+
+#: أقصى طول لنصّ الدليل على الشاشة: الدليل الطويل بيتقصّ، ومكانه الكامل
+#: في التصدير.
+RULES_EVIDENCE_CHARS: Final[int] = 160
 
 __all__ = ["AssuranceScreen", "VatSource", "view_for"]
 
@@ -245,6 +264,8 @@ class AssuranceScreen(TokenWidget):
         self._format_report: FormatReport | None = None
         self._import_issues: tuple[Mapping[str, Any], ...] = ()
         self._format_rows: list[dict[str, Any]] = []
+        self._rules_verdict: ImportVerdict | None = None
+        self._rules_rows: list[dict[str, Any]] = []
 
         self._card = Card(t("shell.assurance.title"), theme_name, self, stretch=False)
         self._summary_label = QLabel(t("shell.assurance.empty"), self._card)
@@ -295,6 +316,7 @@ class AssuranceScreen(TokenWidget):
 
         tools = QWidget(self._card)
         tools_row = QHBoxLayout(tools)
+        self._tools_row = tools_row
         tools_row.setContentsMargins(0, 0, 0, 0)
         tools_row.setSpacing(self.tokens.space["sm"])
         tools_row.addWidget(self._summary_label)
@@ -340,6 +362,7 @@ class AssuranceScreen(TokenWidget):
 
         self._build_format_card(theme_name)
         self._build_vat_card(theme_name)
+        self._build_rules_check_card()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
@@ -611,6 +634,231 @@ class AssuranceScreen(TokenWidget):
         elif not self._import_issues:
             parts.append(t("shell.format.not_run"))
         self._format_summary.setText(" • ".join(parts))
+
+    # ----------------------------------------------------------- rules check
+
+    def _build_rules_check_card(self) -> None:
+        """أدوات وجدول «فحص القواعد» جوه كارت الفحص نفسه.
+
+        `omni.validation` كانت مبنية ومتستة بالكامل ومفيش شاشة بتنادي عليها:
+        الجدول كان بيتفحص بقواعد الضمان، والتحقق اللي بيقول «ده مخالف للقاعدة
+        كذا والدليل كذا» كان بيتنادى من الاستيراد بس. الأدوات هنا في سطر
+        الأزرار اللي فوق، والملاحظات تحت جدول الفحص: كارت رابع كان بيتضغط في
+        ارتفاع التاب ويقصّ سطوره.
+        """
+        theme_name = self.theme_name
+        self._rules_check_summary = QLabel(t("shell.rules.check.empty"), self._card)
+        self._rules_check_summary.setObjectName("CardSub")
+        self._rules_check_summary.setWordWrap(True)
+        self._rules_check_summary.setVisible(False)
+        self._rules_table = DataTable(
+            columns=[
+                Column(
+                    "code",
+                    t("shell.rules.check.columns.code"),
+                    kind="text",
+                    align="start",
+                    width=120,
+                ),
+                Column(
+                    "message",
+                    t("shell.rules.check.columns.message"),
+                    kind="text",
+                    align="start",
+                    prose=True,
+                ),
+                Column(
+                    "evidence",
+                    t("shell.rules.check.columns.evidence"),
+                    kind="text",
+                    align="start",
+                    width=200,
+                ),
+                Column(
+                    "rule",
+                    t("shell.rules.check.columns.rule"),
+                    kind="text",
+                    align="start",
+                    width=150,
+                ),
+                Column(
+                    "remediation",
+                    t("shell.rules.check.columns.remediation"),
+                    kind="text",
+                    align="start",
+                    width=200,
+                ),
+            ],
+            rows=[],
+            mode=theme_name,
+            page_size=10,
+            parent=self._card,
+            label=t("shell.rules.check.title"),
+        )
+        self._rules_table.setVisible(False)
+        self._rules_check_run = Button(
+            t("shell.rules.check.run"), "secondary", parent=self._card
+        )
+        self._rules_check_run.setObjectName("RulesCheckRun")
+        self._rules_check_run.clicked.connect(self.run_rules_check)
+        self._rules_check_export = Button(
+            t("shell.rules.check.export"), "secondary", parent=self._card
+        )
+        self._rules_check_export.setObjectName("RulesCheckExport")
+        # التصدير مقفول لحد ما يبقى فيه نتيجة: ملف فاضي اسمه «ملاحظات» أسوأ من
+        # زرار مقفول بيقول السبب.
+        self._rules_check_export.setEnabled(False)
+        self._rules_check_export.clicked.connect(self.choose_rules_export)
+        self._tools_row.addWidget(self._rules_check_export)
+        self._tools_row.addWidget(self._rules_check_run)
+        self._card.body.addWidget(self._rules_check_summary, 0)
+        self._card.body.addWidget(self._rules_table, 1)
+
+    def rules_summary(self) -> str:
+        """سطر كارت فحص القواعد زي ما هو معروض على الشاشة."""
+        return self._rules_check_summary.text()
+
+    def rules_rows(self) -> list[dict[str, Any]]:
+        """صفوف جدول فحص القواعد، للاختبار والعرض."""
+        return [dict(row) for row in self._rules_rows]
+
+    def rules_verdict(self) -> ImportVerdict | None:
+        """حصيلة آخر فحص قواعد، أو None لو لسه ما اتشغّلش."""
+        return self._rules_verdict
+
+    def run_rules_check(self) -> int:
+        """افحص الجدول المفتوح بطبقة التحقق. بيرجّع عدد الملاحظات."""
+        if self._source is None:
+            self._rules_verdict = None
+            self._rules_rows = []
+            self._rules_table.set_rows([])
+            self._rules_table.setVisible(False)
+            self._rules_check_export.setEnabled(False)
+            self._rules_check_summary.setText(t("shell.rules.check.empty"))
+            self._rules_check_summary.setVisible(True)
+            self.refused.emit(t("shell.rules.check.needs_table"))
+            return 0
+        connection, source = self._source
+        try:
+            described = connection.execute(f"DESCRIBE {quote_name(source)}").fetchall()
+            columns = [str(row[0]) for row in described]
+            fetched = connection.execute(
+                f"SELECT * FROM {quote_name(source)} LIMIT {RULES_SCAN_ROWS}"  # noqa: S608
+            ).fetchall()
+        except Exception as error:  # الجدول ممكن يكون اتقفل تحت إيدينا
+            self._rules_verdict = None
+            self._rules_rows = []
+            self._rules_table.set_rows([])
+            self._rules_table.setVisible(False)
+            self._rules_check_export.setEnabled(False)
+            self._rules_check_summary.setText(
+                t("shell.rules.check.failed", reason=arabic_reason(error, fallback_ar=str(error)))
+            )
+            return 0
+        records = [dict(zip(columns, row, strict=False)) for row in fetched]
+        try:
+            verdict = check_frame(records, subject=source, limit=RULES_SCAN_ROWS)
+        except (TypeError, ValueError) as error:
+            self._rules_verdict = None
+            self._rules_rows = []
+            self._rules_table.set_rows([])
+            self._rules_table.setVisible(False)
+            self._rules_check_export.setEnabled(False)
+            self._rules_check_summary.setText(
+                t("shell.rules.check.failed", reason=arabic_reason(error, fallback_ar=str(error)))
+            )
+            return 0
+        self._rules_verdict = verdict
+        self._fill_rules(rows=len(records))
+        self._rules_check_export.setEnabled(True)
+        return len(verdict.report.findings)
+
+    def _fill_rules(self, *, rows: int) -> None:
+        """جدول الملاحظات وسطر الحصيلة: القرار، والعدد، والفحوصات اللي اشتغلت."""
+        verdict = self._rules_verdict
+        shown: list[dict[str, Any]] = []
+        if verdict is not None:
+            # الملاحظات المعلوماتية («عدّى كذا فحص ومفيش ملاحظة») مش مشكلة،
+            # وصفّها في جدول الملاحظات بيخلي «نظيف» يبان كأن فيه عيب. بتظهر
+            # في الجدول بس لما القرار مش admit، وساعتها السياق بيفرق.
+            errors = verdict.report.errors
+            warnings = verdict.report.warnings
+            interesting = [*errors, *warnings]
+            if verdict.decision != ADMIT:
+                interesting += [
+                    item
+                    for item in verdict.report.findings
+                    if item not in errors and item not in warnings
+                ]
+            for finding in interesting:
+                evidence = finding.evidence
+                shown.append(
+                    {
+                        "code": finding.code,
+                        "message": finding.message_ar or finding.message_en,
+                        "evidence": _evidence_text(evidence),
+                        "rule": finding.rule_id or finding.source or "—",
+                        "remediation": finding.remediation_ar or "—",
+                    }
+                )
+        self._rules_rows = shown
+        self._rules_table.set_rows(shown)
+        self._rules_table.setVisible(bool(shown))
+        self._rules_check_summary.setVisible(True)
+        if verdict is None:
+            self._rules_check_summary.setText(t("shell.rules.check.empty"))
+            return
+        if not shown:
+            self._rules_check_summary.setText(
+                t("shell.rules.check.clean", checks=f"{verdict.checks_run:,}", rows=f"{rows:,}")
+            )
+            return
+        self._rules_check_summary.setText(verdict.summary_ar())
+
+    def choose_rules_export(self) -> Path | None:
+        """اختار ملف التصدير واكتب الملاحظات. بيرجّع المسار أو None."""
+        if self._rules_verdict is None:
+            self.refused.emit(t("shell.rules.check.export_needs_check"))
+            return None
+        suggested = str(Path.home() / "rules-findings.xlsx")
+        chosen, _ = QFileDialog.getSaveFileName(
+            self, t("shell.rules.check.export_title"), suggested, "Excel (*.xlsx)"
+        )
+        if not chosen:
+            return None
+        target = Path(chosen)
+        if target.suffix.lower() != ".xlsx":
+            target = target.with_suffix(".xlsx")
+        return self.export_rules(target)
+
+    def export_rules(self, target: str | Path) -> Path:
+        """اكتب الملاحظات في إكسل. المسار جاي من الحوار أو من الاختبار."""
+        verdict = self._rules_verdict
+        if verdict is None:
+            raise ValueError("no rules check to export")
+        header = [
+            t("shell.rules.check.columns.code"),
+            t("shell.rules.check.columns.message"),
+            t("shell.rules.check.columns.evidence"),
+            t("shell.rules.check.columns.rule"),
+            t("shell.rules.check.columns.remediation"),
+        ]
+        body: list[list[Any]] = [header]
+        for row in self._rules_rows:
+            body.append(
+                [
+                    row["code"],
+                    row["message"],
+                    row["evidence"],
+                    row["rule"],
+                    row["remediation"],
+                ]
+            )
+        body.append([])
+        body.append([t("shell.rules.check.sheet_decision"), verdict.summary_ar()])
+        path = Path(target)
+        export_sheet_rows([(t("shell.rules.check.sheet"), body)], path, right_to_left=True)
+        return path
 
     def has_run(self) -> bool:
         """Has a scan run against the table that is open now?
@@ -1064,6 +1312,22 @@ class AssuranceScreen(TokenWidget):
             )
         self._vat_table.set_rows(rows)
         self._vat_table.setVisible(bool(rows))
+
+
+def _evidence_text(evidence: Any) -> str:
+    """دليل الملاحظة كنص على الشاشة: الطويل بيتقصّ، والفاضي بيقول فاضي."""
+    if evidence is None or evidence == "":
+        return "—"
+    if isinstance(evidence, Mapping):
+        text = " · ".join(f"{key}: {value}" for key, value in evidence.items())
+    elif isinstance(evidence, (list, tuple)):
+        text = " · ".join(str(item) for item in evidence)
+    else:
+        text = str(evidence)
+    text = " ".join(text.split())
+    if len(text) > RULES_EVIDENCE_CHARS:
+        return text[: RULES_EVIDENCE_CHARS - 1] + "…"
+    return text or "—"
 
 
 def _counts_in_words(counts: Mapping[str, int], *, total: int) -> dict[str, str]:

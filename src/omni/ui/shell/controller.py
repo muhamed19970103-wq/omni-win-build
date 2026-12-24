@@ -1066,6 +1066,15 @@ class Shell(QObject):
         tax.add_button("tax_screen", t("shell.ribbon.tax_screen"), t("shell.ribbon.tax_screen_tip"))
         tax.add_button("tax_export", t("shell.ribbon.tax_export"), t("shell.ribbon.tax_export_tip"))
 
+        # كشف الحساب كان بيطلع ملف على القرص وبس: مفيش جدول على الشاشة،
+        # والرصيد الافتتاحي صفر دايمًا. الزرار ده بيفتح شاشة الكشف.
+        source_statement = ribbon.add_group("reports", t("shell.ribbon.statement_group"))
+        source_statement.add_button(
+            "customer_statement",
+            t("shell.ribbon.customer_statement"),
+            t("shell.ribbon.customer_statement_tip"),
+        )
+
         source = ribbon.add_group("reports", t("shell.ribbon.source"))
         source.add_button(
             "provenance", t("shell.common.source_of_number"), t("shell.ribbon.provenance_tip")
@@ -1920,6 +1929,7 @@ class Shell(QObject):
             "merge": self.open_merge,
             "trial_balance": self.export_trial_balance,
             "account_statement": self.export_account_statement,
+            "customer_statement": self.open_customer_statement,
             "dashboard_export": self.export_dashboard,
             "cross_source": self.open_cross_source,
             "pdf_excel": lambda: self.show_tab(getattr(self, "pdf_excel", None)),
@@ -2317,6 +2327,24 @@ class Shell(QObject):
                 model.connection, model.source, path, customer_ar=label
             ),
         )
+
+    def open_customer_statement(self) -> Any:
+        """افتح كشف حساب عميل على الجدول المفتوح، بالرصيد الافتتاحي والأعمدة."""
+        window = cast(Any, self.window)
+        model = getattr(window, "_model", None)
+        if model is None:
+            self.notify(t("shell.assurance.needs_table"), "warning")
+            return None
+        from omni.ui.shell.customer_statement_dialog import (  # noqa: PLC0415 - وقت الحاجة
+            CustomerStatementDialog,
+        )
+
+        dialog = CustomerStatementDialog(
+            model.connection, model.source, list(model.columns), window
+        )
+        dialog.exec()
+        self._customer_statement_dialog = dialog
+        return dialog
 
     def export_tax(self) -> Path | None:
         """صدّر آخر حساب ضريبي كتقرير وورد، من نفس الشاشة اللي عرضته.
