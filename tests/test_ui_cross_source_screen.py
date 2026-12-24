@@ -763,3 +763,20 @@ def test_a_failed_comparison_says_it_failed_and_shows_no_numbers(window, monkeyp
     assert "مفيش فروق" not in summary
     assert list(screen._table.rows) == []
     assert screen._totals.isVisible() is False
+
+
+def test_a_failed_comparison_says_so_and_keeps_its_reason(window, monkeypatch) -> None:
+    """DF-13: مقارنة بتفشل ما ينفعش تسيب جدول فاضي يتقرا «مفيش فروق»."""
+    screen = _open(window)
+    broken = RuntimeError("المصدر مش مقروء")
+
+    def explode(*_args: object, **_kwargs: object) -> None:
+        raise broken
+
+    monkeypatch.setattr(module, "compare_sources", explode)
+
+    assert screen.compare() is None
+    assert screen.last_error() is broken
+    assert "المقارنة ما اشتغلتش" in screen._summary.text()
+    assert "المصدر مش مقروء" in screen._summary.text()
+    assert screen._table.rows == []
