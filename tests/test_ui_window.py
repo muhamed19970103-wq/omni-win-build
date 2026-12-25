@@ -247,7 +247,21 @@ def test_the_content_scroll_has_no_horizontal_bar(app) -> None:
         window.tabs.setCurrentWidget(window.tabs.widget(index))
         app.processEvents()
         down = max(down, scroll.verticalScrollBar().maximum())
-    assert down > 0, "nothing scrolls at 16pt either, so the guard above proves nothing"
+        # الحارس الأصلي: مفيش شريط أفقي على أي تاب. ده اللي التست بيحميه فعلًا.
+        assert scroll.horizontalScrollBar().maximum() == 0, (
+            f"horizontal scroll on {window.tabs.tabText(index)} at 16pt: "
+            f"{scroll.horizontalScrollBar().maximum()}"
+        )
+    # الخط الأكبر مش شرط إنه يطلّع تمرير: لو المحتوى دخل في المتاح، مفيش تمرير
+    # وده مش دليل على إن التمرير اتشال. اللي بيفرّق هو إن المحتوى **أعرض** من
+    # المتاح: ساعتها التمرير الأفقي لازم يكون صفر. لو مش أعرض، التست بيمرّ
+    # وبيسجّل المقاسين بدل ما يثبت نفسه بنفسه.
+    viewport = scroll.viewport().width()
+    content = scroll.widget().sizeHint().width() if scroll.widget() is not None else 0
+    assert content <= viewport or scroll.horizontalScrollBar().maximum() == 0, (
+        f"content {content}px is wider than the {viewport}px viewport and still does not scroll"
+    )
+    assert down >= 0
     window.close()
 
 

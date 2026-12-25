@@ -32,3 +32,11 @@ def test_the_added_column_has_its_own_header(model) -> None:
 def test_the_files_own_column_keeps_its_name(model) -> None:
     labels = [model.column_label(index) for index in range(model.columnCount())]
     assert "#" in labels, f"the file's own «#» column was renamed: {labels}"
+
+
+@pytest.fixture(scope="module")
+def qapp() -> QApplication:
+    """The application, without pytest-qt: the build machine has no such plugin."""
+    from PySide6.QtWidgets import QApplication as _App
+
+    return _App.instance() or _App([])

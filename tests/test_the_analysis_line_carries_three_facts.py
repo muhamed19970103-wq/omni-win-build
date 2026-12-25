@@ -70,3 +70,11 @@ def test_the_analysis_table_does_not_show_hash_twice(qapp) -> None:
     assert t("shell.analysis.columns.index") != "#", (
         "the screen's row number still uses the file's own header"
     )
+
+
+@pytest.fixture(scope="module")
+def qapp() -> QApplication:
+    """The application, without pytest-qt: the build machine has no such plugin."""
+    from PySide6.QtWidgets import QApplication as _App
+
+    return _App.instance() or _App([])

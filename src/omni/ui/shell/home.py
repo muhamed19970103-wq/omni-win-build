@@ -173,7 +173,7 @@ class HomeScreen(QWidget):
         # ٢٥ ديسمبر ٢٠٢٦).
         self.next_card = Card(t("shell.home.next.title"), theme_name, header=True)
         self.next_state = QLabel("", self.next_card)
-        self.next_state.setObjectName("muted")
+        self.next_state.setObjectName("NextStepState")
         self.next_state.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.next_primary = Button(t("shell.home.next.quality"), kind="primary", parent=self.next_card)
         self.next_primary.clicked.connect(

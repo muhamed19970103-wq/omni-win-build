@@ -54,6 +54,7 @@ class JobCenter(QWidget):
         self.heading = QLabel(t("shell.common.jobs_center"), self)
         self.heading.setObjectName("cardTitle")
         self.tree = QTreeWidget(self)
+        self.tree.setObjectName("jobsTree")
         self.tree.setHeaderLabels(
             [
                 t("shell.jobs.column_task"),

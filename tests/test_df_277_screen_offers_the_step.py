@@ -72,7 +72,20 @@ def test_the_screen_offers_the_step_and_it_changes_the_line(
     button = getattr(window, "protect_button", None)
     assert button is not None, "the warning came with no way to act on it"
     assert button.text() == "احمي بعبارة"
-    assert "مش مشفّر" in window.protection_label.text()
+    # السطر بيفرق بالمنصة (DPAPI على ويندوز، «مش مشفّر» على لينكس): بنسأل
+    # المنصة بدل ما نثبّت نص واحدة منهم.
+    from omni.storage.keyprotect import (  # noqa: PLC0415 - داخل التست بقصد
+        NOTE_HEADLINE_AR_PROFILE_DPAPI,
+        NOTE_HEADLINE_AR_PROFILE_PLAIN,
+        active_scheme,
+    )
+
+    expected = (
+        NOTE_HEADLINE_AR_PROFILE_DPAPI
+        if active_scheme() == "dpapi-v1"
+        else NOTE_HEADLINE_AR_PROFILE_PLAIN
+    )
+    assert window.protection_label.text() == expected
 
     # مربع الحوار بيتبدل في التست: نفس المسار اللي الزرار بينده عليه.
     monkeypatch.setattr(

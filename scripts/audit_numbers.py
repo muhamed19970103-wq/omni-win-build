@@ -55,6 +55,14 @@ SOURCES: dict[str, str] = {
         "the line after an import: how many sheets were read and the open table's "
         "row and column counts, from the import report and the model"
     ),
+    "NextStepState": (
+        "the next-step card: which of the five steps the bar lists the reader is on, "
+        "from the list's own length"
+    ),
+    "jobsTree": (
+        "the job centre: the progress a runner reports for a job the program started, "
+        "read from the runner's own signals"
+    ),
     "ScopeNote": (
         "the line naming what a screen reads from: the open table's own name, not a count"
     ),

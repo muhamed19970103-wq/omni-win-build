@@ -38,7 +38,21 @@ def test_the_line_and_the_disk_change_together(tmp_path: Path, profile: Path) ->
     """الضابط قبل/بعد: قبل الحماية «مش مشفّر» وبلا ملح، وبعدها «محمي بعبارة»."""
     project = _encrypted(tmp_path)
     before = protection_headline_for(tmp_path / "proj" / "manifest.json")
-    assert "مش مشفّر" in before
+    # النص بيفرق بالمنصة: على ويندوز المفتاح ملفوف بـDPAPI (سطر «ملفوف بحساب
+    # ويندوز»)، وعلى لينكس سطر «مش مشفّر». التست بيسأل المنصة نفسها بدل ما
+    # يثبّت نص واحدة منهم.
+    from omni.storage.keyprotect import (  # noqa: PLC0415 - داخل التست بقصد
+        NOTE_HEADLINE_AR_PROFILE_DPAPI,
+        NOTE_HEADLINE_AR_PROFILE_PLAIN,
+        active_scheme,
+    )
+
+    expected = (
+        NOTE_HEADLINE_AR_PROFILE_DPAPI
+        if active_scheme() == "dpapi-v1"
+        else NOTE_HEADLINE_AR_PROFILE_PLAIN
+    )
+    assert before == expected
     assert not (tmp_path / "proj" / "kdf.json").exists()
     assert project.manifest["encryption"]["key_protection"] == SCHEME_PLAIN
 

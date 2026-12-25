@@ -749,7 +749,7 @@
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
-| **بنود دليلها مش لاقي أثره على الشجرة** | **11** |
+| **بنود دليلها مش لاقي أثره على الشجرة** | **2** |
 
 عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1746**.
 
@@ -758,15 +758,6 @@
 | البند | الحالة | مسارات مش لاقية أثرها |
 | --- | --- | --- |
 | P1-27 | خلص | `kdf.json` |
-| P1-64 | خلص | `tests/test_schema_export.py` |
-| P8-05 | خلص | `tests/test_analysis_timeseries.py` |
-| P8-06 | خلص | `tests/test_analysis_stats.py` |
-| P8-07 | خلص | `tests/test_analysis_regression.py` |
-| P8-08 | خلص | `tests/test_analysis_cluster.py` |
-| P8-12 | خلص | `tests/test_analysis_stats.py` |
-| P9-01 | خلص | `tests/test_assurance_benford.py` |
-| P9-05 | خلص | `tests/test_assurance_sampling.py` |
-| P9-12 | خلص | `tests/test_assurance_sampling.py` |
 | P13-03 | خلص | `tests/test_viz_interactive.py` |
 
 <!-- inventory:end -->
