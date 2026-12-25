@@ -86,6 +86,16 @@ jobs:
           if (-not $line) { throw "suite.log has no summary line" }
           $line.Line.Trim() | Set-Content suite-line.txt -Encoding utf8
           Write-Host ("suite line: " + $line.Line.Trim())
+      # DF-07: التستات بتثبّت backend مزيّف، فبتثبت الشكل والضوابط مش إن
+      # `CryptProtectData` اتنادى على حساب ويندوز حقيقي. الخطوة دي بتنشئ مشروع
+      # مشفّر على المكنة دي وتقرا الـscheme اللي المفتاح اتلف بيه: لو مش `dpapi`
+      # أو لقيت `keys/project.key` جنب الداتا، الجوب بيفشل وبيقول السبب بالرقم.
+      - name: Prove the key is wrapped by this Windows account
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python scripts/prove_dpapi_on_this_machine.py
+          if ($LASTEXITCODE -ne 0) { throw "the project key is not wrapped by this Windows account" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
