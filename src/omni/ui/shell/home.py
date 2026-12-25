@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMenu,
@@ -165,6 +166,49 @@ class HomeScreen(QWidget):
         # حقيقية من الجدول المفتوح: مساحة الشاشة كلها بتشتغل، ومفيش حاجة
         # مزخرفة بتتملا بيها.
         self._has_preview = False
+        # كارت «الخطوة اللي بعدها»: بعد الاستيراد الشاشة كانت بتسيب فراغ كبير
+        # تحت المعاينة، والمستخدم كان لازم يعرف لوحده إن الخطوة الجاية هي
+        # «فحص الجدول». زرار واحد أساسي للخطوة الجاية، والاختيارات التانية
+        # أصغر تحته — تلات أزرار بنفس الوزن بتسيب القرار للمستخدم (قرار الوالد،
+        # ٢٥ ديسمبر ٢٠٢٦).
+        self.next_card = Card(t("shell.home.next.title"), theme_name, header=True)
+        self.next_state = QLabel("", self.next_card)
+        self.next_state.setObjectName("muted")
+        self.next_state.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.next_primary = Button(t("shell.home.next.quality"), kind="primary", parent=self.next_card)
+        self.next_primary.clicked.connect(
+            lambda _checked=False: self.action_chosen.emit("quality")
+        )
+        primary_row = QHBoxLayout()
+        primary_row.setContentsMargins(0, 0, 0, 0)
+        primary_row.setSpacing(self._tokens.space["sm"])
+        primary_row.addWidget(self.next_state, 1)
+        primary_row.addWidget(self.next_primary, 0)
+        self.next_card.add(_box(primary_row, self.next_card))
+        self.next_buttons: dict[str, Button] = {"quality": self.next_primary}
+        alternatives = QHBoxLayout()
+        alternatives.setContentsMargins(0, 0, 0, 0)
+        alternatives.setSpacing(self._tokens.space["sm"])
+        hint = QLabel(t("shell.home.next.alternatives"), self.next_card)
+        hint.setObjectName("muted")
+        alternatives.addWidget(hint, 0)
+        for role, key in (
+            ("clean", "shell.home.next.clean"),
+            ("analysis", "shell.home.next.analysis"),
+        ):
+            button = Button(t(key), kind="ghost", size="sm", parent=self.next_card)
+            button.clicked.connect(
+                lambda _checked=False, role=role: self.action_chosen.emit(role)
+            )
+            alternatives.addWidget(button, 0)
+            self.next_buttons[role] = button
+        alternatives.addStretch(1)
+        self.next_card.add(_box(alternatives, self.next_card))
+        self.next_card.setVisible(False)
+        # مباشرة تحت المعاينة: الكارت اللي بيخص الملف لازم يبقى جنبه، والفراغ
+        # يفضل تحته هو (كان بينهم ١٨٠ بكسل).
+        grid.addWidget(self.next_card, 7, 0, 1, 2, Qt.AlignmentFlag.AlignTop)
+
         self.preview_card = Card(t("shell.home.preview"), theme_name, stretch=False, header=True)
         # أدوات الرأس: بحث بيصفّي الصفوف المحمّلة، وأعمدة بتخفي وتظهر. البحث
         # والفلترة الكاملة مكانها شاشة البيانات اللي فيها صف فلتر لكل عمود.
@@ -204,10 +248,26 @@ class HomeScreen(QWidget):
         grid.setRowStretch(4, 0)
         # المساحة الزيادة بتروح لصف واحد بس: الحالة الفاضية لو مفيش مشروع،
         # والمعاينة لو فيه. لو الاتنين خدوا stretch الفراغ بيتقسم بينهم.
-        grid.setRowStretch(5, 1)
+        # الفراغ كله بيروح لصف فاضي بعد الكارت، مش لصف فوقه: غير كده الكارت
+        # بيتزق لآخر الصفحة ويبان منفصل عن المعاينة اللي بيخصها.
+        grid.setRowStretch(5, 0)
         grid.setRowStretch(6, 0)
+        grid.setRowStretch(7, 0)
+        grid.setRowStretch(8, 1)
         self._grid = grid
         grid.setAlignment(self.title, Qt.AlignmentFlag.AlignRight)
+
+    def set_next_step(self, index: int, name: str, total: int = 5) -> str:
+        """Show where the user is in the five steps, and the buttons that go on.
+
+        ``index`` is one-based: 1 means the file is in and the next thing is
+        step 2. The card stays hidden until a file is actually open.
+        """
+        self.next_state.setText(
+            t("shell.home.next.state", step=f"{index:,}", total=f"{total:,}", name=name)
+        )
+        self.next_card.setVisible(True)
+        return self.next_state.text()
 
     def set_preview(
         self, columns: list[str], rows: list[tuple[Any, ...]], numeric: set[str] | None = None

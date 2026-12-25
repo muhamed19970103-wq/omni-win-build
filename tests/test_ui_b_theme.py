@@ -235,21 +235,21 @@ def test_the_kpi_strip_holds_four_cards_and_takes_values() -> None:
     assert strip.texts() == ["40", "3", "0", "—"]
 
 
-def test_the_shell_fills_the_kpis_from_the_open_dataset() -> None:
+def test_the_shell_does_not_repeat_the_row_count_in_a_floating_card() -> None:
+    """The row count lives in the file line and the status bar, not a third card.
+
+    The card used to sit above the tab strip, overlapping the file line, while
+    saying the same number the line above it already said (قرار الوالد،
+    ٢٥ ديسمبر ٢٠٢٦).
+    """
     window = _window()
     assert window.shell is not None
     cards = window.shell.kpi.cards
-    values = [card.value_text for card in cards]
-    assert values[0] == "40"
-    # البطاقة اللي كانت بتقول «القيود المرحّلة» وهي بتعد أعمدة اتشالت: رقم باسم
-    # حاجة ورقمه حاجة تانية أسوأ من رقم غايب.
     titles = [card.title.text() for card in cards]
+    assert t("shell.kpi.rows_loaded") not in titles, titles
     assert not any("المرحّلة" in title for title in titles), titles
-    # كارتين، مش تلاتة: البطاقة التالتة كانت بتقول «القيود المرحّلة» وهي بتعد
-    # أعمدة، واتشالت بقرار. اللي فاضل بيقيس حاجة موجودة فعلًا.
-    # كارت «ملاحظات الفحص» مابيظهرش قبل ما الفحص يجري: كارت بشرطة لوحده
-    # بيتقري فراغ، والقاعدة إن اللي مالوش بيانات بيتشال بدل ما يتطبع «—».
-    assert titles == [t("shell.kpi.rows_loaded")], titles
+    # وشريط بلا كروت بيتخفي: فراغ بعرض الشاشة فوق التابات مش مكان.
+    assert not window.shell.kpi.isVisible() or cards, "strip is visible with no cards"
 
 
 def test_the_quality_notes_card_appears_only_with_a_real_count() -> None:

@@ -54,7 +54,6 @@ from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import SelectField
-from omni.ui.rules_panel import RulesPanel
 from omni.validation import ADMIT, ImportVerdict, check_frame
 
 #: المثنى في العربي بيغيّر الفعل كمان، مش الاسم بس («قاعدتان وقفتا»).
@@ -229,7 +228,6 @@ def _reference_column(column: str, aliases: dict[str, str]) -> str:
 
 
 #: أطول ارتفاع لحاوية نتايج القواعد جوه كارت الفحص. اللي أطول منها بيتسكرول.
-RULES_MAX_HEIGHT = 240
 
 
 class AssuranceScreen(TokenWidget):
@@ -343,22 +341,12 @@ class AssuranceScreen(TokenWidget):
         self._sample_table.setVisible(False)
 
         # الأدوات فوق والجدول بياخد الباقي: زرار فوق وسط الشاشة بيضيع.
-        # نتايج تقييم القواعد بتتحط جوه كارت الفحص نفسه، تحت النتايج وفوق جدول
-        # العينة: كارت تالت كان بياخد مساحة من كارت ض.ق.م على الشاشات القصيرة
-        # (عنوانه بيتقصّ). الحاوية بتسكرول جواها بس، عشان الحزمة الطويلة ما
-        # تبلعش الشاشة كلها.
-        self.rules = RulesPanel(theme_name, self._card)
-        self.rules_host = QScrollArea(self._card)
-        self.rules_host.setObjectName("rulesHost")
-        self.rules_host.setWidgetResizable(True)
-        self.rules_host.setWidget(self.rules)
-        self.rules_host.setVisible(False)
-        # الحاوية بتاخد قدّ السطور بالظبط، وبسقف لما الحزمة تطول.
-        self.rules.height_needed.connect(self._fit_rules_host)
-
+        # لوحة «نتائج تقييم القواعد» اتشالت من الشاشة في 0.1.38: مفيش تعبيرات
+        # قواعد في الباك (٥٨ قاعدة نصية، صفر تعبير)، فمفيش حاجة تغذّيها وكانت
+        # بتفضل مقفولة مهما حصل. الودجت نفسه (`omni.ui.rules_panel`) لسه موجود
+        # لـ0.1.39. البند DF-21 مفتوح على كده.
         self._card.body.addWidget(tools, 0)
         self._card.body.addWidget(self._table, 1)
-        self._card.body.addWidget(self.rules_host, 0)
         self._card.body.addWidget(self._sample_table, 1)
 
         self._build_format_card(theme_name)
@@ -404,34 +392,6 @@ class AssuranceScreen(TokenWidget):
             reviewed = False
         self._vat_signoff.setText("" if reviewed else t("shell.signoff.unreviewed"))
         self._vat_signoff.setVisible(not reviewed)
-
-    def show_rules(self, evaluation: Any) -> int:
-        """اعرض نتائج تقييم القواعد لسجل واحد، وارجّع عدد النتايج اللي اتعرضت.
-
-        الوسم على كل نتيجة قاعدة لم تُراجع بييجي من المحرك
-        (`RuleOutcome.approval_flag`)، والشاشة مش بتحسبه.
-        """
-        count = self.rules.show_evaluation(evaluation)
-        # الارتفاع اللي السطور محتاجاه، مش `minimumHeight` (٢٥px): القياس على
-        # ١٠٠٪/١٢٥٪/١٥٠٪ طلّع الحاوية ٢٥px و`sizeHint` بتاع اللوحة ١٩٣px،
-        # فالنتايج كانت شريط والشارح مش بيفتح (max = 0) — يعني صفوف مش مقروءة.
-        self._fit_rules_host(self.rules.sizeHint().height())
-        self.rules_host.setVisible(True)
-        # الكارت لازم يعيد حساب مقاسه بعد ما الحاوية اتثبّت ارتفاعها، وإلا
-        # الكارت بيفضل على مقاسه القديم وبيقصّ اللوحة (القياس: كارت ١٥٣px
-        # ولوحة ١٦٥px — صف واحد ظاهر من ٨).
-        self._card.updateGeometry()
-        self._card.adjustSize()
-        inner = self._scroll.widget()
-        if inner is not None:
-            inner.adjustSize()
-        return count
-
-    def _fit_rules_host(self, needed: int = 0) -> None:
-        """الحاوية على قد سطور اللوحة، وبسقف: اللي أطول منه بيتسكرول جواها."""
-        if not needed:
-            needed = self.rules.minimumHeight() or self.rules.sizeHint().height()
-        self.rules_host.setFixedHeight(min(max(needed, 0), RULES_MAX_HEIGHT))
 
     def _build_vat_card(self, theme_name: str) -> None:
         """كارت مطابقة ض.ق.م الثلاثية: تلات مصادر، جدول فترات، وزرار «طابق»."""

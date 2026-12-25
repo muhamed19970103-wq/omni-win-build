@@ -13,17 +13,21 @@
 
 from __future__ import annotations
 
+import math
+
 from typing import Any, Final
 
 import polars as pl
 from PySide6.QtWidgets import (
+    QHBoxLayout,
     QLabel,
     QSizePolicy,
     QVBoxLayout,
+    QWidget,
 )
 
 from omni.analysis.anomaly import iqr_flags
-from omni.analysis.money_flow import MoneyReport, analyse_money
+from omni.analysis.money_flow import MoneyReport, amount_column_name, analyse_money
 from omni.analysis.profile import profile_frame
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
@@ -141,7 +145,21 @@ class AnalysisScreen(TokenWidget):
             label.setWordWrap(True)
 
         self._card.add(self._summary_label)
-        self._card.add(self._table)
+        # الجدول والشريط الجانبي جنب بعض: الشاشة كانت بتسيب فراغ كبير تحت
+        # الجدول، والمعلومة اللي بتشرحه كانت تحتيه في كارت تاني (قرار الوالد،
+        # ٢٥ ديسمبر ٢٠٢٦). القراءة التحليلية مكانها جنب الجدول مش تحته.
+        self._side = QWidget(self._card)
+        self._side.setObjectName("analysisSide")
+        self._side_layout = QVBoxLayout(self._side)
+        self._side_layout.setContentsMargins(0, 0, 0, 0)
+        self._side_layout.setSpacing(self.tokens.space["sm"])
+        table_row = QWidget(self._card)
+        self._table_row = QHBoxLayout(table_row)
+        self._table_row.setContentsMargins(0, 0, 0, 0)
+        self._table_row.setSpacing(self.tokens.space["sm"])
+        self._table_row.addWidget(self._side, 0)
+        self._table_row.addWidget(self._table, 1)
+        self._card.add(table_row)
 
         # القراءة التحليلية (الارتباط والشواذ والترتيب) مكانها مع تفاصيل الأعمدة،
         # عشان الجدول ياخد الارتفاع كله زي التصميم.
@@ -157,9 +175,10 @@ class AnalysisScreen(TokenWidget):
         self._details.add_header_widget(self._profile_toggle)
         self._profile.setVisible(False)
         self._details.add(self._profile)
-        self._details.add(self._correlation_label)
-        self._details.add(self._anomaly_label)
-        self._details.add(self._ranking_label)
+        self._side_layout.addWidget(self._correlation_label)
+        self._side_layout.addWidget(self._anomaly_label)
+        self._side_layout.addWidget(self._ranking_label)
+        self._side_layout.addStretch(1)
 
         # الصفحة بتتمرّر رأسيًا: على ٩٠٠px كارت التعريف بيتزنق تحت حاجته
         # (٢٥١ من ٣٧٧)، فيرسم عناوينه فوق جدول الأعمدة — تراكب نص. بالتمرير
@@ -304,27 +323,11 @@ class AnalysisScreen(TokenWidget):
         # كل عدّاد بياخد صيغته: «3 صفوف» مش «3 صفًا» و«صفّان» مش «2 صف» (DF-190).
         # سطر واحد: العدّاد ثم المبلغ. «مفيش صفوف مكررة» شرح مكانه مش هنا —
         # الصفوف المكررة بتتقال لما تبقى موجودة، وسطر طويل بياخد صفوف الجدول.
-        duplicates = (
-            t(
-                "shell.analysis.summary.duplicates",
-                duplicates=count_of(
-                    profile.duplicate_rows,
-                    "shell.analysis.noun.duplicates",
-                    latin=True,
-                    group=True,
-                ),
-            )
-            if profile.duplicate_rows
-            # «مفيش مكرر» جزء من الحصيلة زي عدد الصفوف: السطر كان بيسيبها لما
-            # مفيش مكرر، فالمستخدم ما كانش عارف إذا اتفحصت ولا لأ.
-            else t("shell.analysis.summary.no_duplicates")
-        )
         self._money = analyse_money(frame, direction=self._money_direction)
         self._summary = t(
             "shell.analysis.summary.line",
             rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
             columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
-            duplicates=duplicates,
             money=self._money_text(self._money),
         )
         self._rows = [
@@ -389,58 +392,31 @@ class AnalysisScreen(TokenWidget):
         """سطر الحصيلة بعد ما اتجاه الفلوس اتغيّر، من نفس عدّادات الشاشة."""
         profile = profile_frame(self._frame)
         self._money = analyse_money(self._frame, direction=self._money_direction)
-        duplicates = (
-            t(
-                "shell.analysis.summary.duplicates",
-                duplicates=count_of(
-                    profile.duplicate_rows,
-                    "shell.analysis.noun.duplicates",
-                    latin=True,
-                    group=True,
-                ),
-            )
-            if profile.duplicate_rows
-            else t("shell.analysis.summary.no_duplicates")
-        )
+        # تلات حقائق: فيه كام صف، كام عمود، وأهم رقم. الصفوف المكررة وسطر
+        # الترتيب وأكبر شهر ليهم أماكنهم في تفاصيل الشاشة.
         return t(
             "shell.analysis.summary.line",
             rows=count_of(profile.rows, "shell.analysis.noun.rows", latin=True, group=True),
             columns=count_of(profile.columns, "shell.analysis.noun.columns", latin=True),
-            duplicates=duplicates,
             money=self._money_text(self._money),
         )
 
     def _money_text(self, report: MoneyReport) -> str:
-        """سطر المبلغ: الإجمالي، مجموع أكبر بند، وأكبر شهر — أرقام بلا شرح.
+        """إجمالي المبلغ بس: سطر الحصيلة بيحمل تلات حقائق، مش ستة.
 
-        «مجموع «رواتب» 288,000.00» مش «أكبر بند»: الرقم ده تجميع صفوف، والصف
-        الواحد في الجدول 96,000.00 — من غير كلمة «مجموع» القارئ بيفتكر الرقم غلط.
+        «مجموع أكبر بند» و«أكبر شهر» كانوا بيتكرروا في نفس السطر مع سطر
+        الترتيب، والقارئ بياخد سطر طويل بمحاذاة واحدة مش هيقراه (قرار الوالد،
+        ٢٥ ديسمبر ٢٠٢٦). الباقي مكانه تفاصيل الشاشة والجدول.
         """
         if not report.usable:
             return t("shell.analysis.money.none")
         total = number_text(report.total, "money")
+        column = amount_column_name(report)
+        if column:
+            # اسم العمود اللي في الملف، مش كلمة من عندنا: «الصافي 1,200.50».
+            return t("shell.analysis.money.column_short", column=column, total=total)
         word = "expense_short" if report.direction == "expense" else "revenue_short"
-        parts = [t(f"shell.analysis.money.{word}", total=total)]
-        if report.lines:
-            top = report.lines[0]
-            parts.append(
-                t(
-                    "shell.analysis.money.top",
-                    label=top.label,
-                    amount=number_text(top.amount, "money"),
-                    share=f"{top.share:.1f}",
-                )
-            )
-        if report.months:
-            biggest = max(report.months, key=lambda line: line.amount)
-            parts.append(
-                t(
-                    "shell.analysis.money.month_short",
-                    month=biggest.label,
-                    amount=number_text(biggest.amount, "money"),
-                )
-            )
-        return " · ".join(part for part in parts if part)
+        return t(f"shell.analysis.money.{word}", total=total)
 
     @property
     def money(self) -> MoneyReport | None:
@@ -505,7 +481,10 @@ class AnalysisScreen(TokenWidget):
                 except (pl.exceptions.ComputeError, pl.exceptions.InvalidOperationError):
                     # عمود لا يقبل التحويل إلى رقم لا يدخل في الارتباط.
                     continue
-                if value is None:
+                # `pl.corr` بيرجّع NaN (مش None) لما التباين صفر أو الصفوف قليلة،
+                # و`abs(nan) > x` دايمًا False فـ`best` كان بياخد NaN ويطبع
+                # «nan+» على الشاشة. أي قيمة مش منتهية مش ارتباط.
+                if value is None or not math.isfinite(float(value)):
                     continue
                 strength = abs(float(value))
                 if best is None or strength > abs(best[0]):

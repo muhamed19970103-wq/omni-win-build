@@ -15,9 +15,10 @@ from pathlib import Path
 
 from omni.storage.keyprotect import (
     NOTE_HEADLINE_AR_PLAIN,
+    SCHEME_PASSPHRASE,
     protection_headline_ar,
 )
-from omni.storage.project import profile_key_scheme
+from omni.storage.project import profile_entry_path, profile_key_scheme
 
 #: الملفات اللي بتخلّي المجلد مشروع تخزين.
 MANIFEST_NAME = "manifest.json"
@@ -66,3 +67,32 @@ def protection_headline_for(source: Path | None) -> str:  # noqa: PLR0911 - كل
         )
     # مشفّر ومفتاحه مش في مكان معروف: منقولش حاجة عن حالة مش إحنا عارفينها.
     return ""
+
+
+def passphrase_offer_for(source: Path | None) -> Path | None:
+    """DF-277: جذر المشروع اللي محتاج خطوة «احمي بعبارة»، أو None.
+
+    الخطوة بتتعرض لما يكون الملف جوه مشروع مشفّر ومفتاحه موجود فعلًا (في البروفايل
+    أو جنب الداتا) ولسه **مش** ملفوف بعبارة. مشروع مش مشفّر مالوش مفتاح يتلفّ،
+    والمشروع اللي مفتاحه ضايع مالوش حاجة نحميها — الاتنين بيرجّعوا None.
+    """
+    if source is None:
+        return None
+    root = project_root_for(Path(source))
+    if root is None:
+        return None
+    try:
+        manifest = json.loads((root / MANIFEST_NAME).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    encryption = manifest.get("encryption", {})
+    if not encryption.get("enabled"):
+        return None
+    project_id = str(manifest.get("project_id", ""))
+    if not project_id:
+        return None
+    if profile_key_scheme(project_id) == SCHEME_PASSPHRASE:
+        return None
+    if not profile_entry_path(project_id).exists() and not (root / "keys" / "project.key").exists():
+        return None
+    return root

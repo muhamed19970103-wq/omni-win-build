@@ -19,6 +19,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QApplication
 
+from omni.branding.catalog import t
 from omni.ui import b_theme
 from omni.ui.app import create_app
 from omni.ui.grid import DuckTableModel, VirtualGrid
@@ -74,7 +75,7 @@ def test_the_pinned_block_is_the_same_model_and_the_same_choice(view: VirtualGri
     assert view.pinned.selectionModel() is view.selectionModel()
     shown = [c for c in range(view.model().columnCount()) if not view.pinned.isColumnHidden(c)]
     assert shown == list(range(view.pinned_count)) == [0, 1]
-    assert view.model().column_label(0) == "#"
+    assert view.model().column_label(0) == t("shell.grid.row_number")
     assert view.pinned.horizontalHeader().sectionSize(0) == view.horizontalHeader().sectionSize(0)
 
 

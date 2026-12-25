@@ -484,6 +484,36 @@ def project_init(
     project.close()
 
 
+@project_app.command("protect")
+def project_protect(
+    root: Path = typer.Argument(..., help="مسار المشروع"),
+    passphrase_stdin: bool = typer.Option(
+        False, "--passphrase-stdin", help="اقرا عبارة السر من stdin بدل السؤال"
+    ),
+) -> None:
+    """DF-277: احمي مفتاح المشروع بعبارة من اختيارك.
+
+    من غير العبارة مفيش حد يقرا الداتا، ومفتاح الاسترجاع المطبوع هو الطريق الراجع.
+    """
+    import sys  # noqa: PLC0415
+
+    from omni.storage.project import Project  # noqa: PLC0415
+
+    passphrase = (
+        sys.stdin.readline().rstrip("\n")
+        if passphrase_stdin
+        else typer.prompt("عبارة السر", hide_input=True)
+    )
+    try:
+        project = Project.open(root)
+        scheme = project.protect_key_with_passphrase(passphrase)
+        project.close()
+    except Exception as error:  # noqa: BLE001 - كل رفض بيطلع للمستخدم برسالته
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo(json.dumps({"root": str(root), "key_protection": scheme}, ensure_ascii=False))
+
+
 @project_app.command("recovery-key")
 def project_recovery_key(root: Path = typer.Argument(...)) -> None:
     """Print a fresh recovery key for an existing project, and show it once."""

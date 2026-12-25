@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from datetime import datetime
 from pathlib import Path
+import re
 from typing import Any, Final, cast
 
 from PySide6.QtCore import QObject, Qt, Signal
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QPushButton,
     QStatusBar,
     QToolBar,
     QVBoxLayout,
@@ -66,7 +68,13 @@ from omni.ui.project_file import (
 )
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
-from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
+from omni.ui.shell.b_shell import (
+    ACCOUNT_GROUPS,
+    NAV_ITEMS,
+    STEPS,
+    SideNav,
+    StepBar,
+)
 from omni.ui.shell.bank_screen import BankScreen
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.clean_screen import CleanDialog
@@ -1532,7 +1540,7 @@ class Shell(QObject):
         )
         if started:
             if self.jobs is not None:
-                self.jobs.track(t("shell.sort.job", column=column), runner)
+                self.track_job(t("shell.sort.job", column=column), runner)
             self.notify(t("shell.sort.running", column=column), "info")
         return started
 
@@ -1653,7 +1661,7 @@ class Shell(QObject):
         )
         if started:
             if self.jobs is not None:
-                self.jobs.track(t("shell.errors.job"), runner)
+                self.track_job(t("shell.errors.job"), runner)
             self.notify(t("shell.errors.running"), "info")
         return started
 
@@ -1724,7 +1732,7 @@ class Shell(QObject):
         )
         if started:
             if self.jobs is not None:
-                self.jobs.track(t("shell.find.job", query=query), runner)
+                self.track_job(t("shell.find.job", query=query), runner)
             self.notify(t("shell.find.running", query=query), "info")
         return started
 
@@ -1793,7 +1801,7 @@ class Shell(QObject):
         )
         if started:
             if self.jobs is not None:
-                self.jobs.track(t("shell.group.job", columns=names), runner)
+                self.track_job(t("shell.group.job", columns=names), runner)
             self.notify(t("shell.group.running", columns=names), "info")
         return started
 
@@ -2770,6 +2778,12 @@ class Shell(QObject):
             self.show_tab(self.templates)
         elif role == "demo":
             self.load_sample(self._first_sample_id())
+        elif role == "quality":
+            self.show_tab(self.assurance)
+        elif role == "clean":
+            self.open_clean()
+        elif role == "analysis":
+            self.show_tab(self.analysis)
         else:
             self.notify(t("shell.controller.selected", name=role), "info")
 
@@ -3026,7 +3040,16 @@ class Shell(QObject):
             self.home.show_empty(rows == 0)
             columns, preview, numeric = self._home_preview(model)
             self.home.set_preview(columns, preview, numeric)
-        cards = [Kpi(t("shell.kpi.rows_loaded"), rows)]
+            # بعد ما الملف يفتح، الكارت بيقول الخطوة الجاية بالاسم وبزرار حقيقي.
+            # من غير ملف مفيش خطوة جاية، فالكارت بيتخفي بدل ما يعد وعدًا فاضي.
+            if rows:
+                self.home.set_next_step(2, t("shell.steps.quality"), len(STEPS))
+            else:
+                self.home.next_card.setVisible(False)
+        # كارت «الصفوف المحمّلة» اتشال (قرار الوالد، ٢٥ ديسمبر ٢٠٢٦): نفس العدد
+        # مكتوب في سطر الملف فوق وفي شريط الحالة تحت، والكارت كان طالع فوق سطر
+        # التابات ومتقاطع مع سطر الملف. الرقم مش جديد، ومكانه الغلط.
+        cards: list[Kpi] = []
         # كارت «ملاحظات الجودة» بيظهر بعدد محسوب أو مايظهرش خالص: كارت فاضي
         # بشرطة بيتقري فراغ، والقاعدة إن القسم اللي مالوش بيانات بيتشال.
         notes = getattr(self, "assurance", None)
@@ -3075,8 +3098,10 @@ class Shell(QObject):
         return t("shell.kpi.elapsed.value", seconds=shown)
 
     def _set_kpi_cards(self, cards: list[Kpi]) -> int:
-        """Hand the strip its cards for the screen in front."""
+        """Hand the strip its cards for the screen in front, or hide it empty."""
         self.kpi.set_cards(cards)
+        # شريط بلا كروت بيقعد فراغ بعرض الشاشة فوق التابات.
+        self.kpi.setVisible(bool(cards))
         return len(cards)
 
     def _kpis_for_assurance(self) -> int:
@@ -3204,7 +3229,7 @@ class Shell(QObject):
             return cast("dict[str, Any]", prepared)
 
         if self.jobs is not None:
-            self.jobs.track(t("shell.controller.loading", name=target.name), runner)
+            self.track_job(t("shell.controller.loading", name=target.name), runner)
         self.notify(t("shell.controller.loading", name=target.name), "info")
         runner.start(work)
         return None
@@ -3237,6 +3262,7 @@ class Shell(QObject):
             self._on_load_failed(f"{type(error).__name__}: {error}")
             return
         self.load_state["facts"] = facts
+        self.clear_error_details()
         self._after_load(facts)
         self._clear_import_status()
 
@@ -3250,6 +3276,11 @@ class Shell(QObject):
         # النص العربي اللي الخدمة بنته بيوصل زي ما هو؛ `explain` للاستثناءات
         # اللي لسه إنجليزي.
         self.report_problem(t("shell.controller.load_failed", source=name), user_reason(message))
+        self.offer_error_details(
+            message,
+            self._short_failure_line(name, message),
+            full_sentence=user_reason(message),
+        )
         self._clear_import_status()
 
     def update_project_bar(self, facts: dict[str, Any] | None = None) -> int:
@@ -3494,7 +3525,10 @@ class Shell(QObject):
         (`has_source`) عشان ما يحصلش تناقض بين السطر وكارت تحته بيقول
         «لا جدول مفتوح».
         """
-        on_file = ("dashboard", "analysis", "review_screen", "assurance", "cross_source")
+        # تاب «التحليل» مش في القايمة: الشريط فوقه بيقول «الملف ده: … صفوف … أعمدة»
+        # وشريط الحالة تحت بيقول العدد، فسطر النطاق كان تالت مكان لنفس الكلام
+        # (قرار الوالد، ٢٥ ديسمبر ٢٠٢٦ — التكرار في شريط بعرض الشاشة بيتشال).
+        on_file = ("dashboard", "review_screen", "assurance", "cross_source")
         off_file = {
             "bank": (
                 t("shell.scope.needs.bank_table")
@@ -3580,6 +3614,93 @@ class Shell(QObject):
         """A failure the user has to see: a dialog with the reason, never silence."""
         QMessageBox.critical(self.window, headline, detail or headline)
         self.notify(headline, "danger")
+
+    @staticmethod
+    def _short_failure_line(name: str, message: str) -> str:
+        """سطر الشريط: اسم الملف والكود بس — الشرح الكامل مكانه الحوار والتلميح.
+
+        الشريط ضيق، وجملة الخطأ الطويلة بتتقطع على ١٣٦٦px فاللي بيقراها مايشوفش
+        آخرها. السطر القصير بيقول **إيه** فشل و**بأي كود**، والنص الكامل بيفضل
+        في الحوار اللي بيفتح على الفشل وفي التلميح وفي زرار النسخ.
+        """
+        code = ""
+        found = re.search(r"\[(OMNI-[A-Z]+-\d+)\]", message)
+        if found is not None:
+            code = found.group(1)
+        return t("shell.problem.short", name=name or "—", code=code or "—")
+
+    def offer_error_details(self, message: str, sentence: str = "", full_sentence: str = "") -> None:
+        """DF-206: التفاصيل الكاملة ليها طريق للمستخدم — والسبب بيقعد جنب الزرار.
+
+        الحوار بيقفل بعد ما المستخدم يقفله، فسطر الشريط بيفضل: **الجملة العربية**
+        اللي بتقول السبب والخطوة، وجنبها زرار بينسخ النص الكامل للدعم. الاتنين
+        بيختفوا أول تحميل ناجح.
+        """
+        status = getattr(self.window, "statusBar", None)
+        if status is None:
+            return
+        bar = status() if callable(status) else status
+        self._error_details = message
+        self._error_full_sentence = full_sentence or sentence or message
+        raw = sentence or message
+        # RLE … PDF: فقرة باتجاه يمين-لليسار، فالكود في أولها بيقعد على اليمين
+        # والجملة العربية بتتقرا بعده، واللاتيني جواها بيفضل LTR.
+        self._error_sentence = "\u202b" + raw + "\u202c" if raw else ""
+        label = getattr(self, "error_sentence_label", None)
+        if label is None:
+            label = QLabel(self._error_sentence, self.window)
+            label.setObjectName("loadFailureNote")
+            label.setToolTip(self._error_full_sentence or self._error_sentence)
+            # جملة الخطأ عربي جواها لاتيني (`.heic` · `HEIC` · `JPG`) وكود بين
+            # قوسين في أولها. من غير اتجاه ولا عزل، الويدجت بيورث LTR فالنص
+            # بيتفرّق: البداية في ناحية والآخرة في ناحية تانية. الاتجاه RTL
+            # والعزل حوالين السطر بيخلّي القراءة من اليمين زي باقي الواجهة.
+            label.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            bar.addPermanentWidget(label)
+            self.error_sentence_label = label
+        else:
+            label.setText(self._error_sentence)
+            label.setToolTip(self._error_full_sentence or self._error_sentence)
+        existing = getattr(self, "copy_error_button", None)
+        if existing is not None:
+            existing.setToolTip(t("shell.problem.copy_tip"))
+            return
+        button = QPushButton(t("shell.problem.copy_details"), self.window)
+        button.setObjectName("copyErrorDetails")
+        button.setToolTip(t("shell.problem.copy_tip"))
+        button.clicked.connect(self.copy_error_details)
+        bar.addPermanentWidget(button)
+        self.copy_error_button = button
+
+    def copy_error_details(self) -> bool:
+        """انسخ نص الخطأ الكامل (النوع + الرسالة + السياق) على الحافظة."""
+        message = str(getattr(self, "_error_details", "") or "")
+        if not message:
+            return False
+        clipboard = QApplication.clipboard()
+        if clipboard is None:  # pragma: no cover - بيئة بلا حافظة
+            return False
+        clipboard.setText(message)
+        self.notify(t("shell.problem.copied"), "info")
+        return True
+
+    def clear_error_details(self) -> None:
+        """تحميل ناجح معناه مفيش تفاصيل خطأ تتنسخ."""
+        button = getattr(self, "copy_error_button", None)
+        if button is not None:
+            button.hide()
+            button.setParent(None)
+            button.deleteLater()
+            self.copy_error_button = None
+        label = getattr(self, "error_sentence_label", None)
+        if label is not None:
+            label.hide()
+            label.setParent(None)
+            label.deleteLater()
+            self.error_sentence_label = None
+        self._error_details = ""
+        self._error_sentence = ""
 
     def _on_segment(self, role: str) -> None:
         """A breadcrumb asks the window to show that level."""

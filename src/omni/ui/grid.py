@@ -461,7 +461,10 @@ class DuckTableModel(QAbstractTableModel):
         ما يرمي استثناء في نص الرسم.
         """
         if self.is_row_number(column):
-            return "#"
+            # عمود الترقيم اللي البرنامج بيضيفه مش عمود الملف: ملف فيه عمود
+            # اسمه «#» كان بيطلع بعمودين بنفس العنوان، والمستخدم مش عارف يفرّق
+            # بين رقم الصف ورقمه هو (قرار الوالد، ٢٥ ديسمبر ٢٠٢٦).
+            return t("shell.grid.row_number")
         index = column - self._offset
         if not 0 <= index < len(self._columns):
             return ""

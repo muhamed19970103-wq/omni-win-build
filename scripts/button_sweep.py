@@ -2,6 +2,9 @@
 
 CI uses generated data. --file can use a local file for a private smoke test.
 A native crash, timeout, exception or unresponsive control fails the gate.
+A control listed in _RESULT_CONTAINERS must also leave its result container
+visible with a height above zero: a click that only rewrites the status bar is
+not proof the result reached the screen.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QRadioButton,
     QToolButton,
+    QWidget,
 )
 from shiboken6 import isValid
 
@@ -39,6 +43,16 @@ from omni.ui.grid import DuckTableModel
 
 _MARK = "SWEEP "
 _TIMEOUT = 90
+
+# الضغطة اللي بتغيّر سطر الحالة بس مش دليل إن النتيجة ظاهرة: لوحة «نتائج تقييم
+# القواعد» فضلت مقفولة في 0.1.37 وسطر الحصيلة اتغيّر، والجوب عدّى أخضر. كل عنصر
+# هنا بيقول: الضغط على الزرار ده (بالـobjectName) لازم يسيب الحاوية دي ظاهرة
+# وارتفاعها > ٠. بتتوسّع مع كل لوحة نتايج جديدة.
+#
+# فاضية عن قصد في 0.1.38: اللوحة الوحيدة اللي كانت هنا (`RulesCheckRun` →
+# `rulesHost`) اتشالت من الشاشة لأن مفيش حاجة تغذّيها (DF-21). أول لوحة نتايج
+# حقيقية ترجع، اسمها بيتحط هنا، والاختبار بيفرض إن كل اسم هنا موجود فعلًا.
+_RESULT_CONTAINERS: dict[str, str] = {}
 
 
 def _report(*cells: str) -> None:
@@ -122,6 +136,32 @@ def _click(window: Any, button: QAbstractButton, errors: list[str], notices: lis
     return "no visible response"
 
 
+def _container_state(page: Any, object_name: str) -> tuple[bool, int] | None:
+    """Is the named container on screen, and how tall is it right now."""
+    for widget in page.findChildren(QWidget):
+        if widget.objectName() == object_name:
+            return widget.isVisibleTo(page), widget.height()
+    return None
+
+
+def _assert_result_container(
+    page: Any, button: QAbstractButton, errors: list[str]
+) -> str:
+    """A declared result container must be visible with height after the click."""
+    object_name = _RESULT_CONTAINERS.get(button.objectName())
+    if not object_name:
+        return ""
+    state = _container_state(page, object_name)
+    if state is None:
+        errors.append(f"{object_name} not found on the page")
+        return f"missing:{object_name}"
+    visible, height = state
+    if not visible or height <= 0:
+        errors.append(f"{object_name} stayed hidden after the click ({height}px)")
+        return f"hidden:{object_name}:{height}px"
+    return f"shown:{object_name}:{height}px"
+
+
 def _child(index: int, source: Path) -> int:
     """Run one tab. Emit each result before doing the next potentially modal click."""
     app = create_app([])
@@ -168,6 +208,9 @@ def _child(index: int, source: Path) -> int:
         name = name or type(button).__name__
         _report("START", tab, name)
         effect = _click(window, button, errors, notices)
+        check = _assert_result_container(page, button, errors)
+        if check:
+            effect = f"{effect}; {check}" if effect else check
         outcome = "FAIL" if errors or effect == "no visible response" else "PASS"
         _report(outcome, tab, name, effect, "; ".join(errors))
     window.close()

@@ -111,6 +111,38 @@ class MoneyLine:
         }
 
 
+#: أسماء أعمدة مبلغ عامة: مش بتقول حاجة عن الملف، فالسطر بيفضل بالكلمة العامة.
+GENERIC_AMOUNT_COLUMNS: Final[frozenset[str]] = frozenset(
+    {
+        "amount",
+        "value",
+        "total",
+        "sum",
+        "price",
+        "المبلغ",
+        "مبلغ",
+        "القيمة",
+        "قيمة",
+        "الإجمالي",
+        "الاجمالي",
+        "إجمالي",
+        "اجمالي",
+        "السعر",
+        "سعر",
+    }
+)
+
+
+def amount_column_name(report: MoneyReport) -> str:
+    """اسم عمود المبلغ زي ما هو مكتوب في الملف، أو ``""`` لو الاسم عام.
+
+    «مصاريف 1,200.50» على ملف عموده اسمه «إيجار المحل» بيقول كلمة من عندنا؛
+    القارئ محتاج اسم العمود اللي في ملفه هو.
+    """
+    name = str(report.roles.get("amount", "")).strip()
+    return "" if name.lower() in GENERIC_AMOUNT_COLUMNS else name
+
+
 @dataclass(frozen=True)
 class MoneyReport:
     """تحليل مصاريف أو إيرادات أو بنود: التوزيع والتركيز والشاذ والشهور."""

@@ -24,6 +24,7 @@ process with ``SIGKILL`` mid-write:
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -43,9 +44,11 @@ from omni.core.filemode import restrict_to_current_user
 from omni.storage.budget import MemoryBudget
 from omni.storage.cache import ParsedResultCache
 from omni.storage.catalog import Catalog
-from omni.storage.crypto import EncryptionKey
+from omni.storage.crypto import EncryptionKey, OmniCryptoError
 from omni.storage.keyprotect import (
+    ENTROPY,
     SCHEME_DPAPI,
+    SCHEME_PASSPHRASE,
     SCHEME_PLAIN,
     protection_headline_ar,
     protection_note,
@@ -212,12 +215,78 @@ def profile_key_scheme(project_id: str) -> str | None:
 
 
 def load_key_from_profile(project_id: str) -> EncryptionKey | None:
-    """المفتاح المحفوظ في البروفايل للمشروع ده، أو None."""
+    """المفتاح المحفوظ في البروفايل للمشروع ده، أو None.
+
+    المدخل اللي ملفوف بعبارة (DF-277) مش بيتفتح من هنا: بيحتاج العبارة، فبيرجع
+    None و`Project.open` بيروح لمسار العبارة بدل ما يقول «مفيش مفتاح».
+    """
     path = profile_entry_path(project_id)
     if not path.exists():
         return None
     payload = json.loads(path.read_text(encoding="utf-8"))
+    if str(payload.get("scheme", "")) == SCHEME_PASSPHRASE:
+        return None
     return EncryptionKey.from_raw(unwrap(payload))
+
+
+def passphrase_salt_path(root: Path) -> Path:
+    """ملف الملح بتاع scrypt لمشروع: الملح علني، والعبارة هي السر."""
+    return Path(root) / "kdf.json"
+
+
+def store_key_in_profile_with_passphrase(
+    project_id: str, root: Path, key: EncryptionKey, passphrase: str
+) -> str:
+    """يلفّ مفتاح المشروع بعبارة المستخدم ويحفظه في البروفايل؛ بيرجع الـscheme.
+
+    الملح بيتكتب في `<root>/kdf.json` زي مسار المخزن (`omni store put --encrypt`)،
+    لأن نفس العبارة لازم تطلّع نفس المفتاح تاني. المفتاح المشتق **مش** بيتخزن.
+    """
+    derived, salt = EncryptionKey.from_passphrase(passphrase)
+    salt_path = passphrase_salt_path(root)
+    salt_path.write_text(
+        json.dumps({"salt": salt.hex(), "kdf": "scrypt"}, indent=2), encoding="utf-8"
+    )
+    payload: dict[str, Any] = {
+        "scheme": SCHEME_PASSPHRASE,
+        "blob": base64.b64encode(derived.encrypt(key.raw, aad=ENTROPY)).decode("ascii"),
+        "key_id": key.key_id,
+        "project_id": project_id,
+        "root": str(Path(root).resolve()),
+    }
+    path = profile_entry_path(project_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    with temp.open("w", encoding="utf-8") as handle:
+        handle.write(json.dumps(payload, indent=2))
+        handle.flush()
+        os.fsync(handle.fileno())
+    restrict_to_current_user(temp)
+    temp.replace(path)
+    return SCHEME_PASSPHRASE
+
+
+def key_from_passphrase_profile(root: Path, project_id: str, passphrase: str) -> EncryptionKey:
+    """افتح مفتاح المشروع بعبارة المستخدم؛ عبارة غلط بترفض برسالة بتقول السبب."""
+    salt_path = passphrase_salt_path(root)
+    if not salt_path.exists():
+        raise ProjectError(
+            "the project has no scrypt salt, so the passphrase cannot be checked",
+            code="OMNI-STORE-079",
+            context={"root": str(root)},
+        )
+    salt = bytes.fromhex(json.loads(salt_path.read_text(encoding="utf-8"))["salt"])
+    payload = json.loads(profile_entry_path(project_id).read_text(encoding="utf-8"))
+    derived, _ = EncryptionKey.from_passphrase(passphrase, salt=salt)
+    try:
+        raw = derived.decrypt(base64.b64decode(str(payload["blob"])), aad=ENTROPY)
+    except OmniCryptoError as exc:
+        raise ProjectError(
+            "the passphrase does not open this project key",
+            code="OMNI-STORE-080",
+            context={"project_id": project_id},
+        ) from exc
+    return EncryptionKey.from_raw(raw)
 
 
 class Project:
@@ -459,7 +528,7 @@ class Project:
 
     @classmethod
     def open(  # noqa: PLR0912 - فتح المشروع بيصلّح أربع حالات مختلفة، كل واحدة بمسار
-        cls, root: Path, *, key: EncryptionKey | None = None
+        cls, root: Path, *, key: EncryptionKey | None = None, passphrase: str | None = None
     ) -> Project:
         """Open an existing project, repairing an interrupted create or commit."""
         root = Path(root)
@@ -488,6 +557,18 @@ class Project:
                     used_key = cls._move_key_out(
                         root, manifest, manifest_path, keyfile, notes, project_id
                     )
+                elif profile_key_scheme(project_id) == SCHEME_PASSPHRASE:
+                    # DF-277: المفتاح ملفوف بعبارة المستخدم — من غير العبارة مفيش فتح،
+                    # والرسالة بتقول المطلوب بدل «مفيش مفتاح».
+                    if passphrase is None:
+                        raise ProjectError(
+                            "this project's key is protected by a passphrase: open it with "
+                            "the passphrase you chose",
+                            code="OMNI-STORE-078",
+                            context={"root": str(root), "project_id": project_id},
+                        )
+                    used_key = key_from_passphrase_profile(root, project_id, passphrase)
+                    cls._record_profile_truth(manifest, manifest_path, project_id)
                 else:
                     used_key = load_key_from_profile(project_id)
                     cls._record_profile_truth(manifest, manifest_path, project_id)
@@ -603,6 +684,31 @@ class Project:
     def budget(self, limit_bytes: int, *, spill_dir: Path | None = None) -> MemoryBudget:
         """A memory budget that spills into this project's scratch space."""
         return MemoryBudget(limit_bytes=limit_bytes, spill_dir=spill_dir or (self.root / "tmp"))
+
+    def protect_key_with_passphrase(self, passphrase: str) -> str:
+        """DF-277: لفّ مفتاح المشروع بعبارة المستخدم، وحدّث البيان بالحقيقة الجديدة.
+
+        بيرجّع الـscheme الجديد. المشروع لازم يكون مشفّر فعلاً: مفيش مفتاح يتلفّ
+        في مشروع مش مشفّر، والنداء ده بيرفض بدل ما يدّي إحساس بالحماية.
+        """
+        if self.store.key is None:
+            raise ProjectError(
+                "this project is not encrypted, so there is no key to protect",
+                code="OMNI-STORE-081",
+                context={"root": str(self.root)},
+            )
+        project_id = str(self.manifest["project_id"])
+        scheme = store_key_in_profile_with_passphrase(
+            project_id, self.root, self.store.key, passphrase
+        )
+        self.manifest["encryption"]["key_protection"] = scheme
+        self.manifest["encryption"]["key_location"] = "profile"
+        _write_atomic(
+            self.root / MANIFEST_NAME,
+            json.dumps(self.manifest, indent=2, ensure_ascii=False),
+        )
+        self._journal("key_protected", scheme=scheme, key_id=self.store.key.key_id)
+        return scheme
 
     def close(self) -> None:
         """Checkpoint the WAL and close the catalog."""

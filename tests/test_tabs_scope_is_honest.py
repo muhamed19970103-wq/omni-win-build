@@ -29,11 +29,14 @@ def test_with_a_table_open_every_line_agrees_it_is_open() -> None:
     assert shell is not None
     assert shell._point_screens_at_model() == 1
 
-    for name in ("analysis", "assurance", "cross_source"):
+    for name in ("assurance", "cross_source"):
         screen = getattr(shell, name)
         assert screen.has_source() is True, name
         assert screen.scope_note.state() == "on_file", name
         assert "t" in screen.scope_note.text()
+    # تاب «التحليل» مبقاش عليه السطر: الشريط فوقه وشريط الحالة تحت بيقولوا نفس
+    # الكلام، والتالت اتشال بدل ما يتكرر.
+    assert not hasattr(shell.analysis, "scope_note"), "سطر النطاق رجع لتاب التحليل"
     # وشريط «الملف الحالي» بيقول نفس الكلام، مش «مفيش ملف مفتوح».
     assert window.file_context.loaded() is True
     assert "t" in window.file_context.text()

@@ -307,6 +307,64 @@ class MainWindow(QMainWindow):
         self.protection_label.setObjectName("protectionNote")
         self.protection_label.setToolTip(self._protection_note)
         self.statusBar().addPermanentWidget(self.protection_label)
+        self._show_passphrase_button()
+
+    def _show_passphrase_button(self) -> None:
+        """DF-277: تحذير بلا مخرج مرفوض — جنب السطر زرار بيحمي المفتاح بعبارة.
+
+        الزرار بيظهر بس لما يكون فيه مفتاح فعلاً ومش ملفوف بعبارة (`passphrase_offer_for`)،
+        وبعد الحماية بيختفي والسطر بيتغيّر — يعني الحالة الجديدة بتتقري من المشروع.
+        """
+        from omni.ui.shell.protection import passphrase_offer_for  # noqa: PLC0415
+
+        if getattr(self, "protect_button", None) is not None:
+            return
+        if passphrase_offer_for(getattr(self, "_protection_source", None)) is None:
+            return
+        button = QPushButton(t("ui.protection.protect_button"), self)
+        button.setObjectName("protectWithPassphrase")
+        button.setToolTip(t("ui.protection.protect_tooltip"))
+        button.clicked.connect(self.protect_project_with_passphrase)
+        self.statusBar().addPermanentWidget(button)
+        self.protect_button = button
+
+    def protect_project_with_passphrase(self) -> None:
+        """اسأل عن العبارة، احمي مفتاح المشروع، وحدّث السطر — والرفض بيتقال بالعربي."""
+        from PySide6.QtWidgets import QInputDialog  # noqa: PLC0415
+
+        from omni.format.reasons import arabic_reason  # noqa: PLC0415
+        from omni.storage.project import Project  # noqa: PLC0415
+        from omni.ui.shell.protection import passphrase_offer_for, protection_headline_for
+
+        source = getattr(self, "_protection_source", None)
+        root = passphrase_offer_for(source)
+        if root is None:
+            return
+        text, accepted = QInputDialog.getText(
+            self,
+            t("ui.protection.passphrase_title"),
+            t("ui.protection.passphrase_prompt"),
+            QLineEdit.EchoMode.Password,
+        )
+        if not accepted or not str(text):
+            return
+        try:
+            project = Project.open(root)
+            project.protect_key_with_passphrase(str(text))
+            project.close()
+        except Exception as error:  # noqa: BLE001 - كل رفض بيتقال بالعربي على الشريط
+            self.statusBar().showMessage(arabic_reason(error, fallback_ar=str(error)), 8000)
+            return
+        self.set_protection_note(protection_headline_for(source))
+        button = getattr(self, "protect_button", None)
+        if button is not None:
+            # الحذف المؤجّل لوحده بيسيب الزرار على الشاشة لحد ما الحلقة تلف —
+            # نفس درس DF-16: اخفيه وفكّه من الأب قبل الحذف، فالحالة الجديدة تبان فورًا.
+            button.hide()
+            button.setParent(None)
+            button.deleteLater()
+            self.protect_button = None
+        self.statusBar().showMessage(t("ui.protection.protected_message"), 8000)
 
     def _show_memory_note(self) -> None:
         """سطر ضغط الذاكرة في الشريط. بيقول الكلفة، ومش بيمنع حاجة (DF-104).
@@ -852,6 +910,7 @@ class MainWindow(QMainWindow):
         # حالته، ولو ملف عادي بيختفي. مفيش نص جاي من برّه.
         from omni.ui.shell.protection import protection_headline_for  # noqa: PLC0415
 
+        self._protection_source = target
         self.set_protection_note(protection_headline_for(target))
         facts = {
             "dataset": self._dataset_label,

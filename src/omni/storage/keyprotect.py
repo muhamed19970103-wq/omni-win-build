@@ -28,11 +28,15 @@ from omni.core.exceptions import OmniError
 SCHEME_DPAPI: Final[str] = "dpapi-v1"
 #: Scheme tag for a key stored unwrapped: no OS-level protection at all.
 SCHEME_PLAIN: Final[str] = "plain-v1"
+#: Scheme tag for a key wrapped under a passphrase the user chose (DF-277).
+SCHEME_PASSPHRASE: Final[str] = "passphrase-v1"
 #: Extra entropy bound into the DPAPI blob, so another app cannot unwrap it.
 ENTROPY: Final[bytes] = b"omni.project.key.v1"
 #: Error codes owned by this module.
 CODE_WRONG_MACHINE: Final[str] = "OMNI-STORE-018"
 CODE_UNKNOWN_SCHEME: Final[str] = "OMNI-STORE-019"
+#: The entry is wrapped under a passphrase: it needs one to open (DF-277).
+CODE_NEEDS_PASSPHRASE: Final[str] = "OMNI-STORE-020"
 
 #: The Windows-only ctypes entry points, looked up instead of written directly.
 #: ``ctypes.WinDLL`` and ``ctypes.get_last_error`` do not exist on other
@@ -220,6 +224,12 @@ def unwrap(payload: dict[str, Any]) -> bytes:
     blob = base64.b64decode(str(payload.get("blob", "")))
     if scheme == SCHEME_PLAIN:
         return blob
+    if scheme == SCHEME_PASSPHRASE:
+        raise KeyProtectionError(
+            "this project key is wrapped under a passphrase: it cannot be unwrapped without one",
+            code=CODE_NEEDS_PASSPHRASE,
+            context={"scheme": scheme},
+        )
     if scheme != SCHEME_DPAPI:
         raise KeyProtectionError(
             "unknown key protection scheme",
@@ -275,11 +285,21 @@ NOTE_HEADLINE_AR_PROFILE_DPAPI: Final[str] = (
     "المفتاح في بروفايل المستخدم، ملفوف بحساب ويندوز بتاعك، ومش بينتقل مع المجلد"
 )
 NOTE_HEADLINE_AR_PLAIN: Final[str] = "المشروع ده مش مشفّر: أي حد يفتح المجلد يقرا كل حاجة"
+NOTE_AR_PASSPHRASE: Final[str] = (
+    "المشروع ده مشفّر، ومفتاحه ملفوف بعبارة إنت اللي اخترتها: من غير العبارة مفيش حد "
+    "يقرا الداتا، ولا نسخة من مجلد المشروع تكفي. مفتاح الاسترجاع المطبوع هو الطريق "
+    "الراجع لو العبارة ضاعت."
+)
+NOTE_HEADLINE_AR_PASSPHRASE: Final[str] = (
+    "المفتاح محمي بعبارة: من غير العبارة مفيش حد يقرا الداتا"
+)
 
 
 def protection_headline_ar(payload: dict[str, Any], location: str = "project") -> str:
     """سطر واحد قصير للحماية، من نفس الحالة اللي بيوصفها النص الطويل."""
     scheme = str(payload.get("scheme", ""))
+    if scheme == SCHEME_PASSPHRASE:
+        return NOTE_HEADLINE_AR_PASSPHRASE
     if location == "profile":
         return (
             NOTE_HEADLINE_AR_PROFILE_DPAPI
@@ -299,6 +319,8 @@ def protection_note_ar(payload: dict[str, Any], location: str = "project") -> st
     which one, or it describes a file that is not there any more.
     """
     scheme = str(payload.get("scheme", ""))
+    if scheme == SCHEME_PASSPHRASE:
+        return NOTE_AR_PASSPHRASE
     if location == "profile":
         return NOTE_AR_PROFILE_DPAPI if scheme == SCHEME_DPAPI else NOTE_AR_PROFILE_PLAIN
     if scheme == SCHEME_DPAPI:
