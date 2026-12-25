@@ -19,9 +19,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QSettings, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontInfo, QPalette
 from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QWidget
+from shiboken6 import isValid
 
 from omni.ui.components.qss import component_stylesheet
 from omni.ui.fonts import register_fonts as register_bundled_fonts
@@ -165,6 +166,12 @@ def _restyle(app: QApplication, mode: str, profile: dict[str, Any] | None = None
     polished = 0
     started = time.perf_counter()
     for widget in app.allWidgets():
+        # نافذة اتقفلت واتمسحت (WA_DeleteOnClose) ممكن تسيب غلاف بايثون حوالين
+        # كائن Qt مش موجود. أول نداء عليه (`styleSheet`) بيرمي RuntimeError،
+        # وبعض النداءات (`style()` / `repaint`) بتسقّط العملية كلها بـsegfault —
+        # ده اللي كان بيخلّي تشغيل التستات محليًا مش موثوق (DF-16).
+        if not isValid(widget):
+            continue
         if mode in ("dark", "high_contrast"):
             # A widget that painted itself kept the light colours it was built
             # with; the mode's sheet and the palette are the only colour source
@@ -495,6 +502,11 @@ def apply(app: QApplication, mode: str = "light", *, profile: dict[str, Any] | N
     # الطقم بيمشي مع الوضع: الوضع الثالث كان بياخد طقم الفاتح، فشريط التابس
     # والكارت والشريط التاني كانوا بيطلعوا أسطح بيضا في نص شاشة غامقة.
     sheet = sheet_for(mode)
+    # النوافذ اللي اتقفلت واتعلّم عليها الحذف (WA_DeleteOnClose) بتتحذف في
+    # دورة الأحداث الجاية. لو الطقم اتغيّر قبل الدورة دي، `setStyleSheet` بيمشي
+    # على ويدجت نصّه مهدوم ويسقّط العملية بـsegfault (DF-16). التنفيذ الفوري
+    # للحذف المؤجّل بيخلّي الشجرة نظيفة قبل التلوين.
+    QCoreApplication.sendPostedEvents(None, int(QEvent.Type.DeferredDelete))
     began = time.perf_counter()
     app.setStyleSheet(sheet)
     painted = time.perf_counter()
