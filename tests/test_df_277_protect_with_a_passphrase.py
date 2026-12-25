@@ -18,6 +18,7 @@ from omni.storage.keyprotect import (
     NOTE_HEADLINE_AR_PASSPHRASE,
     SCHEME_PASSPHRASE,
     SCHEME_PLAIN,
+    active_scheme,
 )
 from omni.storage.project import Project, profile_entry_path
 from omni.ui.shell.protection import protection_headline_for
@@ -54,7 +55,9 @@ def test_the_line_and_the_disk_change_together(tmp_path: Path, profile: Path) ->
     )
     assert before == expected
     assert not (tmp_path / "proj" / "kdf.json").exists()
-    assert project.manifest["encryption"]["key_protection"] == SCHEME_PLAIN
+    # المخطط الافتراضي بيفرق بالمنصة: DPAPI على ويندوز، plain على لينكس.
+    # التست بيسأل المنصة بدل ما يثبّت واحدة منهم (الغلط اللي فات).
+    assert project.manifest["encryption"]["key_protection"] == active_scheme()
 
     scheme = project.protect_key_with_passphrase("عبارة-قوية-للمشروع")
     project.close()
