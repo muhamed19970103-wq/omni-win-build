@@ -749,15 +749,29 @@
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
-| **بنود دليلها مش لاقي أثره على الشجرة** | **1** |
+| **بنود دليلها مش لاقي أثره على الشجرة** | **15** |
 
-عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1738**.
+عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1746**.
 
 ### البنود اللي دليلها اتغيّر أو ناقص
 
 | البند | الحالة | مسارات مش لاقية أثرها |
 | --- | --- | --- |
+| P1-14 | خلص | `tests/test_pipeline_properties.py` |
 | P1-27 | خلص | `kdf.json` |
+| P1-64 | خلص | `tests/test_schema_export.py` |
+| P2-03 | خلص | `tests/test_properties.py` |
+| P2-11 | خلص | `tests/test_pipeline_properties.py` |
+| P4-15 | خلص | `tests/test_ingest_fuzz.py` |
+| P8-05 | خلص | `tests/test_analysis_timeseries.py` |
+| P8-06 | خلص | `tests/test_analysis_stats.py` |
+| P8-07 | خلص | `tests/test_analysis_regression.py` |
+| P8-08 | خلص | `tests/test_analysis_cluster.py` |
+| P8-12 | خلص | `tests/test_analysis_stats.py` |
+| P9-01 | خلص | `tests/test_assurance_benford.py` |
+| P9-05 | خلص | `tests/test_assurance_sampling.py` |
+| P9-12 | خلص | `tests/test_assurance_sampling.py` |
+| P13-03 | خلص | `tests/test_viz_interactive.py` |
 
 <!-- inventory:end -->
 
