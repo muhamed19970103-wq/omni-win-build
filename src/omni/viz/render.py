@@ -649,7 +649,12 @@ def _date_positions(values: Sequence[Any]) -> np.ndarray | None:
         return None
     if stamps.isna().any():
         return None
-    return mdates.date2num(stamps.dt.to_pydatetime())
+    # matplotlib ships no stubs for `date2num`; the number it returns is the axis
+    # position in days, which is what `DateFormatter` reads back.
+    return np.asarray(
+        mdates.date2num(stamps.dt.to_pydatetime()),  # type: ignore[no-untyped-call]
+        dtype=float,
+    )
 
 
 def _tick_text(values: Sequence[Any], *, numeric: bool) -> list[str]:
@@ -1038,8 +1043,11 @@ def _date_axis(axes: Axes, positions: np.ndarray) -> None:
     """محور زمن: التدرّج من التواريخ نفسها، مش تسمية لكل صف."""
     span = float(positions[-1] - positions[0]) if len(positions) > 1 else 0.0
     fmt = "%Y-%m-%d" if span > DATE_YEAR_SPAN_DAYS else "%m-%d"
-    axes.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=MAX_TICK_LABELS))
-    axes.xaxis.set_major_formatter(mdates.DateFormatter(fmt))
+    # نفس السبب: `AutoDateLocator` و`DateFormatter` بلا stubs.
+    axes.xaxis.set_major_locator(
+        mdates.AutoDateLocator(maxticks=MAX_TICK_LABELS)  # type: ignore[no-untyped-call]
+    )
+    axes.xaxis.set_major_formatter(mdates.DateFormatter(fmt))  # type: ignore[no-untyped-call]
     for label in axes.get_xticklabels():
         label.set_fontsize(9)
 

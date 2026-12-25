@@ -86,9 +86,14 @@ def test_the_palette_lists_the_windows_own_actions(window) -> None:
 
 def test_the_palette_filters_as_you_type(window) -> None:
     palette = window.shell.open_palette()
-    shown = palette.set_query("نسخ")
+    shown = palette.set_query("نسخ الخلية")
     assert len(shown) == 1
     assert "نسخ الخلية" in palette.visible_labels()[0]
+    # كلمة ناقصة لسه بتلاقي أوامرها، وكل اللي ظاهر فيها الكلمة، والقايمة بتقصر.
+    partial = palette.set_query("نسخ")
+    assert partial, "a partial word still finds its commands"
+    assert all("نسخ" in action.text() for action in partial)
+    assert len(partial) < len(collect_actions(window))
 
 
 def test_the_palette_runs_the_chosen_action(window) -> None:

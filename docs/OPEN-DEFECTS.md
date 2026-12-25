@@ -71,7 +71,7 @@ Numbers that are not a workflow step, kept here because the same rule applies:
 
 | What | Number | Command | Tool | Date |
 | --- | --- | --- | --- | --- |
-| Type errors, whole tree (DF-20) | الدين الحالي **62** error في 19 ملف (437 ملف مفحوص) — من `python -m mypy` ومن `scripts/check_mypy_baseline.py` الاتنين · السقف المسجّل **66/19** (`ci/mypy-baseline.txt`، سطره التاني `# total 66`) | `python -m mypy` · `python scripts/check_mypy_baseline.py` · `sed -n 2p ci/mypy-baseline.txt` | mypy 2.4.1 | 2026-12-13, this box |
+| Type errors, whole tree (DF-20) | الدين الحالي **44** error في 16 ملف (437 ملف مفحوص) — من `python -m mypy` ومن `scripts/check_mypy_baseline.py` الاتنين · السقف المسجّل **44/16** (`ci/mypy-baseline.txt`، سطره التاني `# total 44`، اتخفض من 66/19 بعد إصلاحات 0.1.37) | `python -m mypy` · `python scripts/check_mypy_baseline.py` · `sed -n 2p ci/mypy-baseline.txt` | mypy 2.4.1 | 2026-12-25, this box |
 | Arabic OCR read-back (DF-08) | 2 of 12 numbers (0.167) at 300 dpi | `tesseract ara+eng` on page 4 of `docs/sources/eg-income-tax-law-151-2026-ar.pdf` | tesseract with ara+eng data | 2026-12-10 |
 | Arabic OCR read-back (DF-08), tesseract matrix | 3 of 13 numbers (0.231) psm 6 · 0.000 psm 7 · 0.231 psm 11 · 0.231 psm 12 · 0.000 psm 13 · 0.154 psm 6+whitelist · 0.154 psm 6+bln+whitelist · 0.000 psm 7+bln+whitelist · 0.231 upscale×2+median+threshold · 0.077 upscale+threshold+bln+whitelist | same page and the same 13 numbers, run through `scripts` probes on this box | tesseract 5, ara+eng, 300 dpi | 2026-12-22, this box |
 | Arabic OCR read-back (DF-08), EasyOCR | 3 of 13 numbers (0.231) — نفس نتيجة tesseract psm 6، مفيش تحسّن | `tests/test_ocr_engine_measure.py` on the same page and the same 13 numbers, `easyocr.Reader(["ar","en"])`, 300 dpi | EasyOCR on Windows Server 2022, run 51079881908 | 2026-12-22, run 51079881908 |
@@ -125,24 +125,7 @@ asset from the text to test against; every result on a real client's assets is
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ## DF-07 — Storage is not encrypted at rest, and the key sits beside the data
-- الحالة: اتصلح — ٢٤ ديسمبر ٢٠٢٦ (`0.1.37`)
-
-**القياس اللي اتاخد قبل الإصلاح (٢٤ ديسمبر ٢٠٢٦، ١٠٠٪/١٢٥٪/١٥٠٪):** لوحة
-«نتائج تقييم القواعد» جوه كارت الفحص كانت محتاجة **١٦٥px** (و`sizeHint` ١٩٣)
-والكارت كان بييديها **١٥٣px**، والشارح جوه الحاوية `max = 0` — يعني **سطر واحد
-من ٨** كان ظاهر والباقي مش مقروء ولا موصول بيه. الرقم ١١٧px اللي الإدخال ده
-كان مكتوب بيه كان قياس صورة من غير الأمر اللي طلّعه؛ الرقم الصح من الشاشة
-نفسها هو ١٥٣/١٦٥.
-**الإصلاح:** كروت شاشة الفحص بقت جوه `QScrollArea` (الكارت بياخد قدّ محتواه
-والشاشة بتتسكرول بدلها)، وبعد تثبيت ارتفاع الحاوية الكارت بيعيد حساب مقاسه
-(`adjustSize`). النتيجة بعد الإصلاح: الكارت **٣٣٤px**، واللوحة **١٦٥px**،
-و**٨ صفوف من ٨** ظاهرين على التلات مقاسات، والشارح الداخلي مالوش لازمة
-(`max = 0`) لأن كل حاجة بانة.
-**الصور:** `/downloads/rules-panel-1.png` و`-1.25.png` و`-1.5.png`.
-**التست:** `tests/test_ui_assurance_screen.py` و`test_ui_assurance_sample.py`
-و`test_ui_rules_check_card.py` و`test_ui_rules_approval_surface.py` → **29 passed**.
-
-- ملاحظة أصلية (12 ديسمبر 2026): كان الإدخال ده بلا سطر حالة، فالسطر اتضاف
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - **تحديث (14 ديسمبر 2026) — الجزء (a) اتقفل، و(b) لسه:** `omni store put --encrypt` بقى
   بياخد عبارة سر (سؤال مخفي، أو `--passphrase-stdin`)، وبيشتق المفتاح بـscrypt
   (`EncryptionKey.from_passphrase`)، والملح بيتخزن في `<root>/kdf.json` (الملح مش سر، ولازم
@@ -1052,7 +1035,22 @@ same false green in a smaller box.
 
 ---
 ## DF-21 — The rule-evaluation panel is a 117-pixel strip at the bottom of the card
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٢٤ ديسمبر ٢٠٢٦ (`0.1.37`)
+
+**القياس اللي اتاخد قبل الإصلاح (٢٤ ديسمبر ٢٠٢٦، ١٠٠٪/١٢٥٪/١٥٠٪):** لوحة
+«نتائج تقييم القواعد» جوه كارت الفحص كانت محتاجة **١٦٥px** (و`sizeHint` ١٩٣)
+والكارت كان بييديها **١٥٣px**، والشارح جوه الحاوية `max = 0` — يعني **سطر واحد
+من ٨** كان ظاهر والباقي مش مقروء ولا موصول بيه. الرقم ١١٧px اللي الإدخال ده
+كان مكتوب بيه كان قياس صورة من غير الأمر اللي طلّعه؛ الرقم الصح من الشاشة
+نفسها هو ١٥٣/١٦٥.
+**الإصلاح:** كروت شاشة الفحص بقت جوه `QScrollArea` (الكارت بياخد قدّ محتواه
+والشاشة بتتسكرول بدلها)، وبعد تثبيت ارتفاع الحاوية الكارت بيعيد حساب مقاسه
+(`adjustSize`). النتيجة بعد الإصلاح: الكارت **٣٣٤px**، واللوحة **١٦٥px**،
+و**٨ صفوف من ٨** ظاهرين على التلات مقاسات، والشارح الداخلي مالوش لازمة
+(`max = 0`) لأن كل حاجة بانة.
+**الصور:** `/downloads/rules-panel-1.png` و`-1.25.png` و`-1.5.png`.
+**التست:** `tests/test_ui_assurance_screen.py` و`test_ui_assurance_sample.py`
+و`test_ui_rules_check_card.py` و`test_ui_rules_approval_surface.py` → **29 passed**.
 
 **Where:** the «نتائج تقييم القواعد» panel inside the card in
 `src/omni/ui/shell/dashboard.py` (the panel itself is
@@ -3421,6 +3419,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `scripts/check_mypy_baseline.py:57` (`counts`) مقابل ملخص `python -m mypy`.
 - القياس (13 ديسمبر 2026، `c45fd0a`): `python -m mypy` → «**Found 66 errors in 19 files** (checked 437 source files)»؛ و`python scripts/check_mypy_baseline.py` → «mypy debt: **62** error(s) in 19 file(s); baseline 66 in 19». نفس الشجرة، فرق **4**. **واتقفل على `67c83bf`: الاتنين بيقولوا 62 error في 19 ملف**، فالسقف 66 سقف مش عدّ. ملاحظة قياس (١٣ ديسمبر، مكنة المنسّق): نفس الشجرة `67c83bf` من غير أي تعديل، والسكربت فيها بيقول «mypy debt: **66** error(s) in 19 file(s); baseline 66 in 19» — يعني الرقم بيتغيّر مع نسخة mypy مش مع الشجرة، والسقف 66/19 هو المرجع في البوابة. التست `tests/test_open_defects_mypy_row_is_true.py` بيعيد قراءة الرقمين من `ci/mypy-baseline.txt` و`check_mypy_baseline.py` ويمنع رجوع الادعاء.
 - الأثر: السقف 66 فمفيش خطأ جديد بيعدّي، لكن الرقم اللي في الوثائق (66) مش هو اللي البوابة بتعدّه (62)، فأي حد يقارن الاتنين هيفتكر فيه تراجع أو زيادة.
+- قياس ٢٥ ديسمبر ٢٠٢٦ (٠٫١٫٣٧): إصلاحات DF-17 · DF-21 · DF-26 · DF-16 شالت أخطاء أنواع، والسكربت والملخص الاتنين بقوا **44 error في 16 ملف**، والـ`ci/mypy-baseline.txt` اتخفض لـ`# total 44`/16 سطر، وصف البوابة فوق بقى 44/16.
 - الحالة: **مقفول 13 ديسمبر 2026** — كان فرقًا على `c45fd0a` واختفى على `67c83bf`؛ الإدخال باقٍ كسجل، والتست بيمنع رجوعه.
 
 ## DF-256 [TEST-1 · الاختبارات] — تلات ملفات بتاخد ١١٢ ثانية من مجموعة core، وواحد منهم بيقتل الدفعة

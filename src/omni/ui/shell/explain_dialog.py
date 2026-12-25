@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QVBoxLa
 
 from omni.branding.catalog import t
 from omni.core.sql_ident import quote_name
+from omni.format.reasons import arabic_reason
 from omni.normalization.dates import read_date
 from omni.normalization.names import read_name
 from omni.normalization.numbers import read_number
@@ -204,7 +205,7 @@ class ExplainDialog(QDialog):
         try:
             values = self.values()
         except Exception as error:
-            self._refuse(t("shell.explain.failed", reason=str(error)))
+            self._refuse(t("shell.explain.failed", reason=arabic_reason(error)))
             return []
         if not values:
             self._refuse(t("shell.explain.no_values", column=self.column()))

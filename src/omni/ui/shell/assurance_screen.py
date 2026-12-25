@@ -422,7 +422,9 @@ class AssuranceScreen(TokenWidget):
         # ولوحة ١٦٥px — صف واحد ظاهر من ٨).
         self._card.updateGeometry()
         self._card.adjustSize()
-        self._scroll.widget().adjustSize()
+        inner = self._scroll.widget()
+        if inner is not None:
+            inner.adjustSize()
         return count
 
     def _fit_rules_host(self, needed: int = 0) -> None:

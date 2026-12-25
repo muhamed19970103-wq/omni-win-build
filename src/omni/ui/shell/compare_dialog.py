@@ -28,6 +28,7 @@ from omni.analysis.diff import diff_rows
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.core.sql_ident import quote_name
+from omni.format.reasons import arabic_reason
 from omni.ingest import ingest
 from omni.storage.xlsx_stream import export_sheet_rows
 from omni.ui.components.buttons import Button
@@ -181,14 +182,14 @@ class CompareDialog(QDialog):
         try:
             before = records_of_connection(self._connection, self._source)
         except Exception as error:
-            self._refuse(t("shell.compare.failed", reason=str(error)))
+            self._refuse(t("shell.compare.failed", reason=arabic_reason(error)))
             return None
         try:
             result = ingest(self._other)
             [table] = result.tables
             after = records_of_table(table.table)
         except Exception as error:
-            self._refuse(t("shell.compare.failed", reason=str(error)))
+            self._refuse(t("shell.compare.failed", reason=arabic_reason(error)))
             return None
         if not before or key not in before[0]:
             self._refuse(t("shell.compare.key_missing", name=key))
