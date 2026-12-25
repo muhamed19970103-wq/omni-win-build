@@ -61,6 +61,7 @@ IGNORED_IN_BUILD: Final[frozenset[str]] = frozenset({"BUILD-RECORD.md"})
 NUMBER_CHECKS: tuple[tuple[str, ...], ...] = (
     ("scripts/register_inventory.py", "--check"),
     ("scripts/start_here_numbers.py", "--check"),
+    ("scripts/count_open_defects.py", "--check"),
     # كل مدخل عيب مفتوح بيشاور على تست موجود بالاسم ده. الحارس ده كان
     # بيسقط في السويت بعد ما تغيّر اسم تست، والبوابة عدّت من فوقه: البوابة
     # بتفحص اللي هي بتشغّله، فالتشغيل لازم يكون هنا.

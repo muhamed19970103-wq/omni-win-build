@@ -159,6 +159,18 @@ if __name__ == "__main__":
         DOC.write_text(write(), encoding="utf-8")
         print(paragraph())
         raise SystemExit(0)
+    if "--check" in sys.argv[1:]:
+        # الفقرة أرتيفاكت مولّد: تتقارن بالملف، ومفيش «اكتبها بالإيد».
+        current = DOC.read_text(encoding="utf-8")
+        expected = write()
+        if current != expected:
+            print(
+                "the OPEN-DEFECTS paragraph does not match the file it is generated from: "
+                "run scripts/count_open_defects.py --write"
+            )
+            raise SystemExit(1)
+        print("the OPEN-DEFECTS paragraph matches the file")
+        raise SystemExit(0)
     numbers = counts()
     print(
         "entries={entries} closed={closed} open={open} partial={partial} neither={neither}".format(
