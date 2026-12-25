@@ -69,7 +69,13 @@ def test_every_tab_the_guide_names_exists_in_the_window(app) -> None:
 
     _app, window, _facts = build_window(["--demo", "--check"])
     try:
-        real = {window.tabs.tabText(index) for index in range(window.tabs.count())}
+        order = [window.tabs.tabText(index) for index in range(window.tabs.count())]
+        # الترتيب نفسه جزء من المطابقة: الدليل اللي بيسمّي التابات بترتيب
+        # مختلف بيخلي اللي بيقراه يدوّر في مكان غلط.
+        assert _guide_tabs() == order, (
+            f"the guide lists the tabs in another order: guide={_guide_tabs()} window={order}"
+        )
+        real = set(order)
         named = set(_guide_tabs())
         missing = named - real
         assert not missing, f"the guide names tabs the window does not have: {sorted(missing)}"
