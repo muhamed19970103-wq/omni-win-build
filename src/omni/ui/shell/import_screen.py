@@ -327,9 +327,11 @@ class ImportScreen(QWidget):
         self.kind_badge.setProperty("tone", "danger")
         self.kind_badge.style().unpolish(self.kind_badge)
         self.kind_badge.style().polish(self.kind_badge)
-        self.status.setText(
-            t("shell.import.refused_message", code=refusal.code, message=refusal.message)
-        )
+        # الكود مش في الجملة: «OMNI-EXT-017» جوه نص عربي بيقرا كضجيج، والقارئ
+        # محتاجه في اللوج والنسخ مش في وشه (DF-206b). الجملة تفضل عربية،
+        # والكود في التلميح وعلى الحافظة.
+        self.status.setText(t("shell.import.refused_message", message=refusal.message))
+        self.status.setToolTip(t("shell.import.refused_code", code=refusal.code))
 
     def _sheet_chosen(self, name: str) -> None:
         """The user picked another sheet: read it and show what it holds."""

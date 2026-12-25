@@ -920,7 +920,7 @@
   "shell.import.preview_failed": "المعاينة فشلت: {reason}",
   "shell.import.ready": "جاهز للاستيراد: {kind}",
   "shell.import.refused": "مرفوض",
-  "shell.import.refused_message": "الملف مرفوض — {code}: {message}",
+  "shell.import.refused_message": "الملف مرفوض — {message}",
   "shell.import.rows": "الصفوف: {count}",
   "shell.import.sheet": "الورقة",
   "shell.import.subtitle": "اختر الملف، شوف أول صفوفه، وبعدين سمّي الجدول.",
@@ -1465,5 +1465,6 @@
   "shell.home.next.quality": "افحص الجدول",
   "shell.home.next.clean": "نظّف الصفوف",
   "shell.home.next.analysis": "حلّل الأرقام",
-  "shell.home.next.alternatives": "أو على طول:"
+  "shell.home.next.alternatives": "أو على طول:",
+  "shell.import.refused_code": "كود الخطأ: {code}"
 }

@@ -920,7 +920,7 @@
   "shell.import.preview_failed": "The preview failed: {reason}",
   "shell.import.ready": "Ready to import: {kind}",
   "shell.import.refused": "Refused",
-  "shell.import.refused_message": "The file was refused — {code}: {message}",
+  "shell.import.refused_message": "The file was refused — {message}",
   "shell.import.rows": "Rows: {count}",
   "shell.import.sheet": "Sheet",
   "shell.import.subtitle": "Pick the file, see its first rows, then name the table.",
@@ -1465,5 +1465,6 @@
   "shell.home.next.quality": "Check the table",
   "shell.home.next.clean": "Clean the rows",
   "shell.home.next.analysis": "Analyse the numbers",
-  "shell.home.next.alternatives": "Or straight away:"
+  "shell.home.next.alternatives": "Or straight away:",
+  "shell.import.refused_code": "Error code: {code}"
 }

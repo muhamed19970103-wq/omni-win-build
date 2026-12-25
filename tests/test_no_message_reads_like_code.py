@@ -26,6 +26,21 @@ def _catalogue(name: str) -> dict[str, str]:
     return json.loads((STRINGS / name).read_text(encoding="utf-8"))
 
 
+#: كود داخلي زي «OMNI-EXT-017» أو «DF-206»: لوج ونص نسخ، مش جملة للمستخدم.
+CODE_ID = re.compile(r"\b[A-Z][A-Z0-9]{1,}-[A-Z0-9]{2,}-\d+\b|\bDF-\d+\b")
+
+
+@pytest.mark.parametrize("name", ["ar.json", "en.json"])
+def test_no_message_carries_an_internal_code(name: str) -> None:
+    """DF-206b: «الملف مرفوض — OMNI-EXT-017: …» code inside an Arabic sentence."""
+    bad = {
+        key: value
+        for key, value in _catalogue(name).items()
+        if isinstance(value, str) and CODE_ID.search(value)
+    }
+    assert not bad, f"messages carrying an internal code in the sentence: {bad}"
+
+
 @pytest.mark.parametrize("name", ["ar.json", "en.json"])
 def test_no_message_carries_a_code_value(name: str) -> None:
     bad = {

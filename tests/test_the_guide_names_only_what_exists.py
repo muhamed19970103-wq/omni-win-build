@@ -62,12 +62,12 @@ def app():
 
 
 def test_every_tab_the_guide_names_exists_in_the_window(app) -> None:
-    from omni.ui.app import main_window  # noqa: PLC0415 - يحتاج Qt
-    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - يحتاج Qt
+    # النافذة اللي البرنامج بيبنيها فعلًا (بالقوالب والعينات)، مش نافذة فاضية:
+    # العدّاد بيفرق ١٥ و١٧ حسب اللي النافذة اتبنت بيه، والدليل لازم يوصف
+    # اللي محمد بيشوفه.
+    from omni.desktop import build_window  # noqa: PLC0415 - يحتاج Qt
 
-    connection = duckdb.connect()
-    connection.execute("CREATE TABLE src (a DOUBLE)")
-    window = main_window(DuckTableModel(connection, "src"), dataset_label="x", with_shell=True)
+    _app, window, _facts = build_window(["--demo", "--check"])
     try:
         real = {window.tabs.tabText(index) for index in range(window.tabs.count())}
         named = set(_guide_tabs())
