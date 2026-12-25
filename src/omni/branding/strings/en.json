@@ -1202,6 +1202,7 @@
   "shell.ribbon.merge": "Merge",
   "shell.ribbon.merge_tip": "Merge the open table with another on a shared key; the result is a new table.",
   "shell.ribbon.more": "More",
+  "shell.ribbon.more_tip": "More: {items}",
   "shell.ribbon.move": "Move",
   "shell.ribbon.notices_tip": "Show the notices",
   "shell.ribbon.pdf_excel": "PDF to Excel",

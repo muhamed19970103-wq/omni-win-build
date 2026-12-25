@@ -1202,6 +1202,7 @@
   "shell.ribbon.merge": "دمج",
   "shell.ribbon.merge_tip": "ادمج الجدول المفتوح مع جدول تاني على مفتاح مشترك، والنتيجة جدول جديد.",
   "shell.ribbon.more": "المزيد",
+  "shell.ribbon.more_tip": "المزيد: {items}",
   "shell.ribbon.move": "التنقل",
   "shell.ribbon.notices_tip": "أظهر التنبيهات",
   "shell.ribbon.pdf_excel": "PDF → إكسل",

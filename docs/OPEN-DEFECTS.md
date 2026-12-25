@@ -125,7 +125,24 @@ asset from the text to test against; every result on a real client's assets is
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ## DF-07 — Storage is not encrypted at rest, and the key sits beside the data
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٢٤ ديسمبر ٢٠٢٦ (`0.1.37`)
+
+**القياس اللي اتاخد قبل الإصلاح (٢٤ ديسمبر ٢٠٢٦، ١٠٠٪/١٢٥٪/١٥٠٪):** لوحة
+«نتائج تقييم القواعد» جوه كارت الفحص كانت محتاجة **١٦٥px** (و`sizeHint` ١٩٣)
+والكارت كان بييديها **١٥٣px**، والشارح جوه الحاوية `max = 0` — يعني **سطر واحد
+من ٨** كان ظاهر والباقي مش مقروء ولا موصول بيه. الرقم ١١٧px اللي الإدخال ده
+كان مكتوب بيه كان قياس صورة من غير الأمر اللي طلّعه؛ الرقم الصح من الشاشة
+نفسها هو ١٥٣/١٦٥.
+**الإصلاح:** كروت شاشة الفحص بقت جوه `QScrollArea` (الكارت بياخد قدّ محتواه
+والشاشة بتتسكرول بدلها)، وبعد تثبيت ارتفاع الحاوية الكارت بيعيد حساب مقاسه
+(`adjustSize`). النتيجة بعد الإصلاح: الكارت **٣٣٤px**، واللوحة **١٦٥px**،
+و**٨ صفوف من ٨** ظاهرين على التلات مقاسات، والشارح الداخلي مالوش لازمة
+(`max = 0`) لأن كل حاجة بانة.
+**الصور:** `/downloads/rules-panel-1.png` و`-1.25.png` و`-1.5.png`.
+**التست:** `tests/test_ui_assurance_screen.py` و`test_ui_assurance_sample.py`
+و`test_ui_rules_check_card.py` و`test_ui_rules_approval_surface.py` → **29 passed**.
+
+- ملاحظة أصلية (12 ديسمبر 2026): كان الإدخال ده بلا سطر حالة، فالسطر اتضاف
 - **تحديث (14 ديسمبر 2026) — الجزء (a) اتقفل، و(b) لسه:** `omni store put --encrypt` بقى
   بياخد عبارة سر (سؤال مخفي، أو `--passphrase-stdin`)، وبيشتق المفتاح بـscrypt
   (`EncryptionKey.from_passphrase`)، والملح بيتخزن في `<root>/kdf.json` (الملح مش سر، ولازم
@@ -818,7 +835,29 @@ no swap may meet it. Closing it needs a run on a real Windows desktop, not anoth
 
 **Recorded:** 2026-12-10. Boundary recorded: 2026-12-11.
 ## DF-17 — A numeric x on a scatter or a line is treated as a list of categories
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: **اتصلح** — ٢٥ ديسمبر ٢٠٢٦ (`0.1.37`): المحور الرقمي ومحور التواريخ
+  بقوا مقياس، والقيم على المحور من قيمتها مش من ترتيبها.
+
+**القياس (٢٥ ديسمبر ٢٠٢٦، ٤٠ صف ومحور x رقمي ١٠…٤٠٠):** قبل → `marks_drawn = 31`
+(٣٠ + «الباقي») وتسميات المحور ٤٠ تسمية فئة متقطّعة. بعد → `marks_drawn = 40`،
+والتسميات `−50, 0, 50, 100, … 450` (مقياس). التست:
+`tests/test_viz_numeric_x_is_a_scale.py` (٧ اختبارات: POINT/LINE/AREA × عدد
+العلامات + شكل المحور، وفئات نصية لسه بتتقصّ على ٣١ كضابط). الصورة:
+`/downloads/df17-scatter.png`.
+
+**الإصلاح:** `_numeric_positions()` بترجّع أرقام المحور لو كل القيم أرقام (بما فيها
+النصوص الرقمية بفواصل عربية)، وPOINT/LINE/AREA بيرسموا على القيمة بدل
+`np.arange`، وسقف الـ٣٠ فئة بيتشال عن المحور الرقمي. الفئات النصية زي ما هي.
+
+**محور التواريخ (نفس اليوم):** القياس على سلسلة يومية ٤٠ يوم → قبل
+`marks_drawn = 31` (٣٠ + «الباقي»)؛ بعد `marks_drawn = 40` والتسميات تواريخ
+متفرّقة `01-01 … 02-09` (`matplotlib.dates`، و`%Y-%m-%d` لما الفترة تزيد على
+`DATE_YEAR_SPAN_DAYS`). الصورة: `/downloads/df17-dates.png`.
+**الشكل المقبول تاريخ:** `2026-01-15` أو `15/01/2026` بس. الشهر لوحده
+(«2026-01») وسلسلة زي «INV-00001» بيفضلوا فئات — الشهر كان بيتعرض باسمه
+المشكّل قبل كده، وتست `test_viz_arabic_axis` بيثبّت السلوك ده.
+
+- ملاحظة أصلية (12 ديسمبر 2026): كان الإدخال ده بلا سطر حالة، فالسطر اتضاف
 
 **Where:** `src/omni/viz/render.py`, `render()`: the POINT and LINE/AREA branches draw `np.arange` as x, and
 `CAPPED_MARKS` caps x to the top 30 categories plus «الباقي».
@@ -1299,7 +1338,12 @@ same signature, name only).
 
 ---
 ## DF-25 — Ten money formats are still glued together by hand in one screen
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: **اتصلح** — القياس في ٢٥ ديسمبر ٢٠٢٦: صفر موضع `:,.Nf` في
+  `src/omni` (كان ١٠ في `month_end_screen.py`)، و`_PINNED_GROUPED_FORMAT = {}`
+  في `tests/test_format_numbers.py` (التعليق نفسه بيسجّل إن الاستثناء اتشال في
+  0.1.17)، و`pytest tests/test_format_numbers.py` → **32 passed**. الأعمدة في
+  الشاشة بقت `kind="number"` وبتمر على الوحدة.
+- ملاحظة أصلية (12 ديسمبر 2026): كان الإدخال ده بلا سطر حالة، فالسطر اتضاف
 
 **Where:** `src/omni/ui/shell/month_end_screen.py`, ten lines building a string
 with `f"{value:,.2f}"` (lines around 218 and 253, the `expected`, `booked`,
@@ -1322,7 +1366,18 @@ grid's money column and the report use), and `_PINNED_GROUPED_FORMAT` in
 **Status: open.** Recorded here so the pin is a decision, not a leftover.
 ---
 ## DF-26 — A duration writes its own two-decimal format instead of asking the unit
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: **اتصلح** — ٢٥ ديسمبر ٢٠٢٦ (`0.1.37`)
+  `Shell._elapsed_text` بينادي `number_text(seconds, "number", places=2 if
+  seconds < 10 else 1, grouped=False)` بدل `f"{seconds:.2f}"`. المخرَج زي ما
+  هو بالحرف (`1.2345` → `1.23`، `12.34` → `12.3`)، فالفرق إن القرار بقى في
+  الوحدة. الحارس `tests/test_ui_elapsed_uses_the_unit.py` (٣ تستات: القيمة
+  والوحدة، «مش مقاس»، ومنع رجوع `:.2f` في السطر — `inspect.getsource`).
+  الضابط السالب: رجّعت الـf-string → `assert 'number_text(' in source` سقط.
+- **الباقي (مسجّل، مش منفّذ):** الفحص الشامل على `f"{…:.Nf}"` في الشجرة كلها
+  مش ممكن النهارده — **٩٥ موضع** في `src/omni` بيستخدموه، وأغلبهم في مسارات
+  أرقام داخلية مش على الشاشة. القرار: يتحوّل تدريجيًا مع كل شاشة تتلمس، مش
+  بسكان واحد يفشل ٩٥ موضع.
+- ملاحظة أصلية (12 ديسمبر 2026): كان الإدخال ده بلا سطر حالة، فالسطر اتضاف
 
 **Where:** `src/omni/ui/shell/controller.py:1395` — `f"{seconds:.2f}"` /
 `f"{seconds:.1f}"` for the timing line in the status bar.
@@ -1775,7 +1830,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **260 إدخال** — **144 مقفول**، **113 مفتوح**، **3** بلا حالة (DF-19، DF-247، DF-265). ومن الـ113 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-139 · DF-230 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **260 إدخال** — **148 مقفول**، **109 مفتوح**، **3** بلا حالة (DF-19، DF-247، DF-265). ومن الـ109 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-139 · DF-230 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

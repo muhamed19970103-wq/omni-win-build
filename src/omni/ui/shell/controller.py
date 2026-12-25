@@ -33,6 +33,7 @@ from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.commercial.demo import DemoSession
+from omni.format.numbers import number_text
 from omni.format.reasons import arabic_reason
 from omni.imports.service import (
     ImportRequest,
@@ -1059,6 +1060,9 @@ class Shell(QObject):
             t("shell.ribbon.explain_values_tip"),
         )
         table.park("explain_values", t("shell.ribbon.more"))
+        # على خط ١٢px الصفحة بقت ١٠٢٣px والسقف ١٠٠٠: «صدّر كل الشيتات» أطول
+        # زرار فيها (١٠٢px) وبينزل «المزيد». المساحة بتتحل بالنقل مش بالتصغير.
+        table.park("export_all_sheets", t("shell.ribbon.more"))
 
         views = ribbon.add_group("analysis", t("shell.ribbon.views"))
         # «اللوحات» زرار واحد جوه صفحة التحليل، بدل ما كانت صفحة في القائمة.
@@ -3059,8 +3063,15 @@ class Shell(QObject):
         if not isinstance(elapsed, (int, float)):
             return t("shell.kpi.elapsed.unmeasured")
         seconds = elapsed / 1000.0
-        # تحت العشرة ثواني الرقم بيتقرا «0.00» فيبان كأنه مش مقاس: خانتين عشريتين.
-        shown = f"{seconds:.2f}" if seconds < TENTH_DECIMAL_BELOW_S else f"{seconds:.1f}"
+        # تحت العشرة ثواني الرقم بيتقرا «0.00» فيبان كأنه مش مقاس: خانتين
+        # عشريتين. الخانات بتتطلب من وحدة الصيغة، مش من f-string: كل سطح تاني
+        # بيكتب أرقامه من هناك، وأي تغيير في شكل الرقم لازم يوصل السطر ده.
+        shown = number_text(
+            seconds,
+            "number",
+            places=2 if seconds < TENTH_DECIMAL_BELOW_S else 1,
+            grouped=False,
+        )
         return t("shell.kpi.elapsed.value", seconds=shown)
 
     def _set_kpi_cards(self, cards: list[Kpi]) -> int:

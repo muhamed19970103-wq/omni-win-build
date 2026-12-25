@@ -90,7 +90,7 @@
     "window_default": "1440x900",
     "titlebar_h": 30,
     "ribbon_tabs_h": 24,
-    "ribbon_body_h": 64,
+    "ribbon_body_h": 68,
     "project_bar_h": 46,
     "steps_bar_h": 30,
     "kpi_strip_h": 68,
@@ -752,5 +752,6 @@
       "kpi_card_3line_h": "kpi_card_h 60 + line_px 14 = 74",
       "section_tabs_h": "مقيس 36 في الشاشتين اللي فيهم شريط تبويبات أقسام (مختلف عن ribbon_tabs_h 24)"
     }
-  }
+  },
+  "notes": {}
 }

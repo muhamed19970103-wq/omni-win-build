@@ -20,6 +20,7 @@ from typing import Any, Final
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -364,6 +365,24 @@ class AssuranceScreen(TokenWidget):
         self._build_vat_card(theme_name)
         self._build_rules_check_card()
 
+        # الكروت جوّه حاوية بتسكرول: كل كارت بياخد قدّ محتواه، والشاشة
+        # بتتسكرول بدل ما الكارت يقصّ اللي جوّه. القياس اللي خلى ده يتعمل:
+        # لوحة نتايج القواعد محتاجة ١٦٥px والكارت كان بيديها ١٥٣px، فسطر
+        # واحد من ٨ كان ظاهر والشارح مش بيفتح (DF-21).
+        content = QWidget(self)
+        inner = QVBoxLayout(content)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setSpacing(self.tokens.space["md"])
+        inner.addWidget(self._card)
+        inner.addWidget(self._format_card)
+        inner.addWidget(self._vat_card)
+        inner.addStretch(1)
+        self._scroll = QScrollArea(self)
+        self._scroll.setObjectName("assuranceScroll")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setWidget(content)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             self.tokens.space["md"],
@@ -371,9 +390,7 @@ class AssuranceScreen(TokenWidget):
             self.tokens.space["md"],
             self.tokens.space["md"],
         )
-        layout.addWidget(self._card)
-        layout.addWidget(self._format_card)
-        layout.addWidget(self._vat_card)
+        layout.addWidget(self._scroll)
 
     def show_signoff_note(self) -> None:
         """سطر هادي على كارت ض.ق.م لما تسجيل الحزمة لسه ما اتراجعش من خبير.
@@ -395,8 +412,17 @@ class AssuranceScreen(TokenWidget):
         (`RuleOutcome.approval_flag`)، والشاشة مش بتحسبه.
         """
         count = self.rules.show_evaluation(evaluation)
-        self._fit_rules_host(self.rules.minimumHeight())
+        # الارتفاع اللي السطور محتاجاه، مش `minimumHeight` (٢٥px): القياس على
+        # ١٠٠٪/١٢٥٪/١٥٠٪ طلّع الحاوية ٢٥px و`sizeHint` بتاع اللوحة ١٩٣px،
+        # فالنتايج كانت شريط والشارح مش بيفتح (max = 0) — يعني صفوف مش مقروءة.
+        self._fit_rules_host(self.rules.sizeHint().height())
         self.rules_host.setVisible(True)
+        # الكارت لازم يعيد حساب مقاسه بعد ما الحاوية اتثبّت ارتفاعها، وإلا
+        # الكارت بيفضل على مقاسه القديم وبيقصّ اللوحة (القياس: كارت ١٥٣px
+        # ولوحة ١٦٥px — صف واحد ظاهر من ٨).
+        self._card.updateGeometry()
+        self._card.adjustSize()
+        self._scroll.widget().adjustSize()
         return count
 
     def _fit_rules_host(self, needed: int = 0) -> None:

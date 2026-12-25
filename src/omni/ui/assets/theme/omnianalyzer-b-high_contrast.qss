@@ -67,7 +67,7 @@ QTabBar#RibbonTabs::tab:selected {
 QTabBar#RibbonTabs::tab:hover:!selected { color: #000000; }
 QToolButton#RibbonButton {
     background: transparent; border: 1px solid transparent; border-radius: 5px;
-    color: #EAF0F7; font-size: 9.5px; padding: 3px 4px;
+    color: #EAF0F7; font-size: 12px; padding: 3px 4px;
     min-width: 52px; min-height: 38px;
 }
 QToolButton#RibbonButton:hover { background-color: #53A5D2; }

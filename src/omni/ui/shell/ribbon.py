@@ -51,7 +51,10 @@ class RibbonButton(QToolButton):
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAutoRaise(False)
-        self.setFixedHeight(int(_metrics()["ribbon_height"]) - 20)
+        # الارتفاع من sizeHint بتاع الزرار، مش رقم ثابت: 46px كانت أقل من اللي
+        # النص محتاجه، فالمدّة فوق «آ» ونقطة «خ» في «آخر صف» كانوا بيتقصّوا
+        # والشاشة تقراها «أدر صف». الحد الأدنى من التوكنز لسه بيحكم.
+        self.setMinimumHeight(int(_metrics()["ribbon_height"]) - 20)
 
 
 class RibbonMenuAction(QObject):
@@ -98,6 +101,8 @@ class RibbonMenu(QToolButton):
         self._menu = QMenu(self)
         self.setMenu(self._menu)
         self._items: dict[str, RibbonMenuAction] = {}
+        self._title = title
+        self._name_items()
 
     def add_button(self, key: str, title: str, tooltip: str = "") -> RibbonMenuAction:
         """Add one command to the menu."""
@@ -110,6 +115,17 @@ class RibbonMenu(QToolButton):
     def buttons(self) -> dict[str, RibbonMenuAction]:
         """Every command in the menu, by key."""
         return dict(self._items)
+
+    def _name_items(self) -> None:
+        """التلميح بيسمّي اللي جوه القائمة بالحرف، مش «المزيد» وبس.
+
+        محمد بيكره إن زرار كان قدامه ويختفي: القائمة لازم تقول قبل ما تتفتح
+        إن اللي نزل جواها هو «صدّر كل الشيتات» و«قارن نسختين».
+        """
+        titles = [item.text() for item in self._items.values()]
+        self.setToolTip(
+            t("shell.ribbon.more_tip", items=" · ".join(titles)) if titles else self._title
+        )
 
     def drop(self, key: str) -> bool:
         """شيل أمر من القائمة (لما زراره يرجع للصف)."""
@@ -186,6 +202,7 @@ class RibbonGroup(QWidget):
         if menu is None:
             menu = self.add_menu(menu_title, "more")
         item = menu.add_button(key, button.text(), button.toolTip())
+        menu._name_items()
         self._parked[key] = True
         return item
 
@@ -214,6 +231,7 @@ class RibbonGroup(QWidget):
         self._row.insertWidget(index, button)
         button.show()
         self._parked[key] = False
+        menu._name_items()
         if not menu.buttons():
             self._row.removeWidget(menu)
             menu.hide()

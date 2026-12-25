@@ -314,3 +314,46 @@ def test_the_tidy_command_has_a_visible_button(window) -> None:
     texts = [str(button.text()) for button in card.findChildren(QPushButton)]
     assert translate("shell.ribbon.clean") in texts, texts
     assert "clean" in window.shell.ribbon.buttons(), "المفتاح نفسه اتشال من الشريط"
+
+
+def test_no_ribbon_button_is_shorter_than_its_text(window) -> None:
+    """كل زرار شريط بياخد ارتفاع sizeHint بتاعه.
+
+    الحارس ده اتولد من عيب مرئي: الزرار كان ٤٦px و`sizeHint` بتاعه ٤٩، والفرق
+    كان بيقصّ المدّة فوق «آ» ونقطة «خ» في «آخر صف»، فالكلمة كانت بتتقرا
+    «أدر صف» على الشاشة. القصّ مش تجميل: حرف بيغيب فيقرا المستخدم كلمة تانية.
+    """
+    from omni.ui.shell.ribbon import RibbonButton  # noqa: PLC0415 - وقت الحاجة
+
+    ribbon = window.shell.ribbon
+    short = [
+        (key, button.text(), button.height(), button.sizeHint().height())
+        for page in ("home", "data", "analysis", "review", "reports")
+        for group in ribbon.groups(page)
+        for key, button in group.buttons().items()
+        if isinstance(button, RibbonButton) and button.height() < button.sizeHint().height()
+    ]
+    assert short == []
+
+
+def test_the_more_menu_names_what_is_inside_it(window) -> None:
+    """«المزيد» بيقول بالحرف اللي جواه، والقائمة فضلت في مجموعتها.
+
+    الزرار اللي كان قدام محمد ونزل «المزيد» لازم يفضل معروف بالاسم: القائمة
+    بتسمّي أوامرها في التلميح، وما بتنتقلش لمجموعة تانية بين إصدار وإصدار.
+    """
+    ribbon = window.shell.ribbon
+    parked = {"compare_versions": None, "export_all_sheets": None}
+    for page in ("home", "data", "analysis", "review", "reports"):
+        for group in ribbon.groups(page):
+            for menu in getattr(group, "_menus", {}).values():
+                inside = menu.buttons()
+                for key in list(parked):
+                    if key in inside:
+                        parked[key] = (menu, group, inside[key].text())
+    for key, found in parked.items():
+        assert found is not None, f"{key} is not inside any «المزيد» menu"
+        menu, group, title = found
+        assert title in menu.toolTip(), (key, title, menu.toolTip())
+        # نفس المجموعة اللي فيها زراير الجدول: القائمة ما انتقلتش لمجموعة تانية.
+        assert "export_report" in group.buttons(), key

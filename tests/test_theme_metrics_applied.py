@@ -28,7 +28,9 @@ APPROVED: Final[dict[str, int]] = {
     "project_bar_h": 46,
     "steps_bar_h": 30,
     "ribbon_tabs_h": 24,
-    "ribbon_body_h": 64,
+    # 64 → 68 في 0.1.37: الزرار محتاج 49px للنص بخط 12px (كان 46 على خط 9.5px)،
+    # والارتفاع القديم كان بيقصّ المدّة فوق «آ» ونقطة «خ» في «آخر صف».
+    "ribbon_body_h": 68,
     "sidebar_w": 208,
     "status_bar_h": 24,
     "table_header_h": 27,

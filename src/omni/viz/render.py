@@ -9,8 +9,10 @@ a golden image means something.
 
 from __future__ import annotations
 
+import datetime
 import math
 import re
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -24,6 +26,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib import dates as mdates
 from matplotlib.axes import Axes
 from matplotlib.colors import LogNorm
 from matplotlib.figure import Figure
@@ -569,6 +572,15 @@ CAPPED_MARKS: tuple[MarkType, ...] = (
 
 MAX_TICK_LABELS = 14
 
+#: فوق الفترة دي (بالأيام) التسمية لازم تحمل السنة، وإلا «01-15» في سنة تانية
+#: بتتقرا نفس اليوم.
+DATE_YEAR_SPAN_DAYS = 120
+
+#: شكل التاريخ المقبول على المحور: 2026-01-15 أو 15/01/2026. أي حاجة تانية
+#: (زي «INV-00001» أو شهر لوحده «2026-01») فئة، مش تاريخ مخمّن — الشهر كان
+#: بيتعرض باسمه المشكّل قبل كده، وده سلوك مسجّل في تست.
+DATE_SHAPE = re.compile(r"^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4})")
+
 #: More decimals than this on an axis is noise, not precision.
 MAX_TICK_PLACES = 6
 
@@ -583,6 +595,61 @@ def _thin_labels(labels: list[str], limit: int = MAX_TICK_LABELS) -> list[str]:
         return labels
     stride = -(-len(labels) // limit)
     return [label if index % stride == 0 else "" for index, label in enumerate(labels)]
+
+
+def _numeric_positions(values: Sequence[Any]) -> np.ndarray | None:
+    """قيم المحور الأفقي كأرقام لو كلها أرقام، وإلا ``None`` (يعني فئات).
+
+    الفرق مش شكلي: محور الفئات بيرصّ العلامات على ٠،١،٢… وسقفه ٣٠ فئة، ومحور
+    الأرقام بيرسم العلامة على قيمتها. سكاتر بـ١٠٠٠ صف ومحور x رقمي كان
+    بيترسم ٣١ علامة والمحور بيوري القيم كتسميات (DF-17).
+    """
+    numbers: list[float] = []
+    for value in values:
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, (int, float, np.integer, np.floating, Decimal)):
+            number = float(value)
+        else:
+            text = str(value).strip().replace(",", "")
+            text = text.replace("\u066c", "").replace("\u066b", ".")
+            try:
+                number = float(text)
+            except ValueError:
+                return None
+        if not np.isfinite(number):
+            return None
+        numbers.append(number)
+    return np.asarray(numbers, dtype=float) if numbers else None
+
+
+def _date_positions(values: Sequence[Any]) -> np.ndarray | None:
+    """قيم المحور الأفقي كتواريخ لو كلها تواريخ، وإلا ``None``.
+
+    التاريخ مش رقم: «2026-01-15» لو اتحسب فئة بيترصّ على ٠،١،٢… وسقف الـ٣٠
+    فئة بيقصّه، والمحور بيعرض ٣٠ اسم تاريخ فوق بعض. محور زمن بيحل الاتنين.
+
+    الشكل بيتفحص قبل التحليل: «INV-00001» مش تاريخ، و`pd.to_datetime` لو
+    حاولت عليه بتطلع تحذير وبتخمّن. التحليل نفسه بيتعمل في هدوء.
+    """
+    if not len(values):
+        return None
+    for value in values:
+        if isinstance(value, (int, float, np.integer, np.floating, bool)):
+            return None
+        if isinstance(value, (datetime.date, datetime.datetime, pd.Timestamp)):
+            continue
+        if not isinstance(value, str) or not DATE_SHAPE.search(value.strip()):
+            return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            stamps = pd.to_datetime(pd.Series(list(values)), errors="raise")
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if stamps.isna().any():
+        return None
+    return mdates.date2num(stamps.dt.to_pydatetime())
 
 
 def _tick_text(values: Sequence[Any], *, numeric: bool) -> list[str]:
@@ -937,7 +1004,12 @@ def _draw_line(
 ) -> int:
     """A series over an ordered axis; the marker edge follows the theme."""
     edge = "#E8EAED" if spec.theme.dark_mode else "#1A1A1A"
-    positions = np.arange(len(x))
+    numeric = _numeric_positions(x)
+    dates = None if numeric is not None else _date_positions(x)
+    if dates is not None:
+        positions = dates
+    else:
+        positions = numeric if numeric is not None else np.arange(len(x))
     colour = colours[0]
     style = "-"
     axes.plot(
@@ -952,11 +1024,24 @@ def _draw_line(
     )
     if fill:
         axes.fill_between(positions, y, color=colour, alpha=0.22)
-    axes.set_xticks(positions)
-    axes.set_xticklabels(
-        _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
-    )
+    if dates is not None:
+        _date_axis(axes, positions)
+    elif numeric is None:
+        axes.set_xticks(positions)
+        axes.set_xticklabels(
+            _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
+        )
     return len(y)
+
+
+def _date_axis(axes: Axes, positions: np.ndarray) -> None:
+    """محور زمن: التدرّج من التواريخ نفسها، مش تسمية لكل صف."""
+    span = float(positions[-1] - positions[0]) if len(positions) > 1 else 0.0
+    fmt = "%Y-%m-%d" if span > DATE_YEAR_SPAN_DAYS else "%m-%d"
+    axes.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=MAX_TICK_LABELS))
+    axes.xaxis.set_major_formatter(mdates.DateFormatter(fmt))
+    for label in axes.get_xticklabels():
+        label.set_fontsize(9)
 
 
 def _draw_control_chart(
@@ -1297,9 +1382,20 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
     frame, spec, reduction = _reduce_large(frame, spec)
     frame, aggregation_labels = _aggregate(frame, spec)
     cap = CategoryCap(drawn=len(frame), total_categories=len(frame))
+    # المحور الرقمي مش قايمة فئات: سقف الـ٣٠ فئة بيتشال عنه، وإلا رقم ١٠٠٠
+    # كان بيتحسب «فئة» وياخد مكان رقم ١٠.
+    x_values = (
+        frame[spec.encoding[Channel.X].field].tolist()
+        if Channel.X in spec.encoding and len(frame)
+        else []
+    )
+    numeric_x = _numeric_positions(x_values)
+    date_x = None if numeric_x is not None else _date_positions(x_values)
     if (
         spec.mark in CAPPED_MARKS
         and not reduction
+        and numeric_x is None
+        and date_x is None
         and Channel.X in spec.encoding
         and Channel.Y in spec.encoding
     ):
@@ -1416,13 +1512,29 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
         elif spec.mark is MarkType.POINT:
             x = frame[spec.encoding[Channel.X].field].tolist()
             y = frame[spec.encoding[Channel.Y].field].astype(float).to_numpy()
+            numeric = _numeric_positions(x)
+            dates = None if numeric is not None else _date_positions(x)
+            if dates is not None:
+                positions = dates
+            else:
+                positions = numeric if numeric is not None else np.arange(len(y))
             axes.scatter(
-                np.arange(len(y)), y, color=colours[0], s=18, edgecolor="#1A1A1A", linewidth=0.4
+                positions,
+                y,
+                color=colours[0],
+                s=18,
+                edgecolor="#1A1A1A",
+                linewidth=0.4,
             )
-            axes.set_xticks(np.arange(len(x)))
-            axes.set_xticklabels(
-                _thin_labels([shape(str(value)) for value in x]), fontproperties=font, fontsize=9
-            )
+            if dates is not None:
+                _date_axis(axes, positions)
+            elif numeric is None:
+                axes.set_xticks(np.arange(len(x)))
+                axes.set_xticklabels(
+                    _thin_labels([shape(str(value)) for value in x]),
+                    fontproperties=font,
+                    fontsize=9,
+                )
             drawn = len(y)
             drawn_values = [float(value) for value in y]
             category_labels = [str(value) for value in x]

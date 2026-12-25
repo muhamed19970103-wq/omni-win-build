@@ -12,6 +12,11 @@ pixels moving a lot barely moves the average).
 Regenerate after an intended visual change::
 
     OMNI_REGEN_GOLDEN=1 pytest tests/test_ui_shell_golden.py
+
+0.1.37 رفع خط الشريط لـ12px وارتفاعه 64→68، فكل لقطات الشل اتغيّرت. لقطات
+`posix` اتولّدت هنا بالعين. **لقطات `win32` محتاجة تتولّد من جوب
+`goldens-windows` قبل شحن 0.1.37** — الرندر على ويندوز مش نفس البكسلات،
+والمرجع القديم هيسقط السويت هناك.
 """
 
 from __future__ import annotations
