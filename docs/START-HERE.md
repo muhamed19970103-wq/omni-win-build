@@ -5,10 +5,10 @@
 
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
-| الرأس | `32dcd37a` | `git rev-parse --short HEAD` |
+| الرأس | `f0b8f819` | `git rev-parse --short HEAD` |
 | مسموح بتأخر الرأس | 1 كوميت | `git rev-list --count <الرأس>..HEAD` |
-| الفازنج | 1058 تست · 0 passed · 0 skipped على المكنة دي (Tesseract/ara) | `pytest tests/fuzz -q` |
-| اختبارات الفازنج | 1058 | `pytest tests/fuzz -q --collect-only` |
+| الفازنج | 1071 تست · 1069 passed · 2 skipped على المكنة دي (من غير Tesseract/ara) | `pytest tests/fuzz -q` |
+| اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
 | ملفات منسّقة | 0 | `ruff format --check src tests scripts` |

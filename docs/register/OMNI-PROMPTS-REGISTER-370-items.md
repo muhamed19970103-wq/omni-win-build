@@ -749,7 +749,7 @@
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
-| **بنود دليلها مش لاقي أثره على الشجرة** | **15** |
+| **بنود دليلها مش لاقي أثره على الشجرة** | **11** |
 
 عدد الملفات اللي الكوميت هيمشي بيها (`git ls-files --cached` — الـindex، يعني اللي هيتكومّت فعلاً): **1746**.
 
@@ -757,12 +757,8 @@
 
 | البند | الحالة | مسارات مش لاقية أثرها |
 | --- | --- | --- |
-| P1-14 | خلص | `tests/test_pipeline_properties.py` |
 | P1-27 | خلص | `kdf.json` |
 | P1-64 | خلص | `tests/test_schema_export.py` |
-| P2-03 | خلص | `tests/test_properties.py` |
-| P2-11 | خلص | `tests/test_pipeline_properties.py` |
-| P4-15 | خلص | `tests/test_ingest_fuzz.py` |
 | P8-05 | خلص | `tests/test_analysis_timeseries.py` |
 | P8-06 | خلص | `tests/test_analysis_stats.py` |
 | P8-07 | خلص | `tests/test_analysis_regression.py` |
