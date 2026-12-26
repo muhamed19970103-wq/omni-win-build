@@ -2683,6 +2683,31 @@ class Shell(QObject):
         except Exception:  # ملف مش مقروء للميتاداتا: الفتح نفسه هيقول السبب
             return False
 
+    def ask_for_password_here(self, file_name: str) -> None:
+        """اسأل كلمة السر في حوار ظاهر من أي مسار فتح (DF-289).
+
+        السكوت أسوأ من السؤال: ملف PDF مقفول بكلمة سر كان بيتفتح من «افتح ملف»
+        ومفيش أي حاجة بتحصل على الشاشة، فالمستخدم بيحسب البرنامج علّق. الحوار
+        بيسأل، والكلمة بتكمّل نفس الملف اللي المستخدم اختاره.
+        """
+        if not self.window.isVisible():
+            # نافذة مش ظاهرة (سكربت أو تست): مفيش حوار يتعرض، والسطر بيقول
+            # السبب بدل السكوت.
+            self.notify(t("shell.import.password_needed", name=file_name), "warning")
+            return
+        from PySide6.QtWidgets import QLineEdit  # noqa: PLC0415
+
+        secret, accepted = QInputDialog.getText(
+            self.window,
+            t("shell.common.open_file"),
+            t("shell.import.password_label", name=file_name),
+            QLineEdit.EchoMode.Password,
+        )
+        if accepted and secret:
+            self._on_password_submitted(file_name, secret)
+            return
+        self.notify(t("shell.import.password_needed", name=file_name), "warning")
+
     def _on_password_submitted(self, file_name: str, secret: str) -> None:
         """المستخدم كتب كلمة السر: افتح نفس الملف اللي طلبها، بنفس الورقة والبلوك."""
         pending = getattr(self, "_pending_password", None)
@@ -3200,8 +3225,15 @@ class Shell(QObject):
         # بتقول «تالف» ولا رحلة فاشلة للخيط العامل قبل ما نسأل.
         if password is None and self._asks_for_password(target):
             self._pending_password = (target, table or "src", sheet, block)
-            if self.import_screen is not None:
-                self.import_screen.ask_for_password(target.name)
+            screen = self.import_screen
+            # شاشة الاستيراد عندها حقل في مكانها، فبيتعمر دايمًا. مسار «افتح
+            # ملف» مالوش حقل ظاهر، فكان بيسكت تمامًا: لا رسالة ولا سؤال ولا
+            # صفوف (DF-289). فالحوار بيظهر كمان لما الشاشة مش ظاهرة.
+            if screen is not None:
+                screen.ask_for_password(target.name)
+                if screen.isVisible():
+                    return None
+            self.ask_for_password_here(target.name)
             return None
         self.load_state = {
             "target": target,
@@ -3275,11 +3307,25 @@ class Shell(QObject):
         # للدعم، مش رسالة.
         # النص العربي اللي الخدمة بنته بيوصل زي ما هو؛ `explain` للاستثناءات
         # اللي لسه إنجليزي.
-        self.report_problem(t("shell.controller.load_failed", source=name), user_reason(message))
+        reason = user_reason(message)
+        found = re.search(r"\[(OMNI-[A-Z]+-\d+)\]", message)
+        code = found.group(1) if found is not None else ""
+        self.report_problem(
+            t("shell.controller.load_failed", source=name),
+            reason,
+            # الكود وسم واحد في آخر السطر (DF-283): الكود اللي جوّه السبب
+            # بيتشال من الجملة، وبيرجع تاني كوسم بعد آخر فاصل.
+            notice=t(
+                "shell.controller.load_failed_why",
+                source=name,
+                reason=re.sub(r"^\[OMNI-[A-Z]+-\d+\]\s*", "", reason),
+                code=code or "—",
+            ),
+        )
         self.offer_error_details(
             message,
             self._short_failure_line(name, message),
-            full_sentence=user_reason(message),
+            full_sentence=reason,
         )
         self._clear_import_status()
 
@@ -3610,10 +3656,16 @@ class Shell(QObject):
         # for it comes from the load itself once the table is on screen.
         return facts
 
-    def report_problem(self, headline: str, detail: str) -> None:
-        """A failure the user has to see: a dialog with the reason, never silence."""
+    def report_problem(self, headline: str, detail: str, notice: str = "") -> None:
+        """A failure the user has to see: a dialog with the reason, never silence.
+
+        ``notice`` is the line that stays on screen after the dialog is closed.
+        The dialog can carry the reason and still leave the notification saying
+        only «مش قادر أفتح badtypes.csv» — a headline with no reason and no code
+        reads as a dead end once the dialog is gone (DF-286).
+        """
         QMessageBox.critical(self.window, headline, detail or headline)
-        self.notify(headline, "danger")
+        self.notify(notice or headline, "danger")
 
     @staticmethod
     def _short_failure_line(name: str, message: str) -> str:

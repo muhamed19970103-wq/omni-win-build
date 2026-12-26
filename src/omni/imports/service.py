@@ -549,8 +549,30 @@ def _record_count(path: Path, *, encoding: str, delimiter: str, header_row: int)
     return max(records - 1 - header_row, 0)
 
 
+def _refuse_a_workbook_wearing_a_text_extension(request: ImportRequest) -> None:
+    """مصنف إكسل بامتداد نصي: البايتات بتقول zip، والامتداد بيقول csv.
+
+    الرد الحالي («الترميز غير قابل للفك أو الفاصل غير واضح») بيودّي القارئ
+    يدوّر في المشكلة الغلط: الملف سليم، الاسم هو الغلط (DF-288).
+    """
+    try:
+        with request.path.open("rb") as handle:
+            head = handle.read(4)
+    except OSError:  # ملف مش مقروء: الفتح نفسه هيقول السبب
+        return
+    if head[:2] != b"PK":
+        return
+    suffix = request.path.suffix.lstrip(".") or "نصي"
+    raise OmniValueError(
+        f"ده ملف إكسل بامتداد {suffix} — غيّر الامتداد أو افتحه كمصنف",
+        code="OMNI-IO-003",
+        context={"path": str(request.path), "magic": "zip"},
+    )
+
+
 def _text_rows(request: ImportRequest, limit: int | None) -> Iterator[list[Any]]:
     """Rows of a delimited file, streamed through the Phase 3 reader."""
+    _refuse_a_workbook_wearing_a_text_extension(request)
     encoding = resolved_encoding(request).encoding
     with request.path.open("rb") as binary:
         stream = io.TextIOWrapper(binary, encoding=encoding, errors="replace", newline="")
@@ -562,6 +584,7 @@ def _text_rows(request: ImportRequest, limit: int | None) -> Iterator[list[Any]]
 
 def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
     """Preview a delimited file without holding more than a few rows."""
+    _refuse_a_workbook_wearing_a_text_extension(request)
     guess = resolved_encoding(request)
     delimiter = request.delimiter or sniff_delimiter(request.path, guess.encoding)
     rows: list[list[Any]] = []
@@ -1881,6 +1904,14 @@ def workbook_sheet_and_tables(request: ImportRequest) -> tuple[str, list[Any]]:
     بيتقاله اسم الورقة اللي اتفتحت بدل اللي طلبها. لو مفيش ولا ورقة فيها جدول،
     الرسالة بتقول كده وبتعرض أسماء الأوراق.
     """
+    # ملف ٠ بايت: مفيش مصنف يتقرا أصلًا، و«قد يكون تالفًا أو محميًا» بيخلي
+    # القارئ يدوّر في السبب الغلط. الحجم صفر حقيقة مقيسة، فبتتقال (DF-287).
+    if request.path.stat().st_size == 0:
+        raise OmniValueError(
+            "الملف فاضي (٠ بايت) — مفيش حاجة تتستورد",
+            code="OMNI-IO-011",
+            context={"path": str(request.path), "bytes": 0},
+        )
     names = _workbook_sheet_names(request.path)
     if not names:
         raise OmniValueError(

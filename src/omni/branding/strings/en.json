@@ -462,6 +462,7 @@
   "shell.controller.list_separator": ", ",
   "shell.controller.load_busy": "A file is already opening; wait for it",
   "shell.controller.load_failed": "Cannot open {source}",
+  "shell.controller.load_failed_why": "Cannot open {source} — {reason} — {code}",
   "shell.controller.loaded": "Opened {name} — {rows}",
   "shell.controller.loading": "Opening {name} — the window stays usable",
   "shell.controller.needs_file_suffix": "{title} — needs a file",

@@ -462,6 +462,7 @@
   "shell.controller.list_separator": "، ",
   "shell.controller.load_busy": "فيه ملف بيتفتح دلوقتي؛ استنى يخلص",
   "shell.controller.load_failed": "مش قادر أفتح {source}",
+  "shell.controller.load_failed_why": "مش قادر أفتح {source} — {reason} — {code}",
   "shell.controller.loaded": "تم فتح {name} — {rows}",
   "shell.controller.loading": "بفتح {name} — الشاشة شغالة",
   "shell.controller.needs_file_suffix": "{title} — محتاج ملف",
