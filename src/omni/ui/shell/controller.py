@@ -743,9 +743,10 @@ class Shell(QObject):
         widget = widgets.get(key) if isinstance(widgets, dict) else None
         if tabs is None or widget is None:
             return ""
-        if tabs.indexOf(widget) < 0:
+        index = tabs.indexOf(widget)
+        if index < 0:
             return ""
-        tabs.setCurrentWidget(widget)
+        tabs.setCurrentIndex(index)
         return key
 
     def apply_document_tab(self, classification: Any) -> str:
@@ -768,9 +769,10 @@ class Shell(QObject):
         widget = widgets.get(key) if isinstance(widgets, dict) else None
         if tabs is None or widget is None:
             return ""
-        if tabs.indexOf(widget) < 0:
+        index = tabs.indexOf(widget)
+        if index < 0:
             return ""
-        tabs.setCurrentWidget(widget)
+        tabs.setCurrentIndex(index)
         return key
 
     def open_table_profile(self, model: Any) -> tuple[Any, Any]:
@@ -878,9 +880,9 @@ class Shell(QObject):
         # اللي بيتغيّر مع نوع الملف هو التاب اللي بيفتح، مش مكان التابات.
         # كان فيه هنا حلقة `moveTab` بتعيد ترتيب الشاشات على كل فتح ملف،
         # فاللي اتعوّد على مكان تاب معيّن كان بيلاقيه اتنقل.
-        target = widgets.get(layout.default)
-        if target is not None and tabs.currentWidget() is not target:
-            tabs.setCurrentWidget(target)
+        # مفيش تغيير للتحديد هنا: التاب اللي بيفتح بيتحدد مع فتح الملف
+        # (`apply_document_tab`)، والشل بيفتح على «الرئيسية» من غير ما يقفز.
+        self._tab_layout = layout
 
     def _install_ribbon(self) -> Ribbon:  # noqa: PLR0915 - one method builds the strip
         """The design's top strip: five tabs, each with its own row of commands.

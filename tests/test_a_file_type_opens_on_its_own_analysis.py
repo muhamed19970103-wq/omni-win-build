@@ -302,7 +302,9 @@ def test_a_single_document_that_the_classifier_cannot_name_still_gets_its_card(
         assert report.kind == kind
         assert report.usable is True
         assert window.tabs.tabText(window.tabs.currentIndex()) == "التحليل"
-        assert window.tabs.tabText(0) == "التحليل"
+        # DF-285: «التحليل» بيتفتح، ومكانه في الشريط ما بيتغيّرش.
+        assert window.tabs.tabText(window.tabs.currentIndex()) == "التحليل"
+        assert window.tabs.tabText(0) == "الرئيسية"
     finally:
         window.close()
 

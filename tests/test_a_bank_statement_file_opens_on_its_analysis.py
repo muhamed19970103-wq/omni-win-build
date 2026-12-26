@@ -47,13 +47,14 @@ def _open(path: Path) -> tuple[object, object]:
 
 
 def test_a_bank_statement_file_opens_on_the_bank_analysis(tmp_path: Path) -> None:
-    """الكشف بيتفتح على تاب كشف البنك، والتاب اتقدّم لأول الشريط."""
+    """الكشف بيتفتح على تاب كشف البنك، والتاب بيفضل في مكانه (DF-285)."""
     _app, window = _open(_statement(tmp_path / "كشف.xlsx", SOUND_ROWS))
     try:
         shell = window.shell
         assert "كشف بنك" in shell.kind_chip.text()
         assert window.tabs.tabText(window.tabs.currentIndex()) == "كشف البنك والمطابقة"
-        assert window.tabs.tabText(0) == "كشف البنك والمطابقة"
+        assert window.tabs.tabText(0) == "الرئيسية"
+        assert window.tabs.tabText(window.tabs.currentIndex()) == "كشف البنك والمطابقة"
         assert int(getattr(shell, "_bank_statement_lines", 0)) == 4
     finally:
         window.close()

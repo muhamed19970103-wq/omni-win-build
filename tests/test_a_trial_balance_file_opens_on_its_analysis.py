@@ -56,8 +56,9 @@ def test_a_trial_balance_file_opens_on_the_balance_analysis(tmp_path: Path) -> N
         shell = window.shell
         assert "ميزان مراجعة" in shell.kind_chip.text()
         assert window.tabs.tabText(window.tabs.currentIndex()) == "قفل الشهر"
-        # التاب اتقدّم لأول الشريط، ومفيش تاب اختفى.
-        assert window.tabs.tabText(0) == "قفل الشهر"
+        # DF-285: التاب بيتفتح في مكانه، ومفيش تاب بيتنقل لأول الشريط.
+        assert window.tabs.tabText(0) == "الرئيسية"
+        assert "قفل الشهر" in [window.tabs.tabText(i) for i in range(window.tabs.count())]
         assert window.tabs.count() == 17
     finally:
         window.close()
