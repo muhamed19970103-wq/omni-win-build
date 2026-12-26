@@ -118,7 +118,9 @@ def test_a_locked_pdf_asks_instead_of_going_silent(
         assert run.prompts, "مفيش حوار كلمة سر خالص — ده السكوت اللي كان"
         assert run.prompts[-1].startswith("كلمة سر الملف"), run.prompts
         warnings = [text for tone, text in run.notes if tone == "warning"]
-        assert any("مقفول بكلمة سر" in text for text in warnings), run.notes
+        # DF-290: الإلغاء بيقول إن الملف ما اتفتحش، مش بس إنه مقفول.
+        assert any(text.startswith("ما فتحناش locked.pdf") for text in warnings), run.notes
+        assert any("محتاج كلمة السر" in text for text in warnings), run.notes
     finally:
         run.close()
 

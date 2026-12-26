@@ -2706,7 +2706,9 @@ class Shell(QObject):
         if accepted and secret:
             self._on_password_submitted(file_name, secret)
             return
-        self.notify(t("shell.import.password_needed", name=file_name), "warning")
+        # الإلغاء مش «الملف مقفول» وبس: المستخدم قفل الحوار، فلازم يعرف إن
+        # الملف ما اتفتحش خالص (DF-290).
+        self.notify(t("shell.controller.open_cancelled", name=file_name), "warning")
 
     def _on_password_submitted(self, file_name: str, secret: str) -> None:
         """المستخدم كتب كلمة السر: افتح نفس الملف اللي طلبها، بنفس الورقة والبلوك."""

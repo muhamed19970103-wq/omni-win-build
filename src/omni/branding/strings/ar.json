@@ -471,6 +471,7 @@
   "shell.controller.no_samples": "مفيش مشروع نموذجي متاح",
   "shell.controller.no_table": "لا جدول معروض بعد",
   "shell.controller.not_built": "«{label}»: الشاشة لم تُبنَ بعد",
+  "shell.controller.open_cancelled": "ما فتحناش {name} — محتاج كلمة السر",
   "shell.controller.project_toolbar": "شريط المشروع",
   "shell.controller.report_cancel": "إلغاء",
   "shell.controller.report_exported": "التقرير اتصدّر: {name}",

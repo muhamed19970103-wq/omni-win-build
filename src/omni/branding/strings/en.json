@@ -471,6 +471,7 @@
   "shell.controller.no_samples": "No sample project is available",
   "shell.controller.no_table": "No table shown yet",
   "shell.controller.not_built": "\"{label}\": this screen is not built yet",
+  "shell.controller.open_cancelled": "We did not open {name} — it needs its password",
   "shell.controller.project_toolbar": "Project bar",
   "shell.controller.report_cancel": "Cancel",
   "shell.controller.report_exported": "Report exported: {name}",
