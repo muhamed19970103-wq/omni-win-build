@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from omni.fiscal.packs import RulePack
+from omni.fiscal.packs import Rate, RulePack
 from omni.fiscal.rule_expressions import expression_problems, rules_without_expression
 
 DATA = Path(__file__).resolve().parents[1] / "src" / "omni" / "fiscal" / "data"
@@ -31,7 +32,17 @@ def _pack(raw: dict[str, Any]) -> RulePack:
         effective_to=None,
         review_required=True,
         sources={str(source["id"]): source for source in raw.get("sources", [])},
-        rates=(),  # الفحص بيقرا الأسعار من `raw` زي الملف
+        rates=tuple(
+            Rate(
+                kind=str(rate["kind"]),
+                rate=Decimal(str(rate["rate"])),
+                start=date(2026, 1, 1),
+                end=None,
+                source_id=str(rate.get("source_id", "law-151-2026")),
+                citation=str(rate.get("citation", "المادة")),
+            )
+            for rate in raw.get("rates", [])
+        ),
         rules=(),
         unsourced_items=(),
         raw=raw,

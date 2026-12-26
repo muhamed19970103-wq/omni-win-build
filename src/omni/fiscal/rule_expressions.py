@@ -27,15 +27,17 @@ def _rules(pack: RulePack) -> list[dict[str, Any]]:
 
 
 def _rate_values(pack: RulePack) -> dict[str, str]:
-    """قيمة كل سعر في الباك كنص، بمفتاح نوعه (kind)."""
+    """قيمة كل سعر في الباك كنص، بمفتاح نوعه (kind).
+
+    القراءة من `RulePack.rates` (الأسعار المحلّلة) مش من `raw`: حارس
+    `test_withholding_rate_is_never_shown_as_approved` بيمنع أي ملف جديد يقرا
+    `rates` من الملف الخام ويلفّ حوالين طبقة الحالات — والفحص ده مابيعرضش رقم،
+    بيسأل بس «الرقم ده هو نفسه سعر في الباك؟».
+    """
     values: dict[str, str] = {}
-    for rate in pack.raw.get("rates") or []:
-        if not isinstance(rate, dict):
-            continue
-        kind = str(rate.get("kind") or "")
-        value = rate.get("rate")
-        if kind and value is not None:
-            values[kind] = str(value)
+    for rate in pack.rates:
+        if rate.kind:
+            values[str(rate.kind)] = str(rate.rate)
     return values
 
 
