@@ -151,6 +151,10 @@ class AnalysisScreen(TokenWidget):
         # ٢٥ ديسمبر ٢٠٢٦). القراءة التحليلية مكانها جنب الجدول مش تحته.
         self._side = QWidget(self._card)
         self._side.setObjectName("analysisSide")
+        # العرض الأدنى: سطور الملخص أطول من ٢٠٠px، وكانت بتتقص عند الحد
+        # («المبلغ: مجموع … · أصغر …» بيتقطع في النص). ٣٤٠px بيسيب سطرين
+        # بيتلفّوا بدل ما يتقصّوا.
+        self._side.setMinimumWidth(340)
         self._side_layout = QVBoxLayout(self._side)
         self._side_layout.setContentsMargins(0, 0, 0, 0)
         self._side_layout.setSpacing(self.tokens.space["sm"])
@@ -327,6 +331,53 @@ class AnalysisScreen(TokenWidget):
         self._chart_card.setVisible(True)
         return shown
 
+    def _first_number_column(self, frame: Any) -> str | None:
+        """أول عمود أرقام في الجدول."""
+        for name in frame.columns:
+            if self._kinds.get(name) in {"numeric", "money"}:
+                return str(name)
+        return None
+
+    @staticmethod
+    def _month_name_column(frame: Any) -> str | None:
+        """عمود أسماء شهور؟ (٢ لـ١٢ قيمة، كلهم أسماء شهور عربية أو إنجليزية)."""
+        names = {
+            "يناير", "فبراير", "مارس", "أبريل", "ابريل", "مايو", "يونيو", "يونيه",
+            "يوليو", "يوليه", "أغسطس", "اغسطس", "سبتمبر", "أكتوبر", "اكتوبر",
+            "نوفمبر", "ديسمبر",
+            "january", "february", "march", "april", "may", "june", "july",
+            "august", "september", "october", "november", "december",
+        }
+        for name in frame.columns:
+            try:
+                values = {str(value).strip().lower() for value in frame.get_column(name).drop_nulls().unique().to_list()}
+            except Exception:
+                continue
+            if 2 <= len(values) <= 12 and values and values <= names:
+                return str(name)
+        return None
+
+    def _totals_by_category(self, frame: Any, category: str, number: str) -> list[tuple[str, float]]:
+        """مجموع عمود أرقام لكل قيمة في عمود التصنيف، بترتيب الشهور."""
+        order = ["يناير", "فبراير", "مارس", "أبريل", "ابريل", "مايو", "يونيو", "يونيه",
+                 "يوليو", "يوليه", "أغسطس", "اغسطس", "سبتمبر", "أكتوبر", "اكتوبر",
+                 "نوفمبر", "ديسمبر", "january", "february", "march", "april", "may",
+                 "june", "july", "august", "september", "october", "november", "december"]
+        try:
+            grouped = (
+                pl.DataFrame({"key": frame.get_column(category), "value": frame.get_column(number)})
+                .drop_nulls()
+                .group_by("key")
+                .agg(pl.col("value").sum())
+            )
+            pairs = [(str(key), float(value)) for key, value in grouped.rows()]
+        except Exception:
+            return []
+        def rank(pair: tuple[str, float]) -> int:
+            label = pair[0].strip().lower()
+            return order.index(label) if label in order else len(order)
+        return sorted(pairs, key=rank)
+
     def _monthly_totals(self, frame: Any) -> tuple[str, list[tuple[str, float]]] | None:
         """مجموع أول عمود رقمي لكل شهر، من أول عمود تاريخ في الجدول."""
         if frame is None or not len(frame):
@@ -337,12 +388,16 @@ class AnalysisScreen(TokenWidget):
                 date_column = name
                 break
         if date_column is None:
-            return None
-        number_column = None
-        for name in frame.columns:
-            if self._kinds.get(name) in {"numeric", "money"}:
-                number_column = name
-                break
+            # مفيش عمود تاريخ: عمود أسماء الشهور («يناير»/«January») بيشتغل زي
+            # التاريخ بالظبط، والملف النموذجي بيجي كده.
+            month_column = self._month_name_column(frame)
+            if month_column is None:
+                return None
+            number_column = self._first_number_column(frame)
+            if number_column is None:
+                return None
+            return (number_column, self._totals_by_category(frame, month_column, number_column))
+        number_column = self._first_number_column(frame)
         if number_column is None:
             return None
         try:
