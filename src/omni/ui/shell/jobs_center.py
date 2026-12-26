@@ -62,12 +62,20 @@ class JobCenter(QWidget):
                 t("shell.jobs.column_progress"),
             ]
         )
+        # DF-282: المركز الفاضي بيقول إنه فاضي. سطر واحد بدل مساحة بيضاء.
+        self.empty = QLabel(t("shell.jobs.empty"), self)
+        self.empty.setObjectName("jobsEmpty")
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.bar = QProgressBar(self)
         self.bar.setRange(0, 100)
         self.cancel_button = Button(
             t("shell.jobs.cancel_task"), kind="danger", size="sm", parent=self
         )
         self.cancel_button.clicked.connect(self.cancel_current)
+        # DF-281: الزرار بيتعطّل وهو فاضي. «إلغاء المهمة» من غير مهمة مختارة
+        # زرار ساكت بلبس تاني: بيتداس ومفيش حاجة بتحصل.
+        self.cancel_button.setEnabled(False)
+        self.tree.itemSelectionChanged.connect(self._sync_cancel)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             self._tokens.space["sm"],
@@ -78,6 +86,7 @@ class JobCenter(QWidget):
         layout.setSpacing(self._tokens.space["xs"])
         layout.addWidget(self.heading)
         layout.addWidget(self.tree, 1)
+        layout.addWidget(self.empty)
         layout.addWidget(self.bar)
         layout.addWidget(self.cancel_button)
 
@@ -101,6 +110,8 @@ class JobCenter(QWidget):
         runner.finished.connect(lambda _value, job_id=job_id: self._finish(job_id, DONE, "100%"))
         runner.failed.connect(lambda error, job_id=job_id: self._finish(job_id, FAILED, error))
         runner.cancelled.connect(lambda job_id=job_id: self._finish(job_id, CANCELLED, ""))
+        self.empty.setVisible(False)
+        self._sync_cancel()
         return row
 
     def row(self, job_id: str) -> JobRow | None:
@@ -109,6 +120,16 @@ class JobCenter(QWidget):
             if row.job_id == job_id:
                 return row
         return None
+
+    def _sync_cancel(self) -> None:
+        """الزرار مفعّل بس لما فيه صف مختار وشغله لسه مخلصش."""
+        item = self.tree.currentItem()
+        enabled = False
+        if item is not None:
+            job_id = str(item.data(0, Qt.ItemDataRole.UserRole))
+            row = self.row(job_id)
+            enabled = row is not None and row.state in (QUEUED, RUNNING) and job_id in self._runners
+        self.cancel_button.setEnabled(enabled)
 
     def cancel_current(self) -> bool:
         """Cancel the job selected in the tree, if there is one."""
@@ -129,6 +150,7 @@ class JobCenter(QWidget):
             return
         row.state = state
         self._items[job_id].setText(1, state)
+        self._sync_cancel()
 
     def _set_percent(self, job_id: str, value: int) -> None:
         """Record and paint a new percentage."""
@@ -151,4 +173,5 @@ class JobCenter(QWidget):
         row.detail = detail
         self._items[job_id].setText(1, state)
         self._items[job_id].setText(2, detail)
+        self._sync_cancel()
         self.job_finished.emit(job_id)

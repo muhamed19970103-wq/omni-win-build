@@ -30,15 +30,38 @@ def _catalogue(name: str) -> dict[str, str]:
 CODE_ID = re.compile(r"\b[A-Z][A-Z0-9]{1,}-[A-Z0-9]{2,}-\d+\b|\bDF-\d+\b")
 
 
+#: الفاصل اللي بيسبق الوسم: شرطة عربية أو طويلة أو نقطة وسط أو نقطتان.
+SEPARATOR = re.compile(r"[—–·:]|\s-\s")
+#: أي حرف عربي: لو جه بعد الكود يبقى الكود قطع الجملة.
+ARABIC = re.compile(r"[\u0600-\u06ff]")
+
+
+def _cuts_the_sentence(value: str, match: re.Match[str]) -> bool:
+    """الكود جوّه الجملة (ممنوع) ولا وسم في آخرها (مسموح)؟
+
+    القاعدة (الوالد، ٢٦ ديسمبر ٢٠٢٦): الكود ممنوع يقطع الجملة. يجوز بس لو جه
+    بعد آخر فاصل في السطر ومفيش أي حرف عربي بعده.
+    """
+    tail = value[match.end() :]
+    if ARABIC.search(tail):
+        return True
+    head = value[: match.start()]
+    return bool(ARABIC.search(head)) and not SEPARATOR.search(head)
+
+
 @pytest.mark.parametrize("name", ["ar.json", "en.json"])
-def test_no_message_carries_an_internal_code(name: str) -> None:
-    """DF-206b: «الملف مرفوض — OMNI-EXT-017: …» code inside an Arabic sentence."""
+def test_no_message_lets_a_code_cut_its_sentence(name: str) -> None:
+    """DF-206b: «الملف مرفوض — OMNI-EXT-017: …» code inside an Arabic sentence.
+
+    A code as a trailing tag («مش قادر أفتح x — OMNI-IO-015») is allowed: the
+    Arabic sentence is complete before it and nothing follows it.
+    """
     bad = {
         key: value
         for key, value in _catalogue(name).items()
-        if isinstance(value, str) and CODE_ID.search(value)
+        if isinstance(value, str) and CODE_ID.search(value) and _cuts_the_sentence(value, CODE_ID.search(value))
     }
-    assert not bad, f"messages carrying an internal code in the sentence: {bad}"
+    assert not bad, f"messages whose sentence a code cuts: {bad}"
 
 
 @pytest.mark.parametrize("name", ["ar.json", "en.json"])

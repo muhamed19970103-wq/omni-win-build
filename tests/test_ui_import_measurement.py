@@ -104,9 +104,9 @@ def test_a_refused_file_shows_the_code_and_the_words_not_a_traceback(tmp_path: P
     assert screen.table.rowCount() == 0
     assert screen.notes.text() == ""
     status = screen.status.text()
-    # DF-206b: الكود مش في الجملة اللي محمد بيقراها — في التلميح بس.
-    assert "OMNI-RDR-077" not in status
-    assert "OMNI-" not in status
+    # DF-283: الكود وسم في آخر السطر بعد فاصل، والجملة العربية كاملة قبله.
+    visible = status.strip("\u200e\u200f\u202a\u202b\u202c\u2066\u2069\u00a0 ")
+    assert visible.endswith("OMNI-RDR-077"), status
     assert "عمود وقت" in status
     assert "Traceback" not in status
     assert "OMNI-RDR-077" in screen.status.toolTip()
@@ -122,7 +122,8 @@ def test_the_refusal_is_shown_for_a_bare_exception_from_the_reader(tmp_path: Pat
     screen = ImportScreen(measurement_previewer=refusing)
     screen.path_field.setText(str(tmp_path / "anything.csv"))
     assert screen.request_measurement_preview() is None
-    assert "OMNI-RDR-077" not in screen.status.text()
+    visible = screen.status.text().strip("\u200e\u200f\u202a\u202b\u202c\u2066\u2069\u00a0 ")
+    assert visible.endswith("OMNI-RDR-077"), screen.status.text()
     assert "OMNI-RDR-077" in screen.status.toolTip()
 
 
@@ -217,7 +218,8 @@ def test_a_refusal_from_the_threaded_reader_lands_as_a_message(tmp_path: Path) -
     assert screen._measurement_runner.wait(10)
     app = create_app([])
     app.processEvents()
-    assert "OMNI-RDR-077" not in screen.status.text()
+    visible = screen.status.text().strip("\u200e\u200f\u202a\u202b\u202c\u2066\u2069\u00a0 ")
+    assert visible.endswith("OMNI-RDR-077"), screen.status.text()
     assert "OMNI-RDR-077" in screen.status.toolTip()
     assert screen.kind_badge.text() == t("shell.import.refused")
     assert screen.measurement_button.isEnabled()

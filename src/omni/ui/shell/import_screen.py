@@ -330,7 +330,11 @@ class ImportScreen(QWidget):
         # الكود مش في الجملة: «OMNI-EXT-017» جوه نص عربي بيقرا كضجيج، والقارئ
         # محتاجه في اللوج والنسخ مش في وشه (DF-206b). الجملة تفضل عربية،
         # والكود في التلميح وعلى الحافظة.
-        self.status.setText(t("shell.import.refused_message", message=refusal.message))
+        # DF-283: الكود وسم في آخر السطر زي سطر فشل التحميل، مش مخفي ومش
+        # قاطع الجملة. الجملة العربية كاملة الأول، وبعد آخر فاصل الكود.
+        self.status.setText(
+            t("shell.import.refused_message", message=refusal.message, code=refusal.code)
+        )
         self.status.setToolTip(t("shell.import.refused_code", code=refusal.code))
 
     def _sheet_chosen(self, name: str) -> None:

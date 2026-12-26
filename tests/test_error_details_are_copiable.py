@@ -85,8 +85,12 @@ def test_the_screen_shows_the_arabic_sentence_and_keeps_the_details(
     assert button.text() == t("shell.problem.copy_details")
     sentence = window.findChild(QLabel, "loadFailureNote")
     assert sentence is not None, "the bar shows the button with no reason next to it"
-    # السطر قصير: الكود واسم الملف بس، والشرح الكامل في التلميح والحوار والزرار.
-    assert "OMNI-IO-015" in sentence.text()
+    # السطر قصير: الكود وسم في آخره بعد فاصل، والشرح الكامل في التلميح والحوار
+    # والزرار. القاعدة (الوالد، ٢٦ ديسمبر ٢٠٢٦): الكود ممنوع يقطع الجملة — يجوز
+    # بس في آخر السطر ومفيش عربي بعده.
+    # علامات الاتجاه (U+200F) بتقفل السطر، فبنشيلها قبل ما نسأل عن آخر حاجة ظاهرة.
+    visible = sentence.text().strip("\u200e\u200f\u202a\u202b\u202c\u2066\u2069\u00a0 ")
+    assert visible.endswith("OMNI-IO-015"), sentence.text()
     assert "broken.heic" in sentence.text()
     assert "Error" not in sentence.text(), "the bar must not show the exception name"
     assert len(sentence.text()) < 80, sentence.text()

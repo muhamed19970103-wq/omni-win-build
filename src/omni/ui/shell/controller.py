@@ -732,26 +732,29 @@ class Shell(QObject):
             return None
 
     def promote_tab(self, key: str) -> str:
-        """قدّم تاب لأول الشريط وافتحه — مفيش تاب بيتشال، الترتيب بس بيتغيّر."""
+        """افتح تاب من غير ما تنقله.
+
+        كان اسمه «قدّم تاب لأول الشريط»، و`moveTab` كانت بتنقل الشاشة لأول
+        الشريط على كل ملف بيتفتح — فاللي اتعوّد على مكان تاب كان بيلاقيه اتنقل
+        (DF-285). اللي بيتغيّر بقى التحديد بس.
+        """
         tabs = getattr(self, "_tabs", None)
         widgets = getattr(self, "_tab_widgets", {})
         widget = widgets.get(key) if isinstance(widgets, dict) else None
         if tabs is None or widget is None:
             return ""
-        index = tabs.indexOf(widget)
-        if index < 0:
+        if tabs.indexOf(widget) < 0:
             return ""
-        if index != 0:
-            tabs.tabBar().moveTab(index, 0)
         tabs.setCurrentWidget(widget)
         return key
 
     def apply_document_tab(self, classification: Any) -> str:
-        """افتح تاب التحليل اللي نوع المستند بيطلبه، وقدّمه لأول الشريط.
+        """افتح تاب التحليل اللي نوع المستند بيطلبه — من غير ما تنقله.
 
-        القاعدة: مفيش تاب بيتشال، والتصنيف اللي مش متأكد ما بيفتحش حاجة. اللي
-        بيتغيّر: التاب اللي بيفتح، وترتيبه. التحليل نفسه بيتحسب من الجدول
-        المستورد (`_point_balance_at_model` للميزان)، فمفيش استيراد تاني.
+        القاعدة: مفيش تاب بيتشال، ومفيش تاب بيتنقل، والتصنيف اللي مش متأكد ما
+        بيفتحش حاجة. اللي بيتغيّر: التاب اللي بيفتح (DF-285). التحليل نفسه
+        بيتحسب من الجدول المستورد (`_point_balance_at_model` للميزان)، فمفيش
+        استيراد تاني.
         """
         if classification is None or not getattr(classification, "sure", False):
             return ""
@@ -765,11 +768,8 @@ class Shell(QObject):
         widget = widgets.get(key) if isinstance(widgets, dict) else None
         if tabs is None or widget is None:
             return ""
-        index = tabs.indexOf(widget)
-        if index < 0:
+        if tabs.indexOf(widget) < 0:
             return ""
-        if index != 0:
-            tabs.tabBar().moveTab(index, 0)
         tabs.setCurrentWidget(widget)
         return key
 
@@ -874,15 +874,13 @@ class Shell(QObject):
         widgets = getattr(self, "_tab_widgets", {})
         if tabs is None or not widgets:
             return
-        # الترتيب: الشاشات التسعة بترتيب النوع، وأي صفحة تانية في مكانها.
-        current = [tabs.widget(index) for index in range(tabs.count())]
-        ordered = [widgets[key] for key in layout.order if key in widgets]
-        others = [widget for widget in current if widget not in ordered]
-        wanted = others + ordered
-        for position, widget in enumerate(wanted):
-            index = tabs.indexOf(widget)
-            if index != position:
-                tabs.tabBar().moveTab(index, position)
+        # الترتيب ثابت (DF-285): الشريط ما بيعيدش ترتيب نفسه تحت إيد المستخدم.
+        # اللي بيتغيّر مع نوع الملف هو التاب اللي بيفتح، مش مكان التابات.
+        # كان فيه هنا حلقة `moveTab` بتعيد ترتيب الشاشات على كل فتح ملف،
+        # فاللي اتعوّد على مكان تاب معيّن كان بيلاقيه اتنقل.
+        target = widgets.get(layout.default)
+        if target is not None and tabs.currentWidget() is not target:
+            tabs.setCurrentWidget(target)
 
     def _install_ribbon(self) -> Ribbon:  # noqa: PLR0915 - one method builds the strip
         """The design's top strip: five tabs, each with its own row of commands.

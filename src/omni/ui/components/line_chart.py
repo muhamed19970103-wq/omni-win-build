@@ -314,8 +314,11 @@ class InteractiveLineChart(QWidget):
                 break
             text = metrics.elidedText(self._labels[index], Qt.TextElideMode.ElideRight, width)
             centre = int(x0 + local * step)
+            # آخر تسمية كانت بتتقص على حد الودجت («2026-0»): المستطيل بيتزق
+            # جوه الحد بدل ما يخرج عنه.
+            left = min(max(centre - width // 2, 0), max(self.width() - width, 0))
             painter.drawText(
-                QRect(centre - width // 2, base + 6, width, 18),
+                QRect(left, base + 6, width, 18),
                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
                 text,
             )
