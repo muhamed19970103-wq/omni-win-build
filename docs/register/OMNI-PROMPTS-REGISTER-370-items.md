@@ -17,10 +17,10 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 323 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 324 |
 | جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 8 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 0 |
-| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 5 |
+| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 4 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026 | 2 |
 | مؤجّل | قرار هندسي أجّل البند (مش رفض من المستخدم): P1-19 + P4-01 (Rust في مسار الأرقام) — 14 ديسمبر 2026 | 2 |
@@ -493,7 +493,7 @@
 | P18-01 | Phase 14 also delivers: signed offline license verification and edition/feature-flag enforcement via the new omni.licensing module | Phase 14 also delivers signed offline licence verification and edition/feature-flag enforcement via omni.licensing, without changing existing API contracts | خلص | `src/omni/licensing/editions.py`, `src/omni/licensing/gate.py`, `src/omni/licensing/verify.py`, `tests/test_licensing.py` |
 | P18-02 | Phase 15 also delivers: localized Arabic/English installer | Phase 15 also delivers a localized Arabic/English installer | جزئي | `packaging/wix`, `src/omni/branding/strings/ar.json`, `tests/test_packaging_wix.py` |
 | P18-03 | signed auto-update with rollback | Phase 15 also delivers signed auto-update with rollback | خلص | `src/omni/commercial/signing.py`, `src/omni/commercial/updater.py`, `src/omni/commercial/updates.py`, `tests/test_commercial_update_install.py` |
-| P18-04 | a final regression against the 13B golden screenshots | Phase 15 also delivers a final regression against the 13B golden screenshots | لم يُختبر | `tests/golden`, `tests/test_ui_screenshots.py` · Golden screenshot tests exist; no record of the Phase 15 regression run against them on Windows |
+| P18-04 | a final regression against the 13B golden screenshots | Phase 15 also delivers a final regression against the 13B golden screenshots | خلص | **اتقفل ٢٧ ديسمبر ٢٠٢٦ بدليل رن.** الوركفلو `.github/workflows/goldens-windows.yml` كان ماعمره بقى أخضر (آخر فشل في `omni-win-build` كان إنفرا: `503 Backend.max_conn reached` من `vendor-ocr`، مش اختلاف صور). رن `52022797274` على `db6524ee` (دسباتش واحد بعد ما الـpreflight عدّى على 0.1.41): جوب «Compare the shell goldens on Windows» **completed success**، واللوغ بيقول `5 passed in 16.27s` على `tests/test_ui_shell_golden.py` مقابل الصور المخزّنة في `tests/golden/shell/win32/*.png`. يعني الريجريشن بقت مقاسة على ويندوز، والمقارنة نفسها خضرا. |
 
 ## البرومبت 19 — PHASE 13 - PYSIDE6 UI  ← مش موجود في docs/prompts-18-verbatim.md
 
@@ -742,10 +742,10 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 323 |
+| خلص | 324 |
 | جزئي | 8 |
 | ناقص | 0 |
-| لم يُختبر | 5 |
+| لم يُختبر | 4 |
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
