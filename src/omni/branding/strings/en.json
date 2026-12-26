@@ -170,6 +170,7 @@
   "shell.analysis.money.revenue_short": "revenue {total}",
   "shell.analysis.money.title": "Money: where it came from and where it went",
   "shell.analysis.money.top": "total of “{label}” {amount} ({share}%)",
+  "shell.analysis.months.names": "january,february,march,april,may,june,july,august,september,october,november,december",
   "shell.analysis.noun.columns.few": "{count} columns",
   "shell.analysis.noun.columns.hundred": "{count} columns",
   "shell.analysis.noun.columns.many": "{count} columns",

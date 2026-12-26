@@ -170,6 +170,7 @@
   "shell.analysis.money.revenue_short": "إيرادات {total}",
   "shell.analysis.money.title": "المبلغ: من أين جاء وإلى أين ذهب",
   "shell.analysis.money.top": "مجموع «{label}» {amount} ({share}%)",
+  "shell.analysis.months.names": "يناير,فبراير,مارس,أبريل,ابريل,مايو,يونيو,يونيه,يوليو,يوليه,أغسطس,اغسطس,سبتمبر,أكتوبر,اكتوبر,نوفمبر,ديسمبر",
   "shell.analysis.noun.columns.few": "{count} أعمدة",
   "shell.analysis.noun.columns.hundred": "{count} عمود",
   "shell.analysis.noun.columns.many": "{count} عمودًا",

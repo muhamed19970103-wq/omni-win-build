@@ -339,30 +339,36 @@ class AnalysisScreen(TokenWidget):
         return None
 
     @staticmethod
-    def _month_name_column(frame: Any) -> str | None:
-        """عمود أسماء شهور؟ (٢ لـ١٢ قيمة، كلهم أسماء شهور عربية أو إنجليزية)."""
-        names = {
-            "يناير", "فبراير", "مارس", "أبريل", "ابريل", "مايو", "يونيو", "يونيه",
-            "يوليو", "يوليه", "أغسطس", "اغسطس", "سبتمبر", "أكتوبر", "اكتوبر",
-            "نوفمبر", "ديسمبر",
-            "january", "february", "march", "april", "may", "june", "july",
-            "august", "september", "october", "november", "december",
-        }
+    def _month_names() -> tuple[str, ...]:
+        """أسماء الشهور من الكتالوج (العربي والإنجليزي) — مفيش نص في الشل."""
+        names: list[str] = []
+        for key in ("shell.analysis.months.names",):
+            try:
+                names.extend(part.strip() for part in t(key).split(",") if part.strip())
+            except Exception:
+                continue
+        return tuple(dict.fromkeys(names))
+
+    @classmethod
+    def _month_name_column(cls, frame: Any) -> str | None:
+        """عمود أسماء شهور؟ (٢ لـ١٢ قيمة، كلهم أسماء شهور)."""
+        names = set(cls._month_names())
         for name in frame.columns:
             try:
-                values = {str(value).strip().lower() for value in frame.get_column(name).drop_nulls().unique().to_list()}
+                values = {
+                    str(value).strip().lower()
+                    for value in frame.get_column(name).drop_nulls().unique().to_list()
+                }
             except Exception:
                 continue
             if 2 <= len(values) <= 12 and values and values <= names:
                 return str(name)
         return None
 
-    def _totals_by_category(self, frame: Any, category: str, number: str) -> list[tuple[str, float]]:
+    @classmethod
+    def _totals_by_category(cls, frame: Any, category: str, number: str) -> list[tuple[str, float]]:
         """مجموع عمود أرقام لكل قيمة في عمود التصنيف، بترتيب الشهور."""
-        order = ["يناير", "فبراير", "مارس", "أبريل", "ابريل", "مايو", "يونيو", "يونيه",
-                 "يوليو", "يوليه", "أغسطس", "اغسطس", "سبتمبر", "أكتوبر", "اكتوبر",
-                 "نوفمبر", "ديسمبر", "january", "february", "march", "april", "may",
-                 "june", "july", "august", "september", "october", "november", "december"]
+        order = list(cls._month_names())
         try:
             grouped = (
                 pl.DataFrame({"key": frame.get_column(category), "value": frame.get_column(number)})
@@ -373,9 +379,11 @@ class AnalysisScreen(TokenWidget):
             pairs = [(str(key), float(value)) for key, value in grouped.rows()]
         except Exception:
             return []
+
         def rank(pair: tuple[str, float]) -> int:
             label = pair[0].strip().lower()
             return order.index(label) if label in order else len(order)
+
         return sorted(pairs, key=rank)
 
     def _monthly_totals(self, frame: Any) -> tuple[str, list[tuple[str, float]]] | None:
