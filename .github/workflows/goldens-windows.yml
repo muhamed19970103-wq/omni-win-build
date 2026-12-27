@@ -239,3 +239,49 @@ jobs:
             crash.log
             alone.log
           if-no-files-found: warn
+
+  pdf-pages:
+    name: Compare the PDF page images on Windows (P1-31)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pypdfium2>=4,<6" "pillow>=10"
+      # الصفحة اللي البرنامج بيرسمها لازم تفضل هي هي على ويندوز: P1-31 حطّ طبقة نص
+      # غير مرئية تحت كل سطر، والدليل إن الصفحة ما اتغيرتش اتقاس على لينكس. الجوب
+      # ده بيعمل نفس القياس على ويندوز نفسه، بصفحات مرجعية اتولّدت على ويندوز.
+      # أول تشغيل مالوش مرجعيات: بيولّدها كأرتيفاكت وبينبّه بدل ما يسقّط، لحد ما
+      # تتراجع وتتكومّت. بعد كده أي فرق بكسل بيسقّط الجوب.
+      - name: Compare the PDF pages with the Windows goldens
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python scripts/pdf_golden_check.py
+          if ($LASTEXITCODE -eq 2) {
+            Write-Host "::warning::the PDF page goldens are not in the repo yet — this run writes them as an artifact to review and commit"
+            $env:OMNI_REGEN_PDF_GOLDEN = "1"
+            python scripts/pdf_golden_check.py
+            if ($LASTEXITCODE -ne 0) { throw "writing the PDF page goldens failed" }
+            exit 0
+          }
+          if ($LASTEXITCODE -ne 0) { throw "a PDF page changed on Windows — that is a visual change, not a rounding difference" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-pages-windows
+          path: tests/golden/pdf/*.png
+          if-no-files-found: ignore
