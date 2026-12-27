@@ -1,15 +1,15 @@
-version: 0.1.23
-sha: 755350e14b8921a0e7c1e36a1383ed7ccf2b0098
-cut_at: 2026-12-21
-built_by: .github/workflows/public-build.yml, run 50753561649 on 755350e14b8921a0e7c1e36a1383ed7ccf2b0098.
+version: 0.1.43
+sha: 82cf8cd1b6f565d10ea501c9ea4737d542833d8f
+cut_at: 2026-12-27
+built_by: .github/workflows/public-build.yml, run 52081938772 on 82cf8cd1b6f565d10ea501c9ea4737d542833d8f.
 
-changes: 0.1.23 — اسم العمود بالرقم مش بقيمة أول صف بيانات (21 ديسمبر 2026)
+changes: 0.1.43 — الـPDF العربي بقى قابل للبحث والنسخ، والصفحة زي ما هي بالبكسل (٢٧ ديسمبر ٢٠٢٦)
 
 the release asset:
-  OmniAnalyzer-Setup-0.1.23.exe, 205,427,243 bytes,
-  sha256 64b93f1a99418ddeb9421d7b63597da72b07357873ae0ccbfa0e4dd5ffbbbd49
-  md5 765ec3e3a3696fe30144e49a98e3087c
+  OmniAnalyzer-Setup-0.1.43.exe, 205,540,241 bytes,
+  sha256 21f5699d1feb15b41a9d3b33a0754b3aa910863c15e64aaf02a0fa13b0f370c9
+  md5 50f62e506d91ec30f48364353bde9869
 
 measured:
-  suite: 8314 passed, 109 skipped, 1 xfailed in 4299.26s (1:11:39)
-  installer: installed --version: OmniAnalyzer 0.1.23 · --check: OmniAnalyzer 0.1.23: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
+  suite: 8550 passed, 116 skipped, 2 xfailed in 3922.68s (1:05:22)
+  installer: installed --version: OmniAnalyzer 0.1.43 · --check: OmniAnalyzer 0.1.43: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
