@@ -89,7 +89,11 @@ jobs:
   skips:
     name: Every skip on Windows, with its reason
     runs-on: windows-2022
-    timeout-minutes: 60
+    # السويت الكاملة على مكنة البناء بتاخد ٩١–٩٣ دقيقة (رن 52002784585:
+    # 8547 passed في 5581.99s)، و`timeout-minutes: 60` كان بيقطعها عند الدقيقة
+    # ٦٠ بالظبط فالجوب بيتلغي كل مرة والرن كله بيتقفل «cancelled» — يعني بوابة
+    # بتقول «اتلغى» على شغل سليم (DF-291).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
