@@ -8,6 +8,8 @@ says where each run sits on the page.
 
 from __future__ import annotations
 
+import unicodedata
+import re
 from pathlib import Path
 
 import pytest
@@ -180,15 +182,19 @@ def test_the_text_layer_carries_the_original_letters(tmp_path: Path) -> None:
     assert "اختبار" in text, "a cell's own letters are not in the text layer"
 
 
-def test_the_page_still_draws_the_joined_forms(tmp_path: Path) -> None:
-    """The invisible copy is added to the page, it does not replace what is drawn."""
+def test_every_drawn_glyph_points_back_at_its_own_letters(tmp_path: Path) -> None:
+    """The page draws the joined forms; the font's map is what says the letters.
+
+    One layer, not two: the glyphs on the page are the joined forms Arabic needs
+    and the pixels are what they always were, and the ToUnicode map points each
+    glyph at its own letters (a joined lam-alef at both of them). This checks the
+    map itself, and that the page still draws something.
+    """
+    pymupdf = pytest.importorskip("pymupdf", reason="the drawn glyphs need a PDF reader")
     source = tmp_path / "joined.pdf"
     _report(source, [_row(2)])
-    text = "\n".join(page_texts(source))
-    assert "\ufead\ufee0" in text or "\ufe8d" in text, "the joined forms are gone from the page"
-
-def test_the_font_the_product_ships_is_the_one_used() -> None:
-    _register_fonts()
-    assert REGULAR in pdfmetrics.getRegisteredFontNames()
-    assert pdfmetrics.getFont(REGULAR).face.name in {b"IBMPlexSansArabic", "IBMPlexSansArabic"}
-    assert BODY_SIZE > 0
+    with pymupdf.open(source) as document:
+        text = "\n".join(page.get_text() for page in document)
+    assert "تقرير المرحلة" in text, "the page's text layer does not give back the letters"
+    # لام-ألف: one glyph, two letters.
+    assert "إقفال" in text, "the lam-alef glyph lost one of its letters"

@@ -34,6 +34,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+import unicodedata
 from decimal import Decimal
 from pathlib import Path
 
@@ -109,108 +110,78 @@ class PdfReportResult:
     seconds: float
 
 
+#: What each glyph says in the letters the report was written in. The page is
+#: drawn in the joined forms Arabic needs; the text layer has to give back the
+#: letters. ReportLab writes a ToUnicode map from the character each glyph was
+#: made for, which is the joined form — a reader copying the page gets the
+#: shapes, not the word. This map points every glyph at its own letters instead
+#: (a joined lam-alef points at both of them), and the readers reverse the run
+#: into reading order themselves: one layer, one copy of each word.
+def _letters_cmap(fontname: str, subset: Sequence[int]) -> str:
+    """A ToUnicode CMap that gives back letters instead of joined forms."""
+    entries: list[str] = []
+    for code, character in enumerate(subset):
+        letters = unicodedata.normalize("NFC", unicodedata.normalize("NFKC", chr(character)))
+        if not letters:
+            continue
+        # A glyph that stands for two letters (a joined lam-alef) gives them back
+        # in the order the reader will reverse them from: the readers read a run
+        # of Arabic letters right to left, so a two-letter glyph written as
+        # "lam, alef" would come back "alef, lam".
+        entries.append(
+            "<%02X> <%s>" % (code, " ".join("%04X" % ord(one) for one in reversed(letters)))
+        )
+    return "\n".join(
+        [
+            "/CIDInit /ProcSet findresource begin",
+            "12 dict begin",
+            "begincmap",
+            "/CIDSystemInfo",
+            "<< /Registry (%s)" % fontname,
+            "/Ordering (%s)" % fontname,
+            "/Supplement 0",
+            ">> def",
+            "/CMapName /%s def" % fontname,
+            "/CMapType 2 def",
+            "1 begincodespacerange",
+            "<00> <%02X>" % (len(subset) - 1),
+            "endcodespacerange",
+            "%d beginbfchar" % len(entries),
+            *entries,
+            "endbfchar",
+            "endcmap",
+            "CMapName currentdict /CMap defineresource pop",
+            "end",
+            "end",
+        ]
+    )
+
+
+class _LettersFont(TTFont):
+    """The product's Arabic face, with a text layer that says what it means."""
+
+    def addObjects(self, doc: object) -> None:  # noqa: N802 - ReportLab's own spelling
+        from reportlab.pdfbase import ttfonts  # noqa: PLC0415 - the map is written here
+
+        original = ttfonts.makeToUnicodeCMap
+        ttfonts.makeToUnicodeCMap = _letters_cmap
+        try:
+            super().addObjects(doc)
+        finally:
+            ttfonts.makeToUnicodeCMap = original
+
+
 def _register_fonts() -> None:
     """Register the two faces once per process."""
     if REGULAR in pdfmetrics.getRegisteredFontNames():
         return
-    pdfmetrics.registerFont(TTFont(REGULAR, str(FONT_DIR / "IBMPlexSansArabic-Regular.ttf")))
-    pdfmetrics.registerFont(TTFont(BOLD, str(FONT_DIR / "IBMPlexSansArabic-SemiBold.ttf")))
-
-
-#: What each drawn line says in the letters it was written in. `display()` fills
-#: this in; the canvas reads it back to write the invisible copy. Bounded, because
-#: a process that writes reports all day should not grow a dictionary forever.
-_ORIGINALS: dict[str, str] = {}
-_WORD_ORIGINALS: dict[str, str] = {}
-_REGISTRY_LIMIT = 20000
-
-
-def _remember(original: str, shaped: str) -> None:
-    """Keep the pair, and the pair for each of its words, for the canvas."""
-    if len(_ORIGINALS) >= _REGISTRY_LIMIT:
-        _ORIGINALS.clear()
-        _WORD_ORIGINALS.clear()
-    _ORIGINALS[shaped] = original
-    for word in original.split():
-        if word:
-            _WORD_ORIGINALS.setdefault(display_word(word), word)
-
-
-def display_word(word: str) -> str:
-    """One word on its own, shaped: what `display()` gives a line's words."""
-    return get_display(arabic_reshaper.reshape(str(word)), base_dir="R")
+    pdfmetrics.registerFont(_LettersFont(REGULAR, str(FONT_DIR / "IBMPlexSansArabic-Regular.ttf")))
+    pdfmetrics.registerFont(_LettersFont(BOLD, str(FONT_DIR / "IBMPlexSansArabic-SemiBold.ttf")))
 
 
 def display(text: str) -> str:
     """The shaped, right-to-left form of a line, ready to be drawn."""
-    original = str(text)
-    shaped = get_display(arabic_reshaper.reshape(original), base_dir="R")
-    _remember(original, shaped)
-    return shaped
-
-
-def _has_arabic(text: str) -> bool:
-    return any("\u0600" <= char <= "\u06ff" for char in text)
-
-
-def _original_line(drawn: str) -> str:
-    """The letters behind a drawn line, or "" when they cannot be recovered.
-
-    A line drawn exactly as `display()` returned it is looked up. A line
-    ReportLab wrapped on its own (a long title, a paragraph of prose) is put
-    back word by word: the drawn words are found in the word table, and the
-    line is read right to left again. A word nobody recognises stops the whole
-    line, because half a line is worse than a line a reader has to read twice.
-    """
-    text = drawn.strip()
-    if not text:
-        return ""
-    known = _ORIGINALS.get(text)
-    if known is not None:
-        return known
-    words = [_WORD_ORIGINALS.get(word) for word in text.split()]
-    if not words or any(word is None for word in words):
-        return ""
-    letters = [str(word) for word in words]
-    if not any(_has_arabic(word) for word in letters):
-        return ""
-    return " ".join(reversed(letters))
-
-
-def _invisible_copy(drawn: str) -> str:
-    """What to write under a drawn line so the reader's extractor gives it back.
-
-    Every extractor reverses a run of Arabic letters: it assumes the run was
-    drawn in reading order and presents it that way. So the copy is drawn in
-    the order the eye already sees, in the letters the report was written in
-    and not their joined forms, and it comes back out in reading order.
-    ``""`` when there is nothing to add: a line of Latin or digits is already
-    its own text, and a line whose letters cannot be recovered gets no copy at
-    all rather than a wrong one.
-    """
-    original = _original_line(drawn)
-    if not original:
-        return ""
-    visual = get_display(original, base_dir="R")
-    return "" if visual == drawn else visual
-
-
-class _SearchableText(canvas_module.PDFTextObject):
-    """A run of text that writes the line's own letters first, invisibly."""
-
-    def _textOut(self, text: str, TStar: int = 0) -> None:
-        copy = _invisible_copy(text)
-        if copy:
-            self.setTextRenderMode(3)
-            super()._textOut(copy, 0)
-            self.setTextRenderMode(0)
-            # Showing text moves the cursor on by its own width. The line it was
-            # written under has not moved, so put the cursor back where it was:
-            # the drawn line has to land in the same place it always did. A
-            # ``Td`` is measured from the start of the line, which is exactly
-            # where ReportLab keeps its own count.
-            self.moveCursor(self._x - self._x0, 0)
-        super()._textOut(text, TStar)
+    return get_display(arabic_reshaper.reshape(str(text)), base_dir="R")
 
 
 def _fits(text: str, width: float, font: str, size: float) -> bool:
@@ -298,25 +269,6 @@ def _number_pages() -> type:
         def __init__(self, *args: object, **kwargs: object) -> None:
             super().__init__(*args, **kwargs)
             self._saved: list[dict[str, object]] = []
-
-        def beginText(self, x: float = 0, y: float = 0, direction: object = None):  # noqa: N802
-            """Every paragraph draws through this, so every line gets its letters."""
-            return _SearchableText(self, x, y, direction=direction)
-
-        def _with_letters(self, draw: object, x: float, y: float, text: str, **extra: object) -> None:
-            copy = _invisible_copy(text)
-            if copy:
-                draw(x, y, copy, mode=3)  # type: ignore[operator]
-            draw(x, y, text, **extra)  # type: ignore[operator]
-
-        def drawString(self, x, y, text, **kwargs):  # noqa: N802
-            self._with_letters(super().drawString, x, y, text, **kwargs)
-
-        def drawRightString(self, x, y, text, **kwargs):  # noqa: N802
-            self._with_letters(super().drawRightString, x, y, text, **kwargs)
-
-        def drawCentredString(self, x, y, text, **kwargs):  # noqa: N802
-            self._with_letters(super().drawCentredString, x, y, text, **kwargs)
 
         def showPage(self) -> None:  # noqa: N802 - ReportLab's own spelling
             self._saved.append(dict(self.__dict__))
@@ -434,10 +386,15 @@ def _joined(text: str) -> str:
 
 
 def _letters(text: str) -> str:
-    """The Arabic letters of a line, joined and with nothing else kept."""
+    """The letters of a line, with nothing else kept.
+
+    The page's text layer gives back letters (P1-31), so a heading is looked for
+    in its own letters: joined forms are what the page draws, not what it says.
+    """
+    composed = unicodedata.normalize("NFC", unicodedata.normalize("NFKC", str(text)))
     return "".join(
         character
-        for character in _joined(text)
+        for character in composed
         if not character.isdigit() and not character.isspace() and character not in ":—،"
     )
 
@@ -453,7 +410,7 @@ def _toc_pages(path: Path) -> int:
     each heading there and reports page 1 for all of them. The index is skipped
     for that reason, and its own page count is what is skipped.
     """
-    needle = "".join(_joined("الفهرس").split())
+    needle = _letters("الفهرس")
     count = 0
     for text in page_texts(path):
         if needle and needle in "".join(text.split()):
