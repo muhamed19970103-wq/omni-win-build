@@ -3635,14 +3635,15 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: fixed febb757 — مسجّل 2026-12-12
 
 ## DF-230 [AR-33 · عربي] — الـPDF العربي مش قابل للبحث ولا النسخ، والحد مش مكتوب لمحمد
-- الموضع: `src/omni/reporting/pdf_arabic.py` (docstring) · `src/omni/reporting/pdf.py` · `docs/user/guide-ar.md`
-- القياس/الإصلاح: **اتقفل في ٢٧ ديسمبر ٢٠٢٦ (P1-31).** كل سطر في تقرير الـPDF بيتكتب مرتين في نفس المكان: مرة بأشكال العرض اللي الصفحة بترسمها (زي ما كانت بالحرف)، ومرة بحروف النص الأصلية بحبر غير مرئي (`3 Tr`) — والطبقة الثانية بتترسم بترتيب القراءة المقلوب اللي قارئ الـPDF بيرجّعه لطبيعته، فالبحث والنسخ بيلاقوا الحروف الأصلية.
-- **الدليل المقاس:** صفحات قبل/بعد رِندرت بـ`pypdfium2` على 2× — **٠ بكسل مختلف** على ٣ صفحات تقرير جدول (٦٠ صف) و٢ صفحات تقرير كامل (عنوان + فهرس + أقسام + ملحق مصادر). البحث في نص الصفحة: «تقرير» كان **٠** مرة وبقى **مرة**، و«المرحلة»/«إقفال»/«البنود»/«الجدول» كلهم من ٠ لـ١، و«اختبار» ٦٤ مرة (مرة لكل خانة). أشكال العرض لسه موجودة زي ما هي (٠→١ من غير نقصان).
-- **الضابط السالب:** الطبقة لو اتشالت (`_invisible_copy` ترجّع `""`)، `test_the_text_layer_carries_the_original_letters` و`test_a_wrapped_paragraph_copies_as_its_own_letters` بيسقطوا؛ وبترجع تعدّي. التستين في الشجرة.
-- **الثمن المكتوب، مش المكتشف:** كل سطر بيتكرر مرتين في نص الصفحة (أشكال + حروف)، فنسخ سطر كامل بيرجّع السطر مرتين — مرة بأشكاله ومرة بحروفه. الكلمة الواحدة بتترجع بترتيب قراءة سليم.
+- الموضع: `src/omni/reporting/pdf_arabic.py` (docstring + `_LettersFont`) · `src/omni/reporting/pdf.py` · `docs/user/guide-ar.md`
+- القياس/الإصلاح: **اتقفل في ٢٧ ديسمبر ٢٠٢٦ (P1-31) — الحل النهائي في 0.1.44: طبقة واحدة.** الصفحة بترسم أشكال العرض زي ما هي، وخريطة الـ`ToUnicode` بتاعة الخط بقت بترجّع **حروف الكلمة** بدل الأشكال: `_LettersFont(TTFont)` مع `_letters_cmap`، كل جليف بيشاور على حروفه بعد NFKC ثم NFC، والجليف اللي بيجمع أكتر من حرف (لام-ألف) بيتكتب **مقلوب** عشان ترتيب القراءة اليمين-لشمال في القارئ يرجّعه لطبيعته. مفيش طبقة تانية ومفيش حبر غير مرئي: `_SearchableText` و`_invisible_copy` اتشالوا من الشجرة.
+- **الدليل المقاس:** «تقرير» مرة واحدة، «المرحلة» مرة واحدة، «ضريبي» ٤٠ (عدد الخانات فعلًا) — بمحرّكين، PyMuPDF وpypdf، وبالترتيب المنطقي. ولام-ألف بترجّع الحرفين («إقفال» فيها ألفها؛ التست بيسقط لو حرف ناقص).
+- **الصفحة ما اتغيرتش:** ٣ صفحات قبل/بعد بنفس المحتوى — **٠ بكسل مختلف** (pdfium، رندر 2×، bbox=None على كل صفحة).
+- **التحديد:** ٩٩٥ توكن على صفحة كاملة بمحرك pdfium (محرك كروم للـPDF — متقاس على المحرك مش على واجهة كروم) — كل توكن بيرجع نفسه، **مفيش حتة من كلمة مجاورة**. الـ٣٦ «اختلاف» اللي طلعوا كلهم تقسيم من عندي لتوكن واحد (`1A` → `6-1A`، `ريب` → `ريبي`).
+- **الضابط السالب:** حرف ناقص من جليف متجمّع بيسقّط التست. الكود القديم (الطبقة غير المرئية) اتشال مع التستات اللي كانت بتقيسه، والتست اللي فضل بيقيس الأشكال + الحروف في نفس المكان.
 - ملاحظة قديمة لسه صح: مفيش تصدير PDF **من الشاشة** (`report_filters` = docx/HTML)، والمسار من الـCLI: `omni tax export --out …/re-computed.pdf`.
 - الحالة: fixed (٢٧ ديسمبر ٢٠٢٦) — مسجّل 2026-12-12
-- التغطية: `tests/test_reporting_pdf_arabic.py::test_the_text_layer_carries_the_original_letters` · `::test_the_page_still_draws_the_joined_forms` · `tests/test_reporting_pdf_fallback.py::test_a_wrapped_paragraph_copies_as_its_own_letters`
+- التغطية: `tests/test_reporting_pdf_arabic.py::test_the_text_layer_carries_the_original_letters` · `::test_every_drawn_glyph_points_back_at_its_own_letters` · `tests/test_reporting_pdf_fallback.py::test_a_wrapped_paragraph_copies_as_its_own_letters`
 
 ## DF-231 [TL-13 / MONEY-12 · الحسابات] — الين بخانتين في الورد/HTML، وتقرير الإكسل بيتجاهل العملة، والجدول على الشاشة محبوس على ٢
 - الموضع: `reporting/numbers.py` `money_column_places` · `reporting/xlsx.py` `_number_format` · `ui/components/data_table.py` `Column`

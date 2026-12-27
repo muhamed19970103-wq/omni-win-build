@@ -170,9 +170,9 @@ def test_the_text_layer_carries_the_original_letters(tmp_path: Path) -> None:
     """P1-31: searching or copying Arabic inside the PDF finds the letters typed.
 
     The page is drawn in the joined forms Arabic needs; the reader of the file
-    needs the letters the report was written in. Both have to be there: the
-    joined forms keep the page exactly as it looks, and an invisible copy of the
-    original line gives search and copy something to find.
+    needs the letters the report was written in. One layer gives both: the glyphs
+    are the joined forms, and the font's ToUnicode map says the letters, so search
+    and copy have the letters to find without a second copy of the line.
     """
     source = tmp_path / "searchable.pdf"
     _report(source, [_row(2)])

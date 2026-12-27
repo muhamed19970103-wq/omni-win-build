@@ -10,19 +10,15 @@ Arabic needs two things ReportLab does not do on its own: joining the letters
 and laying the line out right to left. Both are done per line with
 ``arabic-reshaper`` and ``python-bidi``, and the result is drawn as it comes.
 
-**The text layer carries the letters as well as the shapes (P1-31).** Every line
-is drawn in the joined forms Arabic needs, and the same line is written again
-underneath it in the letters the report was written in, in invisible ink: a
-text render mode of 3, which the page does not paint. Nothing on the page
-moves, and nothing on the page changes; the file gains a searchable, copyable
-Arabic layer over the picture that was already there.
-
-**The trade that comes with it, written down rather than discovered later:**
-the invisible copy sits on top of the drawn line, so a page's text holds each
-line twice, once in the joined forms and once in its own letters. Searching a
-word finds it, and copying a word gives it back in reading order; copying a
-whole line gives both copies, and the joined one still reads in visual order.
-A reader who copies one line and pastes it into Word gets that line twice.
+**One text layer, and it gives back the letters (P1-31).** The page draws the
+joined forms Arabic needs, as it always did, and the font's ``ToUnicode`` map
+carries the word's own letters instead of the shapes: ``_LettersFont`` points
+every glyph at the letters it was cut from, normalised through NFKC and then
+NFC, and a glyph that joins more than one letter (a lam-alef) is written
+reversed so the reader's right-to-left pass puts the letters back in reading
+order. There is no second layer and no invisible ink: searching a word finds it
+once, copying a word gives it back once in reading order, copying a line gives
+that line once, and the page itself does not move by a pixel.
 
 Long tokens are broken at ``/`` and nowhere else. A path cut in the middle of a
 word reads as a broken report to the accountant holding it, and a long word is
