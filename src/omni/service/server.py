@@ -111,18 +111,23 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
             route = urlsplit(self.path).path
             header = self.headers.get("Authorization")
             try:
+                # The body is read before anything can refuse, so a refusal never
+                # leaves bytes unread in the socket. On Windows closing a socket
+                # with unread request data sends a reset, and the client loses the
+                # 403 it was supposed to read (WinError 10053, run 52109804206).
+                body = self._read_body()
                 if route == "/v1/profile":
                     service.store.require(header, "read")
                     service.store.require_permission(header, Permission.DATASET_READ)
-                    self._send(200, service.profile(self._read_body()))
+                    self._send(200, service.profile(body))
                 elif route == "/v1/preview":
                     service.store.require(header, "read")
                     service.store.require_permission(header, Permission.DATASET_READ)
-                    self._send(200, service.preview(self._read_body()))
+                    self._send(200, service.preview(body))
                 elif route == "/v1/chart":
                     service.store.require(header, "write")
                     service.store.require_permission(header, Permission.DATASET_WRITE)
-                    self._send(200, service.chart(self._read_body()))
+                    self._send(200, service.chart(body))
                 else:
                     self._send(404, {"error": "no such endpoint"})
             except AuthError as error:
