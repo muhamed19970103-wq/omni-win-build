@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 324 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 9 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 325 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 8 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 0 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 3 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -434,7 +434,7 @@
 | P15-04 | dependency and supply-chain scanning | Dependency and supply-chain scanning | خلص | `.github/workflows`, `tests/test_audit_deps.py` |
 | P15-05 | profiling pass | Profiling pass | خلص | `benchmarks/`, `tests/test_perf_10m.py` |
 | P15-06 | fuzzing in CI | Fuzzing in CI | خلص | `.github/workflows`, `tests/fuzz/hostile.py` |
-| P15-07 | Nuitka/PyInstaller build | Nuitka/PyInstaller build | جزئي | `packaging/omnianalyzer.spec`, `src/omni/launcher.py`, `tests/test_pyinstaller_pin_agrees.py` · مقيس 2026-12-11: الإقلاع لحد التطبيق جاهز (بلا نافذة، ٦ عمليات جديدة) ٨٨٤–٩٢٧ مللي، الوسيط ~٩٠٧ مللي — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال. «Nuitka/PyInstaller» بديل برضه، والـPyInstaller هو المختار.  — اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة (دليل 13 ديسمبر 2026، `9e96993`) |
+| P15-07 | Nuitka/PyInstaller build | Nuitka/PyInstaller build | خلص | `packaging/omnianalyzer.spec`, `src/omni/launcher.py`, `tests/test_pyinstaller_pin_agrees.py` · مقيس 2026-12-11: الإقلاع لحد التطبيق جاهز (بلا نافذة، ٦ عمليات جديدة) ٨٨٤–٩٢٧ مللي، الوسيط ~٩٠٧ مللي — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال. «Nuitka/PyInstaller» بديل برضه، والـPyInstaller هو المختار.  — اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة (دليل 13 ديسمبر 2026، `9e96993`) — **الناقص المسمّى اتغطّى — ٢٧ ديسمبر ٢٠٢٦:** «اختبار التثبيت الكامل مؤجل لبيئة ويندوز معزولة» بقى متغطّي بجوب `Build the installer and install it` في رن `52002784585` على `39b753e3`: المكنة `windows-2022` نضيفة (VM جديدة لكل رن)، المثبّت اتبنى، واتثبّت، و`OmniAnalyzer 0.1.41: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open`، وبعدها **`uninstalled cleanly`**. يعني التثبيت الكامل على بيئة ويندوز معزولة بقى مقيس، مش مؤجل. |
 | P15-08 | MSI/MSIX installer | MSI/MSIX installer | خلص | `packaging/build-msi.ps1`, `packaging/wix`, `tests/test_packaging_wix.py` |
 | P15-09 | code signing | Code signing | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | `packaging/build-win.ps1:16`: «The build is unsigned on purpose: code signing was dropped from the plan» · مفيش signtool/osslsigncode/cosign/sigstore في `packaging/` ولا `.github/workflows/` (بحث نصي على c95e703) — متأجل بقرار مكتوب، مش منسي · **قرار المستخدم ٢٠٢٦-١٢-١١: «مش هيدفع فلوس، وسايب ناشر غير معروف» — مرفوض، ومحدش يرجع يفتحه** |
 | P15-10 | user and developer docs | User and developer documentation | خلص | `CLAUDE.md`, `README.md`, `docs/` |
@@ -742,8 +742,8 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 324 |
-| جزئي | 9 |
+| خلص | 325 |
+| جزئي | 8 |
 | ناقص | 0 |
 | لم يُختبر | 3 |
 | مؤجّل | 2 |
