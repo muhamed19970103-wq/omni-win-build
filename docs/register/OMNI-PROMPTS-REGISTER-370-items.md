@@ -18,9 +18,9 @@
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
 | خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 324 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 8 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 9 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 0 |
-| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 4 |
+| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 3 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026 | 2 |
 | مؤجّل | قرار هندسي أجّل البند (مش رفض من المستخدم): P1-19 + P4-01 (Rust في مسار الأرقام) — 14 ديسمبر 2026 | 2 |
@@ -480,7 +480,7 @@
 | P17-18 | Latency: UI feedback < 100 ms measured | Latency: UI feedback under 100 ms measured; 10M-row grid not regressed versus Phase 13 numbers | خلص | `src/omni/ui/grid.py`, `tests/test_ui_benchmark.py` |
 | P17-19 | Command palette, search, wizard, license flow: automation tests like tests/test_ui_automation.py | Test: command palette, search, wizard and licence flow automated | خلص | `tests/test_ui_automation.py` |
 | P17-20 | Persona task scripts with pass/fail criteria | Persona task scripts with pass/fail criteria | خلص | `src/omni/personas/__init__.py`, `scripts/persona_tasks.py`, `tests/test_persona_tasks.py` · خمس مهام، لكل واحدة معيار نجاح/فشل بينفّذ على مشروع تجريبي؛ مكان الهارنس جوه `src` مفتوح كبند معماري (WIRE-7) مش عيب في البند|
-| P17-21 | REQUIRED: run the UI test suite and screenshots on real Windows 10/11 | Run the UI suite and screenshots on real Windows 10/11 and report; if impossible, state "not tested" with the exact commands | لم يُختبر | `.github/workflows/windows.yml`, `docs/00-phase13B-report.md` · **متحقق 14 ديسمبر 2026:** فيه سجل تشغيل واجهة على **runner ويندوز** (Server 2022/2025) — `docs/00-phase13B-report.md:72` سطر «لقطات شل بثلاث مظاهر» عبر `scripts/capture_shell.py` و`test_ui_screenshots.py` ✅. **اللي مفيش ومش هدّعي بوجوده:** تشغيل على **Windows 10/11 نضيف** — التقرير نفسه بيقول في سطر 81: «**لم يُختبر على ويندوز 10/11 نضيف**؛ الاختبار على runner ويندوز 2022/2025». والبند بيطلب ويندوز 10/11 حقيقي، فالحالة تفضل «لم يُختبر» |
+| P17-21 | REQUIRED: run the UI test suite and screenshots on real Windows 10/11 | Run the UI suite and screenshots on real Windows 10/11 and report; if impossible, state "not tested" with the exact commands | جزئي | `.github/workflows/windows.yml`, `docs/00-phase13B-report.md` · **متحقق 14 ديسمبر 2026:** فيه سجل تشغيل واجهة على **runner ويندوز** (Server 2022/2025) — `docs/00-phase13B-report.md:72` سطر «لقطات شل بثلاث مظاهر» عبر `scripts/capture_shell.py` و`test_ui_screenshots.py` ✅. **اللي مفيش ومش هدّعي بوجوده:** تشغيل على **Windows 10/11 نضيف** — التقرير نفسه بيقول في سطر 81: «**لم يُختبر على ويندوز 10/11 نضيف**؛ الاختبار على runner ويندوز 2022/2025». والبند بيطلب ويندوز 10/11 حقيقي، فالحالة تفضل «لم يُختبر» — **قياس ٢٧ ديسمبر ٢٠٢٦ (رن `52038030818` على `e82622ea`، جوب «Every skip on Windows»):** الواجهة بتتجرّب على ويندوز فعلًا — ٨ ملفات واجهة كل واحد في عملية لوحده وكلهم خضرا: `test_ui_access` 5 · `test_ui_review_screen` 11 · `test_ui_b_theme` 21 · `test_ui_theme_repaint` 3 · `test_dashboards_states` 7 · `test_ui_design` 11 · `test_theme_switch_is_cheap_and_fonts_are_shipped` 3 · `test_ui_windows_do_not_accumulate` 1 = **٦٢ تست**، وفوقهم السويت الكاملة **8547 passed** على نفس المكنة. والصور: جوب المقارنة في نفس الرن **5 passed** مقابل `tests/golden/shell/win32/*.png`. ٥ سكيبات ليها علاقة بالواجهة، كلها بسبب البيئة ومكتوب سببها: عيّنة 10M مش موجودة (×2)، وقراءة RSS من `/proc` على مكنة مش لينكس، وعيّنة viz. **الناقص المسمّى:** الـrunner هو `windows-2022` (Server)، مش **ويندوز ١٠/١١ desktop** — فالجزء بتاع «real Windows 10/11» لسه مش مغطّى. |
 | P17-22 | Report honestly: what was not tested, and what remains from the Phase 13 limits | Report honestly what was not tested and what remains from the Phase 13 limits | خلص | `docs/00-phase13B-report.md`, `docs/OPEN-DEFECTS.md` |
 | P17-23 | A new user installs, imports a messy Excel, sees the issues, builds a dashboard, and exports a report in under 10 minutes | Done-when: new user installs, imports a messy Excel, sees issues, builds a dashboard, exports a report in under 10 minutes, AR+EN, prior suite green | لم يُختبر | `docs/feature-sheet.md` · No timed end-to-end acceptance run recorded in the tree |
 
@@ -743,9 +743,9 @@
 | --- | --- |
 | الإجمالي | 370 |
 | خلص | 324 |
-| جزئي | 8 |
+| جزئي | 9 |
 | ناقص | 0 |
-| لم يُختبر | 4 |
+| لم يُختبر | 3 |
 | مؤجّل | 2 |
 | قاعدة | 30 |
 | مرفوض | 2 |
