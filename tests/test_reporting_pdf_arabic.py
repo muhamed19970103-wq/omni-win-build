@@ -18,6 +18,7 @@ from tests.perf_support import timed_twice
 
 from omni.reporting.pdf_arabic import (
     BODY_SIZE,
+    FONT_DIR,
     REGULAR,
     ReportColumn,
     _break_at_slash,
@@ -180,6 +181,36 @@ def test_the_text_layer_carries_the_original_letters(tmp_path: Path) -> None:
     assert "تقرير المرحلة" in text, "the title's own letters are not in the text layer"
     assert "الجدول تحت بيقارن كل بند" in text, "the intro's own letters are not in the text layer"
     assert "اختبار" in text, "a cell's own letters are not in the text layer"
+
+
+def test_a_plain_font_from_the_same_file_cannot_take_the_letters_away(tmp_path: Path) -> None:
+    """The reader tests build a plain TTFont from this very file, and ReportLab keeps
+    one dynamic font per face name: whichever object claims the face first is the one
+    every later name gets back. That plain font took the letters font's place in the
+    full suite, the page still looked right, and only the text layer was wrong — which
+    is how this shipped as green on its own and failed on the build machine.
+    """
+    from reportlab.pdfbase import pdfmetrics  # noqa: PLC0415 - the registry under test
+    from reportlab.pdfbase.ttfonts import TTFont  # noqa: PLC0415
+
+    face_file = str(FONT_DIR / "IBMPlexSansArabic-Regular.ttf")
+    face_name = TTFont("AProbeOfTheFace", face_file).face.name
+    # Start the way a fresh process that ran the reader tests first starts: the face
+    # is unclaimed, and the first font to claim it is a plain one.
+    pdfmetrics._fonts.pop(REGULAR, None)  # noqa: SLF001 - the registry under test
+    pdfmetrics._dynFaceNames.pop(face_name, None)  # noqa: SLF001
+    pdfmetrics.registerFont(TTFont("APlainCopyOfTheFace", face_file))
+    _register_fonts()
+
+    assert pdfmetrics.getFont(REGULAR) is not None
+    assert type(pdfmetrics.getFont(REGULAR)).__name__ == "_LettersFont", (
+        "a plain font from the same file took the face, so the letters map is gone"
+    )
+
+    source = tmp_path / "after-a-plain-font.pdf"
+    _report(source, [_row(2)])
+    text = "\n".join(page_texts(source))
+    assert "الجدول تحت بيقارن كل بند" in text, "the letters did not survive the face collision"
 
 
 def test_every_drawn_glyph_points_back_at_its_own_letters(tmp_path: Path) -> None:

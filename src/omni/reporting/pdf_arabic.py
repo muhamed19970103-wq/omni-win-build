@@ -156,6 +156,16 @@ def _letters_cmap(fontname: str, subset: Sequence[int]) -> str:
 class _LettersFont(TTFont):
     """The product's Arabic face, with a text layer that says what it means."""
 
+    def __init__(self, name: str, filename: str, *args: object, **kwargs: object) -> None:
+        super().__init__(name, filename, *args, **kwargs)
+        # ReportLab keeps one dynamic font per *face* name and hands back the first
+        # object registered for that face. A plain TTFont built from the same file
+        # earlier in the process (a reader test does exactly that) would take our
+        # place in the registry, the page would keep the joined forms, and the
+        # letters would never reach the text layer. A face name of our own keeps
+        # the letters map ours, whichever order the fonts are registered in.
+        self.face.name = (name + "Letters").encode("ascii")
+
     def addObjects(self, doc: object) -> None:  # noqa: N802 - ReportLab's own spelling
         from reportlab.pdfbase import ttfonts  # noqa: PLC0415 - the map is written here
 

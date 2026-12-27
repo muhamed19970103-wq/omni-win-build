@@ -31,7 +31,7 @@ the files themselves so it cannot go stale.
 | `public-build.yml` | `workflow_dispatch` | `suite` · `button-sweep` · `installer` · `release` |
 | `crash-ab-windows.yml` | `workflow_dispatch` | `crash-plain` · `crash-pumped` |
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
-| `goldens-windows.yml` | `push` (next, main) · `pull_request` (main) · `workflow_dispatch` | `goldens` · `skips` · `crash` |
+| `goldens-windows.yml` | `push` (next, main) · `pull_request` (main) · `workflow_dispatch` | `goldens` · `pdf-pages` · `skips` · `crash` |
 | `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
 | `pdf-text-windows.yml` | `workflow_dispatch` | `pdf-text` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
