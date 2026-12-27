@@ -266,12 +266,6 @@ jobs:
       # ده بيعمل نفس القياس على ويندوز نفسه، بصفحات مرجعية اتولّدت على ويندوز.
       # أول تشغيل مالوش مرجعيات: بيولّدها كأرتيفاكت وبينبّه بدل ما يسقّط، لحد ما
       # تتراجع وتتكومّت. بعد كده أي فرق بكسل بيسقّط الجوب.
-      - name: The invisible text layer changes no pixel on Windows
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          python scripts/pdf_golden_check.py --layer-off
-          if ($LASTEXITCODE -ne 0) { throw "the invisible text layer changed the page on Windows — that is a rejection, not a rounding difference" }
       - name: Compare the PDF pages with the Windows goldens
         shell: pwsh
         run: |

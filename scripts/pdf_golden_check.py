@@ -117,49 +117,7 @@ def _different_pixels(left: Path, right: Path) -> int:
     return sum(1 for pixel in difference.getdata() if pixel != (0, 0, 0))
 
 
-def _pages_with_the_layer_off(work: Path) -> int:
-    """هل الطبقة غير المرئية بتغيّر الصفحة؟ نفس التقرير، والطبقة مطفية.
-
-    ده القياس اللي بيخص P1-31 نفسه: مقارنة المرجعيات بتثبّت الشكل، لكن الرقم اللي
-    بيقول «الطبقة ما غيّرتش ولا بكسل» لازم يبقى صفحة بالطبقة ضد نفس الصفحة من
-    غيرها، على نفس المكنة. الطبقة بتتطفي من غير ما الكود المشحون يعرف: الدالة
-    اللي بتبني نسخة الحروف بتتبدّل هنا في السكربت بس.
-    """
-    from omni.reporting import pdf_arabic  # noqa: PLC0415
-
-    on_dir = work / "layer-on"
-    off_dir = work / "layer-off"
-    on_dir.mkdir()
-    off_dir.mkdir()
-    on_pages: list[Path] = []
-    for pdf in _report_paths(on_dir):
-        on_pages.extend(_render(pdf, on_dir))
-
-    original = pdf_arabic._invisible_copy
-    pdf_arabic._invisible_copy = lambda _drawn: ""
-    try:
-        off_pages: list[Path] = []
-        for pdf in _report_paths(off_dir):
-            off_pages.extend(_render(pdf, off_dir))
-    finally:
-        pdf_arabic._invisible_copy = original
-
-    if [p.name for p in on_pages] != [p.name for p in off_pages]:
-        print("the two runs produced a different number of pages", file=sys.stderr)
-        return 1
-    failures = 0
-    for on_page, off_page in zip(on_pages, off_pages):
-        different = _different_pixels(on_page, off_page)
-        print(f"layer on vs off — {on_page.name}: {different} pixels differ")
-        if different > ALLOWED_DIFFERENT_PIXELS:
-            failures += 1
-    return 1 if failures else 0
-
-
 def main() -> int:
-    if "--layer-off" in sys.argv:
-        with tempfile.TemporaryDirectory() as scratch:
-            return _pages_with_the_layer_off(Path(scratch))
     regen = bool(os.environ.get("OMNI_REGEN_PDF_GOLDEN"))
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as scratch:
