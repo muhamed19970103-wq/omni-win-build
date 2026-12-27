@@ -10,12 +10,19 @@ Arabic needs two things ReportLab does not do on its own: joining the letters
 and laying the line out right to left. Both are done per line with
 ``arabic-reshaper`` and ``python-bidi``, and the result is drawn as it comes.
 
-**A limit worth knowing, and written down rather than discovered later:** the
-text layer of the finished PDF carries the *shaped* forms, so copying or
-searching Arabic inside the PDF does not find the original letters. Latin text
-and digits copy normally. The page looks right and prints right; it is not a
-searchable Arabic document. Choosing this path was a deliberate trade: the
-product has to run on a Windows machine with nothing installed on it.
+**The text layer carries the letters as well as the shapes (P1-31).** Every line
+is drawn in the joined forms Arabic needs, and the same line is written again
+underneath it in the letters the report was written in, in invisible ink: a
+text render mode of 3, which the page does not paint. Nothing on the page
+moves, and nothing on the page changes; the file gains a searchable, copyable
+Arabic layer over the picture that was already there.
+
+**The trade that comes with it, written down rather than discovered later:**
+the invisible copy sits on top of the drawn line, so a page's text holds each
+line twice, once in the joined forms and once in its own letters. Searching a
+word finds it, and copying a word gives it back in reading order; copying a
+whole line gives both copies, and the joined one still reads in visual order.
+A reader who copies one line and pastes it into Word gets that line twice.
 
 Long tokens are broken at ``/`` and nowhere else. A path cut in the middle of a
 word reads as a broken report to the accountant holding it, and a long word is
@@ -110,9 +117,100 @@ def _register_fonts() -> None:
     pdfmetrics.registerFont(TTFont(BOLD, str(FONT_DIR / "IBMPlexSansArabic-SemiBold.ttf")))
 
 
+#: What each drawn line says in the letters it was written in. `display()` fills
+#: this in; the canvas reads it back to write the invisible copy. Bounded, because
+#: a process that writes reports all day should not grow a dictionary forever.
+_ORIGINALS: dict[str, str] = {}
+_WORD_ORIGINALS: dict[str, str] = {}
+_REGISTRY_LIMIT = 20000
+
+
+def _remember(original: str, shaped: str) -> None:
+    """Keep the pair, and the pair for each of its words, for the canvas."""
+    if len(_ORIGINALS) >= _REGISTRY_LIMIT:
+        _ORIGINALS.clear()
+        _WORD_ORIGINALS.clear()
+    _ORIGINALS[shaped] = original
+    for word in original.split():
+        if word:
+            _WORD_ORIGINALS.setdefault(display_word(word), word)
+
+
+def display_word(word: str) -> str:
+    """One word on its own, shaped: what `display()` gives a line's words."""
+    return get_display(arabic_reshaper.reshape(str(word)), base_dir="R")
+
+
 def display(text: str) -> str:
     """The shaped, right-to-left form of a line, ready to be drawn."""
-    return get_display(arabic_reshaper.reshape(str(text)), base_dir="R")
+    original = str(text)
+    shaped = get_display(arabic_reshaper.reshape(original), base_dir="R")
+    _remember(original, shaped)
+    return shaped
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= char <= "\u06ff" for char in text)
+
+
+def _original_line(drawn: str) -> str:
+    """The letters behind a drawn line, or "" when they cannot be recovered.
+
+    A line drawn exactly as `display()` returned it is looked up. A line
+    ReportLab wrapped on its own (a long title, a paragraph of prose) is put
+    back word by word: the drawn words are found in the word table, and the
+    line is read right to left again. A word nobody recognises stops the whole
+    line, because half a line is worse than a line a reader has to read twice.
+    """
+    text = drawn.strip()
+    if not text:
+        return ""
+    known = _ORIGINALS.get(text)
+    if known is not None:
+        return known
+    words = [_WORD_ORIGINALS.get(word) for word in text.split()]
+    if not words or any(word is None for word in words):
+        return ""
+    letters = [str(word) for word in words]
+    if not any(_has_arabic(word) for word in letters):
+        return ""
+    return " ".join(reversed(letters))
+
+
+def _invisible_copy(drawn: str) -> str:
+    """What to write under a drawn line so the reader's extractor gives it back.
+
+    Every extractor reverses a run of Arabic letters: it assumes the run was
+    drawn in reading order and presents it that way. So the copy is drawn in
+    the order the eye already sees, in the letters the report was written in
+    and not their joined forms, and it comes back out in reading order.
+    ``""`` when there is nothing to add: a line of Latin or digits is already
+    its own text, and a line whose letters cannot be recovered gets no copy at
+    all rather than a wrong one.
+    """
+    original = _original_line(drawn)
+    if not original:
+        return ""
+    visual = get_display(original, base_dir="R")
+    return "" if visual == drawn else visual
+
+
+class _SearchableText(canvas_module.PDFTextObject):
+    """A run of text that writes the line's own letters first, invisibly."""
+
+    def _textOut(self, text: str, TStar: int = 0) -> None:
+        copy = _invisible_copy(text)
+        if copy:
+            self.setTextRenderMode(3)
+            super()._textOut(copy, 0)
+            self.setTextRenderMode(0)
+            # Showing text moves the cursor on by its own width. The line it was
+            # written under has not moved, so put the cursor back where it was:
+            # the drawn line has to land in the same place it always did. A
+            # ``Td`` is measured from the start of the line, which is exactly
+            # where ReportLab keeps its own count.
+            self.moveCursor(self._x - self._x0, 0)
+        super()._textOut(text, TStar)
 
 
 def _fits(text: str, width: float, font: str, size: float) -> bool:
@@ -200,6 +298,25 @@ def _number_pages() -> type:
         def __init__(self, *args: object, **kwargs: object) -> None:
             super().__init__(*args, **kwargs)
             self._saved: list[dict[str, object]] = []
+
+        def beginText(self, x: float = 0, y: float = 0, direction: object = None):  # noqa: N802
+            """Every paragraph draws through this, so every line gets its letters."""
+            return _SearchableText(self, x, y, direction=direction)
+
+        def _with_letters(self, draw: object, x: float, y: float, text: str, **extra: object) -> None:
+            copy = _invisible_copy(text)
+            if copy:
+                draw(x, y, copy, mode=3)  # type: ignore[operator]
+            draw(x, y, text, **extra)  # type: ignore[operator]
+
+        def drawString(self, x, y, text, **kwargs):  # noqa: N802
+            self._with_letters(super().drawString, x, y, text, **kwargs)
+
+        def drawRightString(self, x, y, text, **kwargs):  # noqa: N802
+            self._with_letters(super().drawRightString, x, y, text, **kwargs)
+
+        def drawCentredString(self, x, y, text, **kwargs):  # noqa: N802
+            self._with_letters(super().drawCentredString, x, y, text, **kwargs)
 
         def showPage(self) -> None:  # noqa: N802 - ReportLab's own spelling
             self._saved.append(dict(self.__dict__))

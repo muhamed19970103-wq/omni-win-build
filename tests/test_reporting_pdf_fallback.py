@@ -18,6 +18,7 @@ from omni.reporting import engine
 from omni.reporting import pdf as pdf_module
 from omni.reporting.model import ProvenanceRef, Report
 from omni.reporting.pdf_arabic import _letters, write_arabic_report
+from omni.reporting.pdf_reader import page_texts
 from omni.reporting.provenance import file_sha256
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,11 +47,12 @@ def _report() -> Report:
 
 
 def shaped(text: str) -> str:
-    """The form a reader gets back out of the PDF: joined letters, logical order.
+    """The drawn line as the page holds it: joined letters.
 
-    The text layer carries presentation forms, which is the documented limit of
-    this writer, so the assertions compare against the joined letters rather
-    than the plain string.
+    Since P1-31 the page also carries the plain letters underneath, in invisible
+    ink, so both forms are in the text layer: the joined one is what the page
+    draws, and the plain one is what a search or a copy finds. These assertions
+    are about the drawing, so they compare against the joined forms.
     """
     return arabic_reshaper.reshape(text)
 
@@ -131,6 +133,41 @@ def test_the_fallback_reports_its_own_numbers(tmp_path: Path) -> None:
     assert result.pages >= 2, "a title page, a section and an appendix do not fit one page"
     assert result.bytes > 5_000
     assert result.seconds >= 0.0
+
+
+def test_a_wrapped_paragraph_copies_as_its_own_letters(tmp_path: Path) -> None:
+    """P1-31: a paragraph ReportLab broke into lines still copies as letters.
+
+    A paragraph long enough to wrap is not drawn by `display()` a line at a
+    time; ReportLab breaks it itself. Those lines are put back word by word,
+    and each one is read right to left again, so the words on a wrapped line
+    come back in reading order rather than in the order the eye sees them.
+    """
+    report = _report()
+    section = engine.section(
+        "فقرة",
+        "Paragraph",
+        [
+            engine.paragraph(
+                "الفقرة دي طويلة عمدًا عشان تتكسر على أكتر من سطر في الصفحة، وفكرة إن كل "
+                "سطر فيها لازم يفضل مقروء لو المستخدم نسخه أو دور على كلمة جواه، وكمان إن "
+                "الصفحة نفسها ما اتغيرتش ولا بكسل.",
+                "text",
+            )
+        ],
+    )
+    wrapped = engine.build(
+        "تقرير",
+        "Report",
+        profession="engineer",
+        sections=[section],
+        sources={},
+        root=ROOT,
+    )
+    result = write_arabic_report(wrapped, tmp_path / "wrapped.pdf")
+    text = "\n".join(page_texts(result.path))
+    assert "الفقرة دي طويلة عمدًا" in text, "the first wrapped line's letters are missing"
+    assert "وكمان إن" in text, "a later wrapped line's letters are missing"
 
 
 def test_a_failure_in_the_fallback_is_reported_as_a_report_error(

@@ -23,6 +23,7 @@ from omni.reporting.pdf_arabic import (
     wrap_display,
     write_arabic_pdf,
 )
+from omni.reporting.pdf_reader import page_texts
 
 COLUMNS = [
     ReportColumn("ID", 16),
@@ -161,6 +162,30 @@ def test_the_numbers_sit_on_the_right_of_their_word(tmp_path: Path) -> None:
 
     assert checked, "no line carried both an Arabic word and a number"
 
+
+
+def test_the_text_layer_carries_the_original_letters(tmp_path: Path) -> None:
+    """P1-31: searching or copying Arabic inside the PDF finds the letters typed.
+
+    The page is drawn in the joined forms Arabic needs; the reader of the file
+    needs the letters the report was written in. Both have to be there: the
+    joined forms keep the page exactly as it looks, and an invisible copy of the
+    original line gives search and copy something to find.
+    """
+    source = tmp_path / "searchable.pdf"
+    _report(source, [_row(2)])
+    text = "\n".join(page_texts(source))
+    assert "تقرير المرحلة" in text, "the title's own letters are not in the text layer"
+    assert "الجدول تحت بيقارن كل بند" in text, "the intro's own letters are not in the text layer"
+    assert "اختبار" in text, "a cell's own letters are not in the text layer"
+
+
+def test_the_page_still_draws_the_joined_forms(tmp_path: Path) -> None:
+    """The invisible copy is added to the page, it does not replace what is drawn."""
+    source = tmp_path / "joined.pdf"
+    _report(source, [_row(2)])
+    text = "\n".join(page_texts(source))
+    assert "\ufead\ufee0" in text or "\ufe8d" in text, "the joined forms are gone from the page"
 
 def test_the_font_the_product_ships_is_the_one_used() -> None:
     _register_fonts()
