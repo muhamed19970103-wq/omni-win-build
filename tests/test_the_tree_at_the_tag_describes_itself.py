@@ -182,3 +182,48 @@ def test_removing_the_installed_selftest_step_is_refused() -> None:
         and step.get("with", {}).get("path") != "installed-selftest.log"
     ]
     assert not installed_selftest_is_a_gate(old_steps)
+
+
+def installer_runs_alongside_the_suite(jobs: dict) -> bool:
+    """المثبّت مايستناش السويت، والـrelease بيستنى الاتنين."""
+    needs = jobs["installer"].get("needs") or []
+    release_needs = jobs["release"].get("needs") or []
+    if isinstance(needs, str):
+        needs = [needs]
+    if isinstance(release_needs, str):
+        release_needs = [release_needs]
+    return (
+        "suite" not in needs
+        and "suite" in release_needs
+        and "installer" in release_needs
+    )
+
+
+def test_the_installer_job_does_not_wait_for_the_suite() -> None:
+    """السويت ~١٠٠ دقيقة، وخطوة فحص في المثبّت كانت بتاكلها كلها قبل ما توصل.
+
+    تلات رنات (52312471978 · 52334415844 · 52357485091) خلّصوا السويت أخضر
+    وبعدها وقعوا في المثبّت. المثبّت بقى بالتوازي، والـrelease هو البوابة.
+    """
+    jobs = yaml.safe_load(PUBLIC_BUILD.read_text(encoding="utf-8"))["jobs"]
+    assert installer_runs_alongside_the_suite(jobs)
+
+
+def test_putting_the_suite_back_in_front_of_the_installer_is_refused() -> None:
+    """الضابط السالب: الشكل القديم (installer needs suite) لازم يفشل الحارس."""
+    jobs = yaml.safe_load(PUBLIC_BUILD.read_text(encoding="utf-8"))["jobs"]
+    old = {name: dict(spec) for name, spec in jobs.items()}
+    old["installer"]["needs"] = ["suite", "button-sweep"]
+    assert not installer_runs_alongside_the_suite(old)
+
+
+def test_the_setup_exe_is_kept_even_when_a_check_fails() -> None:
+    """الـexe بيتبني قبل خطوات الفحص؛ لو الرفع `if: success()` الفحص البايظ يحرقه."""
+    jobs = yaml.safe_load(PUBLIC_BUILD.read_text(encoding="utf-8"))["jobs"]
+    uploads = [
+        step
+        for step in jobs["installer"]["steps"]
+        if step.get("with", {}).get("name") == "omnianalyzer-windows-setup"
+    ]
+    assert len(uploads) == 1, uploads
+    assert uploads[0].get("if") == "always()", uploads[0].get("if")
