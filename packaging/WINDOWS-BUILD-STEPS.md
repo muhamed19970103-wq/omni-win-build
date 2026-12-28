@@ -39,6 +39,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build-win.ps1
 
 ```powershell
 cd C:\omni-build\omnianalyzer
+# الإصدار بيتقرا من الشجرة، مش مكتوب هنا: الرقم القديم فضل مكتوب في الملف ده ٤٠ نسخة.
+$version = (Select-String -Path src\omni\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+"version: $version"
 python -m venv .venv-win
 .\.venv-win\Scripts\python -m pip install --upgrade pip
 .\.venv-win\Scripts\pip install -e ".[ui]"
@@ -61,19 +64,22 @@ if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "exe didn't exit in 90s" }
 "version output: " + (((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+',' ').Trim()
 ```
 
-**المطلوب في الناتج:** `OmniAnalyzer 0.1.8`. لو طلع أي حاجة تانية، ابعت الناتج
+**المطلوب في الناتج:** `OmniAnalyzer $version`. لو طلع أي حاجة تانية، ابعت الناتج
 زي ما هو وبلاش تكمل للمثبت.
 
 ## المثبت (P15-8)
 
+# /INPUTCHARSET UTF8 مش زينة: ملف installer.nsi محفوظ UTF-8 بلا BOM، وmakensis من
+# غيره بيقراه بكوپة ويندوز وبيحوّل النص العربي لبايتات مقلوبة (DF-304).
+# و/DVERSION بيخلّي اسم الملف والإصدار جوّه البرنامج واحد.
 ```powershell
-makensis packaging\installer.nsi
+makensis /INPUTCHARSET UTF8 "/DVERSION=$version" packaging\installer.nsi
 ```
 
-الناتج: `dist\OmniAnalyzer-Setup-0.1.8.exe`. التثبيت الصامت للفحص:
+الناتج: `dist\OmniAnalyzer-Setup-$version.exe`. التثبيت الصامت للفحص:
 
 ```powershell
-Start-Process .\dist\OmniAnalyzer-Setup-0.1.8.exe -ArgumentList '/S' -Wait
+Start-Process .\dist\OmniAnalyzer-Setup-$version.exe -ArgumentList '/S' -Wait
 & "$env:PROGRAMFILES64\OmniAnalyzer\OmniAnalyzer.exe" --version
 ```
 
@@ -86,7 +92,7 @@ Start-Process .\dist\OmniAnalyzer-Setup-0.1.8.exe -ArgumentList '/S' -Wait
 ## إيه اللي يترجع ليّا
 
 1. ناتج خطوة فحص الإقلاع (السطرين: exit code وversion output) — نص زي ما هو.
-2. `(Get-FileHash dist\OmniAnalyzer-Setup-0.1.8.exe -Algorithm SHA256).Hash`
+2. `(Get-FileHash dist\OmniAnalyzer-Setup-$version.exe -Algorithm SHA256).Hash`
 3. حجم `dist\OmniAnalyzer` كله: `(Get-ChildItem dist\OmniAnalyzer -Recurse -File | Measure-Object Length -Sum).Sum`
 4. لو حجم المثبت أقل من 19 ميجا ابعته، ولو أكبر ابعت الحجم والهاش بس وأنا أرتّب النقل.
 

@@ -68,3 +68,40 @@ def test_the_script_is_utf8_without_a_bom() -> None:
     raw = (PACKAGING / "installer.nsi").read_bytes()
     assert not raw.startswith(b"\xef\xbb\xbf"), "installer.nsi بقى فيه BOM — راجع سبب /INPUTCHARSET"
     raw.decode("utf-8")
+
+
+def test_every_documented_makensis_command_carries_the_charset() -> None:
+    """أي أمر makensis مكتوب في الشجرة لازم يكون فيه /INPUTCHARSET UTF8.
+
+    الملفات اللي بتقول لحد يعمل إيه هي اللي بتضلّع: `WINDOWS-BUILD-STEPS.md` كان
+    فيه `makensis packaging\\installer.nsi` لوحده لحد 0.1.47، وأي حد يمشي عليه
+    يرجّع DF-304 بالحرف (نص عربي بايتات مقلوبة).
+    """
+    repo = Path(__file__).resolve().parents[1]
+    offenders = []
+    for path in repo.rglob("*"):
+        if path.suffix not in {".md", ".ps1", ".yml", ".yaml", ".nsi", ".py"}:
+            continue
+        if ".git" in path.parts or "tests" in path.parts:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for line in text.splitlines():
+            stripped = line.strip()
+            # بنبص على الأوامر بس، مش على أي سطر بيذكر makensis في حكاية.
+            command = stripped.lstrip("&#").strip()
+            if not command.startswith("makensis") and "makensis.exe" not in command:
+                continue
+            if "installer.nsi" not in command or "/INPUTCHARSET" in command:
+                continue
+            offenders.append(f"{path.relative_to(repo)}: {stripped}")
+    assert not offenders, "أوامر makensis من غير /INPUTCHARSET UTF8:\n" + "\n".join(offenders)
+
+
+def test_the_build_steps_do_not_hardcode_an_old_version() -> None:
+    """الملف كان بيقول «OmniAnalyzer 0.1.8» و«Setup-0.1.8» لحد 0.1.47."""
+    text = (PACKAGING / "WINDOWS-BUILD-STEPS.md").read_text(encoding="utf-8")
+    assert "0.1.8" not in text, "WINDOWS-BUILD-STEPS.md لسه فيه إصدار قديم مكتوب بالإيد"
+    assert "$version" in text, "الملف مابيقراش الإصدار من الشجرة"
