@@ -136,6 +136,15 @@ def test_the_installer_speaks_arabic_and_english() -> None:
                 f"{name} has no {language} text"
             )
 
+    # وكل LangString لازم تكون **بعد** تحميل اللغة: makensis بيرفض لغة لسه ما
+    # اتحمّلتش، بيرجّع تحذير 7025، ويحط النص على الإنجليزية (1033). 0.1.45 طلع
+    # كده: المثبت اتكتب والجوب أخضر والنص العربي مكانش في الملف أصلًا.
+    loaded_at = script.index('!insertmacro MUI_LANGUAGE "Arabic"')
+    for match in re.finditer(r"^LangString (\w+) \$\{LANG_(\w+)\}", script, re.MULTILINE):
+        assert match.start() > loaded_at, (
+            f"LangString {match.group(1)} ({match.group(2)}) comes before the language is loaded"
+        )
+
 
 def test_the_licence_page_is_a_real_rtf_file() -> None:
     rtf = WIX / "license.rtf"

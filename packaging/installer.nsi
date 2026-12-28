@@ -15,16 +15,6 @@ Unicode true
 !define PUBLISHER "Muhamed Shedeed"
 !define EXENAME "OmniAnalyzer.exe"
 
-; نصوص بتظهر في «البرامج والمميزات» وفي عنوان المثبّت.
-; المثبّت عربي وإنجليزي (P18-02): العربي الأول فهو الافتراضي على ويندوز عربي،
-; والإنجليزي بيجي على ويندوز إنجليزي، وفيه شاشة اختيار لغة في الأول.
-LangString INSTALL_SECTION ${LANG_ARABIC} "تثبيت OmniAnalyzer"
-LangString UNINSTALL_SECTION ${LANG_ARABIC} "إزالة OmniAnalyzer"
-LangString APP_DESCRIPTION ${LANG_ARABIC} "منصة تحليل بيانات للمحاسبين والمحللين"
-LangString INSTALL_SECTION ${LANG_ENGLISH} "Install OmniAnalyzer"
-LangString UNINSTALL_SECTION ${LANG_ENGLISH} "Remove OmniAnalyzer"
-LangString APP_DESCRIPTION ${LANG_ENGLISH} "A data analysis platform for accountants and analysts"
-
 Name "${APPNAME} ${VERSION}"
 OutFile "..\dist\OmniAnalyzer-Setup-${VERSION}.exe"
 InstallDir "$PROGRAMFILES64\${APPNAME}"
@@ -48,6 +38,19 @@ FunctionEnd
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Arabic"
 !insertmacro MUI_LANGUAGE "English"
+
+; نصوص بتظهر في «البرامج والمميزات» وفي عنوان المثبّت.
+; المثبّت عربي وإنجليزي (P18-02): العربي الأول فهو الافتراضي على ويندوز عربي،
+; والإنجليزي بيجي على ويندوز إنجليزي، وفيه شاشة اختيار لغة في الأول.
+; مكانها **بعد** `MUI_LANGUAGE`: makensis بيرفض `LangString` للغة لسه ما اتحمّلتش
+; وبيرجّع تحذير 7025 ويحط النص على الإنجليزية (1033) — وده اللي حصل في 0.1.45
+; (تلات تحذيرات 7025 على السطور ٢١–٢٣)، فالنص العربي ما كانش في الملف أصلًا.
+LangString INSTALL_SECTION ${LANG_ARABIC} "تثبيت OmniAnalyzer"
+LangString UNINSTALL_SECTION ${LANG_ARABIC} "إزالة OmniAnalyzer"
+LangString APP_DESCRIPTION ${LANG_ARABIC} "منصة تحليل بيانات للمحاسبين والمحللين"
+LangString INSTALL_SECTION ${LANG_ENGLISH} "Install OmniAnalyzer"
+LangString UNINSTALL_SECTION ${LANG_ENGLISH} "Remove OmniAnalyzer"
+LangString APP_DESCRIPTION ${LANG_ENGLISH} "A data analysis platform for accountants and analysts"
 
 Section "$(INSTALL_SECTION)"
   ; The install is machine-wide, so the Start menu entry and the uninstaller

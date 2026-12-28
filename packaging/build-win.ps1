@@ -108,8 +108,13 @@ if (-not $makensis) {
     }
 }
 if (-not $makensis) { throw "makensis not found; install NSIS or pass it on PATH" }
-& $makensis "/DVERSION=$version" "packaging\installer.nsi"
+$nsisLog = "makensis.log"
+& $makensis "/DVERSION=$version" "packaging\installer.nsi" 2>&1 | Tee-Object -FilePath $nsisLog
 if ($LASTEXITCODE -ne 0) { throw "NSIS failed" }
+# تحذير 7025 معناه إن لغة اترفضت ونصها اتحوّل للإنجليزية — مثبّت «بلغتين» بنص
+# واحد. 0.1.45 طلع كده وجوب أخضر، فبقى يسقط هنا.
+$ignored = Select-String -Path $nsisLog -Pattern "warning 7025" -SimpleMatch
+if ($ignored) { throw "makensis ignored a language id: $($ignored.Line -join ' | ')" }
 
 $setup = Get-ChildItem "dist\OmniAnalyzer-Setup-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $setup) { throw "no setup file in dist" }

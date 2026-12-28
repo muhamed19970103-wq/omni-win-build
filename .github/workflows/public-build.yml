@@ -187,8 +187,14 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           choco install nsis --no-progress -y
-          & "C:\Program Files (x86)\NSIS\makensis.exe" packaging\installer.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" packaging\installer.nsi 2>&1 |
+            Tee-Object -FilePath makensis.log
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          # تحذير 7025 معناه إن makensis رفض لغة لسه ما اتحمّلتش وحط النص على
+          # الإنجليزية — مثبّت «بلغتين» بنص إنجليزي واحد. 0.1.45 طلع كده وجوب
+          # أخضر (رن 52257851305)، فالتشغيل بقى يسقط على التحذير ده.
+          $ignored = Select-String -Path makensis.log -Pattern "warning 7025" -SimpleMatch
+          if ($ignored) { throw "makensis ignored a language id: $($ignored.Line -join ' | ')" }
           Get-ChildItem dist -Filter *.exe | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Install silently, run it, confirm it opens, then uninstall
         shell: pwsh

@@ -180,6 +180,18 @@ asset from the text to test against; every result on a real client's assets is
 - الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦
 - التست: `tests/test_ui_shell.py::test_a_disabled_danger_button_does_not_look_like_an_enabled_one`
 
+## DF-301 [P18-02 · المثبت] — المثبت «بلغتين» ونصوصه المخصّصة إنجليزي بس
+- الموضع: `packaging/installer.nsi` (ترتيب `LangString` قبل `MUI_LANGUAGE`).
+- العرض: في 0.1.45 (رن `52257851305`) الـmakensis طبع تلات تحذيرات:
+  `warning 7025: "${LANG_ARABIC}" is not a valid language id, using language id 1033!` على السطور ٢١–٢٣.
+  يعني التلات نصوص المخصّصة (اسم قسم التثبيت · اسم الإزالة · وصف البرنامج) اتحطّوا على **الإنجليزية (1033)** بدل العربي، والنص العربي ما دخلش الملف أصلًا. والجوب طلع **أخضر** لأن makensis بيعتبره تحذير مش خطأ، والمثبت اتكتب واتنشر.
+- السبب: `LangString` لازم تكون **بعد** ما اللغة تتحمّل بـ`MUI_LANGUAGE`. الملف كان بيعلن التلات نصوص في أول الملف (قبل `!include MUI2.nsh` أصلًا)، فـmakensis رفض اللغة ورجع للإنجليزية.
+- التصليح (٢٨ ديسمبر ٢٠٢٦): النصوص اتنقلت بعد `!include "MUI2.nsh"` و`!insertmacro MUI_LANGUAGE "Arabic"/"English"`.
+- حراسة على مستوى البناء: كل مكان بينده makensis (`public-build.yml` · `build-windows.yml` · `packaging/build-win.ps1`) بقى يمسك اللوج و**يسقط** لو فيه `warning 7025` — رن أخضر بمثبت نصه لغة واحدة مش هيعدّي تاني.
+- حراسة على مستوى الشجرة: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english` بقى يشترط إن كل `LangString` تيجي بعد تحميل اللغة. الكونترول السلبي: نقل سطر واحد فوق `MUI_LANGUAGE` ← التست سقط، ورجّعه عدّى.
+- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ · **لسه محتاج رن يثبت إن الـmakensis طلع صفر تحذيرات 7025**
+- التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english`
+
 ## DF-300 [UI · مركز المهام] — مستطيل التركيز حوالين نص الصف بيخلي صف جدول يبان زرار
 - الموضع: شجرة مركز المهام (`src/omni/ui/shell/jobs_center.py`).
 - العرض: Qt بيرسم مستطيل تركيز حوالين نص الصف الحالي لما الشجرة تاخد التركيز (بعد ما المستخدم يدوس صف)، فالصف بيبان كأنه زرار.
@@ -2251,7 +2263,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **284 إدخال** — **170 مقفول**، **109 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ109 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **285 إدخال** — **171 مقفول**، **109 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ109 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
