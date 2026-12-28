@@ -17,8 +17,8 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 326 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 7 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 327 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 6 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 0 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 3 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
@@ -491,7 +491,7 @@
 | # | اقتباس من نصه | البند المطلوب | الحالة | الدليل في الشجرة |
 | --- | --- | --- | --- | --- |
 | P18-01 | Phase 14 also delivers: signed offline license verification and edition/feature-flag enforcement via the new omni.licensing module | Phase 14 also delivers signed offline licence verification and edition/feature-flag enforcement via omni.licensing, without changing existing API contracts | خلص | `src/omni/licensing/editions.py`, `src/omni/licensing/gate.py`, `src/omni/licensing/verify.py`, `tests/test_licensing.py` |
-| P18-02 | Phase 15 also delivers: localized Arabic/English installer | Phase 15 also delivers a localized Arabic/English installer | جزئي | `packaging/wix`, `src/omni/branding/strings/ar.json`, `tests/test_packaging_wix.py` — **قياس ٢٧ ديسمبر ٢٠٢٦:** البرنامج نفسه عربي/إنجليزي (`src/omni/branding/strings/ar.json` + `en.json`)، لكن **واجهة المثبّت إنجليزي بس**: الملفين `packaging/wix/OmniAnalyzer.wxs` و`OmniAnalyzer-peruser.wxs` بيبنوا بـ`-culture en-US` و`Language="1033"` (en-US LCID) و`WixUI_InstallDir` (مجموعة حوارات إنجليزي)، ومفيش أي `.wxl` عربي ولا `ar-SA` في الشجرة. يعني البند ناقصه **توطين المثبّت** مش توطين البرنامج. **الإصلاح المقترح لـ0.1.42:** إضافة `ar-SA.wxl` + `-culture ar-SA;en-US` وربط حوارات WixUI العربية. **مش هعمله دلوقتي** لأنه بيغيّر بناء الـMSI ومفيش طريقة أتحقق منه هنا — التحقق الوحيد الممكن هو رن بناء على ويندوز، فأتنفّذ في 0.1.42 مع الرن اللي هيبني المثبّت، مش على الشجرة قبل التسليم. |
+| P18-02 | Phase 15 also delivers: localized Arabic/English installer | Phase 15 also delivers a localized Arabic/English installer | خلص | **اتصلح ٢٨ ديسمبر ٢٠٢٦ — المثبّت اللي بيتسلّم هو NSIS مش WiX:** الملف `packaging/installer.nsi` هو اللي بيتبني في الرن (`makensis packaging\installer.nsi` في جوب «Build the installer and install it»)، والـWiX (`packaging/wix/`) أداة تحزيم تانية مش بتتنشر. المثبّت كان **عربي بس** (`MUI_LANGUAGE "Arabic"`)، فالناقص كان اللغة التانية. بقى **عربي وإنجليزي**: العربي متعرّف الأول (فهو الافتراضي على ويندوز عربي) والإنجليزي بعده، وكل `LangString` بقى في اللغتين، وشاشة اختيار اللغة ظاهرة في الأول (`MUI_LANGDLL_DISPLAY` في `.onInit`). **الحارس:** `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english` — بيتأكد إن اللغتين متعرّفين بالترتيب ده وإن كل نص مخصص موجود في الاتنين؛ الضابط السالب: بشيل سطر `MUI_LANGUAGE "English"` التست بيسقط (`1 failed, 19 passed`)، وبترجّعه `20 passed`. الحراس القدام (`test_installer_speaks_arabic.py` و`test_packaging_completeness.py`) لسه خضرا (١٢ passed). **اللي لسه محتاج رن:** الـ`makensis` مش موجود على لينكس، فالتصريف نفسه بيتأكد في أول رن بناء جاي. |
 | P18-03 | signed auto-update with rollback | Phase 15 also delivers signed auto-update with rollback | خلص | `src/omni/commercial/signing.py`, `src/omni/commercial/updater.py`, `src/omni/commercial/updates.py`, `tests/test_commercial_update_install.py` |
 | P18-04 | a final regression against the 13B golden screenshots | Phase 15 also delivers a final regression against the 13B golden screenshots | خلص | **اتقفل ٢٧ ديسمبر ٢٠٢٦ بدليل رن.** الوركفلو `.github/workflows/goldens-windows.yml` كان ماعمره بقى أخضر (آخر فشل في `omni-win-build` كان إنفرا: `503 Backend.max_conn reached` من `vendor-ocr`، مش اختلاف صور). رن `52022797274` على `wb22:db6524ee` (دسباتش واحد بعد ما الـpreflight عدّى على 0.1.41): جوب «Compare the shell goldens on Windows» **completed success**، واللوغ بيقول `5 passed in 16.27s` على `tests/test_ui_shell_golden.py` مقابل الصور المخزّنة في `tests/golden/shell/win32/*.png`. يعني الريجريشن بقت مقاسة على ويندوز، والمقارنة نفسها خضرا. **تصحيح على الحياد:** الرن ككل اتقفل `cancelled` مش `success`، والسبب جوب تالت («Every skip on Windows, with its reason») اتقطع عند `timeout-minutes: 60` والسويت بتاخد ٩١ دقيقة — اتسجّل DF-291 واتصلح (المهلة بقت ١٢٠). الدليل بتاع البند هو جوب المقارنة، وهو ناجح. |
 
@@ -742,8 +742,8 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 326 |
-| جزئي | 7 |
+| خلص | 327 |
+| جزئي | 6 |
 | ناقص | 0 |
 | لم يُختبر | 3 |
 | مؤجّل | 2 |

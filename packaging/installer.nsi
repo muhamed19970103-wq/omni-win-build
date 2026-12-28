@@ -16,9 +16,14 @@ Unicode true
 !define EXENAME "OmniAnalyzer.exe"
 
 ; نصوص بتظهر في «البرامج والمميزات» وفي عنوان المثبّت.
+; المثبّت عربي وإنجليزي (P18-02): العربي الأول فهو الافتراضي على ويندوز عربي،
+; والإنجليزي بيجي على ويندوز إنجليزي، وفيه شاشة اختيار لغة في الأول.
 LangString INSTALL_SECTION ${LANG_ARABIC} "تثبيت OmniAnalyzer"
 LangString UNINSTALL_SECTION ${LANG_ARABIC} "إزالة OmniAnalyzer"
 LangString APP_DESCRIPTION ${LANG_ARABIC} "منصة تحليل بيانات للمحاسبين والمحللين"
+LangString INSTALL_SECTION ${LANG_ENGLISH} "Install OmniAnalyzer"
+LangString UNINSTALL_SECTION ${LANG_ENGLISH} "Remove OmniAnalyzer"
+LangString APP_DESCRIPTION ${LANG_ENGLISH} "A data analysis platform for accountants and analysts"
 
 Name "${APPNAME} ${VERSION}"
 OutFile "..\dist\OmniAnalyzer-Setup-${VERSION}.exe"
@@ -32,11 +37,17 @@ SetCompressor /SOLID lzma
 ; لليسار بيجي مع اللغة نفسها.
 !include "MUI2.nsh"
 !define MUI_ABORTWARNING
+Function .onInit
+  ; اللغة بتتاخد من ويندوز، والشاشة دي بتسمح بتغييرها قبل أي خطوة.
+  !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
+
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Arabic"
+!insertmacro MUI_LANGUAGE "English"
 
 Section "$(INSTALL_SECTION)"
   ; The install is machine-wide, so the Start menu entry and the uninstaller

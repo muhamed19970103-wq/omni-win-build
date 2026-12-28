@@ -11,6 +11,7 @@ manifest the product accepts and refuses one that was edited.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -114,6 +115,26 @@ def test_every_file_of_the_build_is_harvested_from_the_pyinstaller_folder() -> N
 def test_the_version_comes_from_the_build_not_from_the_file() -> None:
     for path in (MACHINE, PER_USER):
         assert _package(path).get("Version") == "$(var.Version)"
+
+
+def test_the_installer_speaks_arabic_and_english() -> None:
+    """P18-02: the shipped installer is the NSIS one, and it offers both languages.
+
+    Arabic is declared first, so it is what an Arabic Windows opens with; the
+    language screen lets an English user switch. Every string this file adds has
+    to exist in both languages, or NSIS fails the build on the missing one.
+    """
+    script = (ROOT / "packaging" / "installer.nsi").read_text(encoding="utf-8")
+    languages = re.findall(r'!insertmacro MUI_LANGUAGE "(\w+)"', script)
+    assert languages == ["Arabic", "English"], languages
+
+    custom = set(re.findall(r"LangString (\w+) \$\{LANG_", script))
+    assert custom, "no custom strings found at all"
+    for name in sorted(custom):
+        for language in ("ARABIC", "ENGLISH"):
+            assert re.search(rf"LangString {name} \$\{{LANG_{language}\}}", script), (
+                f"{name} has no {language} text"
+            )
 
 
 def test_the_licence_page_is_a_real_rtf_file() -> None:
