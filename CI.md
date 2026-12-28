@@ -34,6 +34,7 @@ the files themselves so it cannot go stale.
 | `goldens-windows.yml` | `push` (next, main) · `pull_request` (main) · `workflow_dispatch` | `goldens` · `pdf-pages` · `skips` · `crash` |
 | `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
 | `pdf-text-windows.yml` | `workflow_dispatch` | `pdf-text` |
+| `ui-screenshots.yml` | `workflow_dispatch` | `screens` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |
