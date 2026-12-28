@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import duckdb
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QApplication, QDockWidget
 
 from ui_screens import sample_frame, sample_graph
@@ -71,7 +71,15 @@ def _model(frame: object) -> DuckTableModel:
 
 
 def _pump(app: QApplication) -> None:
-    """Let the window draw and the worker threads deliver, once."""
+    """Let the window draw and the worker threads deliver, once.
+
+    The deferred deletes are sent too: a widget a screen replaced (an old
+    breadcrumb, an old notice) is only removed when the event loop gets to it,
+    and without a real event loop here it stayed on the window — the trail's
+    previous chip was photographed floating in the toolbar, which no person
+    would ever see (DF-295).
+    """
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()
     time.sleep(0.02)
 
@@ -86,6 +94,12 @@ def _wait_for(app: QApplication, condition: Callable[[], bool], *, timeout: floa
     """
     started = time.monotonic()
     while True:
+        # Deferred deletes are delivered too: a screen that replaced a widget
+        # (an old breadcrumb chip, an old notice) only removes it when the event
+        # loop gets there, and this loop is the only event loop the window has
+        # here. Without it the previous crumb was photographed floating in the
+        # toolbar — a widget the application had already deleted (DF-298).
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.processEvents()
         try:
             if condition():
@@ -143,6 +157,14 @@ def _write_manifest(states: list[State], directory: Path) -> Path:
 def _tab_index(window: Any, title: str) -> int:
     for index in range(window.tabs.count()):
         if window.tabs.tabText(index) == title:
+            return index
+    return -1
+
+
+def _tab_index_containing(window: Any, keyword: str) -> int:
+    """The first tab whose title carries the keyword, or -1."""
+    for index in range(window.tabs.count()):
+        if keyword in window.tabs.tabText(index):
             return index
     return -1
 
@@ -250,20 +272,73 @@ def capture(directory: Path, theme: str = "light") -> list[Path]:
         imported = isinstance(facts, dict) and int(facts.get("rows") or 0) > 0
         return not running and imported and rows > 0 and rows != rows_before
 
+    def _show_analysis() -> bool:
+        """Put the analysis tab in front, and say whether it is there now.
+
+        The import itself opens the data tab when it finishes, so asking for the
+        analysis tab before the import would be undone by the import: the image
+        named «after the import» was the data tab, byte for byte (DF-295).
+        """
+        index = _tab_index(window, t("shell.nav.analysis"))
+        if index < 0:
+            return False
+        if window.tabs.currentIndex() != index:
+            window.tabs.setCurrentIndex(index)
+            return False
+        return True
+
     if samples:
-        analysis = _tab_index(window, t("shell.nav.analysis"))
-        if analysis >= 0:
-            window.tabs.setCurrentIndex(analysis)
         shell._on_sample_chosen(samples[0]["id"])  # noqa: SLF001 - the button's own call
+
+        def _analysis_is_up() -> bool:
+            return _import_finished() and _show_analysis()
+
         path = _capture_state(
             app,
             "analysis-after-import",
-            condition=_import_finished,
+            condition=_analysis_is_up,
             grab=grab(window, "state-analysis-after-import.png"),
             states=states,
         )
         if path is not None:
             written.append(path)
+
+    # 2b) The tabs that hold tables, inputs and lists, with a real file in them.
+    #     An empty tab photographs the same nothing on every run; the screens
+    #     where a wrong layout shows are the populated ones (rule of 2026-12-28).
+    populated = (
+        ("البيانات", "data"),
+        ("التحليل", "analysis"),
+        ("فحص", "quality"),
+        ("الضريب", "tax"),
+        ("البنك", "bank"),
+        ("المحر", "engines"),
+    )
+    if samples and _import_finished():
+        for keyword, slug in populated:
+            index = _tab_index_containing(window, keyword)
+            if index < 0:
+                states.append(State(f"tab-{slug}", False, 0.0, f"تاب فيه «{keyword}» مش موجود"))
+                print(f"::warning title=screenshot state::tab-{slug} التاب اللي فيه «{keyword}» مش موجود — مفيش صورة")
+                continue
+            window.tabs.setCurrentIndex(index)
+            _pump(app)
+
+            def _shoot(index: int = index, slug: str = slug) -> Path:
+                window.tabs.setCurrentIndex(index)
+                app.processEvents()
+                return grab(window, f"state-tab-{slug}.png")()
+
+            path = _capture_state(
+                app,
+                f"tab-{slug}",
+                condition=lambda index=index: window.tabs.currentIndex() == index,
+                grab=_shoot,
+                states=states,
+                timeout=30.0,
+            )
+            if path is not None:
+                written.append(path)
 
     # 3) The line a refused file leaves on the screen. It lands in the
     #    notification panel, which shares a dock with the review queue, so the

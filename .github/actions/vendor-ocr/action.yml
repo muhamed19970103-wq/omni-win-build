@@ -26,11 +26,45 @@ runs:
 
         $tessdata = Join-Path $install "tessdata"
         New-Item -ItemType Directory -Force -Path $tessdata | Out-Null
+        # البصمات دي متحسوبة من الملفات نفسها اللي بننزّلها (٢٨ ديسمبر ٢٠٢٦) من
+        # https://github.com/tesseract-ocr/tessdata_fast/raw/main/<model>.traineddata
+        # — `sha256sum` على الملف بعد تنزيله من نفس العنوان. الملف المقطوع أو
+        # المستبدل بيبان هنا قبل ما يدخل البناء.
+        $hashes = @{
+          "ara" = "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729"
+          "osd" = "9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff"
+        }
         foreach ($model in @("ara", "osd")) {
           $file = Join-Path $tessdata "$model.traineddata"
-          if (-not (Test-Path $file)) {
-            Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$model.traineddata" -OutFile $file
+          $wanted = $hashes[$model]
+          # رن كامل ضاع على 503 من الـCDN (رن 52246911009، ٢٨ ديسمبر ٢٠٢٦).
+          # تلات محاولات بانتظار متزايد، وبعد كل تنزيل تحقق من البصمة — التنزيل
+          # اللي بيرجع ملف مقطوع بيعيد المحاولة، ومابيدخلش البناء.
+          $ok = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            if (Test-Path $file) {
+              $have = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLower()
+              if ($have -eq $wanted) { $ok = $true; break }
+              Write-Host "$model.traineddata بصمة غلط ($have)، بنعيد التنزيل"
+              Remove-Item -Force $file
+            }
+            try {
+              Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$model.traineddata" -OutFile $file
+            } catch {
+              Write-Host "محاولة $attempt لتنزيل $model فشلت: $($_.Exception.Message)"
+              if (Test-Path $file) { Remove-Item -Force $file }
+              if ($attempt -eq 3) { throw "$model.traineddata: التنزيل فشل ٣ مرات — $($_.Exception.Message)" }
+              Start-Sleep -Seconds (5 * $attempt)
+              continue
+            }
+            $have = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLower()
+            if ($have -eq $wanted) { $ok = $true; break }
+            Write-Host "محاولة $attempt جابت $model ببصمة $have مش $wanted"
+            Remove-Item -Force $file
+            if ($attempt -eq 3) { throw "$model.traineddata: البصمة مش مطابقة بعد ٣ محاولات" }
+            Start-Sleep -Seconds (5 * $attempt)
           }
+          if (-not $ok) { throw "$model.traineddata: مفيش ملف مطابق للبصمة" }
           if ((Get-Item $file).Length -lt 100000) { throw "$model.traineddata did not download properly" }
         }
         # BUNDLED-OCR.md: keep tessdata to the three models the program asks for,

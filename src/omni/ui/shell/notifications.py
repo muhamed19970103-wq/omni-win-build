@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, replace
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
@@ -54,6 +54,13 @@ class NotificationCenter(QWidget):
         self.counter = QLabel(t("shell.common.nothing_new"), self)
         self.counter.setObjectName("muted")
         self.list = QListWidget(self)
+        # DF-296: سطر الإشعار كان بيتقص في العمود الشمال (عرض القايمة ١٠٠ والنص
+        # بيطلب ٢٤٩). الطول الكامل بيتلفّ على أكتر من سطر بدل ما يتقص آخره،
+        # والتمرير الأفقي بيفضل شغّال لو حد حب يقرا السطر كله في سطر واحد.
+        self.list.setWordWrap(True)
+        self.list.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.mark_read = QPushButton(t("shell.notifications.mark_all"), self)
         self.mark_read.setObjectName("markAllRead")
         self.mark_read.clicked.connect(self.mark_all_read)
@@ -102,6 +109,7 @@ class NotificationCenter(QWidget):
         item = QListWidgetItem(text)
         item.setData(Qt.ItemDataRole.UserRole, notice.notice_id)
         self.list.addItem(item)
+        self._fit_rows()
         self._refresh_counter()
         return notice
 
@@ -117,6 +125,36 @@ class NotificationCenter(QWidget):
         self._notices.clear()
         self.list.clear()
         self._refresh_counter()
+
+    def _fit_rows(self) -> int:
+        """Give every notice the height its words need at the panel's width.
+
+        A notice line is one sentence, and the left column is narrower than that
+        sentence: without a height for the wrapped text the row kept one line's
+        height and the end of the sentence was simply cut off, with nothing to
+        scroll to (DF-296). The width is the list's own, so the same code holds
+        when the window is resized or the column is dragged wider.
+        """
+        width = max(80, self.list.viewport().width() - 8)
+        metrics = self.list.fontMetrics()
+        fitted = 0
+        for index in range(self.list.count()):
+            item = self.list.item(index)
+            if item is None:
+                continue
+            box = metrics.boundingRect(
+                QRect(0, 0, width, 10000), int(Qt.TextFlag.TextWordWrap), item.text()
+            )
+            height = max(metrics.height(), box.height()) + 6
+            item.setSizeHint(QSize(width, height))
+            fitted += 1
+        self.list.doItemsLayout()
+        return fitted
+
+    def resizeEvent(self, event: object) -> None:
+        """Refit the notice rows when the column changes width."""
+        super().resizeEvent(event)  # type: ignore[arg-type]
+        self._fit_rows()
 
     def _refresh_counter(self) -> None:
         """Repaint the header and announce the new unread count."""

@@ -28,6 +28,10 @@ class _FakeApp:
     def processEvents(self) -> None:
         self.pumps += 1
 
+    def sendPostedEvents(self, *args: object, **kwargs: object) -> None:
+        """The wait also flushes deferred deletes (DF-298); a fake app needs the call."""
+        return None
+
 
 def test_a_state_whose_condition_never_comes_writes_no_image() -> None:
     """شرط ما اتحققش: مفيش صورة، والحالة بتتسجل فاشلة — صورة غلط أسوأ من مفيش صورة."""

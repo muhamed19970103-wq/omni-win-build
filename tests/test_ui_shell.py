@@ -13,7 +13,7 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.imports import ImportRequest, preview
-from omni.ui.app import create_app, main_window
+from omni.ui.app import apply_theme, create_app, main_window
 from omni.ui.grid import DuckTableModel
 from omni.ui.jobs import TaskRunner, count_steps
 from omni.ui.shell import Breadcrumbs, HomeScreen, JobCenter
@@ -155,6 +155,35 @@ def test_notifications_count_and_mark_read() -> None:
     assert seen[-1] == 0
 
 
+def test_a_notice_line_stays_readable_in_the_narrow_column() -> None:
+    """سطر الإشعار بيتلفّ بدل ما يتقص آخره في العمود الشمال (DF-296).
+
+    القياس قبل التصليح: عرض القايمة ١٠٠ والنص بيطلب ٢٤٩، و`horizontalScrollBar`
+    صفر — يعني آخر السطر مش موجود في أي مكان تقراه منه.
+    """
+    from omni.branding.catalog import t  # noqa: PLC0415 - الكتالوج وقت الحاجة
+
+    create_app([])
+    centre = NotificationCenter()
+    centre.resize(188, 300)
+    centre.show()
+    create_app([]).processEvents()
+    line = t("shell.controller.open_cancelled", name="فاتورة-مقفولة.pdf")
+    centre.push(line, "warning")
+    create_app([]).processEvents()
+
+    item = centre.list.item(0)
+    assert item is not None
+    viewport = centre.list.viewport().width()
+    metrics = centre.list.fontMetrics()
+    # السطر أطول من العمود، فلازم ياخد أكتر من سطر واحد بدل ما يتقص.
+    assert metrics.horizontalAdvance(line) > viewport
+    assert centre.list.sizeHintForRow(0) >= 2 * metrics.height()
+    # ومفيش حاجة في القايمة أعرض من العمود نفسه.
+    assert item.sizeHint().width() <= viewport
+    centre.close()
+
+
 def test_notifications_refuse_an_unknown_tone() -> None:
     centre = NotificationCenter()
     with pytest.raises(ValueError, match="unknown tone"):
@@ -164,6 +193,77 @@ def test_notifications_refuse_an_unknown_tone() -> None:
 def test_the_shell_pushes_a_notice(window) -> None:
     window.shell.notify("جاهز", "success")
     assert window.shell.notifications.unread_count == 1
+
+
+def test_a_disabled_danger_button_does_not_look_like_an_enabled_one() -> None:
+    """«إلغاء المهمة» المقفول لازم يبان مقفول (DF-299).
+
+    القاعدة العامة `QPushButton:disabled` أخفت من `QPushButton[kind="danger"]`،
+    فالزرار كان بيتقفل فعلًا (`isEnabled()` = False والمهمة «تم») ويفضل مرسوم
+    بإطار أحمر كأنه شغّال. الصورة لازم تفرّق بين الحالتين.
+    """
+    from omni.ui.components.buttons import Button  # noqa: PLC0415 - وقت الحاجة
+
+    app = create_app([])
+    # الستايل لازم يكون متطبّق: من غيره الزرار بيرسم بستايل النظام، والنظام
+    # بيفرّق بين المفعّل والمقفول بنفسه — فالتست بيعدّي من غير ما يقيس حاجة.
+    apply_theme(app, "light")
+    live = Button("إلغاء المهمة", kind="danger")
+    dead = Button("إلغاء المهمة", kind="danger")
+    for button in (live, dead):
+        button.resize(160, 30)
+        button.show()
+    dead.setEnabled(False)
+    app.processEvents()
+    live_border = live.grab().toImage().pixelColor(0, live.height() // 2)
+    dead_border = dead.grab().toImage().pixelColor(0, dead.height() // 2)
+    # الإطار هو اللي كان بيقول «أنا شغّال»: أحمر في الحالتين.
+    assert live_border != dead_border
+
+
+def test_a_job_row_paints_the_same_with_and_without_keyboard_focus() -> None:
+    """صف في مركز المهام ما بيرسمش مستطيل حوالين النص لما ياخد التركيز (DF-300).
+
+    المستطيل اللي Qt بيرسمه حوالين نص الصف الحالي خلّى صف جدول يبان زرار.
+    القياس هنا مباشر: نفس الصف بنفس التحديد، بعلامة التركيز ومن غيرها — لازم
+    يطلع نفس البكسل. التركيز للكيبورد بيبان على الشجرة نفسها، مش على النص.
+    """
+    from PySide6.QtCore import QRect  # noqa: PLC0415 - وقت الحاجة
+    from PySide6.QtGui import QImage, QPainter  # noqa: PLC0415
+    from PySide6.QtWidgets import QStyle, QStyleOptionViewItem, QTreeWidgetItem  # noqa: PLC0415
+
+    from omni.ui.shell.jobs_center import _NoFocusBox  # noqa: PLC0415
+
+    app = create_app([])
+    apply_theme(app, "light")
+    centre = JobCenter()
+    centre.resize(300, 420)
+    centre.show()
+    app.processEvents()
+    centre.tree.addTopLevelItem(QTreeWidgetItem(["استيراد ملف", "جارٍ", "0%"]))
+    app.processEvents()
+
+    tree = centre.tree
+    index = tree.model().index(0, 0)
+    delegate = _NoFocusBox(tree)
+
+    def _render(with_focus: bool) -> QImage:
+        image = QImage(160, 24, QImage.Format.Format_ARGB32)
+        image.fill(0)
+        painter = QPainter(image)
+        option = QStyleOptionViewItem()
+        option.rect = QRect(0, 0, 160, 24)
+        option.font = tree.font()
+        option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_Selected
+        if with_focus:
+            option.state |= QStyle.StateFlag.State_HasFocus
+        option.widget = tree
+        delegate.paint(painter, option, index)
+        painter.end()
+        return image
+
+    assert _render(True) == _render(False)
+    centre.close()
 
 
 def test_job_centre_follows_a_runner_to_the_end() -> None:

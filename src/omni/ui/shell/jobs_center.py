@@ -5,9 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QItemSelectionModel
 from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -37,6 +41,24 @@ class JobRow:
     detail: str = ""
 
 
+class _NoFocusBox(QStyledItemDelegate):
+    """A row paints its selection, never a box around its words.
+
+    Qt draws a focus rectangle around the current item's text whenever the tree
+    holds the keyboard focus, and a row of text inside a tight box reads as a
+    button — «ده زرار؟» was the question it earned (DF-300). The row still shows
+    the selection colour, and the keyboard focus is drawn on the tree itself, so
+    nothing is lost: a row that cannot be clicked never looks clickable.
+    """
+
+    def paint(self, painter: object, option: QStyleOptionViewItem, index: object) -> None:
+        """Paint the row without the focus rectangle."""
+        cleaned = QStyleOptionViewItem(option)
+        self.initStyleOption(cleaned, index)  # type: ignore[arg-type]
+        cleaned.state &= ~QStyle.StateFlag.State_HasFocus
+        super().paint(painter, cleaned, index)  # type: ignore[arg-type]
+
+
 class JobCenter(QWidget):
     """A tree of jobs; each row follows one ``TaskRunner``."""
 
@@ -55,6 +77,9 @@ class JobCenter(QWidget):
         self.heading.setObjectName("cardTitle")
         self.tree = QTreeWidget(self)
         self.tree.setObjectName("jobsTree")
+        # DF-300: الصف المختار بيتلوّن، ومفيش مستطيل حوالين نصه — التركيز
+        # للكيبورد بيبان على الشجرة نفسها (حد رفيع في الستايل).
+        self.tree.setItemDelegate(_NoFocusBox(self.tree))
         self.tree.setHeaderLabels(
             [
                 t("shell.jobs.column_task"),

@@ -62,6 +62,12 @@ QPushButton[kind="danger"] {{
     padding: 0px {md}px;
     min-height: {control}px;
 }}
+QPushButton[kind="danger"]:disabled {{
+    background: {c["surface"]};
+    color: {c["muted"]};
+    border: 1px solid {c["border"]};
+}}
+QTreeView#jobsTree:focus {{ border: 1px solid {c["accent"]}; }}
 QPushButton[size="sm"] {{ min-height: {control_sm}px; }}
 QPushButton:focus {{ outline: none; border: 2px solid {c["accent"]}; }}
 
