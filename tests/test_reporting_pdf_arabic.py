@@ -186,10 +186,11 @@ def test_the_text_layer_carries_the_original_letters(tmp_path: Path) -> None:
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "DF-294: the letters map goes through NFKC, and NFKC of the joined forms drops the "
-        "marks the writer typed — «اتسلّم» comes back «اتسلم» and «فعلًا» comes back «فعلا», "
-        "measured 2026-12-28. A reader searching for a vocalised word finds nothing. Remove "
-        "this marker when the map keeps the marks."
+        "DF-294: the marks never reach the page — arabic_reshaper drops them before anything "
+        "is drawn (delete_harakat), so «اتسلّم» comes back «اتسلم» and «فعلًا» comes back "
+        "«فعلا», measured 2026-12-28. Drawing them instead changes 150 pixels on a marked page "
+        "and still loses the tanween, and ReportLab has no ActualText. Remove this marker when "
+        "the text layer keeps the marks."
     ),
 )
 def test_the_text_layer_keeps_the_marks_the_writer_typed(tmp_path: Path) -> None:
