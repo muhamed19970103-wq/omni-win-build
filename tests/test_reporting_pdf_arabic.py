@@ -183,6 +183,24 @@ def test_the_text_layer_carries_the_original_letters(tmp_path: Path) -> None:
     assert "اختبار" in text, "a cell's own letters are not in the text layer"
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "DF-294: the letters map goes through NFKC, and NFKC of the joined forms drops the "
+        "marks the writer typed — «اتسلّم» comes back «اتسلم» and «فعلًا» comes back «فعلا», "
+        "measured 2026-12-28. A reader searching for a vocalised word finds nothing. Remove "
+        "this marker when the map keeps the marks."
+    ),
+)
+def test_the_text_layer_keeps_the_marks_the_writer_typed(tmp_path: Path) -> None:
+    """A vocalised word has to come back vocalised, or search cannot find it."""
+    source = tmp_path / "marks.pdf"
+    _report(source, [["1", "اتسلّم فعلًا"]] + [_row(2)])
+    text = "\n".join(page_texts(source))
+    assert "اتسلّم" in text, "the shadda and the fatha are gone from the text layer"
+    assert "فعلًا" in text, "the tanween is gone from the text layer"
+
+
 def test_a_plain_font_from_the_same_file_cannot_take_the_letters_away(tmp_path: Path) -> None:
     """The reader tests build a plain TTFont from this very file, and ReportLab keeps
     one dynamic font per face name: whichever object claims the face first is the one
