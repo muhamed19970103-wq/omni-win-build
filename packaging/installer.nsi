@@ -26,6 +26,8 @@ SetCompressor /SOLID lzma
 ; على برنامج عربي (DF-194). MUI2 مع ملف لغة NSIS العربي، والاتجاه من اليمين
 ; لليسار بيجي مع اللغة نفسها.
 !include "MUI2.nsh"
+; GetParameters/GetOptions لقراءة /LANG= من سطر الأوامر (تحت في .onInit).
+!include "FileFunc.nsh"
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_DIRECTORY
@@ -43,6 +45,25 @@ SetCompressor /SOLID lzma
 Function .onInit
   ; اللغة بتتاخد من ويندوز، والشاشة دي بتسمح بتغييرها قبل أي خطوة.
   !insertmacro MUI_LANGDLL_DISPLAY
+  ; NSIS نفسه ماعندهوش خيار لغة على سطر الأوامر — الرسمي /S و/NCRC و/D وبس —
+  ; فالتثبيت الصامت بياخد لغة ويندوز وخلاص. بنقرا /LANG= هنا عشان النشر
+  ; الصامت يقدر يطلب العربي، وعشان الرن يثبت إن النص العربي اتنفّذ فعلًا بدل
+  ; ما الدليل يبقى مجرد «makensis ماشتكاش».
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/LANG=" $R1
+  IfErrors omni_lang_done
+  StrCmp $R1 "1025" omni_lang_ar
+  StrCmp $R1 "ar" omni_lang_ar
+  StrCmp $R1 "1033" omni_lang_en
+  StrCmp $R1 "en" omni_lang_en
+  Goto omni_lang_done
+  omni_lang_ar:
+    StrCpy $LANGUAGE 1025
+    Goto omni_lang_done
+  omni_lang_en:
+    StrCpy $LANGUAGE 1033
+  omni_lang_done:
 FunctionEnd
 
 ; نصوص بتظهر في «البرامج والمميزات» وفي عنوان المثبّت.

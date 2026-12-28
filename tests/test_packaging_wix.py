@@ -150,6 +150,17 @@ def test_the_installer_speaks_arabic_and_english() -> None:
             f"LangString {match.group(1)} ({match.group(2)}) comes before the language is loaded"
         )
 
+    # و/LANG= لازم السكربت يقراه بنفسه: NSIS ماعندهوش خيار لغة أصلي (الرسمي /S
+    # و/NCRC و/D بس)، فالتثبيت الصامت بياخد لغة ويندوز. من غير القراية دي مفيش
+    # طريقة نثبت بيها إن النص العربي اتنفّذ فعلًا — رن 52334415844 طلب
+    # /LANG=1025 وطلع الوصف إنجليزي لأن NSIS ماشافش الخيار أصلًا.
+    assert '!include "FileFunc.nsh"' in script, "no FileFunc.nsh: /LANG= cannot be read"
+    assert '${GetOptions} $R0 "/LANG=" $R1' in script, "the installer never reads /LANG="
+    assert "StrCpy $LANGUAGE 1025" in script, "no Arabic language id for /LANG="
+    assert "StrCpy $LANGUAGE 1033" in script, "no English language id for /LANG="
+    # وقراية الخيار بعد شاشة اللغة، عشان الاختيار من السطر يغلب الشاشة.
+    assert script.index('${GetOptions} $R0 "/LANG="') > on_init, "/LANG= is read before .onInit"
+
 
 def test_the_licence_page_is_a_real_rtf_file() -> None:
     rtf = WIX / "license.rtf"

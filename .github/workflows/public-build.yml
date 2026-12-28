@@ -334,37 +334,48 @@ jobs:
         shell: pwsh
         run: |
           # P18-02 / DF-302: صفر تحذيرات معناه إن makensis قبل اللغتين، لكن
-          # الدليل الحقيقي إن النص العربي اتنفّذ فعلًا. بنثبّت بالعربي (/LANG=1025)
-          # ونقرا Comments من «البرامج والمميزات»: لو طلع الإنجليزي يبقى النص
-          # العربي مش في الملف، ولو فاضي يبقى القايمة مش متحمّلة.
+          # الدليل الحقيقي إن النص العربي اتنفّذ فعلًا. بنثبّت مرتين: مرة
+          # /LANG=1025 ومرة /LANG=1033، ونقرا Comments من «البرامج والمميزات».
+          # لو العربي طلع إنجليزي يبقى النص العربي مش في الملف، ولو الإنجليزي
+          # طلع عربي يبقى السكربت بيحط العربي على أي لغة. (NSIS ماعندهوش خيار
+          # لغة أصلي، فالسكربت نفسه بيقرا /LANG= — شوف packaging/installer.nsi.)
           $ErrorActionPreference = "Stop"
           $setup = Get-ChildItem dist -Filter "OmniAnalyzer-Setup-*.exe" | Select-Object -First 1
           if (-not $setup) { throw "setup exe not built" }
           $uninstall = Join-Path $env:ProgramFiles "OmniAnalyzer\Uninstall.exe"
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/LANG=1025" -Wait -PassThru
-          "arabic install exit code: $($p.ExitCode)"
-          # مثبّت NSIS 32-بت بيكتب مفتاح «البرامج والمميزات» تحت WOW6432Node،
-          # فقراية الفيو 64-بت لوحدها بتفشل على رن نظيف (رن 52312471978).
-          # بنقرا الفيوين، وبعدين بنشيل التثبيت في الحالتين.
-          try {
-            if ($p.ExitCode -ne 0) { throw "the Arabic-language install failed: $($p.ExitCode)" }
-            $entry = $null
+          function Get-InstalledComments {
+            # مثبّت NSIS 32-بت بيكتب المفتاح تحت WOW6432Node، فبنقرا الفيوين.
             foreach ($key in @(
                 "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer",
                 "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer")) {
-              if (Test-Path $key) { $entry = Get-ItemProperty $key; "uninstall entry read from $key"; break }
+              if (Test-Path $key) { return (Get-ItemProperty $key).Comments }
             }
-            if (-not $entry) { throw "the Arabic install registered no uninstall entry in either registry view" }
-            $comments = $entry.Comments
-            "Comments after /LANG=1025: [$comments]"
-            if (-not $comments) { throw "the installer wrote no description: the language table is empty" }
-            if ($comments -eq "A data analysis platform for accountants and analysts") {
-              throw "the installer chose English for an Arabic install: the Arabic text is not in the file"
-            }
-          } finally {
-            if (Test-Path $uninstall) { Start-Process -FilePath $uninstall -ArgumentList "/S" -Wait }
+            return $null
           }
-          "arabic-language check passed; uninstalled again"
+          $cases = @(
+            @{ lang = "1025"; arabic = $true },
+            @{ lang = "1033"; arabic = $false }
+          )
+          foreach ($case in $cases) {
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/LANG=$($case.lang)" -Wait -PassThru
+            "install /LANG=$($case.lang) exit code: $($p.ExitCode)"
+            try {
+              if ($p.ExitCode -ne 0) { throw "the /LANG=$($case.lang) install failed: $($p.ExitCode)" }
+              $comments = Get-InstalledComments
+              "Comments after /LANG=$($case.lang): [$comments]"
+              if (-not $comments) { throw "the installer wrote no description for /LANG=$($case.lang)" }
+              $isArabic = $comments -match "[\u0600-\u06FF]"
+              if ($case.arabic -and -not $isArabic) {
+                throw "an Arabic install wrote an English description: the Arabic text is not in the file"
+              }
+              if (-not $case.arabic -and $isArabic) {
+                throw "an English install wrote the Arabic description: the language table is not being read"
+              }
+            } finally {
+              if (Test-Path $uninstall) { Start-Process -FilePath $uninstall -ArgumentList "/S" -Wait }
+            }
+          }
+          "both languages installed, read back, and uninstalled"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
