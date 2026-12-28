@@ -1,15 +1,15 @@
-version: 0.1.44
-sha: 172704988b47960c619bd2d23eb88edc63e22754
-cut_at: 2026-12-27
-built_by: .github/workflows/public-build.yml, run 52121822081 on 172704988b47960c619bd2d23eb88edc63e22754.
+version: 0.1.47
+sha: c85d8b37cff12fa40e4a39bef55eaa11730fe478
+cut_at: 2026-12-28
+built_by: .github/workflows/public-build.yml, run 52377064536 on c85d8b37cff12fa40e4a39bef55eaa11730fe478.
 
-changes: 0.1.44 — طبقة نص واحدة: الكلمة بترجع مرة واحدة، والصفحة زي ما هي بالبكسل (٢٧ ديسمبر ٢٠٢٦)
+changes: 0.1.47 — شاشة اختيار اللغة بقت بلغتين فعلًا، ومفيش تحذير بيعدّي (٢٨ ديسمبر ٢٠٢٦)
 
 the release asset:
-  OmniAnalyzer-Setup-0.1.44.exe, 205,556,587 bytes,
-  sha256 dadcbf36c1d1d120312890d76856fda0e606b3367f82a56500e3ae1c26636065
-  md5 2a16cbb063d0a215bb51d6802bccbe98
+  OmniAnalyzer-Setup-0.1.47.exe, 205,556,541 bytes,
+  sha256 58b64bc23131850d6771d3dc25ea1fb001f7f01686bb47fe018e509b0ebe31f6
+  md5 7536b06c006d0d6044d8425d44aac7f6
 
 measured:
-  suite: 8550 passed, 116 skipped, 2 xfailed in 3384.55s (0:56:24)
-  installer: installed --version: OmniAnalyzer 0.1.44 · --check: OmniAnalyzer 0.1.44: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
+  suite: 8560 passed, 116 skipped, 3 xfailed in 5408.15s (1:30:08)
+  installer: installed --version: OmniAnalyzer 0.1.47 · --check: OmniAnalyzer 0.1.47: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
