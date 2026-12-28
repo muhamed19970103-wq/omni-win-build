@@ -138,7 +138,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the tab screenshots failed" }
           python -X utf8 scripts/screen_states.py screens
           if ($LASTEXITCODE -ne 0) { throw "the state screenshots failed" }
-          Get-ChildItem screens -Filter *.png | ForEach-Object { "$($_.Name) $($_.Length)" }
+          # The manifest says which state waited how long, and which one never
+          # came: a state with no image is printed here, in the log, so nobody
+          # has to download the artifact to find out it is missing (DF-295).
+          if (Test-Path screens/_states.txt) { Get-Content -Encoding utf8 screens/_states.txt }
+          Get-ChildItem screens | ForEach-Object { "$($_.Name) $($_.Length)" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

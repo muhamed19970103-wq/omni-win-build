@@ -10,6 +10,13 @@ This script drives the same entry points a click reaches — ``Shell.notify`` an
 ``Shell.ask_for_password_here`` — and grabs what the window draws, so the image
 is the application, not a drawing of it.
 
+Every state waits for its own end condition before the shutter: the import is
+finished when the loader has stopped and the grid has rows, the jobs centre is
+empty when it has no job rows, the refusal is on screen when the notification
+list holds it. A state whose condition never comes writes **no image** and says
+so in ``_states.txt`` next to the images: a wrong picture is worse than none,
+because it makes us approve something that is not there (DF-295).
+
 Every image is a real ``grab()``. Nothing here changes the product.
 """
 
@@ -18,7 +25,11 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -27,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import duckdb
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDockWidget
 
 from ui_screens import sample_frame, sample_graph
 
@@ -38,6 +49,20 @@ from omni.templates import as_payload as template_payloads
 from omni.ui.app import apply_theme, create_app, main_window
 from omni.ui.grid import DuckTableModel
 
+#: How long one state may take to arrive. The import of a sample is seconds on a
+#: runner that is cold and alone; anything past this is a stuck job, not a wait.
+TIMEOUT = 240.0
+
+
+@dataclass
+class State:
+    """What happened to one state: did its condition come, and after how long."""
+
+    name: str
+    ok: bool
+    waited: float
+    note: str = ""
+
 
 def _model(frame: object) -> DuckTableModel:
     connection = duckdb.connect()
@@ -45,19 +70,88 @@ def _model(frame: object) -> DuckTableModel:
     return DuckTableModel(connection, "src")
 
 
-def _grab(widget: object, target: Path) -> Path:
-    widget.repaint()
-    QApplication.processEvents()
-    widget.grab().save(str(target))
-    print(target.name, target.stat().st_size)
-    return target
+def _pump(app: QApplication) -> None:
+    """Let the window draw and the worker threads deliver, once."""
+    app.processEvents()
+    time.sleep(0.02)
 
 
-def _tab_index(window: object, title: str) -> int:
+def _wait_for(app: QApplication, condition: Callable[[], bool], *, timeout: float) -> tuple[bool, float]:
+    """Pump the window until ``condition`` holds or the timeout runs out.
+
+    The condition is the state's own end signal — the loader stopped, the grid
+    has rows, the notice is in the list — never a fixed sleep: a sleep is a guess
+    about how long the work takes on this machine, and it guessed wrong on
+    Windows (DF-295).
+    """
+    started = time.monotonic()
+    while True:
+        app.processEvents()
+        try:
+            if condition():
+                return True, time.monotonic() - started
+        except RuntimeError:
+            # A widget closed under us mid-wait; that is not the condition.
+            pass
+        if time.monotonic() - started >= timeout:
+            return False, time.monotonic() - started
+        time.sleep(0.02)
+
+
+def _capture_state(
+    app: QApplication,
+    name: str,
+    *,
+    condition: Callable[[], bool],
+    grab: Callable[[], Path],
+    states: list[State],
+    timeout: float = TIMEOUT,
+) -> Path | None:
+    """Wait for one state, then grab it — or write nothing and record the failure."""
+    ok, waited = _wait_for(app, condition, timeout=timeout)
+    if not ok:
+        states.append(State(name, False, waited, "الشرط ما اتحققش — مفيش صورة"))
+        print(f"::warning title=screenshot state::{name} لم تتحقق بعد {waited:.1f} ثانية — لم تُكتب صورة")
+        return None
+    path = grab()
+    states.append(State(name, True, waited, f"استنى {waited:.1f} ثانية لحد ما الشرط اتحقق"))
+    return path
+
+
+def _write_manifest(states: list[State], directory: Path) -> Path:
+    """Say, next to the images, which states were photographed and which were not."""
+    lines = [
+        "حالة اللقطات — كل سطر بيقول الشرط اتحقق ولا لأ، وبعد كام ثانية.",
+        "",
+    ]
+    for state in states:
+        mark = "OK  " if state.ok else "FAILED"
+        lines.append(f"{mark} {state.name} — {state.note} ({state.waited:.1f}s)")
+    failed = [state.name for state in states if not state.ok]
+    lines.append("")
+    lines.append(
+        "كل الحالات اتكتبت."
+        if not failed
+        else "حالات فشلت ومفيش صورة ليها: " + "، ".join(failed)
+    )
+    path = directory / "_states.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(path.name, path.stat().st_size)
+    return path
+
+
+def _tab_index(window: Any, title: str) -> int:
     for index in range(window.tabs.count()):
         if window.tabs.tabText(index) == title:
             return index
     return -1
+
+
+def _dock_for(window: Any, widget: Any) -> Any:
+    """The dock that holds one shell panel, by the name ``_add_dock`` gives it."""
+    if widget is None:
+        return None
+    return window.findChild(QDockWidget, f"shellDock-{widget.objectName()}")
 
 
 def capture(directory: Path, theme: str = "light") -> list[Path]:
@@ -79,73 +173,165 @@ def capture(directory: Path, theme: str = "light") -> list[Path]:
     )
     window.resize(1440, 900)
     window.show()
-    app.processEvents()
+    for _ in range(10):
+        _pump(app)
 
     written: list[Path] = []
+    states: list[State] = []
 
-    # 1) The analysis screen after a real import: the same call the
-    #    «جرّب بيانات نموذجية» button makes, then the tab a person would open.
-    samples = sample_payloads()
-    if samples:
-        window.shell._on_sample_chosen(samples[0]["id"])  # noqa: SLF001 - the button's own call
-        app.processEvents()
-    analysis = _tab_index(window, "التحليل")
-    if analysis >= 0:
-        window.tabs.setCurrentIndex(analysis)
-        app.processEvents()
-        written.append(_grab(window, directory / "state-analysis-after-import.png"))
+    def grab(widget: Any, name: str) -> Callable[[], Path]:
+        def shoot() -> Path:
+            widget.repaint()
+            app.processEvents()
+            target = directory / name
+            widget.grab().save(str(target))
+            print(target.name, target.stat().st_size)
+            return target
 
-    # 2) The jobs centre itself. The whole window is grabbed as well, so the
-    #    image shows where the centre sits and not only what it says.
-    jobs = getattr(window.shell, "jobs", None)
-    dock = getattr(window.shell, "jobs_dock", None)
-    if dock is not None:
-        dock.setVisible(True)
-        dock.raise_()
-        app.processEvents()
-        written.append(_grab(window, directory / "state-jobs-centre-window.png"))
+        return shoot
+
+    shell = window.shell
+    jobs = getattr(shell, "jobs", None)
+    jobs_dock = getattr(shell, "jobs_dock", None)
+
+    # 1) The jobs centre with nothing in it. Taken before any job is started,
+    #    because the centre keeps a finished job in its list: the only way it is
+    #    empty is before the first one (DF-295).
     if jobs is not None:
-        written.append(_grab(jobs, directory / "state-jobs-centre.png"))
+        if jobs_dock is not None:
+            jobs_dock.setVisible(True)
+            jobs_dock.raise_()
 
-    # 3) The line a refused file leaves on the screen.
-    window.shell.notify(t("shell.controller.open_cancelled", name="فاتورة-مقفولة.pdf"), "warning")
-    app.processEvents()
-    notes = getattr(window.shell, "notifications", None)
+        def _centre_is_empty() -> bool:
+            return (
+                jobs.isVisible()
+                and not jobs.rows
+                and jobs.empty.isVisible()
+                and jobs.cancel_button.isEnabled() is False
+            )
+
+        path = _capture_state(
+            app,
+            "jobs-centre-empty",
+            condition=_centre_is_empty,
+            grab=grab(jobs, "state-jobs-centre.png"),
+            states=states,
+        )
+        if path is not None:
+            written.append(path)
+        path = _capture_state(
+            app,
+            "jobs-centre-window",
+            condition=_centre_is_empty,
+            grab=grab(window, "state-jobs-centre-window.png"),
+            states=states,
+        )
+        if path is not None:
+            written.append(path)
+        if jobs_dock is not None:
+            jobs_dock.setVisible(False)
+            _pump(app)
+
+    # 2) The analysis screen after a real import: the same call the
+    #    «جرّب بيانات نموذجية» button makes, then the tab a person would open.
+    #    The state is over when the loader has stopped *and* the grid holds rows.
+    samples = sample_payloads()
+
+    #: عدد الصفوف اللي كانت على الشاشة قبل الاستيراد. الرقم ده لوحده مش دليل:
+    #: النافذة بتفتح على إطار تجريبي فيه صفوف، فالشرط لازم يكون إن الاستيراد
+    #: نفسه كتب حقائقه (`load_state["facts"]`) والخيط خلص والجدول فيه صفوف.
+    rows_before = shell._grid_model().rowCount() if shell._grid_model() is not None else 0  # noqa: SLF001
+
+    def _import_finished() -> bool:
+        running = shell.loader.is_running() if getattr(shell, "loader", None) is not None else False
+        facts = (getattr(shell, "load_state", {}) or {}).get("facts") or {}
+        model = shell._grid_model()  # noqa: SLF001 - the grid the screen draws
+        rows = model.rowCount() if model is not None else 0
+        imported = isinstance(facts, dict) and int(facts.get("rows") or 0) > 0
+        return not running and imported and rows > 0 and rows != rows_before
+
+    if samples:
+        analysis = _tab_index(window, t("shell.nav.analysis"))
+        if analysis >= 0:
+            window.tabs.setCurrentIndex(analysis)
+        shell._on_sample_chosen(samples[0]["id"])  # noqa: SLF001 - the button's own call
+        path = _capture_state(
+            app,
+            "analysis-after-import",
+            condition=_import_finished,
+            grab=grab(window, "state-analysis-after-import.png"),
+            states=states,
+        )
+        if path is not None:
+            written.append(path)
+
+    # 3) The line a refused file leaves on the screen. It lands in the
+    #    notification panel, which shares a dock with the review queue, so the
+    #    panel is raised first and the state is over when the list holds the line.
+    notes = getattr(shell, "notifications", None)
     if notes is not None:
-        # The notice lives in its own popup, so the window's grab does not carry
-        # it. It is laid out on show, and grabbing it before that clips the line.
-        notes.show()
-        notes.adjustSize()
-        app.processEvents()
-        # The notice is its own popup. On Windows the runner has a desktop, so the
-        # whole screen is grabbed and the notice is caught where it lands; offscreen
-        # there is no screen to grab, so the widget itself is grabbed and its
-        # geometry may not be final — the Windows image is the one to read.
-        screen = app.primaryScreen()
-        shot = None
-        if sys.platform.startswith("win") and screen is not None:
-            shot = screen.grabWindow(0)
-        if shot is not None and not shot.isNull():
-            shot.save(str(directory / "state-refused-file.png"))
-            print("state-refused-file.png", (directory / "state-refused-file.png").stat().st_size)
-            written.append(directory / "state-refused-file.png")
-        else:
-            written.append(_grab(notes, directory / "state-refused-file.png"))
-    written.append(_grab(window, directory / "state-refused-file-window.png"))
+        line = t("shell.controller.open_cancelled", name="فاتورة-مقفولة.pdf")
+        shell.notify(line, "warning")
+        notes_dock = _dock_for(window, notes)
+        if notes_dock is not None:
+            notes_dock.setVisible(True)
+            notes_dock.raise_()
 
-    # 4) The password dialog, grabbed while it is up and then closed.
+        def _refusal_is_shown() -> bool:
+            dock_visible = notes_dock is None or notes_dock.isVisible()
+            return dock_visible and notes.isVisible() and notes.list.count() >= 1
+
+        path = _capture_state(
+            app,
+            "refused-file",
+            condition=_refusal_is_shown,
+            grab=grab(notes, "state-refused-file.png"),
+            states=states,
+        )
+        if path is not None:
+            written.append(path)
+        path = _capture_state(
+            app,
+            "refused-file-window",
+            condition=_refusal_is_shown,
+            grab=grab(window, "state-refused-file-window.png"),
+            states=states,
+        )
+        if path is not None:
+            written.append(path)
+
+    # 4) The password dialog, grabbed while it is up and then closed. The dialog
+    #    runs its own event loop, so the shutter is a timer inside that loop: it
+    #    keeps asking until Qt reports the modal widget, and gives up loudly if
+    #    one never appears (DF-295 — no timer is trusted to mean «it is up now»).
+    password_target = directory / "state-password-dialog.png"
+    password_deadline = time.monotonic() + 60.0
+    password_started = time.monotonic()
+    password_path: list[Path] = []
+
     def _shoot_the_dialog() -> None:
         dialog = QApplication.activeModalWidget()
         if dialog is None:
-            print("no modal dialog appeared; the password state is missing")
+            if time.monotonic() < password_deadline:
+                QTimer.singleShot(50, _shoot_the_dialog)
+                return
+            states.append(State("password-dialog", False, 60.0, "الحوار ما ظهرش — مفيش صورة"))
+            print("::warning title=screenshot state::password-dialog لم يظهر بعد ٦٠ ثانية — لم تُكتب صورة")
             return
-        written.append(_grab(dialog, directory / "state-password-dialog.png"))
+        waited = time.monotonic() - password_started
+        dialog.repaint()
+        app.processEvents()
+        dialog.grab().save(str(password_target))
+        print(password_target.name, password_target.stat().st_size)
+        states.append(State("password-dialog", True, waited, f"استنى {waited:.1f} ثانية لحد ما الحوار ظهر"))
+        password_path.append(password_target)
         dialog.close()
 
-    QTimer.singleShot(400, _shoot_the_dialog)
-    window.shell.ask_for_password_here("فاتورة-مقفولة.pdf")
-    app.processEvents()
+    QTimer.singleShot(0, _shoot_the_dialog)
+    shell.ask_for_password_here("فاتورة-مقفولة.pdf")
+    written.extend(password_path)
 
+    _write_manifest(states, directory)
     window.close()
     return written
 
