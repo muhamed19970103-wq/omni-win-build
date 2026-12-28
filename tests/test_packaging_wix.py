@@ -140,6 +140,11 @@ def test_the_installer_speaks_arabic_and_english() -> None:
     # اتحمّلتش، بيرجّع تحذير 7025، ويحط النص على الإنجليزية (1033). 0.1.45 طلع
     # كده: المثبت اتكتب والجوب أخضر والنص العربي مكانش في الملف أصلًا.
     loaded_at = script.index('!insertmacro MUI_LANGUAGE "Arabic"')
+    # وشاشة اختيار اللغة كمان: makensis بيبني قايمة اللغات في الماكرو ده، ولو
+    # `.onInit` اتعرف قبله بتطلع بقايمة فاضية (رن 52277533084).
+    on_init = script.find("Function .onInit")
+    if on_init >= 0:
+        assert on_init > loaded_at, ".onInit (MUI_LANGDLL_DISPLAY) comes before the languages load"
     for match in re.finditer(r"^LangString (\w+) \$\{LANG_(\w+)\}", script, re.MULTILINE):
         assert match.start() > loaded_at, (
             f"LangString {match.group(1)} ({match.group(2)}) comes before the language is loaded"

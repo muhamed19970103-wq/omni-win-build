@@ -27,10 +27,6 @@ SetCompressor /SOLID lzma
 ; لليسار بيجي مع اللغة نفسها.
 !include "MUI2.nsh"
 !define MUI_ABORTWARNING
-Function .onInit
-  ; اللغة بتتاخد من ويندوز، والشاشة دي بتسمح بتغييرها قبل أي خطوة.
-  !insertmacro MUI_LANGDLL_DISPLAY
-FunctionEnd
 
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -38,6 +34,16 @@ FunctionEnd
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Arabic"
 !insertmacro MUI_LANGUAGE "English"
+
+; شاشة اختيار اللغة لازم تتحط **بعد** `MUI_LANGUAGE`: makensis بيبني قايمة
+; اللغات في الماكرو ده، ولو `.onInit` اتعرف قبله بيطلع تحذيرين
+; («MUI_LANGDLL_DISPLAY should only be used after inserting the MUI_LANGUAGE
+; macro(s)» و«unknown variable/constant {MUI_LANGDLL_LANGUAGES_CP}») وشاشة
+; اختيار اللغة بتطلع بقايمة فاضية (رن 52277533084، ٠.١.٤٦).
+Function .onInit
+  ; اللغة بتتاخد من ويندوز، والشاشة دي بتسمح بتغييرها قبل أي خطوة.
+  !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
 
 ; نصوص بتظهر في «البرامج والمميزات» وفي عنوان المثبّت.
 ; المثبّت عربي وإنجليزي (P18-02): العربي الأول فهو الافتراضي على ويندوز عربي،

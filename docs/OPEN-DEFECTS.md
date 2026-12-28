@@ -180,6 +180,18 @@ asset from the text to test against; every result on a real client's assets is
 - الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦
 - التست: `tests/test_ui_shell.py::test_a_disabled_danger_button_does_not_look_like_an_enabled_one`
 
+## DF-302 [P18-02 · المثبت] — شاشة اختيار اللغة بتتبني قبل ما اللغات تتحمّل
+- الموضع: `packaging/installer.nsi` (`Function .onInit` مع `MUI_LANGDLL_DISPLAY` قبل `MUI_LANGUAGE`).
+- العرض: في 0.1.45 و0.1.46 الـmakensis طبع تحذيرين في كل رن:
+  `warning: !warning: MUI_LANGDLL_DISPLAY should only be used after inserting the MUI_LANGUAGE macro(s)` و`warning 6000: unknown variable/constant "{MUI_LANGDLL_LANGUAGES_CP}" detected, ignoring`.
+  يعني شاشة اختيار اللغة — اللي P18-02 بيوعد بيها — بتتبني بقايمة لغات فاضية، والجوبين عدّوا أخضر.
+- السبب: نفس عيلة DF-301 — الترتيب. `MUI_LANGDLL_DISPLAY` بيقرا قايمة اللغات اللي `MUI_LANGUAGE` بيبنيها، فلازم يتعرف بعديها.
+- التصليح (٢٨ ديسمبر ٢٠٢٦): `Function .onInit` اتنقلت بعد `!insertmacro MUI_LANGUAGE "Arabic"/"English"`.
+- حراسة أقوى: الحراسة القديمة كانت بتسقط على `warning 7025` بس، فالتنين دول عدّوا. دلوقتي كل مكان بينده makensis (`public-build.yml` · `build-windows.yml` · `packaging/build-win.ps1`) بيسقط على **أي** سطر تحذير من makensis.
+- التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english` بقى يشترط إن `.onInit` تيجي بعد تحميل اللغات. الكونترول السلبي: نقل `.onInit` فوق `MUI_LANGUAGE` ← التست سقط، ورجّعته عدّى.
+- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ · **لسه محتاج رن يثبت صفر تحذيرات من makensis**
+- التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english`
+
 ## DF-301 [P18-02 · المثبت] — المثبت «بلغتين» ونصوصه المخصّصة إنجليزي بس
 - الموضع: `packaging/installer.nsi` (ترتيب `LangString` قبل `MUI_LANGUAGE`).
 - العرض: في 0.1.45 (رن `52257851305`) الـmakensis طبع تلات تحذيرات:
@@ -2263,7 +2275,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **285 إدخال** — **171 مقفول**، **109 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ109 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **286 إدخال** — **172 مقفول**، **109 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ109 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

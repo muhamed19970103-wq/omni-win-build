@@ -193,8 +193,11 @@ jobs:
           # تحذير 7025 معناه إن makensis رفض لغة لسه ما اتحمّلتش وحط النص على
           # الإنجليزية — مثبّت «بلغتين» بنص إنجليزي واحد. 0.1.45 طلع كده وجوب
           # أخضر (رن 52257851305)، فالتشغيل بقى يسقط على التحذير ده.
-          $ignored = Select-String -Path makensis.log -Pattern "warning 7025" -SimpleMatch
-          if ($ignored) { throw "makensis ignored a language id: $($ignored.Line -join ' | ')" }
+          # أي تحذير من makensis معناه إن حاجة في المثبت مش زي ما كتبناها —
+          # 7025 (لغة اتجاهلت) وMUI_LANGDLL (شاشة لغة بقايمة فاضية) الاتنين
+          # عدّوا وجوب أخضر في 0.1.45 و0.1.46.
+          $ignored = Select-String -Path makensis.log -Pattern "^\s*!?warning" 
+          if ($ignored) { throw "makensis warned: $($ignored.Line -join ' | ')" }
           Get-ChildItem dist -Filter *.exe | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Install silently, run it, confirm it opens, then uninstall
         shell: pwsh
