@@ -42,3 +42,29 @@ def test_the_build_script_still_builds_this_installer() -> None:
     script = (PACKAGING / "build-win.ps1").read_text(encoding="utf-8")
     assert "packaging\\installer.nsi" in script
     assert "makensis" in script
+
+
+def test_the_compiler_is_told_the_script_is_utf8() -> None:
+    """makensis بيقرا الملف بكوپة ويندوز لو مفيش BOM ولا /INPUTCHARSET.
+
+    الملف محفوظ UTF-8 بلا BOM، فمن غير الخيار ده كل حرف عربي بيتحول لبايتاته
+    مقروءة غلط: رن 52357485091 طبع الوصف العربي في «البرامج والمميزات» على
+    شكل Ø/Ù بدل الحروف. التحذيرات كانت صفر — يعني البوابة الحالية مابتمسكش ده.
+    """
+    script = (PACKAGING / "build-win.ps1").read_text(encoding="utf-8")
+    assert '"/INPUTCHARSET"' in script and '"UTF8"' in script, (
+        "build-win.ps1 بتبني المثبّت من غير /INPUTCHARSET UTF8"
+    )
+    workflow = (
+        Path(__file__).resolve().parents[1] / ".github" / "workflows" / "public-build.yml"
+    ).read_text(encoding="utf-8")
+    assert "/INPUTCHARSET UTF8" in workflow, (
+        "الوركفلو بينادي makensis من غير /INPUTCHARSET UTF8"
+    )
+
+
+def test_the_script_is_utf8_without_a_bom() -> None:
+    """الملف لازم يفضل UTF-8 بلا BOM: ده اللي بيخلي /INPUTCHARSET UTF8 ضروري."""
+    raw = (PACKAGING / "installer.nsi").read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf"), "installer.nsi بقى فيه BOM — راجع سبب /INPUTCHARSET"
+    raw.decode("utf-8")

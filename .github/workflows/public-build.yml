@@ -187,7 +187,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           choco install nsis --no-progress -y
-          & "C:\Program Files (x86)\NSIS\makensis.exe" packaging\installer.nsi 2>&1 |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /INPUTCHARSET UTF8 packaging\installer.nsi 2>&1 |
             Tee-Object -FilePath makensis.log
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           # تحذير 7025 معناه إن makensis رفض لغة لسه ما اتحمّلتش وحط النص على

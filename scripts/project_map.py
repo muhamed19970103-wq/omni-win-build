@@ -163,7 +163,7 @@ def build() -> str:
         "```",
         "python -m pip install -r packaging\\requirements-win-build.txt",
         "pyinstaller packaging\\omnianalyzer.spec --noconfirm",
-        '"C:\\Program Files (x86)\\NSIS\\makensis.exe" packaging\\installer.nsi',
+        '"C:\\Program Files (x86)\\NSIS\\makensis.exe" /INPUTCHARSET UTF8 packaging\\installer.nsi',
         "```",
         "",
         "رقم النسخة مصدره `pyproject.toml` وحده — الوركفلو بيقراه من هناك.",

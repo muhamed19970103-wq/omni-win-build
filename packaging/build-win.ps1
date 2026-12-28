@@ -109,7 +109,10 @@ if (-not $makensis) {
 }
 if (-not $makensis) { throw "makensis not found; install NSIS or pass it on PATH" }
 $nsisLog = "makensis.log"
-& $makensis "/DVERSION=$version" "packaging\installer.nsi" 2>&1 | Tee-Object -FilePath $nsisLog
+# /INPUTCHARSET UTF8: ملف الـnsi محفوظ UTF-8 بلا BOM، وmakensis من غير
+# الخيار ده بيقراه بكوپة ويندوز (ACP) — فالنص العربي بيتحول لبايتات
+# UTF-8 مقروءة غلط (رن 52357485091: الوصف العربي طلع Ù…Ù†ØµØ©).
+& $makensis "/INPUTCHARSET" "UTF8" "/DVERSION=$version" "packaging\installer.nsi" 2>&1 | Tee-Object -FilePath $nsisLog
 if ($LASTEXITCODE -ne 0) { throw "NSIS failed" }
 # تحذير 7025 معناه إن لغة اترفضت ونصها اتحوّل للإنجليزية — مثبّت «بلغتين» بنص
 # واحد. 0.1.45 طلع كده وجوب أخضر، فبقى يسقط هنا.
