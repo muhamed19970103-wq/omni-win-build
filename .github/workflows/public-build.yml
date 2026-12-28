@@ -340,18 +340,30 @@ jobs:
           $ErrorActionPreference = "Stop"
           $setup = Get-ChildItem dist -Filter "OmniAnalyzer-Setup-*.exe" | Select-Object -First 1
           if (-not $setup) { throw "setup exe not built" }
+          $uninstall = Join-Path $env:ProgramFiles "OmniAnalyzer\Uninstall.exe"
           $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/LANG=1025" -Wait -PassThru
           "arabic install exit code: $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { throw "the Arabic-language install failed: $($p.ExitCode)" }
-          $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer"
-          $comments = (Get-ItemProperty $key -ErrorAction Stop).Comments
-          "Comments after /LANG=1025: [$comments]"
-          if (-not $comments) { throw "the installer wrote no description: the language table is empty" }
-          if ($comments -eq "A data analysis platform for accountants and analysts") {
-            throw "the installer chose English for an Arabic install: the Arabic text is not in the file"
+          # مثبّت NSIS 32-بت بيكتب مفتاح «البرامج والمميزات» تحت WOW6432Node،
+          # فقراية الفيو 64-بت لوحدها بتفشل على رن نظيف (رن 52312471978).
+          # بنقرا الفيوين، وبعدين بنشيل التثبيت في الحالتين.
+          try {
+            if ($p.ExitCode -ne 0) { throw "the Arabic-language install failed: $($p.ExitCode)" }
+            $entry = $null
+            foreach ($key in @(
+                "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer",
+                "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer")) {
+              if (Test-Path $key) { $entry = Get-ItemProperty $key; "uninstall entry read from $key"; break }
+            }
+            if (-not $entry) { throw "the Arabic install registered no uninstall entry in either registry view" }
+            $comments = $entry.Comments
+            "Comments after /LANG=1025: [$comments]"
+            if (-not $comments) { throw "the installer wrote no description: the language table is empty" }
+            if ($comments -eq "A data analysis platform for accountants and analysts") {
+              throw "the installer chose English for an Arabic install: the Arabic text is not in the file"
+            }
+          } finally {
+            if (Test-Path $uninstall) { Start-Process -FilePath $uninstall -ArgumentList "/S" -Wait }
           }
-          $uninstall = Join-Path $env:ProgramFiles "OmniAnalyzer\Uninstall.exe"
-          if (Test-Path $uninstall) { Start-Process -FilePath $uninstall -ArgumentList "/S" -Wait }
           "arabic-language check passed; uninstalled again"
       - uses: actions/upload-artifact@v4
         if: always()
