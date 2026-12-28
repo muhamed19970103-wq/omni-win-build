@@ -180,6 +180,39 @@ asset from the text to test against; every result on a real client's assets is
 - الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦
 - التست: `tests/test_ui_shell.py::test_a_disabled_danger_button_does_not_look_like_an_enabled_one`
 
+## DF-306 [UI · كشف البنك] — رقم الحساب مش متسجّل من مسار PDF ولا مسار إكسل/CSV
+- الموضع: `src/omni/imports/pdf_statement.py` و`src/omni/analysis/bank_statement.py` (مسار الجدول).
+- العرض: سطر «تفاصيل الحساب» بيظهر برقم الحساب في OFX وMT940 وCAMT (التلاتة بيقروا `statement.account`)، وبيظهر بالرصيد الافتتاحي بس في مسار PDF وإكسل/CSV لأن محدش بيقرا رقم الحساب منهم.
+- المطلوب: قارئ لرقم الحساب من ترويسة PDF ومن رأس الجدول، وعيّنة ملف حقيقية لكل صيغة، وتست إن الخانة تفضل مخفية لما الملف مفيهوش رقم.
+- السبب المسجَّل (قرار ٢٨ ديسمبر ٢٠٢٦): **رقم الحساب اللي بيتقري غلط أسوأ من إنه ما يظهرش — ده رقم بيحدد كشف مين ده.** عشان كده الاستخراج اتأجل لبند لوحده بدل تخمين.
+- الحالة: مفتوح — ٢٩ ديسمبر ٢٠٢٦
+
+## DF-305 [UI · كشف البنك] — سطر الملخص بيقول «من 0.00 إلى 0.00» لما مفيش عمود رصيد
+- الموضع: سطر الملخص في `src/omni/ui/shell/bank_screen.py` (`_summary`) من `movements_sentence`.
+- العرض: كشف من غير عمود رصيد — الشاشة بتقول «من 0.00 إلى 0.00». ده صفر مخترع: الحقيقة «مفيش رصيد»، مش «الرصيد صفر». نفس عيلة DF-296 في سطر تاني على نفس الشاشة.
+- المطلوب: السطر يقول «مفيش عمود رصيد» أو يتشال ويسيب مكانه لسطر الحالة اللي بيقول كده أصلًا.
+- القياس: لقطة `bank-nobalance-1100.png` (٢٩ ديسمبر ٢٠٢٦).
+- الحالة: مفتوح — ٢٩ ديسمبر ٢٠٢٦
+
+## DF-304 [P18-02 · المثبت] — نص المثبّت العربي تالف في الملف النهائي
+- الموضع: `packaging/installer.nsi` + كل مكان بينده makensis.
+- العرض: اللوج بيقول `Processing script file: "packaging\installer.nsi" (ACP)`. الملف محفوظ UTF-8 بلا BOM، وmakensis بيقراه بكوپة ويندوز، فكل بايت عربي بيتحول لحرف لاتيني. الرن `52357485091` كتب الوصف في «البرامج والمميزات» بايتات مقلوبة بدل العربي.
+- الأهم: **التحذيرات كانت صفر** والجدولين موجودين — يعني بوابة التحذيرات عمرها ما كانت هتمسك ده.
+- الأثر: 0.1.44 و0.1.45 و0.1.46 اتنشروا بمثبّت نصه العربي تالف.
+- التصليح: `/INPUTCHARSET UTF8` على كل نداء makensis (`public-build.yml` · `build-windows.yml` · `packaging/build-win.ps1`). و`packaging/WINDOWS-BUILD-STEPS.md` بقى بيكتب الأمر الصح ويقرا الإصدار من الشجرة بدل ما يكتبه بالإيد (كان لسه بيقول `0.1.8`).
+- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ (0.1.47) · الوثيقة والوركفلو التاني ٢٩ ديسمبر (0.1.48)
+- الدليل: رن `52377064536` — `Processing script file: "packaging\installer.nsi" (UTF8)` و`Comments after /LANG=1025: [منصة تحليل بيانات للمحاسبين والمحللين]`.
+- التست: `tests/test_installer_speaks_arabic.py::test_the_compiler_is_told_the_script_is_utf8` و`test_every_documented_makensis_command_carries_the_charset` (الضابط السلبي: شيل الخيار من `build-windows.yml` ← بيسقط) و`test_the_build_steps_do_not_hardcode_an_old_version`.
+
+## DF-303 [CI · فحص المثبت] — فحص آلي غير مكتمل: كان بيسأل NSIS عن خيار مش موجود
+- الموضع: `.github/workflows/public-build.yml` (خطوة إثبات النص العربي).
+- العرض: الرن `52312471978` سقط على `Cannot find path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniAnalyzer'` — الفحص كان بيقرا فيو الريجستري الـ64-بت، ومثبّت NSIS 32-بت بيكتب تحت `WOW6432Node`. وبعد ما اتصلح ده، الرن `52334415844` طبع الوصف الإنجليزي لتثبيت «عربي»، لأن `/LANG=` **مش خيار NSIS أصلًا** (الرسمي `/NCRC` و`/S` و`/D` وبس) — المثبّت رماه ومشي بلغة ويندوز.
+- الأثر: تلات رنات كاملة ضاعت (كل واحد ~١٠٠ دقيقة سويت) على سطر فحص، والمنتج ما كانش فيه عيب في الحالتين.
+- التصليح (٢٩ ديسمبر ٢٠٢٦): الفحص بيقرا الفيوين وبيشيل التثبيت في `finally` · المثبّت بقى يقرا `/LANG=` بنفسه في `.onInit` (1025/ar · 1033/en) · الفحص بقى في اتجاهين — تثبيت عربي لازم يطلع وصف فيه حروف عربية، وتثبيت إنجليزي لازم ما يطلعش عربي.
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦
+- الدليل: رن `52377064536` — `Comments after /LANG=1025: [منصة تحليل بيانات للمحاسبين والمحللين]` و`Comments after /LANG=1033: [A data analysis platform for accountants and analysts]`.
+- التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english` (بيشترط قراية `/LANG=` في السكربت).
+
 ## DF-302 [P18-02 · المثبت] — شاشة اختيار اللغة بتتبني قبل ما اللغات تتحمّل
 - الموضع: `packaging/installer.nsi` (`Function .onInit` مع `MUI_LANGDLL_DISPLAY` قبل `MUI_LANGUAGE`).
 - العرض: في 0.1.45 و0.1.46 الـmakensis طبع تحذيرين في كل رن:
@@ -189,7 +222,7 @@ asset from the text to test against; every result on a real client's assets is
 - التصليح (٢٨ ديسمبر ٢٠٢٦): `Function .onInit` اتنقلت بعد `!insertmacro MUI_LANGUAGE "Arabic"/"English"`.
 - حراسة أقوى: الحراسة القديمة كانت بتسقط على `warning 7025` بس، فالتنين دول عدّوا. دلوقتي كل مكان بينده makensis (`public-build.yml` · `build-windows.yml` · `packaging/build-win.ps1`) بيسقط على **أي** سطر تحذير من makensis.
 - التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english` بقى يشترط إن `.onInit` تيجي بعد تحميل اللغات. الكونترول السلبي: نقل `.onInit` فوق `MUI_LANGUAGE` ← التست سقط، ورجّعته عدّى.
-- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ · **لسه محتاج رن يثبت صفر تحذيرات من makensis**
+- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ · **اتأكد في رن `52377064536`: صفر سطر تحذير من makensis**
 - التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english`
 
 ## DF-301 [P18-02 · المثبت] — المثبت «بلغتين» ونصوصه المخصّصة إنجليزي بس
@@ -201,7 +234,7 @@ asset from the text to test against; every result on a real client's assets is
 - التصليح (٢٨ ديسمبر ٢٠٢٦): النصوص اتنقلت بعد `!include "MUI2.nsh"` و`!insertmacro MUI_LANGUAGE "Arabic"/"English"`.
 - حراسة على مستوى البناء: كل مكان بينده makensis (`public-build.yml` · `build-windows.yml` · `packaging/build-win.ps1`) بقى يمسك اللوج و**يسقط** لو فيه `warning 7025` — رن أخضر بمثبت نصه لغة واحدة مش هيعدّي تاني.
 - حراسة على مستوى الشجرة: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english` بقى يشترط إن كل `LangString` تيجي بعد تحميل اللغة. الكونترول السلبي: نقل سطر واحد فوق `MUI_LANGUAGE` ← التست سقط، ورجّعه عدّى.
-- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ · **لسه محتاج رن يثبت إن الـmakensis طلع صفر تحذيرات 7025**
+- الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦ · **اتأكد في رن `52377064536`: صفر تحذير 7025 وصفر تحذير من أي نوع**
 - التست: `tests/test_packaging_wix.py::test_the_installer_speaks_arabic_and_english`
 
 ## DF-300 [UI · مركز المهام] — مستطيل التركيز حوالين نص الصف بيخلي صف جدول يبان زرار
@@ -2275,7 +2308,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **286 إدخال** — **172 مقفول**، **109 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ109 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **290 إدخال** — **174 مقفول**، **111 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ111 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

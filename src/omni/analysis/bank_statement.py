@@ -103,6 +103,10 @@ class BankStatementReport:
     counted: int
     columns: tuple[str, ...]
     roles: dict[str, str]
+    #: رقم الحساب لو الملف بيقوله. فاضي = مفيش رقم، والشاشة مابتعررضش خانة
+    #: ولا «—»: رقم الحساب اللي بيتقري غلط أسوأ من إنه ما يظهرش — ده رقم بيحدد
+    #: كشف مين ده (قرار ٢٨ ديسمبر ٢٠٢٦).
+    account: str | None = None
     opening: float = 0.0
     closing: float = 0.0
     total_in: float = 0.0

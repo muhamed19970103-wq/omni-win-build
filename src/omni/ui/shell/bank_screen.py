@@ -44,7 +44,7 @@ from omni.imports.pdf_summary import statement_rows_from_pdf
 from omni.imports.statement import (
     STATEMENT_COLUMNS,
     STATEMENT_FIELDS,
-    read_statement_table,
+    read_statement_details,
 )
 from omni.ingest import ingest
 from omni.ui.components.base import TokenWidget
@@ -144,6 +144,15 @@ class BankScreen(TokenWidget):
         self._status_label.setObjectName("CardSub")
         self._status_label.setWordWrap(True)
         self._card.body.addWidget(self._status_label, 0)
+
+        # سطر «تفاصيل الحساب»: الرصيد الافتتاحي (رقم محسوب من الملف)، ورقم
+        # الحساب **بس لو الملف قاله**. مفيش «—» ولا نص وهمي: رقم الحساب اللي
+        # بيتقري غلط أسوأ من إنه ما يظهرش — ده رقم بيحدد كشف مين ده.
+        self._details = QLabel("", self._card)
+        self._details.setObjectName("CardSub")
+        self._details.setWordWrap(True)
+        self._details.hide()
+        self._card.body.addWidget(self._details, 0)
 
         self._stats = KpiStrip(self._stat_cards(), mode=theme_name, parent=self._card)
         self._card.body.addWidget(self._stats, 0)
@@ -282,8 +291,37 @@ class BankScreen(TokenWidget):
         self._status_label.setText(report.walk_sentence().strip())
         self._line_count = report.counted
         self._set_stats(lines=report.counted)
+        self._details_from_report(report)
         self._run.setEnabled(bool(self._book))
         return True
+
+    def _show_details(
+        self, *, account: str | None = None, opening: Decimal | None = None
+    ) -> None:
+        """سطر تفاصيل الحساب: الرصيد الافتتاحي ورقم الحساب لو الملف قالهم.
+
+        مفيش تخمين ومفيش «—»: اللي مش في الملف مايتعرضش خالص. رقم الحساب اللي
+        بيتقري غلط أسوأ من إنه ما يظهرش — ده رقم بيحدد كشف مين ده.
+        """
+        parts: list[str] = []
+        if account:
+            parts.append(t("shell.bank.account", account=account))
+        if opening is not None:
+            parts.append(t("shell.bank.opening", amount=_money(opening)))
+        self._details.setText(" · ".join(parts))
+        self._details.setVisible(bool(parts))
+
+    def _details_from_report(self, report: BankStatementReport) -> None:
+        """الرصيد الافتتاحي بيتعرض بس لما يكون فيه عمود رصيد اتحسب منه.
+
+        كشف من غير عمود رصيد معناه «مش عارف»، مش «صفر» — فالسطر بيختفي.
+        """
+        opening = Decimal(str(report.opening)) if report.checked else None
+        self._show_details(account=report.account, opening=opening)
+
+    def details_text(self) -> str:
+        """نص سطر التفاصيل — للاختبار وللصورة."""
+        return self._details.text() if self._details.isVisibleTo(self) else ""
 
     def open_pdf_statement(self, path: Path) -> bool:
         """كشف PDF: اقرا جداوله وحوّلها لحركات (تاريخ · بيان · مدين · دائن · رصيد).
@@ -523,6 +561,7 @@ class BankScreen(TokenWidget):
         message = t("shell.bank.pdf_no_table")
         self._summary.setText(message)
         self._status_label.setText("")
+        self._show_details()
         self._run.setEnabled(False)
 
     def _refuse_statement(self, error: Exception) -> bool:
@@ -540,6 +579,7 @@ class BankScreen(TokenWidget):
             )
         )
         self._status_label.setText("")
+        self._show_details()
         self._run.setEnabled(bool(self._book))
         return False
 
@@ -547,7 +587,7 @@ class BankScreen(TokenWidget):
         """اقرا كشف من مسار. الرفض بيتقال على الشاشة، والجدول بيفضل فاضي."""
         self._reset_pdf_preview()
         try:
-            fmt, rows = read_statement_table(path)
+            fmt, rows, account, opening = read_statement_details(path)
         except Exception as error:  # الرفض من القارئ رسالة للمستخدم، مش انهيار
             self._rows = []
             self._line_count = None
@@ -567,6 +607,7 @@ class BankScreen(TokenWidget):
         self._rows = list(rows)
         self._format = fmt
         self._result = None
+        self._show_details(account=account, opening=opening)
         self._table.set_rows([self._shown(row) for row in self._rows])
         self._summary.setText(t("shell.bank.loaded", format=fmt, rows=rows_word(len(self._rows))))
         self._line_count = len(self._rows)

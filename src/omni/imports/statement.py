@@ -143,8 +143,25 @@ def statement_rows(statement: Statement) -> list[tuple[Any, ...]]:
 
 def read_statement_table(path: Path) -> tuple[str, list[tuple[Any, ...]]]:
     """الصيغة اللي اتقرا بيها الملف، وصفوفه."""
+    fmt, rows, _account, _opening = read_statement_details(path)
+    return fmt, rows
+
+
+def read_statement_details(
+    path: Path,
+) -> tuple[str, list[tuple[Any, ...]], str | None, Decimal | None]:
+    """الصيغة والصفوف، ومعاهم رقم الحساب والرصيد الافتتاحي **لو الملف قالهم**.
+
+    الاتنين `None` لما الملف ميقولهمش. مفيش تخمين: رقم الحساب اللي بيتقري غلط
+    أسوأ من إنه ما يظهرش — ده رقم بيحدد كشف مين ده (قرار ٢٨ ديسمبر ٢٠٢٦).
+    """
     statement = read_statement_file(path)
-    return detect_statement_format(path) or statement.fmt, statement_rows(statement)
+    return (
+        detect_statement_format(path) or statement.fmt,
+        statement_rows(statement),
+        statement.account,
+        statement.opening_balance,
+    )
 
 
 #: أسماء الأعمدة اللي بنعرف بيها شكل الكشف في جدول PDF.

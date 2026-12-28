@@ -211,3 +211,78 @@ def test_the_loaded_line_counts_the_rows_in_the_right_plural(tmp_path: Path) -> 
     screen = BankScreen("light")
     screen.open_statement(_statement(tmp_path))
     assert screen.info_text() == "كشف camt: 4 صفوف."
+
+
+def test_the_details_line_shows_the_account_and_the_opening_balance(tmp_path: Path) -> None:
+    """كشف CAMT فيه رقم حساب ورصيد افتتاحي — الاتنين لازم يبانوا تحت الحالة."""
+    screen = BankScreen("light")
+    assert screen.open_statement(_statement(tmp_path))
+    text = screen.details_text()
+    assert "EG380019000500000000263180002" in text, text
+    assert strings.t("shell.bank.account", account="X").split("X")[0].strip() in text
+    assert "5,000.00" in text or "5000.00" in text, text
+
+
+def test_the_details_line_hides_when_the_statement_carries_neither() -> None:
+    """كشف مفيهوش رقم حساب ولا رصيد افتتاحي: السطر يختفي، مش يعرض «—»."""
+    from omni.analysis.bank_statement import BankStatementReport
+
+    screen = BankScreen("light")
+    bare = BankStatementReport(rows=1, counted=1, columns=("debit",), roles={"debit": "debit"})
+    screen.show_statement_report(bare)
+    assert screen.details_text() == ""
+
+
+def test_a_statement_without_a_balance_column_does_not_claim_a_zero_opening() -> None:
+    """مفيش عمود رصيد = «مش عارف»، مش «الرصيد الافتتاحي صفر»."""
+    import polars as pl
+    from omni.analysis.bank_statement import analyse_bank_statement
+
+    frame = pl.DataFrame(
+        {"التاريخ": ["2026-01-02"], "البيان": ["ACME"], "مدين": [100.0], "دائن": [None]}
+    )
+    report = analyse_bank_statement(frame)
+    assert report.checked is False
+    screen = BankScreen("light")
+    screen.show_statement_report(report)
+    assert screen.details_text() == ""
+
+
+def test_a_report_without_an_account_never_invents_one() -> None:
+    """رقم الحساب بيتعرض زي ما الملف قاله أو مايتعرضش — مفيش تخمين."""
+    from omni.analysis.bank_statement import BankStatementReport
+
+    screen = BankScreen("light")
+    without = BankStatementReport(
+        rows=1, counted=1, columns=("balance",), roles={"balance": "balance"},
+        opening=5000.0, closing=6000.0, checked=True,
+    )
+    screen.show_statement_report(without)
+    text = screen.details_text()
+    assert strings.t("shell.bank.account", account="X").split("X")[0].strip() not in text
+
+    with_account = BankStatementReport(
+        rows=1, counted=1, columns=("balance",), roles={"balance": "balance"},
+        opening=5000.0, closing=6000.0, checked=True, account="EG38",
+    )
+    screen.show_statement_report(with_account)
+    assert "EG38" in screen.details_text()
+
+
+def test_a_number_column_that_is_not_an_account_never_becomes_one() -> None:
+    """عمود أرقام مرجعية مش رقم حساب — التقرير مابيخترعش منه رقم حساب."""
+    import polars as pl
+    from omni.analysis.bank_statement import analyse_bank_statement
+
+    frame = pl.DataFrame(
+        {
+            "التاريخ": ["2026-01-02", "2026-01-10"],
+            "البيان": ["ACME", "SALARY"],
+            "مدين": [100.0, None],
+            "دائن": [None, 1500.0],
+            "الرصيد": [4900.0, 6400.0],
+        }
+    )
+    report = analyse_bank_statement(frame)
+    assert report.checked is True
+    assert report.account is None, report.account
