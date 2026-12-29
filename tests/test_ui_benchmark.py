@@ -27,10 +27,9 @@ def app():
 
 
 @pytest.mark.usefixtures("app")
-def test_ten_million_rows_answer_a_page_within_budget() -> None:
-    """Measured on the real fixture; skipped with a reason when it is absent."""
-    if not FIXTURE.exists():
-        pytest.skip(f"لم يُختبر: العيّنة {FIXTURE} غير موجودة على هذه الماكينة")
+def test_ten_million_rows_answer_a_page_within_budget(viz_10m: Path) -> None:
+    """Measured on the real fixture, which this test builds if it is absent."""
+    assert viz_10m == FIXTURE
     connection = duckdb.connect()
     # The path is a module constant, not input: nothing here comes from a user.
     connection.execute(f"CREATE VIEW big AS SELECT * FROM read_parquet('{FIXTURE}')")  # noqa: S608

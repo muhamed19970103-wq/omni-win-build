@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from omni.branding.catalog import t
 from omni.ui.grid import LRM, DuckTableModel, PageCache, display_value
 from omni.viz.aggregate import register_parquet
 
@@ -36,14 +37,16 @@ def test_numbers_keep_their_sign_at_the_front() -> None:
     assert display_value("نص") == "نص"
 
 
-@pytest.mark.skipif(not FIXTURE.exists(), reason="10M fixture is not on this machine")
-def test_ten_million_rows_are_virtualized() -> None:
+def test_ten_million_rows_are_virtualized(viz_10m: Path) -> None:
+    assert viz_10m == FIXTURE
     connection = duckdb.connect()
     register_parquet(connection, FIXTURE, "src")
     model = DuckTableModel(connection, "src", page_size=128, cache_pages=4)
     assert model.rowCount() == ROWS
     assert model.columnCount() == 5, "four data columns plus the row number"
-    assert model.column_label(0) == "#"
+    # الاسم من الكتالوج، مش حرف: الترقيم اتسمّى «ترتيب» بقرار ٢٥ ديسمبر ٢٠٢٦،
+    # والحارس ده كان بيتخطى فمالمسكش التغيير.
+    assert model.column_label(0) == t("shell.grid.row_number")
     assert model.column_label(1) == "x"
     first = model.row_values(0)
     assert set(first) == {"x", "y", "v", "region"}
@@ -70,8 +73,8 @@ def test_the_row_number_is_a_column_of_its_own() -> None:
     assert not plain.is_row_number(0)
 
 
-@pytest.mark.skipif(not FIXTURE.exists(), reason="10M fixture is not on this machine")
-def test_the_grid_answers_any_row_of_the_ten_million() -> None:
+def test_the_grid_answers_any_row_of_the_ten_million(viz_10m: Path) -> None:
+    assert viz_10m == FIXTURE
     connection = duckdb.connect()
     register_parquet(connection, FIXTURE, "src")
     model = DuckTableModel(connection, "src")

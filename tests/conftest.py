@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import os
 import subprocess
 from collections.abc import Iterator
@@ -150,3 +152,24 @@ def _server_connectors_are_licensed_in_tests() -> Iterator[None]:
     install_guard(DatabaseImportGuard.unrestricted())
     yield
     reset_guard()
+
+
+@pytest.fixture(scope="session")
+def viz_10m() -> Path:
+    """العيّنة الكبيرة، مولّدة مرة واحدة في الجلسة لو مش موجودة.
+
+    أربع تستات بتقيس الـvirtualization وزمن التحديث على عشرة ملايين صف. الملف
+    مش في الشجرة (٢٥٠ ميجابايت)، وكانت التستات بتتخطى في كل رن — والحارس اللي
+    بيتخطى مش حارس. المولّد بقى في `scripts/make_viz_fixture.py` ببذرة ثابتة،
+    فالتست بيبنيها بنفسه بدل ما يسكت.
+    """
+    import sys
+
+    path = Path("/tmp/viz-10m.parquet")  # noqa: S108 - المسار اللي التستات بتقراه
+    if not path.exists():
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import make_viz_fixture  # noqa: PLC0415
+
+        make_viz_fixture.write(path)
+    assert path.is_file(), f"العيّنة اتولّدت ومش موجودة: {path}"
+    return path

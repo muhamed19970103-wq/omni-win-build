@@ -85,24 +85,32 @@
 العيّنات صغيرة (أقل من ١ كيلوبايت للواحد)، مولّدة، ومفيش فيها بيانات عميل. و`pytest.skip`
 اللي كان بيسكت اتشال وبقى `assert` — العيّنة المتمسوحة بتفشل التست، مش بتتخطاه.
 
-### ب) لسه مفتوح: أربع تستات على عيّنة ١٠ مليون صف
+### ب) اتحلّت كمان: عيّنة الـ١٠ ملايين صف بتتبني في التست نفسه
 
-| التست | العيّنة | ليه لسه |
-| --- | --- | --- |
-| `test_ui_benchmark.py` (تست واحد) | `/tmp/viz-10m.parquet` | الحجم مش بيتحفظ في Git، والتست بيقيس زمن رسم — محتاج الملف كامل |
-| `test_ui_grid.py` (تستين) | `/tmp/viz-10m.parquet` | نفس السبب |
-| `test_viz_dashboard.py::test_ten_million_row_refresh_costs_a_few_scans_of_the_same_rows` | نفس الملف | نفس السبب |
+أربع تستات كانت بتتخطى على `/tmp/viz-10m.parquet` — ملف ٢٣١ ميجابايت مش في الشجرة:
 
-**المولّد بقى موجود ومتحرس:** `scripts/make_viz_fixture.py` (بذرة `default_rng(7)`،
-الأعمدة `x` · `y` · `v` · `region`، والافتراضي ١٠ ملايين صف)، وحارسه
-`tests/test_the_viz_fixture_can_be_built.py` (٣ تستات: الشكل · نفس البذرة بتدي نفس
-الصفوف · الحجم الافتراضي ١٠ ملايين).
+| التست | الحالة |
+| --- | --- |
+| `test_ui_grid.py::test_ten_million_rows_are_virtualized` | بقى بياخد fixture `viz_10m` |
+| `test_ui_grid.py::test_the_grid_answers_any_row_of_the_ten_million` | نفس الحاجة |
+| `test_ui_benchmark.py::test_ten_million_rows_answer_a_page_within_budget` | نفس الحاجة |
+| `test_viz_dashboard.py::test_ten_million_row_refresh_costs_a_few_scans_of_the_same_rows` | نفس الحاجة |
 
-**اللي لسه:** خطوة في جوب السويت بتبني الملف قبل التستات. **مسجّل، مش متصلّح** —
-البناء بيكتب ~٢٥٠ ميجابايت، وضفته كبند لوحده بدل ما أحطه في رن تسليم (الرن بيبقى
-٩٠ دقيقة، ومخاطرة وقت أو ذاكرة على مكنة البناء مش مطلوبة عشان تستات قياس).
+`tests/conftest.py` فيه fixture `viz_10m` (scope=session) بيبني الملف بـ
+`scripts/make_viz_fixture.py` (بذرة ثابتة) لو مش موجود، والـ`skipif` اتشال.
+الحصيلة: `20 passed` في الملفات التلاتة، صفر سكيب.
 
-    python scripts/make_viz_fixture.py --out /tmp/viz-10m.parquet
+**والدليل إن ده كان بيسكت على عيب حقيقي:** `test_ten_million_rows_are_virtualized` كان
+بيسأل `column_label(0) == "#"`، والاسم بقى «ترتيب» بقرار ٢٥ ديسمبر ٢٠٢٦. الحارس كان
+بيسقط لو اشتغل — بس ماكانش بيشتغل. اتصلح في نفس الجولة.
+
+### ج) لسه مفتوح: ٣ صور golden + مصدر نص القانون
+
+- **٣ سكيبات على صور golden** (`test_viz_golden_images.py`): الصور بتتولّد بـ
+  `OMNI_REGEN_GOLDEN=1` على مكنة معيّنة، ومش موجودة للثلاث حالات دي. مش هولّدها من
+  هنا: صورة ناقصة أسوأ من سكيب مكتوب.
+- **١ سكيب على «مصدر نص القانون مش في الشيك أوت»** (`test_extract_numerals.py`):
+  مربوط ببند الضريبة P1-37 الموقوف على محمد.
 
 ## اللي **مش** فجوة (سكيب شرعي، للتوضيح)
 

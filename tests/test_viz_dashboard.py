@@ -220,11 +220,9 @@ SCAN_MULTIPLE = 10.0
 
 
 @pytest.mark.slow
-def test_ten_million_row_refresh_costs_a_few_scans_of_the_same_rows() -> None:
+def test_ten_million_row_refresh_costs_a_few_scans_of_the_same_rows(viz_10m: Path) -> None:
     """A four-widget refresh reads the source a handful of times, not ten."""
-    parquet = Path(tempfile.gettempdir()) / "viz-10m.parquet"
-    if not parquet.exists():
-        pytest.skip("the ten-million-row fixture is not built on this machine")
+    parquet = viz_10m
     connection = duckdb.connect()
     register_parquet(connection, parquet)
     engine_under_test = CrossFilterEngine(connection)
