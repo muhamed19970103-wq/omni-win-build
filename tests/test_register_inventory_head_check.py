@@ -16,10 +16,13 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from tests.build_repo_history import REASON, is_single_commit_tree
+from tests.build_repo_history import REASON, commit_count, is_single_commit_tree
 
 # مستودع بناء بشجرة واحدة مالوش تاريخ، والاختبارات دي بتقارن بالتاريخ.
-pytestmark = pytest.mark.skipif(is_single_commit_tree(), reason=REASON)
+# الحارس ده كان بيتخطى على شجرة كوميت واحد، والـcheckout الافتراضي في الرن
+# (عمق ١) كان بيخلي أي مستودع يبان كده — يعني الحارس اللي بيصدر
+# `docs/START-HERE.md` ماكانش بيشتغل في المكان الوحيد اللي بيصدر منه
+# (مراجعة ٢٩ ديسمبر ٢٠٢٦). التخطي بقى على التست اللي محتاج تاريخ بس.
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "register_inventory.py"
 REGISTER_RELATIVE = "docs/register/OMNI-PROMPTS-REGISTER-370-items.md"

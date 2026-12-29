@@ -18,10 +18,13 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from tests.build_repo_history import REASON, is_single_commit_tree
+from tests.build_repo_history import REASON, commit_count, is_single_commit_tree
 
 # مستودع بناء بشجرة واحدة مالوش تاريخ، والاختبارات دي بتقارن بالتاريخ.
-pytestmark = pytest.mark.skipif(is_single_commit_tree(), reason=REASON)
+# الحارس ده كان بيتخطى على شجرة كوميت واحد، والـcheckout الافتراضي في الرن
+# (عمق ١) كان بيخلي أي مستودع يبان كده — يعني الحارس اللي بيصدر
+# `docs/START-HERE.md` ماكانش بيشتغل في المكان الوحيد اللي بيصدر منه
+# (مراجعة ٢٩ ديسمبر ٢٠٢٦). التخطي بقى على التست اللي محتاج تاريخ بس.
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/START-HERE.md"
@@ -49,9 +52,25 @@ def test_the_doc_carries_the_generated_block() -> None:
     assert "start_here_numbers.py" in _block()
 
 
+@pytest.mark.skipif(commit_count() < 2, reason=REASON)
 def test_no_commit_cited_in_the_doc_is_missing_from_the_history() -> None:
     missing = _script()._missing_commits()
     assert missing == [], f"commits cited but not in the history: {missing}"
+
+
+@pytest.mark.skipif(commit_count() < 2, reason=REASON)
+def test_a_cited_commit_that_does_not_exist_is_caught() -> None:
+    """الضابط السالب: كوميت وهمي في السجل لازم يتلقط، مش يعدّي."""
+    script = _script()
+    text = DOC.read_text(encoding="utf-8") + "\nشهادة تشغيل على `deadbeef0` هنا.\n"
+    missing = script._missing_commits(overrides={DOC: text})
+    assert any("deadbeef0" in item for item in missing), missing
+
+
+def test_the_head_row_matches_the_release_record() -> None:
+    """الرأس اللي الملف بيقوله هو اللي في `BUILD-RECORD.md` — حقيقة المرآة."""
+    script = _script()
+    assert script.block_head() == script.record_head() != ""
 
 
 def test_the_fuzz_shape_in_the_block_is_the_one_in_the_code() -> None:

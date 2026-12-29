@@ -19,7 +19,13 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 150
     steps:
+      # fetch-depth: 0 مش رفاهية: حارس `test_start_here_numbers_are_true` بيتخطى
+      # على شجرة كوميت واحد، والـcheckout الافتراضي (عمق ١) كان بيخلي المستودع
+      # يبان كده — فالحارس اللي بيصدر `docs/START-HERE.md` ماكانش بيشتغل في
+      # المكان الوحيد اللي بيصدر منه (مراجعة ٢٩ ديسمبر ٢٠٢٦).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}

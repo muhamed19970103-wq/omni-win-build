@@ -27,6 +27,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/START-HERE.md"
 BEGIN = "<!-- start-here-numbers:start -->"
+RECORD = ROOT / "BUILD-RECORD.md"
 END = "<!-- start-here-numbers:end -->"
 
 
@@ -178,7 +179,7 @@ def numbers() -> dict[str, Any]:
     )
     targets, seeds = _fuzz_shape()
     return {
-        "head": head,
+        "head": record_head(),
         "fuzz_tests": fuzz_tests,
         "fuzz_passed": fuzz[0],
         "fuzz_skipped": fuzz[1],
@@ -209,8 +210,7 @@ def block(values: dict[str, Any]) -> str:
         "",
         "| الرقم | القيمة | الأمر |",
         "| --- | --- | --- |",
-        f"| الرأس | `{values['head']}` | `git rev-parse --short HEAD` |",
-        f"| مسموح بتأخر الرأس | {ALLOWED_LAG} كوميت | `git rev-list --count <الرأس>..HEAD` |",
+        f"| الرأس | `{values['head']}` | من `BUILD-RECORD.md` بتاع الإصدار المنشور |",
         f"| الفازنج | {values['fuzz_tests']} تست · {values['fuzz_passed']} passed · {values['fuzz_skipped']} skipped على المكنة دي ({_ara_suffix(values['fuzz_skipped'])}) | `pytest tests/fuzz -q` |",
         f"| اختبارات الفازنج | {values['fuzz_tests']} | `pytest tests/fuzz -q --collect-only` |",
         f"| أهداف الفازنج | {values['fuzz_targets']} | `tests/fuzz/hostile.py` (`TARGETS`) |",
@@ -242,7 +242,7 @@ def cheap_numbers() -> dict[str, Any]:
     files, with_tests = _test_files()
     targets, seeds = _fuzz_shape()
     return {
-        "head": _run(["git", "rev-parse", "--short", "HEAD"]).strip(),
+        "head": record_head(),
         "fuzz_tests": _collected("tests/fuzz"),
         "fuzz_targets": targets,
         "fuzz_seeds": seeds,
@@ -260,10 +260,29 @@ def _declared_fuzz(text: str) -> tuple[int, int]:
     return (int(match.group(2)), int(match.group(3))) if match else (0, 0)
 
 
+def record_head() -> str:
+    """النسخة والكوميت من `BUILD-RECORD.md` — الحقيقة اللي الملف بيتنشر عليها.
+
+    الرقم القديم كان `git rev-parse --short HEAD` من المستودع الخاص، والملف
+    بيتنشر من المرآة العامة — فكان بيشاور على كوميت مش موجود في المستودع اللي
+    الملف جوّه (مراجعة ٢٩ ديسمبر ٢٠٢٦). اللي أي حد يقدر يتأكد منه هو الـtag
+    والكوميت بتاع الإصدار، وهما مكتوبين في السجل.
+    """
+    if not RECORD.is_file():
+        return ""
+    version = sha = ""
+    for line in RECORD.read_text(encoding="utf-8").splitlines():
+        if line.startswith("version:"):
+            version = line.split(":", 1)[1].strip()
+        elif line.startswith("sha:"):
+            sha = line.split(":", 1)[1].strip()[:7]
+    return f"v{version} @ {sha}" if version and sha else ""
+
+
 def block_head(text: str | None = None) -> str:
     """الرأس اللي البلوك بيقول إن الأرقام اتقاست عليه."""
     body = DOC.read_text(encoding="utf-8") if text is None else text
-    match = re.search(r"\| الرأس \| `([0-9a-f]{7,40})` \|", body)
+    match = re.search(r"\| الرأس \| `([^`]+)` \|", body)
     return match.group(1) if match else ""
 
 
@@ -272,36 +291,19 @@ def block_head(text: str | None = None) -> str:
 ALLOWED_LAG = 1
 
 
-def _head_problem(head: str) -> str:
-    """الرأس اللي في البلوك لازم يكون كوميت في الهيستوري وسلف للرأس الحالي."""
-    if not head:
+def _head_problem(cited: str) -> str:
+    """الرأس المذكور لازم يطابق `BUILD-RECORD.md`، وساعتها هو كوميت موجود فعلًا.
+
+    مفيش أي `git` هنا: الملف بيتنشر من المرآة، والسجل هو مصدر الحقيقة اللي
+    بيقوله. الرقم اللي مش في السجل بيبقى ادّعاء مش قياس.
+    """
+    if not cited:
         return "the block has no head row"
-    exists = subprocess.run(
-        ["git", "cat-file", "-e", f"{head}^{{commit}}"], cwd=ROOT, capture_output=True, check=False
-    )
-    if exists.returncode != 0:
-        return f"the head row cites {head}, which is not a commit in the history"
-    ancestor = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", head, "HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        check=False,
-    )
-    if ancestor.returncode != 0:
-        return f"the head row cites {head}, which is not an ancestor of HEAD"
-    counted = subprocess.run(
-        ["git", "rev-list", "--count", f"{head}..HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    lag = int((counted.stdout or "0").strip() or 0)
-    if lag > ALLOWED_LAG:
-        return (
-            f"the head row cites {head}, which is {lag} commits behind HEAD; "
-            f"the declared allowance is {ALLOWED_LAG}. Run --write."
-        )
+    expected = record_head()
+    if not expected:
+        return "there is no BUILD-RECORD.md to take the head from"
+    if cited.strip() != expected:
+        return f"the head row cites {cited}, but the release record says {expected}"
     return ""
 
 

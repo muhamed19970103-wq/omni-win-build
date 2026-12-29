@@ -44,6 +44,12 @@ EXCLUDED: dict[str, str] = {
         "hostile files; what this function adds is label and column geometry, which the "
         "synthetic statements in tests/test_pdf_statement_boundaries.py cover"
     ),
+    "imports/statement.py:read_statement_details": (
+        "a thin wrapper: it calls read_statement_file, which the matrix drives with every hostile "
+        "statement file, and returns the same rows plus the account and the opening balance that "
+        "the reader already put on the object. It parses nothing of its own, so a target here "
+        "would fuzz read_statement_file a second time"
+    ),
     "connectors/drift.py:load_contract": (
         "a connector contract is configuration the user writes for their own database, not an "
         "import format; its refusal path is covered by tests/test_connectors_drift.py"
