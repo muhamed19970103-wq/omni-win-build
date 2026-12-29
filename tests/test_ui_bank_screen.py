@@ -311,3 +311,51 @@ def test_a_pdf_statement_carries_its_account_number(tmp_path: Path) -> None:
     pdf.write_bytes(b"%PDF-1.4\n")  # مفيش قارئ بيرجّع رقم حساب من PDF لسه
     _fmt, _rows, account, _opening = read_statement_details(pdf)
     assert account is not None, "مفيش رقم حساب من PDF"
+
+
+def test_a_refused_file_clears_the_account_line_of_the_statement_before_it(
+    tmp_path: Path,
+) -> None:
+    """كشف سليم بعده ملف مش كشف: رقم الحساب القديم مايفضلش على الشاشة.
+
+    ده اللي السطر اتبنى عشان يمنعه — رقم حساب مستند مش اللي على الشاشة.
+    (مراجعة ٢٩ ديسمبر: `open_statement` كان بيرفض من غير `_show_details()`.)
+    """
+    screen = BankScreen("light")
+    assert screen.open_statement(_statement(tmp_path))
+    assert "EG38" in screen.details_text()
+
+    not_a_statement = tmp_path / "invoice.txt"
+    not_a_statement.write_text("ده ملف فاتورة، مش كشف حساب.\n", encoding="utf-8")
+    assert screen.open_statement(not_a_statement) is False
+    assert "مرفوض" in screen.info_text()
+    assert screen.details_text() == ""
+
+
+def test_the_open_button_clears_the_account_line_when_the_next_file_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """الزرار الحقيقي «افتح كشف»، مرتين: كشف سليم بعده ملف مرفوض.
+
+    نفس مسار المستخدم: كشف CAMT سليم → السطر بيقول رقم الحساب. بعدها ملف مش
+    كشف من نفس الزرار → الشاشة بتقول «مرفوض»، والسطر **لازم** يفضى. ده البند
+    اللي المراجعين لقوه: رقم حساب مستند مش اللي على الشاشة (٢٩ ديسمبر ٢٠٢٦).
+    """
+    from PySide6.QtWidgets import QFileDialog
+
+    screen = BankScreen("light")
+    good = _statement(tmp_path)
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(good), ""))
+    )
+    screen._open.click()
+    assert "EG38" in screen.details_text()
+
+    junk = tmp_path / "not-a-statement.xml"
+    junk.write_text("<root><nothing/></root>", encoding="utf-8")
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(junk), ""))
+    )
+    screen._open.click()
+    assert "مرفوض" in screen.info_text()
+    assert screen.details_text() == ""

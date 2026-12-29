@@ -102,6 +102,20 @@ jobs:
           $ErrorActionPreference = "Stop"
           python scripts/prove_dpapi_on_this_machine.py
           if ($LASTEXITCODE -ne 0) { throw "the project key is not wrapped by this Windows account" }
+      # الأرقام اللي `docs/START-HERE.md` بيتبني عليها بتتقاس **هنا**، على نفس
+      # الشجرة اللي هتتسلّم، لأن جوب النشر ماعندهوش الحزمة (مش بيشغّل pytest
+      # ولا ruff ولا `omni --version`). قبل كده جوب النشر كان بيكتب
+      # `BUILD-RECORD.md` بعد السويت ويحط الـtag على كوميت السجل — فالشجرة اللي
+      # اتسلّمت عمرها ما هي الشجرة اللي اتستت، و`START-HERE` عند الـtag كان
+      # لسه بيوصف الإصدار اللي قبله (مراجعة ٢٩ ديسمبر ٢٠٢٦).
+      - name: Measure the numbers START-HERE is built from
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python scripts/start_here_numbers.py | Set-Content start-here-numbers.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw "start_here_numbers.py failed" }
+          python -c "import json;d=json.load(open('start-here-numbers.json',encoding='utf-8'));print('measured:',d['test_files'],'files,',d['fuzz_tests'],'fuzz tests,',d['formatted_files'],'formatted,',d['version'])"
+          if ($LASTEXITCODE -ne 0) { throw "start-here-numbers.json is not valid JSON" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -110,6 +124,12 @@ jobs:
             suite.log
             suite-line.txt
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: start-here-numbers
+          path: start-here-numbers.json
+          if-no-files-found: error
 
   button-sweep:
     name: Click through the application tabs
@@ -421,7 +441,12 @@ jobs:
     steps:
       # الشجرة محتاجة عشان سكربت سجل البناء (`scripts/build_record.py`) — السجل
       # بيتولّد من أرقام البناء نفسها، مش مكتوب بالإيد في أي مكان.
+      # و`fetch-depth: 0` عشان حارس `start_here_numbers.py --check`: بيدوّر على
+      # الكوميتات المذكورة في الوثائق، والـcheckout العميق ١ بيخلي أي مستودع
+      # يبان بشجرة واحدة فيتخطى الفحص بدل ما يعدّيه.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: omnianalyzer-windows-setup
@@ -432,6 +457,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: installer-check
+      - uses: actions/download-artifact@v4
+        with:
+          name: start-here-numbers
       - name: Size, hash, record, then tag the commit that carries the record
         env:
           GH_TOKEN: ${{ github.token }}
@@ -475,11 +503,27 @@ jobs:
           # اللي شايله. قبل كده كان الـtag بيتحط على كوميت البناء، والشجرة عنده
           # كانت لسه بتوصف النسخة اللي قبله (v0.1.13 قال 0.1.12) — الوثيقة
           # كانت بتوصل في الـasset بس، ومحمد بيقرا الشجرة.
+          #
+          # والسجل لوحده مش كفاية: `docs/START-HERE.md` بياخد رأسه من السجل،
+          # فكتابة السجل بتخلي بلوك الملف قديم — يعني الـtag كان بيتحط على شجرة
+          # حارسها ساقط. البلوك بيتولّد هنا من الأرقام المقيسة في جوب السويت،
+          # والحارس بيتشغّل **قبل** الـtag: لو سقط، الـrelease مبيتعملش.
+          python3 scripts/start_here_numbers.py --write --from start-here-numbers.json
+          if ! python3 scripts/start_here_numbers.py --check --from start-here-numbers.json; then
+            echo "the tree at the tag does not pass its own START-HERE guard — no release" >&2
+            exit 1
+          fi
+          git diff --stat
+          if git diff --quiet -- BUILD-RECORD.md docs/START-HERE.md; then
+            echo "record and START-HERE already describe this build"
+          else
           git -c user.name="omni-build" \
               -c user.email="omni-build@users.noreply.github.com" \
               commit -m "BUILD-RECORD ${version} (${GITHUB_SHA}، رن ${GITHUB_RUN_ID}) [skip ci]" \
               -m "السجل اتولّد من أرقام البناء في الجوب ده: ${bytes} بايت · sha256 ${hash}." \
-              BUILD-RECORD.md
+              -m "وSTART-HERE اتولّد من السجل ده + الأرقام المقيسة في جوب السويت، والحارس عدّى قبل الـtag." \
+              BUILD-RECORD.md docs/START-HERE.md
+          fi
           git push origin "HEAD:${GITHUB_REF_NAME}"
           target=$(git rev-parse HEAD)
           echo "record commit: ${target}"

@@ -589,21 +589,10 @@ class BankScreen(TokenWidget):
         try:
             fmt, rows, account, opening = read_statement_details(path)
         except Exception as error:  # الرفض من القارئ رسالة للمستخدم، مش انهيار
-            self._rows = []
-            self._line_count = None
-            self._format = ""
-            self._result = None
-            self._table.set_rows([])
-            self._set_stats()
-            self._summary.setText(
-                t(
-                    "shell.bank.refused",
-                    reason=arabic_reason(error, doing=t("shell.doing.read_statement")),
-                )
-            )
-            self._status_label.setText("")
-            self._run.setEnabled(bool(self._book))
-            return False
+            # فرع واحد للرفض، مش نسختين: النسخة اللي كانت هنا كانت بينها وبين
+            # `_refuse_statement` سطر `_show_details()` ناقص، فكشف مرفوض بعد كشف
+            # سليم كان بيسيب رقم حساب الكشف اللي قبله على الشاشة (مراجعة ٢٩ ديسمبر).
+            return self._refuse_statement(error)
         self._rows = list(rows)
         self._format = fmt
         self._result = None

@@ -180,6 +180,22 @@ asset from the text to test against; every result on a real client's assets is
 - الحالة: اتصلح — ٢٨ ديسمبر ٢٠٢٦
 - التست: `tests/test_ui_shell.py::test_a_disabled_danger_button_does_not_look_like_an_enabled_one`
 
+## DF-308 [CI · جوب النشر] — الـtag كان بيتحط على شجرة عمرها ما هي الشجرة اللي اتستت
+- الموضع: `.github/workflows/public-build.yml` (جوب `release`) + `scripts/start_here_numbers.py`.
+- العرض: جوب النشر بيكتب `BUILD-RECORD.md` **بعد** السويت، و`docs/START-HERE.md` بياخد صف رأسه من السجل، فكتابة السجل بتخلي البلوك قديم. الـtag بيتحط على كوميت السجل — يعني عند الـtag: السجل بيقول 0.1.49 و`START-HERE` لسه بيوصف 0.1.48. المراجعين قالوها بالحرف: «الشجرة اللي بتتسلّم عمرها ما هي الشجرة اللي اتستت».
+- المطلوب: الشجرة عند الـtag تعدّي حارسها هي، والحارس يتشغّل قبل الـtag مش بعده.
+- التصليح: جوب السويت بيقيس `start_here_numbers.py` على نفس الشجرة ويسلّمه كـ`start-here-numbers.json`؛ `start_here_numbers.py --from` بياخد الأرقام المقيسة (اللي محتاجة pytest/ruff/`omni --version` — مش موجودين في جوب النشر) ويحسب الرأس من السجل والكوميتات من الهيستوري؛ جوب النشر بينده `--write --from` ثم `--check --from` **قبل** `gh release create`، والـcheckout بقى `fetch-depth: 0` عشان الحارس يقرا التاريخ بدل ما يتخطاه.
+- التست: `tests/test_the_tag_is_guarded_by_its_own_tree.py` (الضابط السلبي: رجّع الوركفلو القديم ← ٤ تستات بتسقط) و`tests/test_build_record.py::test_a_commit_after_the_tag_is_explained_in_the_record`.
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦ (0.1.50)
+
+## DF-307 [UI · كشف البنك] — سطر «تفاصيل الحساب» بيسيب رقم حساب الكشف اللي قبله بعد رفض
+- الموضع: `src/omni/ui/shell/bank_screen.py` — `open_statement` (فرع الـ`except`).
+- العرض: كشف CAMT سليم → السطر بيقول `EG38…002 · 5,000.00`. بعدها ملف مش كشف من نفس الزرار → الشاشة بتقول «الكشف مرفوض» والسطر لسه شايل رقم الحساب القديم. رقم حساب مستند مش اللي على الشاشة — وده بالظبط اللي السطر اتبنى عشان يمنعه.
+- السبب: الرفض كان مكتوب مرتين. `_refuse_statement` (سطر ٥٨٣) و`_fail` (٥٦٤) بينادوا `_show_details()`، وفرع الـ`except` في `open_statement` (٥٩٠–٦٠٧) كان بينده كل حاجة إلا هو.
+- التصليح: فرع الـ`except` بينده `self._refuse_statement(error)` — نسخة واحدة من الرفض.
+- التست: `tests/test_ui_bank_screen.py::test_the_open_button_clears_the_account_line_when_the_next_file_is_refused` (الزرار الحقيقي «افتح كشف» على ملفين حقيقيين) و`test_a_refused_file_clears_the_account_line_of_the_statement_before_it` (الضابط السلبي: بترجيع الكود القديم بيسقط).
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦ (0.1.50)
+
 ## DF-306 [UI · كشف البنك] — رقم الحساب مش متسجّل من مسار PDF ولا مسار إكسل/CSV
 - الموضع: `src/omni/imports/pdf_statement.py` و`src/omni/analysis/bank_statement.py` (مسار الجدول).
 - العرض: سطر «تفاصيل الحساب» بيظهر برقم الحساب في OFX وMT940 وCAMT (التلاتة بيقروا `statement.account`)، وبيظهر بالرصيد الافتتاحي بس في مسار PDF وإكسل/CSV لأن محدش بيقرا رقم الحساب منهم.
@@ -2310,7 +2326,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **290 إدخال** — **174 مقفول**، **111 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ111 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **292 إدخال** — **176 مقفول**، **111 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ111 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

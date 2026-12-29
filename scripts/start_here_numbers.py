@@ -254,6 +254,39 @@ def cheap_numbers() -> dict[str, Any]:
     }
 
 
+MEASURED = (
+    "fuzz_tests",
+    "fuzz_passed",
+    "fuzz_skipped",
+    "fuzz_targets",
+    "fuzz_seeds",
+    "formatted_files",
+    "test_files",
+    "test_files_with_tests",
+    "version",
+)
+
+
+def numbers_from(path: Path) -> dict[str, Any]:
+    """الأرقام المقيسة من ملف جوب السويت + اللي بيتحسب هنا (السجل والهيستوري).
+
+    جوب النشر بيشغّل على مكنة من غير الحزمة، فمش قادر يشغّل `pytest` ولا `ruff`
+    ولا `omni --version`. اللي بيشغّلهم هو جوب السويت — على **نفس الشجرة** —
+    وبيسلّمهم كملف. الرأس بيتقرا من `BUILD-RECORD.md` اللي لسه متكتب،
+    والكوميتات المذكورة من الهيستوري المحلي، فالحارس بيعدّي على شجرة الـtag.
+    """
+    if not path.is_file():
+        raise SystemExit(f"no measured numbers at {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    missing = [key for key in MEASURED if key not in data]
+    if missing:
+        raise SystemExit(f"{path} is missing {', '.join(missing)}")
+    values: dict[str, Any] = {key: data[key] for key in MEASURED}
+    values["head"] = record_head()
+    values["missing_commits"] = _missing_commits()
+    return values
+
+
 def _declared_fuzz(text: str) -> tuple[int, int]:
     """(passed، skipped) اللي في سطر الفازنج في الملف."""
     match = re.search(r"\| الفازنج \| (\d+) تست · (\d+) passed · (\d+) skipped", text)
@@ -378,7 +411,7 @@ def committed_block_problem(root: Path = ROOT) -> str | None:
     return None
 
 
-def verify(deep: bool = False) -> list[str]:
+def verify(deep: bool = False, measured: Path | None = None) -> list[str]:
     """حارس الأرقام: البلوك لازم يطابق الشجرة، مش بس يكون موجود.
 
     قبل كده `--check` كان بيتأكد إن البلوك موجود والرأس سليم، ومش بيقارن ولا
@@ -388,9 +421,12 @@ def verify(deep: bool = False) -> list[str]:
     if BEGIN not in text or END not in text:
         return [f"the doc does not carry the generated block ({BEGIN})"]
     problems: list[str] = []
-    values = cheap_numbers()
-    values["fuzz_passed"], values["fuzz_skipped"] = _declared_fuzz(text)
-    if not deep:
+    if measured is not None:
+        values = numbers_from(measured)
+    else:
+        values = cheap_numbers()
+        values["fuzz_passed"], values["fuzz_skipped"] = _declared_fuzz(text)
+    if measured is None and not deep:
         # عدّ pytest للفازنج بياخد دقيقة؛ الحارس السريع بياخد رقم الصف التاني
         # (`اختبارات الفازنج`) وبيقارن الاتنين. أي تعديل بإيد في واحد منهم
         # بيخليهم يتناقضوا، و`--write` (جوه البوابة) بيعيد الحساب الحقيقي.
@@ -423,6 +459,14 @@ def main() -> int:
     parser.add_argument("--write", action="store_true", help="حدّث البلوك في الملف")
     parser.add_argument("--check", action="store_true", help="ارجع بخطأ لو الأرقام مش مطابقة")
     parser.add_argument(
+        "--from",
+        dest="measured",
+        type=Path,
+        default=None,
+        metavar="JSON",
+        help="الأرقام المقيسة من جوب السويت (المكنة اللي بتشغّل pytest وruff)",
+    )
+    parser.add_argument(
         "--check-deep",
         action="store_true",
         help="نفس الفحص، وكمان عدّ pytest الحقيقي لاختبارات الفازنج (دقيقة)",
@@ -431,11 +475,11 @@ def main() -> int:
     # `numbers()` بيشغّل الفازنج كله (دقيقة)، والفحص مش محتاجه — كان بيتحسب
     # قبل الفحص فالحارس بياخد دقيقة وهو مش بيستخدمه.
     if arguments.check or arguments.check_deep:
-        problems = verify(deep=arguments.check_deep)
+        problems = verify(deep=arguments.check_deep, measured=arguments.measured)
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1 if problems else 0
-    values = numbers()
+    values = numbers_from(arguments.measured) if arguments.measured else numbers()
     if arguments.write:
         write(values)
     print(json.dumps(values, ensure_ascii=False, indent=2))
