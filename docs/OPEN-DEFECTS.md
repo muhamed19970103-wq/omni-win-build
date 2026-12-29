@@ -2336,7 +2336,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **178 مقفول**، **110 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ110 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **179 مقفول**، **109 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ109 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2934,7 +2934,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/phase-15-report.md:3` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:542` (P21-09 = خلص)
 - القياس: مقروء من الكود مش متشغّل. `docs/phase-15-report.md:3` بيقول «See the [phase report](00-phase15-report.md)» و`docs/00-phase15-report.md` مش موجود في الشجرة، وتقارير المراحل 0…13B كلها موجودة.
 - الأثر على محمد: مرحلة كاملة من غير تقرير مقروء، وأي حد بيتابع من التقارير هيتوه عند آخر مرحلة.
-- الحالة: مفتوح — مسجّل 2026-12-12
 
 ## DF-124 [REG-8 · السجل] — صفوف في السجل مش مقروءة أو قديمة
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:151` (P1-61) و`:480` (P17-20)
@@ -3274,7 +3273,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: ui/app.py:32 و ui/brand.py:62-67 بيحددوا الاتجاه من اللغة، لكن ui/window.py:95، ui/grid.py:782، ui/inspector.py:62، ui/rules_panel.py:68، ui/shell/palette.py:39، ui/shell/onboarding.py:112، ui/designer.py:142/226/325/549/656، ui/pipeline.py:197، ui/shell/b_shell.py:233 بيفرضوا RightToLeft من الكود
 - القياس: مقروء من الكود مش متشغّل — ماجرّبتش بناء `locale: "en"` من ملف هوية.
 - الأثر على محمد: مالوش أثر دلوقتي؛ بيبقى عيب لحظة ما حد يبيع نسخة إنجليزية.
-- الحالة: سؤال مفتوح — مسجّل 2026-12-12
 ## DF-162 [WIRE-2 · التوصيل] — الفحوص المحاسبية مكتوبة ومش موصولة، والمحرك فيه نسخة تانية منها
 - الموضع: src/omni/assurance/sod.py:85، src/omni/assurance/threeway.py:164، src/omni/assurance/vendors.py:61، src/omni/assurance/aging.py:78، src/omni/assurance/workingpaper.py:54، src/omni/assurance/sampling.py:119,167؛ والمكرر: src/omni/assurance/engine.py:435,737,934,960
 - القياس: grep على src/omni/ui وsrc/omni/cli = صفر نداء لـ check_sod / threeway.match / duplicate_vendors / age / workingpaper / mus_sample / stratified_sample. الشاشة بتنادي run_assurance بس (ui/shell/assurance_screen.py:21,593). ومقروء من الكود مش متشغّل: المحرك بيستخدم try_cast (engine.py:449)، فعمود ترقيمه نصي زي INV-000123 بيخرج من فحص الفجوات.
@@ -3346,7 +3344,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   `omni X.Y.Z (engine …)` في الوثائق التشغيلية بـ`omni.__version__`، ويرفض اسم مثبّت بإصدار قديم
   إلا في سطر تاريخي (بيشاور على `BUILD-RECORD` أو سطر مقتبس). التجربة العكسية على الوثائق القديمة:
   **`3 failed`**.
-- الحالة: اتصلح — 17 ديسمبر 2026
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:64,73,76,89`، `README-BUILD.md:58`، `docs/START-HERE.md:92,146,152`، `docs/dev/guide.md:81,180` مقابل `src/omni/__init__.py:22`
 - القياس: `omni version` → `omni 0.1.7 (engine 0.1.0)`؛ `omni-desktop --version` → `OmniAnalyzer 0.1.7`. والوثيقة بتقول «لو طلع أي حاجة غير 0.1.0 بلاش تكمل للمثبت»
 - الأثر على محمد: الباني بيشوف 0.1.7، يقارن بـ0.1.0، يفتكر البناء غلط ويوقف الشغل وهو سليم.
@@ -3456,7 +3453,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-186 [AR-15 · العربي] — اسم محمد ووظيفته مطبوعين في الشريط الجانبي لكل عميل [مانع]
 - الموضع: `src/omni/ui/identity.py` (البطاقة) و`src/omni/ui/widgets/chrome.py:870` (الرسم).
 - **اتصلّح** (17 ديسمبر 2026): الاسم والوظيفة بقوا من الترخيص (`active.current().holder` و`edition`)، والنسخة اللي بلا ترخيص بتقول «مستخدم» و«حساب محلي» — مفيش اسم شخص في نصوص الواجهة. الحارس: `tests/test_sidebar_names_the_licence_holder.py` = **`3 passed`** (مفيش اسم في الكتالوج · بلا ترخيص = «مستخدم» · صاحب الترخيص هو الاسم والأحرف الأولى `ش.ا`).
-- الحالة: اتصلح — 17 ديسمبر 2026
 - الموضع: src/omni/branding/strings/ar.json:562-563 و src/omni/ui/shell/b_shell.py:243-252
 - القياس: بحث في الشجرة: الكارت بياخد `t("shell.sidebar.user_name")` و`t("shell.sidebar.user_role")` مباشرة، والقيم «محمد حسين شيديد» و«محاسب قانوني»، ومفيش setter ولا ربط بترخيص أو مستخدم.
 - الأثر على محمد: أي نسخة بتتبيع هتفتح واسمه مكتوب فيها إنه هو اللي داخل.
@@ -3467,7 +3463,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-187 [AR-16 · العربي] — المنتج اسمه اتنين: OmniAnalyzer و«المحلل الاحترافي» [مانع]
 - الموضع: `src/omni/ui/components/gallery.py:75` · `README-BUILD.md:1` · `docs/feature-sheet.md:1`.
 - **اتصلّح** (17 ديسمبر 2026): الشاشات كانت اتوحّدت على «OmniAnalyzer» (الكتالوج نضيف: التست القديم بيفحصه)، والباقي كان معرض المكوّنات (سطر نموذجي مكتوب بإيد) وعنوانين في الوثائق. التلاتة بقوا الاسم الواحد: المعرض بياخد `t("shell.home.product_name")`، والوثيقتين اتغيّر عنوانهم. الحارس الجديد: `tests/test_ui_first_impression_arabic.py::test_no_source_file_still_carries_the_second_name` بيمشي على `src/` + الوثيقتين ويفشل لو الاسم التاني رجع — تجربة عكسية: **`1 failed`** على الكود القديم، والملف كله **`15 passed`** بعده.
-- الحالة: اتصلح — 17 ديسمبر 2026
 - الموضع: src/omni/ui/window.py:94 و241 مقابل src/omni/branding/strings/ar.json:393 و457
 - القياس: بحث في الشجرة: شريط العنوان `f"OmniAnalyzer — {dataset_label}"`، والشاشة الرئيسية `t("shell.home.product_name")` = «المحلل الاحترافي»، وشاشة الترحيب نفس الاسم.
 - الأثر على محمد: العميل بيشوف اسمين لمنتج واحد، والتاني هو نفسه اسم تبويب في محلل المحاسبين، ومحمد اعترض قبل كده على خلط المنتجين.
@@ -3490,7 +3485,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-190 [AR-01 · العربي] — سطر حصيلة شاشة التحليل بيطلع بجمع مكسور [مانع]
 - الموضع: `src/omni/ui/shell/analysis.py:207` (`set_frame`).
 - **اتصلّح** (17 ديسمبر 2026): السطر بيمرّر العدّادات على `count_of` (`shell.analysis.noun.rows` / `noun.columns` / `noun.duplicates`). القياس من الشاشة نفسها: ٣ صفوف وعمودين → **«3 صفوف · عمودين · مفيش صفوف مكررة»**؛ ١١ صفًا → «11 صفًا»؛ صف واحد → «صف واحد». الحارس: `tests/test_analysis_summary_says_the_count_in_its_form.py` = **`4 passed`** (٣ صفوف · عمودين · ١١ صفًا · صف واحد).
-- الحالة: اتصلح — 17 ديسمبر 2026
 - الموضع: src/omni/branding/strings/ar.json:79 و src/omni/ui/shell/analysis.py:203
 - القياس: شغّلت الكتالوج: `t("shell.analysis.summary", rows="3", columns=2, duplicates=0)` طلع «3 صفًا · 2 عمودًا · 0 صفًا مكررًا».
 - الأثر على محمد: أول سطر في تبويب التحليل، وهو التبويب اللي بيحكم منه على جودة البرنامج.
@@ -3507,7 +3501,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-192 [AR-03 · العربي] — شرايح شريط المشروع بتكتب «3 صف» و«5 عمود» [مانع]
 - الموضع: `src/omni/ui/window.py:420` (شريط الحالة) · `src/omni/ui/pipeline.py:106` · `src/omni/ui/inspector.py:126`.
 - **اتصلّح** (17 ديسمبر 2026): التلاتة كانوا بيحطوا «{rows} صفًا • {columns} عمودًا» جوّه f-string على أي عدد؛ بقوا يستخدموا العدّاد `count_of` (`shell.project.rows` / `shell.project.columns`). القياس: ٣ صفوف و٥ أعمدة بقت **«3 صفوف • 5 أعمدة»** (كانت «3 صفًا • 5 عمودًا»)، و11 → «11 صفًا»، و100 → «100 صف»، و1 → «صف واحد»، و2 → «صفّان». الحارس: `tests/test_project_bar_counts_agree_with_the_noun.py` = **`3 passed`** (الصيغ · حارس مصدري بيمنع رجوع «صفًا/عمودًا» جوّه f-string في أي شاشة) — تجربة عكسية على الكود القديم: `1 failed`.
-- الحالة: اتصلح — 17 ديسمبر 2026
 - الموضع: src/omni/branding/strings/ar.json:617-618 و src/omni/ui/shell/controller.py:1584-1585
 - القياس: شغّلت الكتالوج: `t("shell.project.rows", count="3")` طلع «3 صف»، و`t("shell.project.columns", count="5")` طلع «5 عمود».
 - الأثر على محمد: الشريط ظاهر على طول فوق أي جدول مفتوح.
@@ -3526,7 +3519,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس: بحث: installer.nsi فيه صفر سطر لغة (لا LangString ولا MUI_LANGUAGE)، وbuild-win.ps1 بينادي `makensis packaging\installer.nsi`. المثبّت العربي الوحيد هو MSI في packaging/wix، ومش هو اللي بيتبنى.
 - الأثر على محمد: العميل بيعدي على صفحات إنجليزي (Next/Install/Cancel) قبل ما يفتح برنامج عربي.
 - **اتصلّح** (17 ديسمبر 2026): `packaging/installer.nsi` بقى MUI2 مع `!insertmacro MUI_LANGUAGE "Arabic"`، والصفحات بقت `MUI_PAGE_DIRECTORY` و`MUI_PAGE_INSTFILES` و`MUI_UNPAGE_CONFIRM` و`MUI_UNPAGE_INSTFILES` بدل `Page directory`/`Page instfiles` الخام. أقسام التثبيت والإزالة بقت نصوص عربية (`$(INSTALL_SECTION)` · `$(UNINSTALL_SECTION)`)، و«البرامج والمميزات» بقى فيه وصف عربي (`Comments`). الحارس: `tests/test_installer_speaks_arabic.py` = **`4 passed`** — تجربة عكسية على الملف القديم: **`3 failed`**؛ و`tests/test_packaging_completeness.py` = `8 passed`.
-- الحالة: اتصلح — 17 ديسمبر 2026 (**غير متحقّق بالتشغيل**: مفيش makensis على جهازي؛ التحقق الحقيقي هو جوب بناء المثبّت على ويندوز، واللي هيقول لو `MUI2` أو ملف اللغة العربية ناقص)
 
 - **السبب الحقيقي للفشل وقت التشغيل** (18 ديسمبر 2026، تشغيل `50192165686`): سطر
   `Section "$(UNINSTALL_SECTION)"` في `installer.nsi` — نص لغة عربي في مكان اسم سكشن — NSIS قارءه
@@ -3860,7 +3852,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الحالة: fixed 18af414 — مسجّل 2026-12-12
 
 ## DF-234 [PERF-13 · الأداء] — زرار «ملف قياس» لسه متزامن على خيط الواجهة
-- الحالة: **اتصلح** — الكوميت `662eb40` (١٢ ديسمبر ٢٠٢٦)؛ الإدخال كان لسه مكتوب «مفتوح» لحد ٢٥ ديسمبر.
 - الموضع: `src/omni/ui/shell/import_screen.py` ← `controller.py:1048-1051`
 - القياس/الإصلاح: القراءة نفسها بقت محدودة (DF-233)، وبقت بتتنفّذ على `TaskRunner` مش على خيط الواجهة: `start_measurement_preview()` بترجّع فورًا، والزرارين بيتقفلوا، ومؤشر `measurementBusy` بيظهر، والحالة بتقول «بيقرا»، والنتيجة بترجع على خيط الواجهة في الأحداث.
 - **الدليل:** `tests/test_ui_import_measurement.py` — ١٢ passed، وفيهم قارئ بطيء (`time.sleep(0.4)` على الخيط التاني): التست بيسأل بعد النداء مباشرةً والزرار لسه مقفول والمؤشر ظاهر — لو النداء كان متزامن كان التست هيشوف الحالة بعد ما خلصت ويسقط. وضابط تاني: الرفض جاي من الخيط التاني بيوصل كرسالة بكوده، والزرار بيرجع يتفتح.
@@ -3875,7 +3866,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - التغطية: `tests/test_ui_import_measurement.py::test_a_preview_that_blows_up_says_so_instead_of_escaping_the_button` (اتظبط في الاختبار ده)
 
 ## DF-236 [PACK-12 · ضرائب] — الحزمة المسحوبة `accounting-eg-2026.2.0.json` فيها سطرين نصّهم اتحفظ غلط
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 - الموضع: `config/packs/accounting-eg-2026.2.0.json` `unsourced_items`
 - القياس/الإصلاح: مقفول كملاحظة بقرار: النسخة المسحوبة بتفضل ببايتاتها وشهادتها الأصلية (`pack-ledger.json` فيه بصمة sha256 ليها، وتعديل نصها بيكسر 8 تستات)، والنص المتصلّح مكانه الحزمة الحيّة 2026.3.0.
 - الحالة: closed as note — مسجّل 2026-12-12
