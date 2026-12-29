@@ -32,7 +32,7 @@ the files themselves so it cannot go stale.
 | `crash-ab-windows.yml` | `workflow_dispatch` | `crash-plain` · `crash-pumped` |
 | `diagnose-windows.yml` | `workflow_dispatch` | `diagnose` |
 | `goldens-windows.yml` | `push` (next, main) · `pull_request` (main) · `workflow_dispatch` | `goldens` · `pdf-pages` · `skips` · `crash` |
-| `soak-windows.yml` | `workflow_dispatch` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
+| `soak-windows.yml` | `workflow_dispatch` · `schedule` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
 | `pdf-text-windows.yml` | `workflow_dispatch` | `pdf-text` |
 | `ui-screenshots.yml` | `workflow_dispatch` | `screens` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
@@ -67,6 +67,7 @@ release. The guard is
 | `pull_request` | `security.yml` | فاحصات (CodeQL + dependency review)، مش رن تست، ومراجعة التبعيات مالهاش طريق غير الـPR نفسه |
 | `schedule` | `nightly.yml` | الفازنج كله (العدد الحالي من `scripts/start_here_numbers.py`) في حدود دقيقة على جهاز واحد، مش عملي على كل PR |
 | `push` على `next`/`main` و`pull_request` على `main` | `goldens-windows.yml` | الـgolden هو الحارس الوحيد على تغيير تصميم في ويندوز، وحراسة محدش بيشغّلها مش حراسة (DF-265). الجولة دي **بتقارن بس** ومبتولّدش: التوليد `workflow_dispatch` بمدخل `regen` بعد مراجعة مكتوبة |
+| `schedule` | `soak-windows.yml` | حرايس تصدير PDF (١٧ تست في `reporting-libreoffice`) وجلسة الثلاثين دقيقة (`session-windows`) بتتخطى في كل رن لأن LibreOffice مش متسطّب على مكنة السويت. رن أسبوعي (اتنين ٠٤:٠٠ UTC) بيسطّب المحوّل ويشغّلهم بجد. جوب ٢٠٠ دورة (`soak-ui`) مقفول على `workflow_dispatch` لأنه مش اختبار بل استنزاف |
 <!-- automatic:end -->
 
 الأسباب دي مكتوبة كمان في `tests/test_workflows_are_manual_only.py`، والتست بيمنع

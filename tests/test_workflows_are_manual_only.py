@@ -52,7 +52,14 @@ AUTOMATIC = {
     "nightly.yml": (
         "fuzz: 1,021 tests in 64 seconds, not practical on every pull request; "
         "the repository is public, so the minutes are free"
-    )
+    ),
+    "soak-windows.yml": (
+        "the PDF-export guards (17 tests in reporting-libreoffice) and the "
+        "thirty-minute session skip in every run because LibreOffice is not on "
+        "the build machine; a weekly Monday run installs the converter and runs "
+        "them for real. The 200-cycle job stays workflow_dispatch: it is a soak, "
+        "not a test"
+    ),
 }
 
 #: The one workflow that runs on a push to main. It is the cheap early warning
