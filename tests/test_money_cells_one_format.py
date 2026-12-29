@@ -31,8 +31,10 @@ from omni.ui.components.data_table import Column, DataTable
 MONEY_PATTERN = re.compile("^\u200e?-?\\d{1,3}(,\\d{3})*\\.\\d{2}$")
 
 #: ملفات العيّنة: موجودة على المكنة اللي بتشغّل التستات دي.
-EXPENSES_SAMPLE = Path("/tmp/expenses-2026.csv")  # noqa: S108 - عيّنة محلية
-BALANCE_SAMPLE = Path("/tmp/odoo-trial-balance.csv")  # noqa: S108 - عيّنة محلية
+#: عيّنات متتبَّعة في الشجرة — صغيرة ومولّدة، ومش بيانات عميل.
+DATA = Path(__file__).resolve().parent / "data"
+EXPENSES_SAMPLE = DATA / "expenses-2026.csv"
+BALANCE_SAMPLE = DATA / "odoo-trial-balance.csv"
 
 
 def _is_money_column(table: DataTable, position: int) -> bool:
@@ -90,8 +92,7 @@ def _expenses_table(app: QApplication) -> DataTable:  # noqa: ARG001 - the app m
     """جدول التحليل على ملف مصاريف حقيقي: الأرقام بتيجي Decimal من الاستيراد."""
     from omni.desktop import build_window  # noqa: PLC0415 - استيراد وقت الحاجة
 
-    if not EXPENSES_SAMPLE.exists():
-        pytest.skip("the expense sample is not on this machine")
+    assert EXPENSES_SAMPLE.is_file(), f"العيّنة المتتبَّعة مش موجودة: {EXPENSES_SAMPLE}"
     _app, window, _facts = build_window(["--file", str(EXPENSES_SAMPLE)])
     shell = window.shell
     shell.show_tab(shell.analysis)
@@ -137,8 +138,7 @@ def test_a_raw_number_in_a_money_column_is_caught(app: QApplication) -> None:  #
 
 def test_every_money_cell_in_every_screen_has_one_format(app: QApplication) -> None:  # noqa: ARG001
     """كل جدول في كل شاشة على ملف مصاريف حقيقي: مفيش خلية مبلغ خارج الصيغة."""
-    if not EXPENSES_SAMPLE.exists():
-        pytest.skip("the expense sample is not on this machine")
+    assert EXPENSES_SAMPLE.is_file(), f"العيّنة المتتبَّعة مش موجودة: {EXPENSES_SAMPLE}"
     tables = _window_tables(EXPENSES_SAMPLE)
     assert tables, "no tables were found, so the check proves nothing"
     checked = 0
@@ -153,8 +153,7 @@ def test_the_balance_card_money_cells_have_one_format(app: QApplication) -> None
     """بطاقة ميزان المراجعة: نفس الحارس على جدول تاني."""
     from omni.desktop import build_window  # noqa: PLC0415 - استيراد وقت الحاجة
 
-    if not BALANCE_SAMPLE.exists():
-        pytest.skip("the trial balance sample is not on this machine")
+    assert BALANCE_SAMPLE.is_file(), f"العيّنة المتتبَّعة مش موجودة: {BALANCE_SAMPLE}"
     _app, window, _facts = build_window(["--file", str(BALANCE_SAMPLE)])
     shell = window.shell
     shell.show_tab(shell.month_end)

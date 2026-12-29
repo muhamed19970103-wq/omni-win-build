@@ -11,6 +11,9 @@ import pytest
 
 from omni.analysis.bank_statement import analyse_bank_statement
 
+#: عيّنات الكشف المتتبَّعة في الشجرة — صغيرة ومولّدة، ومش بيانات عميل.
+DATA = __import__("pathlib").Path(__file__).resolve().parent / "data"
+
 
 def _statement() -> pl.DataFrame:
     return pl.DataFrame(
@@ -129,9 +132,8 @@ def test_the_bank_screen_shows_a_table_statement_and_its_walk() -> None:
     from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
     from omni.ui.shell.bank_screen import BankScreen  # noqa: PLC0415 - استيراد وقت الحاجة
 
-    source = Path("/tmp/bank-2026.csv")  # noqa: S108 - عيّنة محلية
-    if not source.exists():
-        pytest.skip("the statement sample is not on this machine")
+    source = DATA / "bank-2026.csv"
+    assert source.is_file(), f"العيّنة المتتبَّعة مش موجودة: {source}"
     create_app([])
     screen = BankScreen("light")
     assert screen.open_table_statement(source) is True
@@ -149,9 +151,8 @@ def test_the_bank_screen_names_the_broken_row() -> None:
     from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
     from omni.ui.shell.bank_screen import BankScreen  # noqa: PLC0415 - استيراد وقت الحاجة
 
-    source = Path("/tmp/bank-2026-broken.csv")  # noqa: S108 - عيّنة محلية
-    if not source.exists():
-        pytest.skip("the broken statement sample is not on this machine")
+    source = DATA / "bank-2026-broken.csv"
+    assert source.is_file(), f"العيّنة المتتبَّعة مش موجودة: {source}"
     create_app([])
     screen = BankScreen("light")
     assert screen.open_table_statement(source) is True
@@ -173,9 +174,8 @@ def test_the_four_cards_hide_until_a_reconciliation_runs() -> None:
     from omni.ui.app import create_app  # noqa: PLC0415 - استيراد وقت الحاجة
     from omni.ui.shell.bank_screen import BankScreen  # noqa: PLC0415 - استيراد وقت الحاجة
 
-    source = Path("/tmp/bank-2026.csv")  # noqa: S108 - عيّنة محلية
-    if not source.exists():
-        pytest.skip("the statement sample is not on this machine")
+    source = DATA / "bank-2026.csv"
+    assert source.is_file(), f"العيّنة المتتبَّعة مش موجودة: {source}"
     create_app([])
     screen = BankScreen("light")
     assert screen.open_table_statement(source) is True
