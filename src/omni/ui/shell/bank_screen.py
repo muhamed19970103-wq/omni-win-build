@@ -93,6 +93,7 @@ class BankScreen(TokenWidget):
         self._pdf_boundary_check: Any = None
         self._pdf_coverage: Any = None
         self._pdf_beside: Any = {}
+        self._pdf_account: str | None = None
         self._format = ""
         self._book: list[BookLine] = []
         self._book_balance: Decimal | None = None
@@ -342,6 +343,24 @@ class BankScreen(TokenWidget):
             return False
         return True
 
+    def _pdf_account_number(self, path: Path) -> str | None:
+        """رقم الحساب من ترويسة الصفحة الأولى، أو `None` لو مش واضح.
+
+        القواعد في `omni.imports.account_number`: الترويسة بس، لافتة من قايمة
+        مكتوبة، والقيمة لازم تكون رقم حساب صحيح الشكل. أي شك = مفيش رقم —
+        رقم الحساب اللي بيتقري غلط أسوأ من إنه ما يظهرش (DF-306).
+        """
+        from omni.imports.account_number import account_number_in, header_lines  # noqa: PLC0415
+        from omni.reporting.pdf_reader import page_texts  # noqa: PLC0415
+
+        try:
+            pages = page_texts(path)
+        except Exception:  # ملف مش مقروء: مفيش رقم، والشاشة بتقول إنه مش مقروء
+            return None
+        if not pages:
+            return None
+        return account_number_in(header_lines(pages[0]))
+
     def _read_pdf_rows(self, path: Path, report: Callable[[int], None]) -> PdfStatementReview:
         """Send the first page ahead, then review the full document on the worker."""
         from omni.export.pdf_workbook import preview_first_page_tables, read_tables  # noqa: PLC0415
@@ -360,6 +379,7 @@ class BankScreen(TokenWidget):
         from omni.imports.pdf_summary import beside_row_dates  # noqa: PLC0415
 
         self._pdf_beside = beside_row_dates(path)
+        self._pdf_account = self._pdf_account_number(path)
         review = review_pdf_statement(blocks, beside=self._pdf_beside)
         # الرصيدان المطبوعان بيتقروا من عنوانيهما هنا، على نفس الخيط، لأن ده
         # بيفتح الملف تاني. لو القراية نفسها سقطت، البند بيتقال غير مثبت.
@@ -424,6 +444,7 @@ class BankScreen(TokenWidget):
         if not review.movement_tables:
             return
         self._fill_pdf_preview(review)
+        self._show_details(account=self._pdf_account)
         self._pdf_issues = review.issues
         self._pdf_issue_index = 0
         self._pdf_jump.setVisible(bool(self._pdf_issues))
@@ -551,6 +572,7 @@ class BankScreen(TokenWidget):
     def _show_no_pdf_table(self) -> None:
         """مفيش جدول حركات في الـPDF: الشاشة تقول السبب والطريق البديل."""
         self._reset_pdf_preview()
+        self._pdf_account = None
         self._rows = []
         self._line_count = None
         self._format = ""

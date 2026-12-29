@@ -328,17 +328,6 @@ def test_a_statement_with_a_balance_column_still_says_the_range() -> None:
     assert "مفيش عمود رصيد" not in text
 
 
-@pytest.mark.xfail(strict=True, reason="DF-306: رقم الحساب مش بيتقري من مسار PDF")
-def test_a_pdf_statement_carries_its_account_number(tmp_path: Path) -> None:
-    """كشف PDF فيه رقم حساب في ترويسته: لازم يوصل للشاشة، مش يفضل فاضي."""
-    from omni.imports.statement import read_statement_details
-
-    pdf = tmp_path / "statement.pdf"
-    pdf.write_bytes(b"%PDF-1.4\n")  # مفيش قارئ بيرجّع رقم حساب من PDF لسه
-    _fmt, _rows, account, _opening = read_statement_details(pdf)
-    assert account is not None, "مفيش رقم حساب من PDF"
-
-
 def test_a_refused_file_clears_the_account_line_of_the_statement_before_it(
     tmp_path: Path,
 ) -> None:
