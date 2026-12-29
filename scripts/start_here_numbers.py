@@ -37,9 +37,27 @@ def _run(command: list[str]) -> str:
         cwd=ROOT,
         capture_output=True,
         text=True,
+        # UTF-8 صريح: على ويندوز `text=True` بيقرا بكوپة الجهاز (cp1252)، ومخرج
+        # `ruff` فيه مسارات عربية — القراءة الغلط هي أول حاجة تتلف قبل أي عدّ.
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     return (result.stdout or "") + (result.stderr or "")
+
+
+def _run_status(command: list[str]) -> tuple[str, int]:
+    """زي `_run`، ومعاه كود الخروج — عشان أداة فشلت تتفشل، مش ترجع صفر."""
+    result = subprocess.run(
+        command,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    return (result.stdout or "") + (result.stderr or ""), result.returncode
 
 
 def _collected(path: str) -> int:
@@ -49,11 +67,55 @@ def _collected(path: str) -> int:
     return int(match.group(1)) if match else 0
 
 
+#: علامات ruff لكل ملف محتاج تنسيق. الاتنين موجودين عبر الإصدارات: واحدة في
+#: المخرج العادي وواحدة في المختصر — والاعتماد على واحدة بس هو اللي ضيّع الرقم
+#: على ويندوز (DF-309).
+PER_FILE_MARKERS = ("Would reformat: ", "unformatted: ")
+
+#: جملة الحصيلة، بأشكالها: «N files would be reformatted» و«N files already formatted».
+SUMMARY_ALREADY = re.compile(r"(\d+) files? already formatted")
+SUMMARY_WOULD = re.compile(r"(\d+) files? would be reformatted")
+
+
+def _tracked_python_files() -> list[str]:
+    """ملفات `.py` المتتبَّعة تحت `src` و`tests` و`scripts` — نفس اللي ruff بيشوفه."""
+    listed, _code = _run_status(["git", "ls-files", "src", "tests", "scripts"])
+    return [line for line in listed.splitlines() if line.endswith(".py")]
+
+
 def _formatted_files() -> int:
-    """عدد الملفات اللي `ruff format --check` شافها."""
-    output = _run([sys.executable, "-m", "ruff", "format", "--check", "src", "tests", "scripts"])
-    match = re.search(r"(\d+) files? already formatted", output)
-    return int(match.group(1)) if match else 0
+    """عدد الملفات اللي ruff بيفرمتها وهي متنسّقة فعلًا.
+
+    قبل كده كان بيقرا سطر حصيلة واحد (`N files already formatted`)، وعلى ويندوز
+    السطر جه بشكل تاني فالدالة رجعت **صفر**: رن `52455515346` كتب
+    `"formatted_files": 0` في `START-HERE.md` والرقم الحقيقي ~١٢٤٨ (DF-309).
+    الرقم دلوقتي من عدّ الملفات المتتبَّعة ناقص اللي ruff قال عليها «محتاجة
+    تنسيق»، من أي من العلامتين أو من جملة الحصيلة — وأي فشل بيرفع خطأ بدل ما
+    يرجع صفر.
+    """
+    tracked = _tracked_python_files()
+    output, code = _run_status(
+        [sys.executable, "-m", "ruff", "format", "--check", "src", "tests", "scripts"]
+    )
+    if code not in (0, 1):
+        raise SystemExit(f"ruff format --check exited {code}: {output.strip()[:500]}")
+    would = sum(1 for line in output.splitlines() if line.startswith(PER_FILE_MARKERS))
+    if would == 0:
+        found = SUMMARY_WOULD.search(output)
+        would = int(found.group(1)) if found else 0
+    already = SUMMARY_ALREADY.search(output)
+    if would == 0 and already is None and tracked:
+        raise SystemExit(
+            "ruff format --check printed no count and no per-file line; "
+            f"refusing to publish a number. output was: {output.strip()[:500]}"
+        )
+    if would > len(tracked):
+        raise SystemExit(
+            f"ruff would reformat {would} files but only {len(tracked)} are tracked"
+        )
+    if already is not None and would == 0:
+        return int(already.group(1))
+    return len(tracked) - would
 
 
 def _test_files() -> tuple[int, int]:

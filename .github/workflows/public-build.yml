@@ -114,8 +114,11 @@ jobs:
           $ErrorActionPreference = "Stop"
           python scripts/start_here_numbers.py | Set-Content start-here-numbers.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw "start_here_numbers.py failed" }
-          python -c "import json;d=json.load(open('start-here-numbers.json',encoding='utf-8'));print('measured:',d['test_files'],'files,',d['fuzz_tests'],'fuzz tests,',d['formatted_files'],'formatted,',d['version'])"
-          if ($LASTEXITCODE -ne 0) { throw "start-here-numbers.json is not valid JSON" }
+          # صفر مش رقم: رن 52455515346 نشر "formatted_files": 0 في START-HERE.md
+          # والرقم الحقيقي ~١٢٤٨، لأن قياس ruff مالقاش العدّ فرجع 0 (DF-309).
+          # الأرقام دي بتتنشر في أول ملف أي حد بيقراه، فالصفر بيسقط الرن.
+          python -c "import json,sys;d=json.load(open('start-here-numbers.json',encoding='utf-8'));rows=('test_files','test_files_with_tests','fuzz_tests','formatted_files');print('measured:',', '.join(f'{k}={d[k]}' for k in rows),'|',d['version']);bad=[k for k in rows if not d.get(k)];sys.exit(1 if bad else 0)"
+          if ($LASTEXITCODE -ne 0) { throw "a number START-HERE publishes came back zero or missing — refusing to write it" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

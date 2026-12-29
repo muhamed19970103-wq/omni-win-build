@@ -357,6 +357,58 @@ def _check_md5_list(package: Path) -> None:
         raise PreflightError("بصمات MD5.txt مش مطابقة للملفات:\n" + "\n".join(stale[:10]))
 
 
+#: الحراس اللي بتفشل لما وركفلو يتغيّر والوثيقة أو الاستثناء مايتغيّرش معاه.
+WORKFLOW_GUARDS = (
+    "tests/test_ci_doc_matches_the_tree.py",
+    "tests/test_workflows_are_manual_only.py",
+)
+
+
+def changed_workflows(work: Path) -> list[str]:
+    """ملفات الوركفلو اللي اتغيّرت في الشجرة دي عن الكوميت اللي قبلها."""
+    def git(*arguments: str) -> str:
+        result = subprocess.run(
+            ["git", *arguments], cwd=work, capture_output=True, text=True, check=False
+        )
+        return result.stdout if result.returncode == 0 else ""
+
+    candidates: list[str] = []
+    for arguments in (("diff", "--name-only", "HEAD~1", "HEAD"),
+                      ("diff", "--name-only", "HEAD"),
+                      ("ls-files", "--others", "--exclude-standard")):
+        candidates.extend(git(*arguments).splitlines())
+    return sorted({
+        line.strip()
+        for line in candidates
+        if line.strip().startswith(".github/workflows/") and line.strip().endswith(".yml")
+    })
+
+
+def check_workflow_guards(work: Path) -> None:
+    """لو الوركفلو اتغيّر، حرايسه لازم تعدّي — قبل الرن مش بعده.
+
+    رن `52444144601` سقط بعد ٧٨ دقيقة سويت لأن `soak-windows.yml` أخد `schedule`
+    و`CI.md` والاستثناء مااتغيّروش. الحارس كان موجود؛ محدش شغّله (٢٩ ديسمبر ٢٠٢٦).
+    """
+    touched = changed_workflows(work)
+    if not touched:
+        print("   مفيش تغيير تحت .github/workflows — الحراس مش محتاجين")
+        return
+    print(f"   الوركفلو اتغيّر: {', '.join(touched)}")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", *WORKFLOW_GUARDS, "-q", "-p", "no:randomly"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        tail = (result.stdout or "") + (result.stderr or "")
+        raise PreflightError(
+            "الوركفلو اتغيّر وحارسه سقط:\n" + tail.strip()[-1500:]
+        )
+
+
 def run(work: Path, build: Path, package: Path | None = None) -> int:
     """نفّذ الفحوصات بالترتيب، واطبع سطر لكل واحد."""
     checks: tuple[tuple[str, Callable[[], object] | None], ...] = (
@@ -366,12 +418,13 @@ def run(work: Path, build: Path, package: Path | None = None) -> int:
         ("٤ شجرة البناء = شجرة العمل", lambda: check_trees_match(work, build)),
         ("٥ أرقام السجل", lambda: check_numbers(work)),
         ("٦ سياسة الشاشة (كتالوج وأرقام)", lambda: check_policy(work)),
+        ("٧ حرايس الوركفلو", lambda: check_workflow_guards(work)),
     )
     if package is not None:
         checks = (
             *checks,
             (
-                "٧ أرقام الحزمة تطابق BUILD-RECORD",
+                "٨ أرقام الحزمة تطابق BUILD-RECORD",
                 lambda: check_package_agrees_with_build_record(package),
             ),
         )
