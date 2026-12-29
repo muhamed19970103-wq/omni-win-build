@@ -1170,7 +1170,8 @@ says nothing about PDF output.
 
 ---
 ## DF-13 — A comparison that fails shows an empty table, and an empty table reads as «no differences»
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦. سطر الحالة كان غلط (اتضاف آليًا في ١٢ ديسمبر)، والكود والشاشة والتستات موجودين كلهم.
+- **المقاس على 0.1.53:** `compare()` بيمسك الاستثناء ويسجّله في اللوج ويحتفظ بيه (`last_error()`) ويكتب على الشاشة «المقارنة ما اشتغلتش: <السبب>» (`shell.cross_source.failed` في `ar.json:529` و`en.json:529`) ويمسح الجدول — يعني الجدول الفاضي مابقاش يتقري «مفيش فروق». و`pick_source()` بيرفض الاسم اللي مش في القايمة بصوت مسموع (`refused`) ويفضّي الاختيار. `pytest tests/test_ui_cross_source_screen.py` → **٣٣ passed**، منهم `test_a_failed_comparison_is_not_a_silent_empty_table` (بيتأكد إن `last_error()` من نوع `RuntimeError`) و`test_a_source_name_the_list_does_not_hold_is_refused_out_loud`.
 
 **Where:** `src/omni/ui/shell/cross_source_screen.py`, `compare()`.
 
@@ -2338,7 +2339,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **185 مقفول**، **103 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ103 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **186 مقفول**، **102 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ102 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
