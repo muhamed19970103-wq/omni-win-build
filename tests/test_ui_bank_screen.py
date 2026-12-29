@@ -286,3 +286,28 @@ def test_a_number_column_that_is_not_an_account_never_becomes_one() -> None:
     report = analyse_bank_statement(frame)
     assert report.checked is True
     assert report.account is None, report.account
+
+
+@pytest.mark.xfail(strict=True, reason="DF-305: سطر الملخص بيقول «من 0.00 إلى 0.00» لما مفيش عمود رصيد")
+def test_the_summary_never_invents_a_zero_balance() -> None:
+    """كشف من غير عمود رصيد: السطر يقول «مفيش رصيد»، مش «من 0.00 إلى 0.00»."""
+    import polars as pl
+    from omni.analysis.bank_statement import analyse_bank_statement
+
+    frame = pl.DataFrame(
+        {"التاريخ": ["2026-01-02"], "البيان": ["ACME"], "مدين": [100.0], "دائن": [None]}
+    )
+    screen = BankScreen("light")
+    screen.show_statement_report(analyse_bank_statement(frame))
+    assert "0.00" not in screen._summary.text(), screen._summary.text()
+
+
+@pytest.mark.xfail(strict=True, reason="DF-306: رقم الحساب مش بيتقري من مسار PDF")
+def test_a_pdf_statement_carries_its_account_number(tmp_path: Path) -> None:
+    """كشف PDF فيه رقم حساب في ترويسته: لازم يوصل للشاشة، مش يفضل فاضي."""
+    from omni.imports.statement import read_statement_details
+
+    pdf = tmp_path / "statement.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")  # مفيش قارئ بيرجّع رقم حساب من PDF لسه
+    _fmt, _rows, account, _opening = read_statement_details(pdf)
+    assert account is not None, "مفيش رقم حساب من PDF"
