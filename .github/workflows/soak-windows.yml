@@ -10,6 +10,11 @@ name: soak-windows
 # وجوب تاني في نفس الملف: مسار تصدير PDF (LibreOffice) اللي ١٧ تست محتاجاه.
 on:
   workflow_dispatch:
+  # الأسبوعي مش رفاهية: مسار تصدير PDF (LibreOffice) عنده ١٧ تست مابيشتغلوش
+  # تلقائيًا في أي نسخة، والملف ده كان `workflow_dispatch` يدوي بس — يعني حارس
+  # محدش بينده (مراجعة ٢٩ ديسمبر ٢٠٢٦). الجوب التقيل (٢٠٠ دورة) بيفضل يدوي.
+  schedule:
+    - cron: "0 4 * * 1"
 
 permissions:
   contents: read
@@ -20,6 +25,8 @@ env:
 jobs:
   soak-ui:
     name: Build and destroy the shell 200 times in one process
+    # ٩٠ دقيقة مكنة: بيتشغّل لما حد يطلبه، مش كل أسبوع.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 90
     steps:

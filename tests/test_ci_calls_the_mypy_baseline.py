@@ -27,3 +27,26 @@ def test_the_baseline_script_exists_and_is_not_a_stub() -> None:
     body = BASELINE.read_text(encoding="utf-8")
     assert "baseline" in body.lower()
     assert "def main" in body
+
+
+def test_the_pdf_export_tests_have_a_schedule_and_not_only_a_button() -> None:
+    """مسار تصدير PDF (LibreOffice) كان `workflow_dispatch` يدوي بس.
+
+    ١٧ تست بتشتغل في `soak-windows.yml` جوب `reporting-libreoffice`، والملف
+    ماكانش ليه `schedule` — يعني حارس محدش بينده (مراجعة ٢٩ ديسمبر ٢٠٢٦).
+    الجوب التقيل (٢٠٠ دورة) بيفضل يدوي عشان ماياكلش ٩٠ دقيقة كل أسبوع.
+    """
+    import yaml
+
+    workflow = (
+        Path(__file__).resolve().parents[1] / ".github/workflows/soak-windows.yml"
+    )
+    data = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+    triggers = data.get(True) or data.get("on") or {}
+    assert "schedule" in triggers, "soak-windows.yml مفيش له schedule"
+    assert triggers["schedule"], "schedule فاضي"
+    assert "workflow_dispatch" in triggers
+    soak = data["jobs"]["soak-ui"]
+    assert "workflow_dispatch" in str(soak.get("if", "")), (
+        "جوب ٢٠٠ دورة لازم يفضل يدوي، مش كل أسبوع"
+    )
