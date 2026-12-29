@@ -288,9 +288,12 @@ def test_a_number_column_that_is_not_an_account_never_becomes_one() -> None:
     assert report.account is None, report.account
 
 
-@pytest.mark.xfail(strict=True, reason="DF-305: سطر الملخص بيقول «من 0.00 إلى 0.00» لما مفيش عمود رصيد")
 def test_the_summary_never_invents_a_zero_balance() -> None:
-    """كشف من غير عمود رصيد: السطر يقول «مفيش رصيد»، مش «من 0.00 إلى 0.00»."""
+    """كشف من غير عمود رصيد: السطر يقول «مفيش عمود رصيد»، مش «من 0.00 إلى 0.00».
+
+    الصفر هنا رقم مخترع على شاشة محاسب — «مفيش رصيد» حقيقة، و«الرصيد صفر» مش
+    حقيقة (DF-305، اتصلح ٢٩ ديسمبر ٢٠٢٦).
+    """
     import polars as pl
     from omni.analysis.bank_statement import analyse_bank_statement
 
@@ -299,7 +302,30 @@ def test_the_summary_never_invents_a_zero_balance() -> None:
     )
     screen = BankScreen("light")
     screen.show_statement_report(analyse_bank_statement(frame))
-    assert "0.00" not in screen._summary.text(), screen._summary.text()
+    text = screen._summary.text()
+    assert "من 0.00 إلى 0.00" not in text, text
+    assert "مفيش عمود رصيد" in text, text
+
+
+def test_a_statement_with_a_balance_column_still_says_the_range() -> None:
+    """الطرف التاني: لما فيه عمود رصيد، «من كام لكام» بيفضل موجود."""
+    import polars as pl
+    from omni.analysis.bank_statement import analyse_bank_statement
+
+    frame = pl.DataFrame(
+        {
+            "التاريخ": ["2026-01-02", "2026-01-03"],
+            "البيان": ["ACME", "SALARY"],
+            "مدين": [100.0, None],
+            "دائن": [None, 500.0],
+            "الرصيد": [1000.0, 600.0],
+        }
+    )
+    screen = BankScreen("light")
+    screen.show_statement_report(analyse_bank_statement(frame))
+    text = screen._summary.text()
+    assert "من 900.00 إلى 600.00" in text, text
+    assert "مفيش عمود رصيد" not in text
 
 
 @pytest.mark.xfail(strict=True, reason="DF-306: رقم الحساب مش بيتقري من مسار PDF")

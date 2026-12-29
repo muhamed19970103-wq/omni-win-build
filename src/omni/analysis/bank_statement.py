@@ -127,14 +127,22 @@ class BankStatementReport:
         return self.total_in - self.total_out
 
     def movements_sentence(self) -> str:
-        """سطر الحركة: العدد، والداخل، والخارج، والرصيد من كام لكام."""
+        """سطر الحركة: العدد، والداخل، والخارج، والرصيد من كام لكام.
+
+        «من 0.00 إلى 0.00» مش رقم: لما الملف مفيهوش عمود رصيد، الحقيقة إن الرصيد
+        مش في الملف — والسطر بيقول كده بدل ما يخترع صفر. الرقم المخترع على شاشة
+        محاسب أسوأ من غياب الرقم (DF-305، ٢٩ ديسمبر ٢٠٢٦).
+        """
         if not self.usable:
             return "مفيش عمود مبلغ ولا مدين ودائن، فمفيش حركة تتقرا."
-        opening = number_text(self.opening, "money")
-        closing = number_text(self.closing, "money")
         inside = number_text(self.total_in, "money")
         outside = number_text(self.total_out, "money")
-        return f"{self.counted} حركة · داخل {inside} · خارج {outside} · من {opening} إلى {closing}."
+        head = f"{self.counted} حركة · داخل {inside} · خارج {outside}"
+        if not self.checked:
+            return f"{head} · مفيش عمود رصيد في الملف، فمفيش «من كام لكام»."
+        opening = number_text(self.opening, "money")
+        closing = number_text(self.closing, "money")
+        return f"{head} · من {opening} إلى {closing}."
 
     def headline(self) -> str:
         """جملة واحدة: الحركة، والرصيد، وتتابع الرصيد."""
