@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from omni.viz.axis import axis_ticks
+from omni.viz.design_style import ChartStyle
 from omni.viz.models import Channel, ChartSpec, DataRef, FieldRef, MarkType
 from omni.viz.render import RenderResult, render
 
@@ -32,7 +33,9 @@ SERIES: dict[str, list[float]] = {
 MARKS = (MarkType.COLUMN, MarkType.BAR, MarkType.LINE, MarkType.AREA, MarkType.POINT)
 
 
-def _render(mark: MarkType, values: list[float], target: Path) -> RenderResult:
+def _render(
+    mark: MarkType, values: list[float], target: Path, style: ChartStyle | None = None
+) -> RenderResult:
     rows = [{"الشهر": f"شهر {index}", "المبلغ": value} for index, value in enumerate(values)]
     spec = ChartSpec(
         chart_id="df09-shared-axis",
@@ -52,7 +55,7 @@ def _render(mark: MarkType, values: list[float], target: Path) -> RenderResult:
         created_at=datetime(2026, 12, 11, tzinfo=UTC),
         provenance_node_id="ds-df09",
     )
-    return render(spec, rows, target)
+    return render(spec, rows, target, style=style)
 
 
 @pytest.mark.parametrize("mark", MARKS, ids=lambda mark: mark.value)
@@ -92,3 +95,20 @@ def test_a_series_with_a_negative_value_reads_the_same_on_both_surfaces(
     assert list(result.value_ticks) == [float(tick) for tick in axis_ticks(values)]
     assert min(result.value_ticks) < 0.0
     assert 0.0 in result.value_ticks
+
+
+@pytest.mark.parametrize("mark", MARKS, ids=lambda mark: mark.value)
+@pytest.mark.parametrize("series", list(SERIES), ids=list(SERIES))
+def test_the_paper_keeps_the_shared_axis_under_a_paper_style(
+    mark: MarkType, series: str, tmp_path: Path
+) -> None:
+    """التقرير الحقيقي بيرسم بـ`ChartStyle`، والستايل ده بيحطّ محدّد matplotlib.
+
+    ``ChartStyle.grouped_numbers`` افتراضيًا ``True``، وساعتها الكود بينادي
+    ``MaxNLocator(nbins=4)`` قبل ما يحطّ علامات السلم المشترك. التستات اللي
+    فوق بترسم بلا ستايل، فالمسار اللي بيشتغل في التقرير فعلًا ما كانش متغطي:
+    لو ``set_ticks`` اتشال، المحور بيرجع لـ0/80/160/240/320 لسلسلة أعلاها ٣٠٠.
+    """
+    values = SERIES[series]
+    result = _render(mark, values, tmp_path / f"df09-style-{mark.value}.png", ChartStyle())
+    assert list(result.value_ticks) == [float(tick) for tick in axis_ticks(values)]
