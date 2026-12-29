@@ -1,15 +1,15 @@
-version: 0.1.48
-sha: cd1c64c055284374b1f9af2fb8bec4a4836f1c5b
-cut_at: 2026-12-28
-built_by: .github/workflows/public-build.yml, run 52399958602 on cd1c64c055284374b1f9af2fb8bec4a4836f1c5b.
+version: 0.1.52
+sha: 4d7a9403820f2b0fe1cba00f94565f3c27db6f2e
+cut_at: 2026-12-29
+built_by: .github/workflows/public-build.yml, run 52489370322 on 4d7a9403820f2b0fe1cba00f94565f3c27db6f2e.
 
-changes: 0.1.48 — المثبّت بيشتغل جنب السويت، وأمر البناء في الوثيقة بقى صح (٢٩ ديسمبر ٢٠٢٦)
+changes: 0.1.52 — سطر ملخص كشف البنك مابيقولش «من 0.00 إلى 0.00» لما مفيش رصيد (٢٩ ديسمبر ٢٠٢٦)
 
 the release asset:
-  OmniAnalyzer-Setup-0.1.48.exe, 205,526,894 bytes,
-  sha256 5099d1a0c946bea56c042dbb42e504fb2d53f0dd84fa8d0d34d3031db1f40c50
-  md5 a944915cea74044c4716d1308244b6d9
+  OmniAnalyzer-Setup-0.1.52.exe, 205,589,026 bytes,
+  sha256 76cdf24b707bda02afc1b2833ae25d9e94a343c61dda6fbed86f542f8f2feebb
+  md5 5902be507cee976c71d853af1eb9fd41
 
 measured:
-  suite: 8565 passed, 116 skipped, 3 xfailed in 3517.42s (0:58:37)
-  installer: installed --version: OmniAnalyzer 0.1.48 · --check: OmniAnalyzer 0.1.48: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
+  suite: 8609 passed, 97 skipped, 4 xfailed in 5420.33s (1:30:20)
+  installer: installed --version: OmniAnalyzer 0.1.52 · --check: OmniAnalyzer 0.1.52: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 17 تبويبًا • المظهر light commercial=False licence=open · uninstalled cleanly
