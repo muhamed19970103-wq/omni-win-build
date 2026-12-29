@@ -1981,7 +1981,7 @@ hide the same way.
 القياس: `pytest tests/fuzz/test_seed_reaches_success.py` → **46 passed in 1.64s**،
 والتجميع الكامل بيضمهم (7,621 تست).
 ## DF-31 — `startswith("-")` on a string that carries a direction mark
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦. سطر الحالة ده كان غلط: اتضاف آليًا في ١٢ ديسمبر على إدخال جسمه بيقول **Status: fixed**، فالبند فضل بيتعدّ مفتوح سنة كاملة بعد ما اتصلح.
 
 Once a negative amount is written with `\u200e` before the sign (LEFT-TO-RIGHT
 MARK, so the minus stays on the reading-left in an RTL cell), `text.startswith("-")`
@@ -2002,7 +2002,7 @@ that carries no mark yet, so they are correct today.
 **Status: fixed.** Tests: `test_reporting_export_defects.py`,
 `test_format_numbers.py`.
 ## DF-32 — two tests disagree about how a percentage rounds
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦. سطر الحالة ده كان غلط: اتضاف آليًا في ١٢ ديسمبر على إدخال جسمه بيقول **Status: fixed**، فالبند فضل بيتعدّ مفتوح سنة كاملة بعد ما اتصلح.
 
 `format_percent(0.25)` has two answers in this tree, and both are written down
 as rules:
@@ -2040,7 +2040,7 @@ The odd test was the one in `test_ui_render_chain.py`: it asserted `0.2%`
 `0.3%`, and `test_format_numbers.py::test_the_display_rule_rounds_half_up_and_nothing_else`
 guards the mode in the source itself, so the next reader measures before arguing.
 ## DF-33 — the changed-file CI gates only cover the last commit
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦. سطر الحالة ده كان غلط: اتضاف آليًا في ١٢ ديسمبر على إدخال جسمه بيقول **Status: fixed**، فالبند فضل بيتعدّ مفتوح سنة كاملة بعد ما اتصلح.
 
 `pr-checks.yml` computes its file list with
 `git diff --name-only "$BASE" HEAD`, where `BASE` is the pull request's base sha
@@ -2174,7 +2174,7 @@ axis — so a cell is a real hexagon. The centre formula itself is fixed: before
 it displaced the centre by `0.5 * q * stepy`, up to 55 units in a 100-unit plane,
 which drew the hexagons outside their own data (DF measured, now 2.79).
 ## DF-40 — the money font has no tabular figures, so digit widths differ
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦. سطر الحالة ده كان غلط: اتضاف آليًا في ١٢ ديسمبر على إدخال جسمه بيقول **Status: fixed**، فالبند فضل بيتعدّ مفتوح سنة كاملة بعد ما اتصلح.
 
 The grid paints numbers with the app font at `font_size("base")` and asks for the
 `tnum` feature (`CellDelegate._paint_words`). The app font is Tajawal, which has
@@ -2338,7 +2338,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **181 مقفول**، **107 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ107 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **185 مقفول**، **103 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ103 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
