@@ -109,3 +109,43 @@ def test_a_missing_installer_fails_loudly(tmp_path) -> None:
     )
     assert code == 2
     assert not (tmp_path / "out.md").exists()
+
+
+def test_a_commit_after_the_tag_is_explained_in_the_record(tmp_path: Path) -> None:
+    """السجل لازم يفسّر أي كوميت بعد الـtag، وإلا الحزمة تبان ناقصة (٢٩ ديسمبر ٢٠٢٦)."""
+    from scripts.build_record import build_record
+
+    installer = tmp_path / "OmniAnalyzer-Setup-0.1.49.exe"
+    installer.write_bytes(b"MZ" + b"\0" * 64)
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("## 0.1.49 — عنوان\n", encoding="utf-8")
+    text = build_record(
+        {
+            "version": "0.1.49",
+            "sha": "49f5df28",
+            "run": "52426706621",
+            "asset": installer.name,
+            "bytes": str(installer.stat().st_size),
+            "sha256": "ab" * 32,
+            "suite": "1 passed",
+            "after_tag": ["e9697c8f:adds a weekly schedule for the PDF tests, CI only"],
+        },
+        when=date(2026, 12, 29),
+        changelog=changelog,
+    )
+    assert "after the tag (not in this package):" in text
+    assert "e9697c8f — adds a weekly schedule" in text
+
+    plain = build_record(
+        {
+            "version": "0.1.49",
+            "sha": "49f5df28",
+            "run": "52426706621",
+            "asset": installer.name,
+            "bytes": str(installer.stat().st_size),
+            "sha256": "ab" * 32,
+        },
+        when=date(2026, 12, 29),
+        changelog=changelog,
+    )
+    assert "after the tag" not in plain

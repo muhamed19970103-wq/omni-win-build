@@ -38,6 +38,21 @@ def changes_for(version: str, changelog: Path) -> str:
     return found.group(0).lstrip("# ").strip()
 
 
+def after_tag_lines(entries: list[str]) -> list[str]:
+    """بلوك بالكوميتات اللي جت بعد الـtag — مش داخل الحزمة، ولازم تتفسّر في السجل."""
+    if not entries:
+        return []
+    lines = ["after the tag (not in this package):"]
+    for entry in entries:
+        sha, _, reason = entry.partition(":")
+        sha, reason = sha.strip(), reason.strip()
+        if not sha or not reason:
+            raise SystemExit(f"--after-tag needs <sha>:<reason>, got {entry!r}")
+        lines.append(f"  {sha} — {reason}")
+    lines.append("")
+    return lines
+
+
 def build_record(values: dict[str, str], *, when: date, changelog: Path) -> str:
     """نص السجل من قيم البناء."""
     missing = [name for name in REQUIRED if not str(values.get(name, "")).strip()]
@@ -53,6 +68,7 @@ def build_record(values: dict[str, str], *, when: date, changelog: Path) -> str:
         "",
         f"changes: {changes_for(values['version'], changelog)}",
         "",
+        *after_tag_lines(values.get("after_tag") or []),
         "the release asset:",
         f"  {values['asset']}, {asset_bytes:,} bytes,",
         f"  sha256 {values['sha256']}",
@@ -76,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asset-path", required=True, help="installer path, for bytes and md5")
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--suite", default="")
+    parser.add_argument("--after-tag", action="append", default=[],
+                        metavar="SHA:REASON", help="commit after the tag, and why it is not in the package")
     parser.add_argument("--installer-check", default="")
     parser.add_argument("--workflow", default=".github/workflows/public-build.yml")
     parser.add_argument("--changelog", default="CHANGELOG.md")
@@ -95,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
             "sha256": args.sha256,
             "md5": md5_of(asset),
             "suite": args.suite,
+            "after_tag": args.after_tag,
             "installer_check": args.installer_check,
             "workflow": args.workflow,
         },
