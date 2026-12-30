@@ -13,6 +13,7 @@ line has to print.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from collections.abc import Sequence
@@ -228,13 +229,26 @@ def bin2d(
         frame = connection.execute(sql, named).df()
         method = "bin"
     elif grid == "hex":
-        # flat-top hexes on axial coordinates: two half-shifted rectangular grids,
-        # and each point keeps the nearer centre
+        # السداسي المنتظم ليه نسبة واحدة بين الاتجاهين: عرض الخلية `√3·R`،
+        # والمسافة بين صفين `1.5·R`. الكود ده كان بيقيس كل اتجاه بخطوة منفصلة
+        # (`spanx/binsx` و`spany/binsy`)، فالشكل بيطلع سداسي ممدود، والتقريب
+        # في محاور مشدودة بيختار الخلية الأقرب في المقياس المشدود مش على الشاشة:
+        # ٤٠×٣٠ على مستوى ١٠٠×١٠٠ كان أبعد نقطة فيه ٢٫٧٩ من مركز خليتها.
+        # دلوقتي الحجم بيتحسب مرة واحدة من **أصغر** الخانتين، والشبكة بتنتهي
+        # قصيرة على المحور التاني بدل ما تتمدد.
+        radius = min(
+            span_x / (bins_x * math.sqrt(3.0)),
+            span_y / (bins_y * 1.5),
+        )
+        if radius <= 0:
+            radius = min(span_x, span_y) / max(bins_x, bins_y) / 2.0
+        step_hex_x = math.sqrt(3.0) * radius
+        step_hex_y = 1.5 * radius
         sql = f"""
             WITH scaled AS (
                 SELECT
-                    ({x_field} - $xmin) / $xspan * $binsx AS fx,
-                    ({y_field} - $ymin) / $yspan * $binsy AS fy,
+                    ({x_field} - $xmin) / $stepx AS fx,
+                    ({y_field} - $ymin) / $stepy AS fy,
                     {value_field or "NULL"} AS v
                 FROM {source}{where}{guard}
             ),
@@ -270,8 +284,11 @@ def bin2d(
                 FROM axial
             )
             SELECT
-                $xmin + (q + 0.5 * r + 0.5) * $stepx AS x,
-                $ymin + (r + 0.5) * $stepy AS y,
+                -- المركز بنفس تحويل المحاور اللي التقريب فوق بيفترضه: نقطة
+                -- إحداثياتها (q + r/2, r) بالظبط. أي إزاحة نص خلية هنا بتخلي
+                -- التقريب يختار خلية مش أقرب واحدة (كانت أبعد نقطة ٢٫٧٤).
+                $xmin + (q + 0.5 * r) * $stepx AS x,
+                $ymin + r * $stepy AS y,
                 {measure} AS value,
                 count(*) AS n
             FROM hexed
@@ -281,12 +298,8 @@ def bin2d(
         named |= {
             "xmin": min_x,
             "ymin": min_y,
-            "xspan": span_x,
-            "yspan": span_y,
-            "binsx": bins_x,
-            "binsy": bins_y,
-            "stepx": span_x / bins_x,
-            "stepy": span_y / bins_y,
+            "stepx": step_hex_x,
+            "stepy": step_hex_y,
         }
         frame = connection.execute(sql, named).df()
         method = "hexbin"

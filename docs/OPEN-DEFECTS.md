@@ -2169,9 +2169,24 @@ every point binned, the worst point sits 2.79 from its cell centre where a regul
 hexagon of that size covers 1.9, and 44 of the 1206 centres fall outside the
 plane (the boundary cells, which is expected).
 
-**Status: open.** The fix is to derive one step from the other — take the smaller
-of the two spans as the hexagon's size and let the grid end short on the longer
-axis — so a cell is a real hexagon. The centre formula itself is fixed: before
+**Status: fixed (30 December 2026, 0.1.53 tree).** The step is now derived from
+the hexagon instead of from the bin box: `R = min(spanx/(binsx·√3), spany/(binsy·1.5))`,
+`stepx = √3·R`, `stepy = 1.5·R`. Measured on the entry's own case (4000 uniform
+points, 100 × 100 plane, 40 × 30 grid): **worst distance 2.787 → 1.430**, against
+a regular hexagon's covering radius of 1.443; cells 1206 → 1675, every point
+binned, none dropped.
+
+The centre formula carried a second bug of the same family: it added half a cell
+in both directions (`q + r/2 + 0.5`, `r + 0.5`) while the cube round worked on
+`(q + r/2, r)`, so the rounding picked a cell that was not the nearest one even
+after the step was regular — measured 2.738 with the offsets in place. Removing
+them is what takes it to 1.430.
+
+Guard: `tests/test_hexbin_cells_are_regular.py` (5 tests: worst distance ≤ R on a
+square and a wide plane · the two steps keep the √3 : 1.5 ratio · the grid ends
+short instead of stretching). Negative control: with the old steps restored,
+**5 of 5 fail**. The viz/aggregate selection is **338 passed, 2 skipped** (both
+environment skips that predate this change). The centre formula itself is fixed: before
 it displaced the centre by `0.5 * q * stepy`, up to 55 units in a 100-unit plane,
 which drew the hexagons outside their own data (DF measured, now 2.79).
 ## DF-40 — the money font has no tabular figures, so digit widths differ
