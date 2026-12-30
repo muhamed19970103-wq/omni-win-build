@@ -44,6 +44,18 @@ NOT_ENFORCED: Final[tuple[str, ...]] = (
     "devices: gpu and other device handles are not restricted",
 )
 
+#: Every limit name the boundary knows about, whether or not this platform can
+#: enforce it. A name that leaves both :func:`enforced` and
+#: :func:`unavailable_limits` is a wall the report stopped mentioning, which is
+#: how a platform gap turns into a silent one (DF-42).
+ALL_LIMITS: Final[tuple[str, ...]] = (
+    ADDRESS_SPACE,
+    CPU_TIME,
+    FILE_SIZE,
+    OPEN_FILES,
+    CHILD_PROCESSES,
+)
+
 #: The limits a POSIX child enforces on itself through ``setrlimit``.
 POSIX_LIMITS: Final[tuple[str, ...]] = (ADDRESS_SPACE, CPU_TIME, FILE_SIZE, OPEN_FILES)
 #: The limits a Windows child is held to through a Job Object.
@@ -98,6 +110,17 @@ def enforced() -> tuple[str, ...]:
     return WINDOWS_LIMITS if WINDOWS else POSIX_LIMITS
 
 
+def unavailable_limits() -> tuple[str, ...]:
+    """The limit names this platform's own mechanism cannot express.
+
+    A Windows child is held by a Job Object, which caps its memory and the number
+    of processes it may start; it has no per-process CPU ceiling here, no
+    file-size ceiling and no open-handle ceiling. Those three are named as missing
+    so a report says what is not enforced instead of leaving them out.
+    """
+    return tuple(name for name in ALL_LIMITS if name not in enforced())
+
+
 def not_enforced() -> tuple[str, ...]:
     """The limit names no platform here enforces."""
     return NOT_ENFORCED
@@ -109,6 +132,7 @@ def report(limits: PluginLimits = DEFAULT_LIMITS) -> dict[str, Any]:
         "limits": limits.to_dict(),
         "enforced": list(enforced()),
         "not_enforced": list(NOT_ENFORCED),
+        "not_enforced_limits": list(unavailable_limits()),
     }
 
 

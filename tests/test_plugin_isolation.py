@@ -21,15 +21,21 @@ import pytest
 from omni.plugins import sdk
 from omni.plugins.limits import (
     ADDRESS_SPACE,
+    ALL_LIMITS,
     CHILD_PROCESSES,
+    CPU_TIME,
     DEFAULT_LIMITS,
+    FILE_SIZE,
+    OPEN_FILES,
     POSIX_LIMITS,
+    WINDOWS_LIMITS,
     PluginLimits,
     WindowsJob,
     child_environment,
     enforced,
     not_enforced,
     report,
+    unavailable_limits,
 )
 from omni.plugins.manifest import parse_manifest
 from omni.plugins.sandbox import PluginResult, run_in_sandbox
@@ -64,25 +70,41 @@ def call(
     )
 
 
-#: Windows job objects expose two of the five limits this file asserts. The
-#: product's own Windows limits are covered by tests/test_plugins_sandbox.py;
-#: this file checks the POSIX sandbox, so it is skipped there with the reason
-#: and the defect that records the gap (DF-42).
+#: What this platform's own mechanism enforces, and what it cannot express.
+#: Written per platform so the assertion is the same sentence on both: the set the
+#: boundary applies has to be the set this platform declares, on every platform.
+#: A Windows child is held by a Job Object (memory, process count); a POSIX child
+#: by ``setrlimit`` (memory, cpu, file size, open files) (DF-42).
+PLATFORM_LIMITS = WINDOWS_LIMITS if sys.platform == "win32" else POSIX_LIMITS
+PLATFORM_CANNOT_ENFORCE = (
+    (CPU_TIME, FILE_SIZE, OPEN_FILES) if sys.platform == "win32" else (CHILD_PROCESSES,)
+)
+
+#: The probes that need a POSIX mechanism to mean anything. Windows has no
+#: measured equivalent of either, so they stay off it rather than assert a
+#: platform fact this file never checked (DF-42).
 POSIX_ONLY = pytest.mark.skipif(
     sys.platform == "win32",
-    reason="POSIX limits only: Windows enforces address-space and child-processes (DF-42)",
+    reason="needs a POSIX mechanism; Windows has no measured equivalent (DF-42)",
 )
 
 
-@POSIX_ONLY
 def test_the_declared_limits_are_the_ones_the_platform_enforces() -> None:
-    """The enforced set is the POSIX set here, and the gaps are named, not implied."""
-    assert enforced() == POSIX_LIMITS
-    assert ADDRESS_SPACE in enforced()
-    assert CHILD_PROCESSES not in enforced()  # a POSIX run has no job object
+    """The enforced set is this platform's own, and the gaps are named, not implied."""
+    assert enforced() == PLATFORM_LIMITS
+    assert ADDRESS_SPACE in enforced()  # the one ceiling both platforms hold
+    assert (CHILD_PROCESSES in enforced()) is (sys.platform == "win32")
     gaps = " ".join(not_enforced())
     for name in ("network", "reads", "writes", "wall-clock", "devices"):
         assert name in gaps
+
+
+def test_a_limit_the_platform_cannot_enforce_is_named_not_dropped() -> None:
+    """Every limit is either enforced or reported missing; none quietly disappears."""
+    assert unavailable_limits() == PLATFORM_CANNOT_ENFORCE
+    assert set(enforced()).isdisjoint(unavailable_limits())
+    assert set(enforced()) | set(unavailable_limits()) == set(ALL_LIMITS)
+    assert report()["not_enforced_limits"] == list(PLATFORM_CANNOT_ENFORCE)
 
 
 def test_a_report_names_both_the_limits_and_the_gaps() -> None:
@@ -182,13 +204,12 @@ def test_a_timed_out_plugin_takes_its_grandchildren_with_it(tmp_path: Path) -> N
     assert not marker.exists(), "the plugin's grandchild outlived the kill"
 
 
-@POSIX_ONLY
 def test_a_result_says_which_limits_were_in_force(tmp_path: Path) -> None:
     """A caller that reports a plugin result can say which walls were up."""
     folder = plugin(tmp_path, "def run(payload):\n    return {'ok': True}\n")
     result = call(folder)
     assert result.ok is True, result.error
-    assert result.limits == POSIX_LIMITS
+    assert result.limits == PLATFORM_LIMITS
 
 
 def test_a_job_object_is_refused_where_windows_does_not_exist() -> None:
