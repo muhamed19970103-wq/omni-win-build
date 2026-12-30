@@ -1,0 +1,83 @@
+name: Benchmarks on Windows
+
+# Manual only. tests/test_workflows_are_manual_only.py holds every workflow in this
+# repository to that rule, and a benchmark run is a measurement, not a gate: it
+# answers "how long does this operation take on the machine we ship to", and the
+# numbers it produces are recorded in tests/BASELINE.json by a person who read them.
+#
+# One run per dispatch, on a fresh runner, so the three runs a baseline is built
+# from are three clean machines rather than three warm passes over one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: "صفوف ميزان المراجعة في مجموعة القياس"
+        required: false
+        default: "10000000"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  bench:
+    name: Measure the operations on windows-2022
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+      - name: Build the measurement dataset
+        shell: pwsh
+        env:
+          ROWS: ${{ inputs.rows }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $target = Join-Path $env:RUNNER_TEMP "omni-perf"
+          Write-Host ("dataset: " + $target + " rows=" + $env:ROWS)
+          python -m benchmarks.dataset --rows $env:ROWS --out $target
+          if ($LASTEXITCODE -ne 0) { throw "the dataset was not built" }
+          "OMNI_PERF_DATASET=$target" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Every operation, once, on this machine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m benchmarks.run --dataset $env:OMNI_PERF_DATASET --op all
+          if ($LASTEXITCODE -ne 0) { throw "the benchmark run failed" }
+      - name: Print the numbers and the machine they came from
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          Get-ChildItem benchmarks/results -Filter *.json | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object {
+            Write-Host ("result file: " + $_.FullName)
+            Get-Content $_.FullName
+          }
+      - name: Upload the result files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: benchmarks/results/*.json
+          if-no-files-found: warn
