@@ -163,7 +163,7 @@ def benchmark_errors(gates: list[dict], result: dict) -> list[str]:
 def main() -> int:
     """Check tracked golden bytes and any supplied CI evidence."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--job", choices=("suite-windows", "ui-windows"))
+    parser.add_argument("--job", choices=("suite-windows", "ui-windows", "ui-linux"))
     parser.add_argument("--test-log", type=Path, nargs="+")
     parser.add_argument("--benchmark-result", type=Path)
     parser.add_argument(

@@ -35,6 +35,7 @@ the files themselves so it cannot go stale.
 | `soak-windows.yml` | `workflow_dispatch` · `schedule` | `soak-ui` · `reporting-libreoffice` · `session-windows` |
 | `pdf-text-windows.yml` | `workflow_dispatch` | `pdf-text` |
 | `ui-screenshots.yml` | `workflow_dispatch` | `screens` |
+| `ui-windows.yml` | `workflow_dispatch` | `ui-windows` |
 | `pr-checks.yml` | `pull_request` · `workflow_dispatch` | `ubuntu` |
 | `security.yml` | `pull_request` · `workflow_dispatch` | `codeql` · `dependency-review` |
 | `verification.yml` | `workflow_dispatch` | `checks` · `dependencies` |
@@ -67,6 +68,10 @@ release. The guard is
 | `pull_request` | `security.yml` | فاحصات (CodeQL + dependency review)، مش رن تست، ومراجعة التبعيات مالهاش طريق غير الـPR نفسه |
 | `schedule` | `nightly.yml` | الفازنج كله (العدد الحالي من `scripts/start_here_numbers.py`) في حدود دقيقة على جهاز واحد، مش عملي على كل PR |
 | `push` على `next`/`main` و`pull_request` على `main` | `goldens-windows.yml` | الـgolden هو الحارس الوحيد على تغيير تصميم في ويندوز، وحراسة محدش بيشغّلها مش حراسة (DF-265). الجولة دي **بتقارن بس** ومبتولّدش: التوليد `workflow_dispatch` بمدخل `regen` بعد مراجعة مكتوبة |
+> **`ui-windows.yml` (DF-24):** الثمانية ملفات واجهة اللي في `ui-linux` بيتشغّلوا واحد واحد على `windows-2022`.
+> **بيقيس بس ومابيقفلش بوابة** (`continue-on-error`) لحد ما الأرقام تستقر — البرنامج بيتشحن لويندوز وكل قياس
+> الواجهة كان بيتقاس على لينكس.
+
 | `schedule` | `soak-windows.yml` | حرايس تصدير PDF (١٧ تست في `reporting-libreoffice`) وجلسة الثلاثين دقيقة (`session-windows`) بتتخطى في كل رن لأن LibreOffice مش متسطّب على مكنة السويت. رن أسبوعي (اتنين ٠٤:٠٠ UTC) بيسطّب المحوّل ويشغّلهم بجد. جوب ٢٠٠ دورة (`soak-ui`) مقفول على `workflow_dispatch` لأنه مش اختبار بل استنزاف |
 <!-- automatic:end -->
 
