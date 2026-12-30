@@ -60,6 +60,18 @@ jobs:
       # السويت كلها. مفيش ملف مستبعد: `import resource` في `benchmarks/ops.py`
       # بقى محمي، و`tests/test_p3_13_spill_benchmark.py` بيتخطى على ويندوز
       # بـ`skipif` (DF-258).
+      # نفس سؤال `windows.yml` اللي اتقفل: ملف `tests/test_ui_*.py` جديد لازم يكون
+      # له مكان معروف — إما في القائمة اللي بتتشغّل كل ملف في عملية لوحده، وإما في
+      # `scripts/ui_gate_suite_only.txt`. من غير ده الملف بيقع في النص: بيتشغّل جوّه
+      # السويت من غير ما حد يقرر، ومحدش بياخد باله (١٨ ملف كانوا كده في windows.yml،
+      # ٣٠ ديسمبر ٢٠٢٦).
+      - name: Every UI test file has a home
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python scripts/check_ui_gate_lists.py --workflow .github/workflows/public-build.yml
+          if ($LASTEXITCODE -ne 0) { throw "a UI test file has no gate: fix the lists named above" }
+
       - name: The whole suite, on this machine, before anything is built
         shell: pwsh
         run: |
