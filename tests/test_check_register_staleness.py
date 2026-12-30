@@ -83,3 +83,39 @@ def test_a_row_mentioning_a_fixed_defect_as_lesson_is_not_flagged(tmp_path, monk
     monkeypatch.setitem(module.stale_rows.__globals__, "DEFECTS", defects)
 
     assert module.stale_rows() == []
+
+
+def test_a_split_defect_does_not_inherit_its_siblings_status(tmp_path, monkeypatch) -> None:
+    """`DF-902` المفتوح مش بيتقري مقفول عشان `DF-902a` اتقفل.
+
+    العيوب المنفصلة بتاخد لاحقة حرفية، والنمط القديم كان بيقسم على `DF-\\d+` بس،
+    فقسم `DF-902` كان بيبلع `DF-902a` و`DF-902b` وبياخد آخر سطر حالة فيهم. النتيجة:
+    بند مفتوح بيتقري مقفول، والحارس بيفشل على صف سليم.
+    """
+    module = _script()
+    defects = tmp_path / "defects.md"
+    defects.write_text(
+        "## DF-902 — الأب\n- الحالة: مفتوح — مستني مدخل\n\n"
+        "## DF-902a — الجزء الأول\n- الحالة: اتصلح (30 ديسمبر 2026)\n\n"
+        "## DF-902b — الجزء التاني\n- الحالة: مفتوح — لسه\n",
+        encoding="utf-8",
+    )
+    register = tmp_path / "register.md"
+    register.write_text(
+        "| البند | نص | مطلوب | الحالة | الدليل |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| P9-98 | شيء | قصير | جزئي | DF-902 **مفتوح** ولسه |\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(module.stale_rows.__globals__, "REGISTER", register)
+    monkeypatch.setitem(module.stale_rows.__globals__, "DEFECTS", defects)
+    assert module.stale_rows() == []
+
+    # والطرف التاني: صف بيقول إن `DF-902a` مفتوح وهو مقفول — لازم يتلقط.
+    register.write_text(
+        "| البند | نص | مطلوب | الحالة | الدليل |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| P9-97 | شيء | قصير | جزئي | DF-902a **مفتوح** ولسه |\n",
+        encoding="utf-8",
+    )
+    assert module.stale_rows() == [("P9-97", "جزئي", ["DF-902a"])]

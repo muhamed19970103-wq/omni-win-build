@@ -1102,9 +1102,7 @@ Eastern-digit half needs training data from scans rather than clean pages.
 
 ---
 ## DF-08a — Desktop PDF import preview reads only the PDF text layer
-- **إعادة قياس على 0.1.53 (٢٩ ديسمبر ٢٠٢٦): اتصلح.** عشرين تركيبة (٤ سلاسل × ٥ أنواع رسم) على مسار التقرير الحقيقي بـ`ChartStyle()` (اللي بيحطّ `MaxNLocator(nbins=4)`): الورق والشاشة طلعوا **نفس العلامات في العشرين**، صفر فرق. ٣٠٠ → `[0,100,200,300]` · ٨٨٥ → `[0,200,…,1000]` · ١٢٣٤ → `[0,250,…,1250]` · ٩٧ → `[0,20,…,100]` — يعني الجدول اللي فوق (٠/٨٠/١٦٠/٢٤٠/٣٢٠) مابقاش بيحصل.
-- التست: `tests/test_df09_shared_axis.py` — التستات القديمة كانت بترسم **بلا ستايل**، فالمسار اللي بيشتغل في التقرير فعلًا (وفيه `MaxNLocator`) ما كانش متغطي. ضفت `test_the_paper_keeps_the_shared_axis_under_a_paper_style` (٢٠ حالة). الضابط السالب: شيل `value_axis.set_ticks(ticks)` → **٣٩ من ٤٧ سقطوا**؛ رجّعته → ٤٧/٤٧ عدّوا.
-- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦ (0.1.53)
+- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
 **Where:** `src/omni/imports/service.py`, `_pdf_rows` and `_preview_pdf`.
 
@@ -1120,7 +1118,9 @@ assume an empty preview means there are no numbers on the page.
 
 ---
 ## DF-09 — The dashboard axis and the exported report axis disagree
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- **إعادة قياس على 0.1.53 (٢٩ ديسمبر ٢٠٢٦): اتصلح.** عشرين تركيبة (٤ سلاسل × ٥ أنواع رسم) على مسار التقرير الحقيقي بـ`ChartStyle()` (اللي بيحطّ `MaxNLocator(nbins=4)`): الورق والشاشة طلعوا **نفس العلامات في العشرين**، صفر فرق. ٣٠٠ → `[0,100,200,300]` · ٨٨٥ → `[0,200,…,1000]` · ١٢٣٤ → `[0,250,…,1250]` · ٩٧ → `[0,20,…,100]` — يعني الجدول اللي فوق (٠/٨٠/١٦٠/٢٤٠/٣٢٠) مابقاش بيحصل.
+- التست: `tests/test_df09_shared_axis.py` — التستات القديمة كانت بترسم **بلا ستايل**، فالمسار اللي بيشتغل في التقرير فعلًا (وفيه `MaxNLocator`) ما كانش متغطي. ضفت `test_the_paper_keeps_the_shared_axis_under_a_paper_style` (٢٠ حالة). الضابط السالب: شيل `value_axis.set_ticks(ticks)` → **٣٩ من ٤٧ سقطوا**؛ رجّعته → ٤٧/٤٧ عدّوا.
+- الحالة: اتصلح — ٢٩ ديسمبر ٢٠٢٦ (0.1.53)
 
 **Where:** `src/omni/ui/shell/dashboard.py` draws the bars in the app;
 `src/omni/viz/render.py:1192` draws them for the exported report through
@@ -1759,7 +1759,7 @@ produces a difference that cancels, not one that doubles.
 ## DF-243 — `format_amount` crashed on a value nobody computed
 
 **الرقم:** كان مسمّى `DF-21` قبل الفصل — الرقم ده اتغيّر لأن `DF-21` كان بيشاور على عيبين مختلفين في نفس الملف.
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦ (الرفض عند الاستيراد)
 
 `format_amount` used to raise `decimal.InvalidOperation` on `NaN`, `sNaN` and
 `±Infinity`: `quantize` signals on an infinity and the sign comparison signals on a
@@ -1782,7 +1782,19 @@ return `DASH` for any non-finite value. Tests:
 in an amount column at import time, the way it refuses `1500,00`. Today such a value
 can reach the screen, and the screen is the only thing that catches it.
 
-**Status: open (the import-time refusal).** Debt, not started. No test pins it yet.
+**اتصلح (٣٠ ديسمبر ٢٠٢٦):** الرفض بقى عند **الاستيراد**. `_amount` في
+`src/omni/readers/bank.py` بيبني `Decimal` و`Decimal("NaN")`/`Decimal("inf")` **بيعدّوا
+من غير استثناء** في بايثون، فكان الرقم الغير منتهي بيدخل ويقعد NaN لحد خانة على الشاشة.
+دلوقتي بيتأكد `value.is_finite()` ويرفض بكود جديد **`OMNI-RDR-054`** (نطاق الكشوف
+050–059، و050–053 مستخدمين) — والرفض ده بيغطي التلات صيغ لأن OFX وMT940 وCAMT كلهم
+بيمروا على `_amount`. ونفس الفتحة كانت في `fiscal/money.as_decimal` (نص و`Decimal`)
+وبقت بترفض بـ`MoneyError`.
+
+**القياس:** `NaN` · `nan` · `sNaN` · `inf` · `-Infinity` · `Infinity` كلهم بيترفضوا؛
+وملف OFX كامل فيه `<TRNAMT>NaN` بيترفض عند الاستيراد بالكود `OMNI-RDR-054`.
+الحارس: `tests/test_a_statement_refuses_a_non_finite_amount.py` (**١٢ passed**).
+الضابط السالب: بطّل الحارسين → **٨ من ١٢ سقطوا**؛ رجّعتهم → ١٢/١٢. ومجموعة
+القراءة والفلوس: **٧٦٠ passed, 5 skipped** (سكيبات ويندوز).
 ## DF-30 — قالبان بيفلتروا على عمود مش موجود في بيانات العينة
 
 مهام الشخصيات (`omni.personas.tasks`، البند P17-20) بتفتح قالب الشخصية على عينة
@@ -2157,7 +2169,7 @@ fixed height and the delegate draws one line.
 not fit on the first, which needs a per-row height in `DataTable` and a wrap flag
 in the delegate. Not done in the delivery of 0.1.7.
 ## DF-39 — the hexagons are stretched, so a point can miss its nearest cell
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦ (0.1.54): الشكل والمسافة اتقاسوا، والصورتين قبل/بعد اتراجعوا بالعين.
 
 `bin2d(grid="hex")` rounds in axial coordinates whose two axes carry different
 steps: `stepx = spanx / binsx` and `stepy = spany / binsy`. Unless the two spans
@@ -2184,7 +2196,15 @@ them is what takes it to 1.430.
 
 Guard: `tests/test_hexbin_cells_are_regular.py` (5 tests: worst distance ≤ R on a
 square and a wide plane · the two steps keep the √3 : 1.5 ratio · the grid ends
-short instead of stretching). Negative control: with the old steps restored,
+short instead of stretching).
+
+**اللي محمد بيشوفه من ده: صفر.** `grid="hex"` مالهاش مستدعي في الواجهة ولا في
+رسّام التقارير: `crossfilter.binned()` (`src/omni/viz/crossfilter.py:123`) والمسار
+اللي بيرسم النقط الكتير (`src/omni/viz/render.py:498`) بيمروا على `grid="rect"`
+الافتراضي، ومفيش ولا `grid="hex"` في `src/omni/ui` ولا في `render.py`. يعني
+الإصلاح ده صح ومحروس، بس **مفيش شاشة بتعرضه** لحد ما هيستوجرام هيكس يتحط على
+شاشة — ساعتها بس هيوصل لمحمد. (الصورتين اللي اتقفل بيهم البند مرسومين من مخرج
+`bin2d` نفسه بسكربت، مش سكرين شوت من البرنامج.) Negative control: with the old steps restored,
 **5 of 5 fail**. The viz/aggregate selection is **338 passed, 2 skipped** (both
 environment skips that predate this change). The centre formula itself is fixed: before
 it displaced the centre by `0.5 * q * stepy`, up to 55 units in a 100-unit plane,
@@ -2354,7 +2374,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **293 إدخال** — **186 مقفول**، **102 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ102 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **294 إدخال** — **188 مقفول**، **101 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ101 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -4297,3 +4317,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **القياس على الملف الحقيقي (نفس الكوميت):** قبل الإصلاح 274 حركة مقروءة وصف واحد بلا تاريخ وكسر واحد؛ بعده **275 حركة، صفر غير مقروء، صفر كسر، صفر ملاحظات**، و11 جدول على 11 صفحة. الأرقام من عدّ التست، مش من العين.
 - **الشكل التاني (تاريخ مرسوم بره الخلية المخططة):** اتغطى — `tests/test_pdf_excel_keeps_pages_apart.py::test_a_date_printed_beside_the_row_is_read_from_its_row_band` بيقرا التاريخ من شريط الصف نفسه، ويثبت إن الصف بيفضل متعلَّم للمراجعة، وإن من غير دليل الشريط بيفضل غير مقروء (fail-closed) بدل ما يتخمّن.
 
+## DF-310 [VIZ · منتج] — سؤال: فيه فايدة حقيقية من هيستوجرام هيكس في ملفات محمد؟
+- الحالة: مفتوح — سؤال للمالك، **مش منفّذ** ومش داخل في ترتيب التنفيذ لحد ما يتقرر.
+- **السؤال:** ملفات محمد كشوف بنك وموازين ومصاريف. الهيكس بيفيد لما يكون فيه
+  متغيرين متصلين بكثافة عالية (مبلغ × تاريخ، سعر × كمية). الهيستوجرام المستطيل
+  اللي على الشاشة النهاردة بيعمل نفس الشغل في معظم الحالات، والهيكس بيكسب لما
+  توزيع النقط يبقى هو اللي بيتقرا مش تجميع الصفوف.
+- **اللي اتعمل:** `bin2d(grid="hex")` بقى سداسيات منتظمة ومحروس (`DF-39`،
+  ٣٠ ديسمبر ٢٠٢٦)، فلو القرار «أيوه» الشغل المتبقي هو شاشة/زر واختيار نوع
+  الشبكة، مش رياضة.
+- **اللي بيتوقف عليه:** قرار المستخدم. لو «أيوه» يتحوّل بند منتج بترتيبه؛ لو «لأ»
+  يتقفل بسبب مكتوب.

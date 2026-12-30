@@ -66,6 +66,8 @@ def as_decimal(value: Any, *, field: str = "amount") -> Decimal:
     Decimals are accepted.
     """
     if isinstance(value, Decimal):
+        if not value.is_finite():
+            raise MoneyError(f"{field} is not a finite amount: {value!r}")
         return value
     if isinstance(value, bool):
         raise MoneyError(f"{field} is a boolean, not an amount")
@@ -79,9 +81,14 @@ def as_decimal(value: Any, *, field: str = "amount") -> Decimal:
             raise MoneyError(f"{field} is empty")
         text = _grouping_removed(text, field=field, original=value)
         try:
-            return Decimal(text)
+            amount = Decimal(text)
         except InvalidOperation as exc:
             raise MoneyError(f"{field} is not a number: {value!r}") from exc
+        if not amount.is_finite():
+            # «nan» و«inf» أرقام في `Decimal` وبيعدّوا من غير استثناء، والرقم
+            # الغير منتهي بيفضل يمشي في الحساب لحد ما يظهر في خانة.
+            raise MoneyError(f"{field} is not a finite amount: {value!r}")
+        return amount
     raise MoneyError(f"{field} has unsupported type {type(value).__name__}")
 
 

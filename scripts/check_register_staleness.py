@@ -31,7 +31,10 @@ FIXED_WORDS = ("اتصلح", "مغلق")
 def defect_status() -> dict[str, str]:
     """The last status line of every defect section."""
     text = DEFECTS.read_text(encoding="utf-8")
-    parts = re.split(r"^## (DF-\d+)", text, flags=re.M)
+    # العيوب المنفصلة بتاخد لاحقة حرفية: `DF-08a` و`DF-08b` عيوب مستقلة عن
+    # `DF-08`، وبلا اللاحقة في النمط كان قسم `DF-08` بيبلع الاتنين وبياخد آخر
+    # سطر حالة فيهم — فبند مفتوح (`DF-08`) كان بيتقري مقفول عشان أخوه اتقفل.
+    parts = re.split(r"^## (DF-\d+[a-z]?)", text, flags=re.M)
     status: dict[str, str] = {}
     for index in range(1, len(parts), 2):
         found = re.findall(r"الحالة:\s*([^\n]*)", parts[index + 1])
@@ -42,7 +45,7 @@ def defect_status() -> dict[str, str]:
 def open_claims(evidence: str) -> set[str]:
     """The defects this row itself calls open."""
     claimed = set()
-    for match in re.finditer(r"(DF-\d+)[^\n]{0,40}", evidence):
+    for match in re.finditer(r"(DF-\d+[a-z]?)[^\n]{0,40}", evidence):
         tail = evidence[match.start() : match.start() + 80]
         if "مفتوح" in tail:
             claimed.add(match.group(1))

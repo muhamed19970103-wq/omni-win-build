@@ -99,13 +99,23 @@ def _amount(text: str, *, comma_decimal: bool, context: dict[str, Any]) -> Decim
             context={**context, "text": text[:40]},
         )
     try:
-        return Decimal(cleaned.replace(",", "."))
+        value = Decimal(cleaned.replace(",", "."))
     except InvalidOperation as exc:
         raise ReaderError(
             "an amount in the statement is not a number",
             code="OMNI-RDR-051",
             context={**context, "text": text[:40]},
         ) from exc
+    if not value.is_finite():
+        # `Decimal("NaN")` و`Decimal("inf")` **بيعدّوا** من غير استثناء: الرقم
+        # بيدخل البرنامج وبيفضل NaN لحد ما يوصل لخانة على الشاشة، وساعتها بس
+        # اللي بيمسكه. الكشف بيترفض هنا زي ما بيترفض «1500,00».
+        raise ReaderError(
+            "an amount in the statement is not a finite number",
+            code="OMNI-RDR-054",
+            context={**context, "text": text[:40]},
+        )
+    return value
 
 
 def _read_text(path: Path) -> str:
