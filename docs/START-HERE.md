@@ -13,7 +13,7 @@
 | ملفات منسّقة | 1250 | `ruff format --check src tests scripts` |
 | ملفات `tests/` | 723 | `find tests -name '*.py'` |
 | منها فيها اختبارات | 691 | نفس الملفات + `def test_` |
-| الإصدار | `omni 0.1.53 (engine 0.1.0)` | `omni --version` |
+| الإصدار | `omni 0.1.54 (engine 0.1.0)` | `omni --version` |
 | كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
 
 <!-- start-here-numbers:end -->
