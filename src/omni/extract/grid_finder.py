@@ -42,6 +42,13 @@ MIN_PATH_ITEMS: Final = 2
 #: تسامح «نفس الخط» عند لم المقاطع المتصلة (مش تسامح تجميع الحدود).
 SAME_LINE_TOLERANCE: Final = 0.2
 
+SEGMENT_GAP: Final = 1.0
+
+#: الفاصل المرسوم خانة خانة بيقف عند الحد الرأسي ويسيب شعرة (نصف نقطة) بين
+#: القطعتين. من غير الفجوة دي القطعتين مش «ملامسة»، وكل واحدة أقصر من شرط
+#: الطول فبتتشال — فتقرير البرنامج نفسه طلع ١×٢ بدل ٤×٢. نقطة واحدة فجوة
+#: مسموحة، وسطرين على ١٤٣٫٨ و١٤٤٫٢ لسه سطرين (التسامح على الإحداثي ٠٫٢).
+
 #: أقل عدد خلايا فيها نص عشان نرجّع جدول.
 MIN_FILLED_CELLS: Final = 4
 
@@ -144,7 +151,7 @@ def _merge_collinear(segments: list[_Segment]) -> list[_Segment]:
             # نفس الخط بالظبط (مش «قريب»): عمودين بينهم نقطة واحدة هما عمودين،
             # وضمّهم كان بيقلّل الأعمدة (صفحة MIT: ٦ أعمدة بقت ٥).
             same_line = abs(last.fixed - segment.fixed) <= SAME_LINE_TOLERANCE
-            if same_line and segment.start <= last.end + SAME_LINE_TOLERANCE:
+            if same_line and segment.start <= last.end + SEGMENT_GAP:
                 merged[-1] = _Segment(last.fixed, last.start, max(last.end, segment.end))
                 continue
         merged.append(segment)

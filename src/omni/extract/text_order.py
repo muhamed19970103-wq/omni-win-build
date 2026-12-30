@@ -76,6 +76,10 @@ def word_in_logical_order(
     if not _LTR_RUN.search(base):
         # كلمة عربية بحتة: العكس على الحروف الخام الأول، وبعدين NFKC.
         # العكس بعد NFKC بيفكّ «لا» لمقطعين، فتطلع «االلهي» بدل «الاهلي».
+        # ولو مكان الحروف قال إن الكلمة **واصلة منطقية** (زي تقرير البرنامج
+        # نفسه: `pymupdf` بيرجّع `القيمة` وهي صح)، العكس هو اللي بيكسرها.
+        if drawn_backwards is False:
+            return unicodedata.normalize("NFKC", raw)
         return unicodedata.normalize("NFKC", raw[::-1])
     if drawn_backwards is False:
         return base
@@ -120,17 +124,24 @@ def word_drawn_backwards(
     bbox: tuple[float, float, float, float],
     text: str,
     positions: list[tuple[float, float, str]],
-) -> bool:
+) -> bool | None:
     """هل حروف الكلمة مرسومة بعكس ترتيبها؟ (بصري = أول حرف في النص على اليمين).
 
     ده الحكم الوحيد اللي بيمشي على أي ملف: بنقرا **مكان الحرف** مش بنفترض ترتيبه.
+    ``None`` يعني «مش عارف» (أقل من حرفين جوّه الصندوق)، وده مش نفس «لأ»: الحرف
+    الواحد أو الصندوق اللي مالوش حروف مش دليل على إن الكلمة منطقية.
     """
     x0, y0, x1, y1 = bbox
+    # سطر النص حوالي ١٠ نقاط، وحروف الكلمة الواحدة بتقعد في أول الصندوق (خط
+    # الأساس) مش في نصّه. نافذة ±١٫٥ كانت بتفوّت الحروف كلها لما المستدعي يمرّر
+    # نص ارتفاع الكلمة، فالحكم يرجع «مش عارف» والكلمة العربية تتعكس وهي صح
+    # (تقرير البرنامج نفسه: `القيمة` بقت `ةميقلا`). ±٦ بتغطي السطر ومش بتلمّ
+    # السطر اللي تحته (المسافة بين السطور هنا ٢٢ نقطة).
     inside = sorted(
-        (x, ch) for x, y, ch in positions if x0 - 0.6 <= x <= x1 + 0.6 and y0 - 1.5 <= y <= y1 + 1.5
+        (x, ch) for x, y, ch in positions if x0 - 0.6 <= x <= x1 + 0.6 and y0 - 6.0 <= y <= y1 + 6.0
     )
     if len(inside) < 2:
-        return False
+        return None
     drawn = "".join(ch for _x, ch in inside)
     stripped = "".join(ch for ch in str(text) if ch.strip())
     # النص العربي العادي أول حرف فيه على اليمين، فترتيب x بيطلع معكوسه.

@@ -111,6 +111,8 @@ def _axis_rules(page: Page, box: BBox) -> tuple[list[float], list[float]]:
                 add_horizontal(rect.y0, rect.x0, rect.x1)
                 add_horizontal(rect.y1, rect.x0, rect.x1)
 
+    # قطع الفاصل بتتدمج قبل شرط الطول: الطول بيتقاس على المجموع، والشرط
+    # نفسه ما اتغيّرش.
     if not vertical or not horizontal:
         return [], []
     # First pass: how far the rules reach, so the span test measures the grid
