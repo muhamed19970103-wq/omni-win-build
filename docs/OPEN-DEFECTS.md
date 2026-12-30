@@ -2138,7 +2138,7 @@ read as this defect, not as a failing build.
 (صارم)، ويسيب التفاوت لحالة واحدة بس — الصور اللي فيها رسم مولّد مش قابل
 للتثبيت بايت-ببايت. **القرار مفتوح.**
 ## DF-37 — the arrow in a chart label points against the Arabic reading direction
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦ (السهم على الكانفس اتقاس)
 
 The hierarchy column carries ``الإيرادات→الخدمات``, and the label draws it as it
 came. In an RTL paragraph the first word lands on the right, so the reader meets
@@ -2150,9 +2150,19 @@ picture says «الخدمات ← الإيرادات» while the data says the o
 The same string form feeds the edge marks (`source→target` in `_edges`), so a
 sankey or a network label carries the same reversal.
 
-**Status: open.** The fix is to draw U+2190 (or `shape()` the arrow for RTL)
-when the paragraph direction is RTL. Not changed before the 0.1.6 delivery, so
-the drawing behaviour stays what this release was measured on.
+**اتصلح — اتقاس على الكانفس نفسه (٣٠ ديسمبر ٢٠٢٦، 0.1.54):**
+`shaping._arrow_for` بيقلب `→` (U+2192) لـ`←` (U+2190) لما النص فيه عربي، وكل
+تسمية بتترسم بتمر على `shape()` (`marks_extra.py:168,388,488,508,842,901,970`).
+القياس: رسمة شجرة ومخطط شمسي حقيقيين ببيانات فيها «الإيرادات→الخدمات» —
+اتقبض على النص اللي وصل للكانفس بـspy على `Axes.text`، فطلع
+**«الإيرادات←الخدمات»** (شمال) والتلات تسميات كلها شمال، **صفر سهم يمين**.
+والتسمية اللاتينية لسه يمين (`Revenue→Services`).
+الحارس القديم كان بيقيس الدالة والنصوص في الكود بس؛ ضفت
+`tests/test_df37_drawn_arrow.py` (٢ تستات: شجرة ومخطط شمسي، بيقروا اللي اترسم
+فعلًا). الضابط السالب: `_arrow_for` بلا قلب → **٢ من ٢ سقطوا**؛ رجعته → ٧/٧.
+
+**ملاحظة:** `source→target` اللي بيرجع في `values` من رسمة السانكي/الشبكة نص
+بيانات مش تسمية مرسومة (السانكي بيرسم أسماء العُقد بس) — فمش محتاج قلب.
 ## DF-38 — a figure narrower than the cell still has nowhere to go
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
@@ -2374,7 +2384,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **294 إدخال** — **188 مقفول**، **101 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ101 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **294 إدخال** — **189 مقفول**، **100 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ100 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

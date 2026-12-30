@@ -5,14 +5,14 @@
 
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
-| الرأس | `v0.1.55 @ 9cea058` | من `BUILD-RECORD.md` بتاع الإصدار المنشور |
-| الفازنج | 1071 تست · 1068 passed · 3 skipped على المكنة دي (من غير Tesseract/ara) | `pytest tests/fuzz -q` |
+| الرأس | `v0.1.48 @ cd1c64c` | من `BUILD-RECORD.md` بتاع الإصدار المنشور |
+| الفازنج | 1071 تست · 1071 passed · 0 skipped على المكنة دي (Tesseract/ara) | `pytest tests/fuzz -q` |
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
 | ملفات منسّقة | 1251 | `ruff format --check src tests scripts` |
-| ملفات `tests/` | 724 | `find tests -name '*.py'` |
-| منها فيها اختبارات | 692 | نفس الملفات + `def test_` |
+| ملفات `tests/` | 725 | `find tests -name '*.py'` |
+| منها فيها اختبارات | 693 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.55 (engine 0.1.0)` | `omni --version` |
 | كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
 
