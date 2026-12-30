@@ -1,0 +1,96 @@
+name: ui-windows
+
+# الواجهة والثيم على ويندوز (DF-24): البرنامج بيتشحن لويندوز، وكل قياس الواجهة
+# كان بيتقاس على لينكس. الجوب ده بيشغّل نفس الثمانية ملفات اللي في `ui-linux`
+# واحد واحد على `windows-2022`، وبيقيس بس: مابيقفلش بوابة ومابيوقفش تسليم.
+#
+# **مش بوابة من أول يوم:** `continue-on-error` مقصودة لحد ما الأرقام تستقر.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  ui-windows:
+    name: UI and theme on Windows
+    continue-on-error: true
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the pinned Windows build set and the dev extra
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install --disable-pip-version-check --quiet "pytest-timeout>=2.3,<3"
+          if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
+
+      - name: UI and theme files on Windows, one process each
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          OMNI_THEME_TIMING: "1"
+        run: |
+          $ErrorActionPreference = "Continue"
+          $files = @(
+            "tests/test_ui_access.py",
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py",
+            "tests/test_ui_windows_do_not_accumulate.py"
+          )
+          $failed = 0
+          $rows = @()
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) {
+              Write-Host "ui file ${file}: not in this tree"
+              $rows += ("{0} | absent" -f $file)
+              continue
+            }
+            $slug = [System.IO.Path]::GetFileNameWithoutExtension($file)
+            $log = "ui-win-$slug.log"
+            $watch = [System.Diagnostics.Stopwatch]::StartNew()
+            python -m pytest -v --timeout=180 --timeout-method=thread $file 2>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            $watch.Stop()
+            $secs = [math]::Round($watch.Elapsed.TotalSeconds, 1)
+            Write-Host ("ui file {0}: exit={1} in {2}s" -f $file, $code, $secs)
+            $rows += ("{0} | exit={1} | {2}s" -f $file, $code, $secs)
+            if ($code -ne 0) { $failed++ }
+          }
+          Write-Host "===== ui-windows summary ====="
+          $rows | ForEach-Object { Write-Host $_ }
+          Write-Host "ui files failing on Windows: $failed of $($files.Count)"
+          # التقرير هو المخرج: الرن ده بيقيس، ومابيقفلش بوابة.
+          exit 0
+
+      - name: Upload the Windows UI logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-theme-logs-windows
+          path: ui-win-*.log
+          if-no-files-found: warn
+          retention-days: 1
