@@ -14,9 +14,21 @@ from pathlib import Path
 
 from PySide6.QtGui import QFontDatabase, QGuiApplication
 
-__all__ = ["FAMILIES", "FONT_DIR", "font_files", "register_fonts", "registered_families"]
+__all__ = [
+    "FAMILIES",
+    "FONT_DIR",
+    "THEME_FONT_DIR",
+    "font_files",
+    "register_fonts",
+    "registered_families",
+]
 
 FONT_DIR = Path(__file__).with_name("fonts")
+
+#: The theme's own typefaces (Cairo and Tajawal). They are package data read by
+#: ``omni.ui.b_theme`` rather than registered here, and their OFL texts sit beside
+#: them so the licence travels with the font (DF-105).
+THEME_FONT_DIR = Path(__file__).parent / "assets" / "theme" / "assets" / "fonts"
 
 #: The family names the interface asks for, by script.
 FAMILIES: dict[str, str] = {"latin": "IBM Plex Sans", "arabic": "IBM Plex Sans Arabic"}

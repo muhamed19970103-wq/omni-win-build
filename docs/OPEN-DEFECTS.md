@@ -1606,7 +1606,7 @@ change and the UI lane owns it.
 
 ---
 ## DF-22 — التقرير بيتصدّر وورد أو HTML بس: مفيش PDF من الواجهة
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: مقفول — **مدموج في DF-44** (٣٠ ديسمبر ٢٠٢٦). الاتنين نفس العيب: زرار PDF مش موجود لأن مسار التحويل مش مقيس على ويندوز. DF-44 فيه التفصيل والقياس والتكلفة والقرار، فأي شغل على البند ده يتحسب على DF-44 وميتعدّش مرتين.
 
 (The patch that added this entry numbered it DF-15, which the raw-exception entry
 above already holds. Renumbered on merge, 2026-12-11.)
@@ -2410,7 +2410,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **196 مقفول**، **96 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ96 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **198 مقفول**، **94 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ94 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2894,7 +2894,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `src/omni/ui/assets/theme/assets/fonts/` · `packaging/omnianalyzer.spec:40`
 - القياس: المجلد فيه 5 ملفات ttf وصفر ملف نصي؛ `find` على المجلد لـ`*.txt`/`*.md` = 0. والخطين هما اللي الواجهة بتستخدمهم (`src/omni/ui/b_theme.py:89`). IBM Plex عنده نصه (`src/omni/ui/fonts/OFL-plex-sans.txt`). (مقروء، مش متشغّل.)
 - الأثر على محمد: OFL بتطلب إن نص الترخيص يسافر مع الخط، والخطين دول بيشوفهم كل مستخدم.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦. اتكتب `OFL-cairo.txt` و`OFL-tajawal.txt` جنب الخطوط في `src/omni/ui/assets/theme/assets/fonts/`، ونص الترخيص نفسه هو OFL 1.1 اللي بيشحنه IBM Plex (`src/omni/ui/fonts/OFL-plex-sans.txt`)، وسطر الحقوق في كل ملف **مقروء من name table بتاع الخط نفسه** مش مكتوب بالإيد: Cairo «Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo)»، وTajawal «(c) 2017 by Boutros International. All rights reserved.». الحارس: `tests/test_fonts.py::test_every_theme_font_carries_its_licence_text` — `5 passed in 1.31s`، والضابط السالب: شيلت `OFL-tajawal.txt` → التست سقط بـ`AssertionError` على `test_fonts.py:51`؛ رجّعته → `5 passed`. الحزمة: `packaging/omnianalyzer.spec:76` بيشحن المجلد كله كـdata، فالنصين بيسافروا مع الخطوط من غير تغيير في البناء.
 
 ## DF-106 [DEP-7 · التبعيات والتراخيص] — تقرير التراخيص اللي بيشحن بيتولد من بيئة تطوير، مش من بيئة البناء
 - الموضع: `docs/sources/gen_licenses.py:15` · `packaging/omnianalyzer.spec:59`

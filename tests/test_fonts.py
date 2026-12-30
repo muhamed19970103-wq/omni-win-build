@@ -39,3 +39,17 @@ def test_qt_registers_both_families() -> None:
     create_app([])
     families = fonts.registered_families()
     assert families == {"latin": "IBM Plex Sans", "arabic": "IBM Plex Sans Arabic"}
+
+
+def test_every_theme_font_carries_its_licence_text() -> None:
+    """OFL asks for the licence to travel with the font, and these draw the screen."""
+    folder = fonts.THEME_FONT_DIR
+    families = sorted({path.stem.split("-")[0] for path in folder.glob("*.ttf")})
+    assert families, "no theme font found"
+    for family in families:
+        licence = folder / f"OFL-{family.lower()}.txt"
+        assert licence.is_file(), f"{family}: no OFL-{family.lower()}.txt beside the font"
+        text = licence.read_text(encoding="utf-8").upper()
+        assert "SIL OPEN FONT LICENSE" in text, licence.name
+        assert "VERSION 1.1" in text, licence.name
+        assert "COPYRIGHT" in text or "(C)" in text, licence.name
