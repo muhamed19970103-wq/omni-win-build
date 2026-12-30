@@ -128,6 +128,13 @@ arithmetic on the pack's own rates. The stored law gives no worked examples
 asset from the text to test against; every result on a real client's assets is
 «لم يُختبر».
 
+**Update, 30 December 2026:** the job that ran the suite on Windows moved to
+`ubuntu-latest` (`79bb88b2`), and LibreOffice is installed there
+(`sudo apt-get install --no-install-recommends libreoffice`, in a step capped at
+12 minutes). So the PDF path is measured on Linux only now, and on Windows no
+suite runs at all: the four `skipif` markers below still hold, but the reason is
+that the platform has no suite rather than that it has no converter.
+
 **Recorded:** 2026-12-10. Target: v0.1.6.
 
 ## DF-285 — ترتيب الشريط بيتحرك تحت إيد المستخدم لما يفتح ملف
@@ -2265,11 +2272,17 @@ every full Windows run ends as "cancelled" instead of green or red. The suite's
 own summary is still in the log, so the result is readable — but the check on the
 run is not.
 
-**Status: open.** Proposed, not applied: `timeout-minutes: 150` for the suite job
-so cleanup can finish inside it, plus an explicit time limit on the cleanup step
-so a stuck `Cleaning up orphan processes` cannot eat the job. The parent asked
-for this to be scheduled after the 0.1.7 delivery, so it is recorded here and
-not changed in `windows.yml`.
+**Status: open — applied in the file, not yet verified.** The suite job now
+carries `timeout-minutes: 150` and its pytest step has its own
+`timeout-minutes: 45`, which is what this entry proposed; the comment beside them
+in `windows.yml` says the job cap exists so `Cleaning up orphan processes`
+finishes inside the job instead of turning a finished suite into a cancelled run.
+And the suite itself moved off Windows: `79bb88b2` (13 December) put the suite and
+the UI files on `ubuntu-latest` and left Windows with the exe and the installer.
+The symptom this entry records was a Windows job hanging after its pytest step;
+that job no longer exists. Run `52779126953` (30 December) failed the Linux suite
+in 2.7 minutes on import errors before pytest could reach its end, so the
+original symptom is still unmeasured on the current tree.
 ## DF-42 — the plugin isolation tests cannot pass on Windows, measured
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 

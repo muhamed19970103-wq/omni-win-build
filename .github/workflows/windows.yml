@@ -989,7 +989,10 @@ jobs:
           # `packaging/requirements-win-build.txt` is the Windows build set: it pins
           # PySide6-Essentials and pyinstaller for the exe. This job runs on Linux
           # and needs the test set, so it installs the project's own extra.
-          python -m pip install -e ".[dev]"
+          # `ui` as well as `dev`: PySide6 lives in the `ui` extra, and without it
+          # the suite stops at collection with `No module named 'PySide6'` in 47
+          # modules and `shiboken6` in 4 (run 52779126953, 30 December 2026).
+          python -m pip install -e ".[dev,ui]"
           if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
           python -m pip install pytest-timeout
           if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
@@ -1155,7 +1158,10 @@ jobs:
           # `packaging/requirements-win-build.txt` is the Windows build set: it pins
           # PySide6-Essentials and pyinstaller for the exe. This job runs on Linux
           # and needs the test set, so it installs the project's own extra.
-          python -m pip install -e ".[dev]"
+          # `ui` as well as `dev`: PySide6 lives in the `ui` extra, and without it
+          # the suite stops at collection with `No module named 'PySide6'` in 47
+          # modules and `shiboken6` in 4 (run 52779126953, 30 December 2026).
+          python -m pip install -e ".[dev,ui]"
           if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
           # pytest-timeout is a test tool of this workflow, not part of the tree.
           # A Windows test that hangs must name itself instead of holding the job
