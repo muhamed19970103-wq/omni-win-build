@@ -2384,7 +2384,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **294 إدخال** — **189 مقفول**، **100 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ100 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **295 إدخال** — **189 مقفول**، **101 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ101 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -4338,3 +4338,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   الشبكة، مش رياضة.
 - **اللي بيتوقف عليه:** قرار المستخدم. لو «أيوه» يتحوّل بند منتج بترتيبه؛ لو «لأ»
   يتقفل بسبب مكتوب.
+
+## DF-311 [التقارير · PDF] — البرنامج بيكتب تقرير PDF فيه عربي، ومابيقدرش يقرا جدوله تاني
+- الحالة: مفتوح — ٣٠ ديسمبر ٢٠٢٦ (اتقاس على 0.1.55)
+- **الموضع:** `src/omni/reporting/pdf.py` (`to_pdf`) · `src/omni/extract/pdf.py` (`extract_document`) · الحارس `tests/test_reporting_export.py::test_the_exported_pdf_reads_back_with_its_arabic`.
+- **العرض:** التقرير المصدَّر PDF سليم — `pdffonts` بيسرد `NotoNaskhArabic-Regular/Bold` و`DejaVuSans` **متحطوطين وفيهم `uni=yes`**، و`pymupdf` بيقرا **٣١٥ حرف منهم عربي**، و`pdftotext` بيقرا **٣٧٩ حرف منهم عربي**. بس لما الملف يرجع للبرنامج نفسه (`extract_document(path, ExtractOptions(ocr=False))`) بيرجع **٠ جدول و١ حقل** — يعني الجدول اللي البرنامج رسمه مش بيتقرا تاني.
+- **القياس (٠.١.٥٥، لينكس، LibreOffice موجود):** `pytest tests/test_reporting_export.py -k reads_back` → **FAILED** · `AssertionError: the exported PDF gave back no Arabic at all: ''` — النص الفاضي جاي من `result.report.tables` + `fields`، مش من الـPDF. نفس الفشل على شجرة ٣٠ ديسمبر قبل تعديلات اليوم (`cc1fd0a`)، فمش من شغل النهاردة.
+- **ليه محدش شافه:** التست عليه `skipif(shutil.which("soffice") is None)`، ورنر الويندوز في الـCI مفيهوش LibreOffice — فالتست بيتخطى في المكان الوحيد اللي البرنامج بيتبني فيه، وبيشتغل بس على مكنة فيها LibreOffice. ده نفس فكرة **DF-10**.
+- **اللي بعده (مش متقاس):** هل السبب إن جدول التقرير بيترسم من غير خطوط فيستحيل على كاشف الجداول، ولا الكاشف نفسه. القياس: نفس التقرير بخطوط صريحة على الخلايا.
+- **الأثر على محمد:** التقرير اللي بيطلعه هو واللي بيتبعت للعميل مش ممكن البرنامج يقراه تاني — يعني «صدّر وبعدين استورد» مكسور على التقارير، ومفيش أي حارس بيمسك ده على ويندوز.
+
