@@ -119,10 +119,47 @@ def peak_rss_mb() -> float:
     # needs it asks for it.
     try:
         import resource
-    except ImportError as missing:  # ويندوز: مفيش `resource`، والقياس مش موجود
-        raise RuntimeError("قياس الذاكرة مش مدعوم على ويندوز (resource مش موجود)") from missing
+    except ImportError:  # ويندوز: مفيش `resource`، والحقيقة بتتقرا من النواة نفسها
+        return _peak_rss_mb_windows()
 
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
+
+def _peak_rss_mb_windows() -> float:
+    """The same number on Windows, from the kernel's own counters.
+
+    `resource` is POSIX-only, so this asked for ``PROCESS_MEMORY_COUNTERS`` from
+    psapi instead. Without it every operation came back "unavailable" with
+    `قياس الذاكرة مش مدعوم على ويندوز`, and the benchmark could not run on the
+    platform the product ships on at all (run 52820173904, 30 December 2026).
+    """
+    import ctypes
+    from ctypes import wintypes  # noqa: PLC0415 - Windows only
+
+    class ProcessMemoryCounters(ctypes.Structure):
+        """`PROCESS_MEMORY_COUNTERS` from `psapi.h`, field for field."""
+
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    counters = ProcessMemoryCounters()
+    counters.cb = ctypes.sizeof(counters)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    handle = kernel32.GetCurrentProcess()
+    if not psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+        raise RuntimeError(f"GetProcessMemoryInfo failed: {ctypes.get_last_error()}")
+    return counters.PeakWorkingSetSize / MIB
 
 
 def _execute(op: str, workload: Workload, options: dict[str, Any]) -> dict[str, Any]:
@@ -198,7 +235,8 @@ def _measure(
         cwd=str(Path(__file__).resolve().parents[1]),
     )
     peak = 0.0
-    killed = False
+    breach = False
+    timed_out = False
     process = psutil.Process(child.pid)
     while child.poll() is None:
         try:
@@ -206,21 +244,30 @@ def _measure(
         except psutil.Error:  # pragma: no cover - the child exited between calls
             break
         if peak > rss_limit_mb:
-            killed = True
+            breach = True
             child.kill()
             break
         if time.perf_counter() - started > timeout:
-            killed = True
+            timed_out = True
             child.kill()
             break
         time.sleep(0.05)
     stdout, stderr = child.communicate()
     elapsed = time.perf_counter() - started
-    if killed:
+    if breach or timed_out:
+        # Two different failures, two different sentences: a run killed for its
+        # memory and a run killed for its clock used to read the same, so a
+        # 900-second timeout was reported as "resident set passed 1600 MB"
+        # (run 52820173904). One of them is a product fact, the other is a
+        # harness limit, and the reader has to be able to tell them apart.
+        if breach:
+            reason = f"resident set passed {rss_limit_mb} MB after {elapsed:.1f}s"
+        else:
+            reason = f"the clock passed {timeout:.0f}s (peak resident set {peak:.1f} MB)"
         return {
             "op": op,
             "outcome": "killed",
-            "reason": f"resident set passed {rss_limit_mb} MB after {elapsed:.1f}s",
+            "reason": reason,
             "peak_rss_mb": round(peak, 1),
             "wall_seconds": round(elapsed, 2),
         }

@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **202 مقفول**، **90 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ90 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **202 مقفول**، **91 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ91 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -4430,3 +4430,29 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 **القرار المعلّق:** إما الـruff يبقى بوابة في `public-build.yml` وتتصفّى الـ٢٤٧
 (٧٦ أوتوماتيك و١٧١ بإيد)، وإما يتشال من أي وركفلو ويبقى أداة مطوّر بس. القرار ده
 بيغيّر معنى «الرن أخضر» في التسليم، فمش بيتاخد في نفس رن إصلاح.
+
+## DF-314 — البنشمارك مش قادر يقيس على ويندوز: قياس الذاكرة POSIX، ورسالة القتل بتلبّس
+- الحالة: مفتوح — ٣٠ ديسمبر ٢٠٢٦
+
+أول رن للبنشمارك على `windows-2022` (`52820173904`، ٣٥ دقيقة و٢٥ ثانية، success) طلع
+**صفر عملية مقاسة من ١٣**:
+
+| العملية | النتيجة | السبب |
+| --- | --- | --- |
+| `preview` · `open_store` | unavailable | `RuntimeError: قياس الذاكرة مش مدعوم على ويندوز (resource مش موجود)` |
+| `open_csv` · `open_csv_store` | killed | «resident set passed 1600 MB after 900.1s» — والـ900 ثانية هي **حد الوقت**، مش الذاكرة |
+| `open_parquet` وباقي العمليات | killed | ~1750 MB بعد ٢٫٦ ثانية |
+| `open_store` كمان | unavailable | `Catalog Error: Table with name trial_balance does not exist` — لأن اللي بيبني الـstore اتقتل |
+
+**السبب الحقيقي:** `peak_rss_mb()` بيقرا `resource.getrusage` وهو POSIX، و`resource` مش موجود
+على ويندوز، فالدالة بترمي استثناء. و`_measure` كانت بتكتب نفس الجملة سواء القتل حصل بسبب
+الذاكرة أو بسبب الوقت، فالرسالة كانت بتقول «الذاكرة عدّت» عن رن وقف على الساعة.
+
+**اللي اتعمل (٣٠ ديسمبر ٢٠٢٦):** `_peak_rss_mb_windows()` بياخد
+`PROCESS_MEMORY_COUNTERS.PeakWorkingSetSize` من `psapi.GetProcessMemoryInfo` عبر ctypes،
+و`peak_rss_mb()` بينده عليه لما `resource` مش موجود. ورسالة القتل بقت بتفرّق: «resident set
+passed …» للذاكرة، و«the clock passed …s (peak resident set …)» للوقت.
+
+**اللي مش متحقّق:** فرع ويندوز نفسه **مش مقاس** لحد ما رن على `windows-2022` يطلّع رقم من
+`_peak_rss_mb_windows`. الملفات المجاورة عدّت على لينكس (`10 passed`)، و`peak_rss_mb` على لينكس
+لسه بترجّع رقم (16.7 MB في عملية صغيرة).
