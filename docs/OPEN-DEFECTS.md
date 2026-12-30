@@ -1348,7 +1348,7 @@ existing charts look.
 
 ---
 ## DF-18 — Every dashboards screen keeps about 2.7 MB after it is closed: not reproduced, the measurement was wrong
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: مقفول — **إنذار كاذب، مش إصلاح** (٣٠ ديسمبر ٢٠٢٦). القياس اللي اتسجّل كان غلط: `deleteLater()` + `processEvents()` مابيوصلش حدث `DeferredDelete`، فالـ٢٠٠ دورة كانت بتسيب ٢٠٠ شاشة حيّة، والزيادة كانت الشاشات نفسها مش تسريب من شاشة واحدة. بإضافة `sendPostedEvents(None, DeferredDelete)` الزيادة بقت **+0.0 ميجا** و**0/200** كائن C++ حيّ. الحارس اللي بيمسك الحالة دي دلوقتي: `tests/test_ui_screens_do_not_leak.py` — `6 passed in 31.43s` (٣٠ ديسمبر ٢٠٢٦، `QT_QPA_PLATFORM=offscreen`). مفيش سطر منتج اتغيّر، ومابيتحسبش إصلاح مُسلَّم.
 
 **This is not a fix.** Nothing in the product changed: the growth was an artefact of the harness, so
 DF-18 is closed as a **false alarm**, and it does not count as a delivered repair anywhere.
@@ -2400,7 +2400,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **193 مقفول**، **99 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ99 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **194 مقفول**، **98 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ98 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
