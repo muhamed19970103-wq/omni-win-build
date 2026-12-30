@@ -1285,7 +1285,7 @@ pins the user-facing message to Arabic only.
 `{reason}` بيفضل عربي لما يتعبّى بسبعة أخطاء حقيقية، والرفض الضريبي عربي، وسكان
 على `src/omni/ui` بيمنع رجوع `reason=str(error)`.
 ## DF-16 — Four UI tests fail locally and pass in CI: cause not established
-- الحالة: مقفول — **مقاس على ويندوز، ومش عيب منتج** (٣٠ ديسمبر ٢٠٢٦): الملفين اللي فيهم الأربعة اتشغّلوا على `windows-2022` في الرن `52789139253` من شجرة `2081096c` → **`24 passed in 31.83s`، صفر فشل**، ومنهم `test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling` و`test_every_nav_entry_opens_a_tab` (٧ باراميترز) و`test_a_nav_entry_with_no_screen_says_so_and_does_not_move`. الفشل اللي اتسجّل كان على مكنة ٢ جيجا لينكس بدون swap، ومحصلش عند أي مستخدم. **اللي لسه مش متقاس:** لابتوب ويندوز بـ٢ جيجا — الرانر عنده ذاكرة أكبر، فالحد الأدنى ده مش مغطّى.
+- الحالة: مقفول — **مقاس على ويندوز، ومش عيب منتج** (٣٠ ديسمبر ٢٠٢٦): الملفين اللي فيهم الأربعة اتشغّلوا على `windows-2022` في الرن `52789139253` من شجرة `55d7dfe` → **`24 passed in 31.83s`، صفر فشل**، ومنهم `test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling` و`test_every_nav_entry_opens_a_tab` (٧ باراميترز) و`test_a_nav_entry_with_no_screen_says_so_and_does_not_move`. الفشل اللي اتسجّل كان على مكنة ٢ جيجا لينكس بدون swap، ومحصلش عند أي مستخدم. **اللي لسه مش متقاس:** لابتوب ويندوز بـ٢ جيجا — الرانر عنده ذاكرة أكبر، فالحد الأدنى ده مش مغطّى.
 
 **Where:** `tests/test_ui_nav_entries.py` (dashboards, data, import) and
 `tests/test_ui_window.py::test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling`.
@@ -1307,7 +1307,7 @@ What is *not* known is which of the four would fail on a user's own machine, so 
 no swap may meet it. Closing it needs a run on a real Windows desktop, not another local attempt.
 
 **Measured on Windows, 30 December 2026.** `diagnose-windows` run `52789139253` on
-`windows-2022`, tree `2081096c`: the two files that hold all four tests ran together and
+`windows-2022`, tree `55d7dfe`: the two files that hold all four tests ran together and
 printed `24 passed in 31.83s` with no failure — including
 `test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling`, the whole
 `test_every_nav_entry_opens_a_tab` parameter set, and
