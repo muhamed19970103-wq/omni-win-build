@@ -10,7 +10,9 @@ The result lands in ``dist/OmniAnalyzer/`` and starts with
 """
 
 import os
+import re
 import sys
+import tempfile
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
@@ -62,6 +64,60 @@ def _qt_translations() -> Path:
 
 
 _QT_TRANSLATIONS = _qt_translations()
+
+# --- The icon and the version the file reports (DF-115) ---------------------
+#
+# Without these the exe carries PyInstaller's default icon and an empty
+# Properties tab: the taskbar shows a generic mark, and SmartScreen and the AV
+# engines have one less fact about the binary. Both are read from the tree, so a
+# version bump moves them without an edit here.
+_ICON = Path(SPECPATH) / "omnianalyzer.ico"
+
+
+def _product_version() -> str:
+    """The version the package declares, read from the package itself."""
+    text = (PKG / "__init__.py").read_text(encoding="utf-8")
+    match = re.search(r'^__version__ = "([^"]+)"', text, re.MULTILINE)
+    if match is None:
+        raise SystemExit("src/omni/__init__.py carries no __version__")
+    return match.group(1)
+
+
+def _version_file(version: str) -> Path:
+    """The version resource PyInstaller bakes into the exe's Properties tab."""
+    numbers = [int(part) for part in re.findall(r"\d+", version)][:4]
+    numbers += [0] * (4 - len(numbers))
+    quadruple = ", ".join(str(number) for number in numbers)
+    body = f"""VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=({quadruple}),
+    prodvers=({quadruple}),
+    mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable('040904B0', [
+        StringStruct('CompanyName', 'OmniAnalyzer'),
+        StringStruct('FileDescription', 'OmniAnalyzer'),
+        StringStruct('FileVersion', '{version}'),
+        StringStruct('InternalName', 'OmniAnalyzer'),
+        StringStruct('OriginalFilename', 'OmniAnalyzer.exe'),
+        StringStruct('ProductName', 'OmniAnalyzer'),
+        StringStruct('ProductVersion', '{version}')
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+"""
+    target = Path(tempfile.mkdtemp(prefix="omni-version-")) / "version_info.txt"
+    target.write_text(body, encoding="utf-8")
+    return target
+
+
+_VERSION = _product_version()
+_VERSION_FILE = _version_file(_VERSION)
+
 
 datas = [
     (str(_QT_TRANSLATIONS / "qtbase_ar.qm"), "PySide6/Qt/translations"),
@@ -297,7 +353,8 @@ exe = EXE(
     # so a "is it alive and responding" check would pass on a crash. Our own
     # startup log records the failure instead, and the check reads that.
     disable_windowed_traceback=True,
-    icon=None,
+    icon=str(_ICON),
+    version=str(_VERSION_FILE),
 )
 
 coll = COLLECT(
