@@ -2337,6 +2337,17 @@ every member byte-identical and the file the same size.
 nothing the user reads depends on those nine bytes. Recorded because it is the
 same class as the Windows test failure, and it becomes a real defect the day an
 export digest is shown or compared.
+
+**محاولة ٣٠ ديسمبر ٢٠٢٦ — اتلغت، والسبب مفتوح.** كتبت `_entry(name)` في الكاتبين:
+`zipfile.ZipInfo(name, time.localtime()[:6])` ثم `info.create_system = 0` ثم
+`compress_type = DEFLATED`، واستخدمتها في كل `writestr` وفي `archive.open` بتاع ورقة
+الإكسل. **النتيجة العملية: الملف المصدَّر فضل `{0, 3}`** (ورقة `xl/worksheets/sheet1.xml`
+فضلت 3)، و`support._entry('x').create_system` رجّع **3** في نفس اللحظة اللي الكود فيه
+`= 0`، بينما نفس السطرين في `python -c` بره المشروع بيرجّع **0**. يعني المشكلة في تحميل
+الموديول مش في السطر نفسه (احتمالات: نسخة `omni` مثبّتة مش editable، أو `__pycache__`
+قديم، أو `_entry` معرّفة مرتين). **الشجرة رجعت لـ`ab6b314` والمحاولة اتشالت بالكامل**،
+فمفيش نص-إصلاح متروك. اللي بعده: `support._entry.__code__.co_filename` و
+`rg -n 'def _entry'` قبل أي تعديل تاني.
 ## DF-44 — the PDF button is deferred by a written decision, not missing by accident
 - الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
 
