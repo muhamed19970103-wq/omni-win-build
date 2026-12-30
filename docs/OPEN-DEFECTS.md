@@ -1102,7 +1102,9 @@ Eastern-digit half needs training data from scans rather than clean pages.
 
 ---
 ## DF-08a — Desktop PDF import preview reads only the PDF text layer
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦. **مقاس على ويندوز:** رن `diagnose-windows` `52776558163` على `windows-2022`، كوميت `c4991a65`، الملف كله **`9 passed, 5 skipped in 3.04s`** — **٠ فشل**. الأربعة اللي كانوا بيفشلوا: `test_the_declared_limits_are_the_ones_the_platform_enforces` و`test_a_result_says_which_limits_were_in_force` **بقوا بيعدّوا على ويندوز** (بقوا بيسألوا «المجموعة المفعّلة = مجموعة المنصة دي» بدل ما يثبّتوا مجموعة POSIX)، و`test_a_plugin_cannot_write_a_file_past_the_ceiling` و`test_a_process_the_plugin_starts_cannot_see_the_hosts_token` بقوا **skipped بسبب مكتوب**: «needs a POSIX mechanism; Windows has no measured equivalent (DF-42)».
+- **الحفرة الحقيقية اللي كانت مستخبية:** على ويندوز `enforced()` كان بيرجّع `address-space` و`child-processes`، و`not_enforced()` كان بيرجّع حاجات تانية خالص (شبكة/قراءة/كتابة/وقت/أجهزة) — يعني `cpu-time` و`file-size` و`open-files` **كانوا بيختفوا من الاتنين**، والتقرير مكانش بيقول إنهم مش مفعّلين. اتصلحت في `64c0c42`: `ALL_LIMITS` + `unavailable_limits()`، و`report()` بقى فيه `not_enforced_limits`. الضابط السالب: شيل `cpu-time` من `POSIX_LIMITS` → `test_a_limit_the_platform_cannot_enforce_is_named_not_dropped` سقط بـ`AssertionError`؛ رجّعته → `14 passed`.
+- **اللي لسه مش مغطّى على ويندوز:** `child-processes` مفيش تست بيقيسه هناك (اللي بيقيسه `test_a_timed_out_plugin_takes_its_grandchildren_with_it` وهو POSIX-only)، و`file-size`/`open-files`/`cpu-time` المنصة نفسها مش بتفرضهم. `address-space` مغطّى: `test_a_plugin_cannot_allocate_past_the_memory_ceiling` **PASSED** على ويندوز.
 
 **Where:** `src/omni/imports/service.py`, `_pdf_rows` and `_preview_pdf`.
 
@@ -2385,7 +2387,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **296 إدخال** — **192 مقفول**، **99 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ99 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **296 إدخال** — **193 مقفول**، **98 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ98 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
