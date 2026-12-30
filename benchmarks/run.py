@@ -156,6 +156,17 @@ def _peak_rss_mb_windows() -> float:
     counters.cb = ctypes.sizeof(counters)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    # The types are declared, not inferred: a handle is pointer-sized, and the
+    # default `int` return truncated it to 32 bits. The first run that tried
+    # this came back `GetProcessMemoryInfo failed: 6` — ERROR_INVALID_HANDLE,
+    # the truncated pseudo-handle (run 52827540214).
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    psapi.GetProcessMemoryInfo.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(ProcessMemoryCounters),
+        wintypes.DWORD,
+    ]
+    psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
     handle = kernel32.GetCurrentProcess()
     if not psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
         raise RuntimeError(f"GetProcessMemoryInfo failed: {ctypes.get_last_error()}")
