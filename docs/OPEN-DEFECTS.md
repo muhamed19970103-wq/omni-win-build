@@ -2319,7 +2319,7 @@ the way the POSIX path does. Either the sandbox grows a Windows equivalent for
 those three, or the tests state which limits the platform can enforce and skip
 the rest with the reason. Not decided in this run.
 ## DF-43 — the product's own archives carry the platform's name in their header
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦. الكاتبان بيثبّتوا `create_system = 0` على كل entry: `src/omni/storage/xlsx_direct.py` (بما فيها الورقة اللي بتتكتب بـ`archive.open` مش `writestr` — ودي اللي كانت بترجّع 3) و`src/omni/commercial/support.py` (اللوجات + الملخص + المانيفست). الحارس: `tests/test_zip_entries_do_not_depend_on_the_platform.py` — `2 passed`، والضابط السالب على كاش نضيف: شلت `_entry` من `archive.open` → `test_an_exported_workbook_pins_the_platform_byte` سقط؛ رجّعته → `2 passed`. ومعاها `14 passed` للملفات المجاورة (support · df79 · xlsx styles).
 
 `zipfile.ZipInfo` takes "version made by" from the platform that wrote it: 0 on
 Windows, 3 elsewhere. The corpus generator now pins it, so the committed bytes
@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **198 مقفول**، **94 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ94 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **199 مقفول**، **93 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ93 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

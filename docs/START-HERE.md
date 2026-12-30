@@ -11,8 +11,8 @@
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
 | ملفات منسّقة | 1252 | `ruff format --check src tests scripts` |
-| ملفات `tests/` | 725 | `find tests -name '*.py'` |
-| منها فيها اختبارات | 693 | نفس الملفات + `def test_` |
+| ملفات `tests/` | 726 | `find tests -name '*.py'` |
+| منها فيها اختبارات | 694 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.56 (engine 0.1.0)` | `omni --version` |
 | كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
 

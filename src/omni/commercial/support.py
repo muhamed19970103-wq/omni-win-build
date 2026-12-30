@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import platform
 import sys
+import time
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -68,6 +69,19 @@ def _summary(facts: Mapping[str, str], entries: Sequence[str], missing: Sequence
     return "\n".join(lines) + "\n"
 
 
+def _entry(name: str) -> zipfile.ZipInfo:
+    """One zip entry whose header does not depend on the machine that wrote it.
+
+    ``ZipInfo`` takes "version made by" from the platform: 0 on Windows, 3
+    elsewhere. Pinned here so the same bundle built on either platform is the
+    same file (DF-43). The timestamp is the real one.
+    """
+    info = zipfile.ZipInfo(name, time.localtime()[:6])
+    info.create_system = 0
+    info.compress_type = zipfile.ZIP_DEFLATED
+    return info
+
+
 def build_bundle(
     target: Path,
     *,
@@ -91,9 +105,9 @@ def build_bundle(
                 missing.append(log.name)
                 continue
             name = f"logs/{log.name}"
-            archive.writestr(name, payload)
+            archive.writestr(_entry(name), payload)
             written.append(name)
-        archive.writestr(SUMMARY_NAME, _summary(facts, written, missing))
+        archive.writestr(_entry(SUMMARY_NAME), _summary(facts, written, missing))
         manifest = {
             "bundle_version": BUNDLE_VERSION,
             "created_at": created.isoformat(),
@@ -101,7 +115,9 @@ def build_bundle(
             "entries": written,
             "missing": missing,
         }
-        archive.writestr(MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        archive.writestr(
+            _entry(MANIFEST_NAME), json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        )
     size = target.stat().st_size
     return SupportBundle(
         path=target,

@@ -261,6 +261,22 @@ def _sheet_name(index: int) -> str:
     return "data" if index == 0 else f"data {index + 1}"
 
 
+def _entry(name: str) -> zipfile.ZipInfo:
+    """One zip entry whose header does not depend on the machine that wrote it.
+
+    ``ZipInfo`` takes "version made by" from the platform: 0 on Windows, 3
+    elsewhere. The corpus generator pins it so the committed bytes and their
+    SHA-256 match on both systems, and this writer does the same, so the same
+    workbook exported on either platform is the same file (DF-43). The timestamp
+    stays the real one: the user can see it, the platform byte is not a fact
+    about the workbook.
+    """
+    info = zipfile.ZipInfo(name, time.localtime()[:6])
+    info.create_system = 0
+    info.compress_type = zipfile.ZIP_DEFLATED
+    return info
+
+
 def _package_parts(sheets: int, titled: bool = False) -> dict[str, str]:
     overrides = "".join(
         f'<Override PartName="/xl/worksheets/sheet{n}.xml" '
@@ -372,7 +388,7 @@ def export_query_direct(
                 sheet_stream.write(b"</sheetData></worksheet>")
                 sheet_stream.close()
             sheets += 1
-            stream = archive.open(f"xl/worksheets/sheet{sheets}.xml", "w", force_zip64=True)
+            stream = archive.open(_entry(f"xl/worksheets/sheet{sheets}.xml"), "w", force_zip64=True)
             first_titled = sheets == 1 and titled
             stream.write(
                 _sheet_head(
@@ -428,7 +444,7 @@ def export_query_direct(
         sheet_stream.close()
         sheet_stream = None
         for name, body in _package_parts(sheets, titled).items():
-            archive.writestr(name, body.encode("utf-8"))
+            archive.writestr(_entry(name), body.encode("utf-8"))
     finally:
         if sheet_stream is not None:
             sheet_stream.close()
