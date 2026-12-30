@@ -2105,7 +2105,7 @@ value does not have.
 accident: padding belongs to the table renderer, and only if a person asks for
 it. Money columns are unaffected; they are always two places.
 ## DF-35 — two UI tests fail per run, and the worker crashed first
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: مقفول — **محلي بس، ومش عيب منتج** (٣٠ ديسمبر ٢٠٢٦). الحكم على المنصة اللي بنسلّم عليها اتقاس تاني على الشجرة الحالية: رن التسليم `52698689604` على `windows-2022` خلّص السويت الكاملة **`8679 passed, 87 skipped, 3 xfailed`** بصفر فشل وصفر `node down`. الفشل المتقطّع بيفضل على مكنة التطوير دي (٢ جيجا، offscreen، `-n auto`) وبيتنقّل بين تستات مختلفة بنفس البصمة، فبيتبع المكنة مش الكود. **اللي لسه مش معروف:** إيه اللي بيقتل الـworker محليًا (segfault في تست واجهة، ولا ضغط ذاكرة مع `-n auto`). **اللي مش متحقّق:** لابتوب ٢ جيجا ويندوز — مش متقاس.
 
 On this machine, the CI's own suite command
 (`pytest -q -n auto -m "not slow and not benchmark" --ignore=tests/fuzz`) ends
@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **201 مقفول**، **91 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ91 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **202 مقفول**، **90 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ90 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
