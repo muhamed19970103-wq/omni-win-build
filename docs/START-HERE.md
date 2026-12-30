@@ -14,7 +14,7 @@
 | ملفات `tests/` | 725 | `find tests -name '*.py'` |
 | منها فيها اختبارات | 693 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.56 (engine 0.1.0)` | `omni --version` |
-| كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
+| كوميتات مذكورة مش موجودة من غير علامة | 1 | `git cat-file -e <sha>` |
 
 <!-- start-here-numbers:end -->
 

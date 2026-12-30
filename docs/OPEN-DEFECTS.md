@@ -1631,7 +1631,8 @@ and XLSX. Until then no claim is made that a printed report names its packs.
 
 **Recorded:** 2026-12-11. Target: the first report that renders rule results.
 ## DF-24 — The Windows UI job stops at its gate-list check: no UI test runs on Windows at all
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦. **مقاس على ويندوز:** وركفلو `ui-windows.yml` (جوب واحد على `windows-2022`) شغّل نفس الثمانية ملفات اللي في `ui-linux` واحد واحد، والنتيجة **٠ فشل من ٨** و**٦٢ تست عدّوا**: `test_ui_access` 5 (21.6s) · `test_ui_review_screen` 11 (19.8s) · `test_ui_b_theme` 21 (118.5s) · `test_ui_theme_repaint` 3 (5.0s) · `test_dashboards_states` 7 (5.5s) · `test_ui_design` 11 (27.4s) · `test_theme_switch_is_cheap_and_fonts_are_shipped` 3 (14.7s) · `test_ui_windows_do_not_accumulate` 1 (42.1s). **الرن `52772298783`**، والجوب كله من أول الـcheckout لآخر خطوة **٧ دقايق و٣١ ثانية** (فيه تنزيل حزمة البناء المثبّتة). الكوميت `f4b4ac61` على `main` (الملف لوحده)، والنسخة على `next` في `af7d8b6`.
+- **مش بوابة:** `continue-on-error` و`exit 0` — بيقيس وبيبلّغ، ومابيوقفش بناء ولا تسليم. وتصحيح الاسم: البيزلاين اللينكس كان مسجّل `--job ui-windows` وبقى `--job ui-linux`.
 
 **Where:** `scripts/check_ui_gate_lists.py`, run by the step "Every UI test file is
 in one of the two gate lists" in `.github/workflows/windows.yml` (job `ui-windows`).
@@ -2384,7 +2385,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **296 إدخال** — **191 مقفول**، **100 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ100 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **296 إدخال** — **192 مقفول**، **99 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ99 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
