@@ -16,6 +16,16 @@ on:
         required: false
         default: "10000000"
         type: string
+      rss_limit_mb:
+        description: "سقف الذاكرة للعملية الواحدة — سقف قياس مش سقف منتج (٣٢٠٠ على المكنة المرجعية)"
+        required: false
+        default: "3200"
+        type: string
+      op_timeout_s:
+        description: "أقصى وقت للعملية الواحدة بالثواني — فتح ١٠ مليون صف CSV على ويندوز بيعدّي ١٥ دقيقة"
+        required: false
+        default: "2400"
+        type: string
 
 permissions:
   contents: read
@@ -29,7 +39,7 @@ jobs:
   bench:
     name: Measure the operations on windows-2022
     runs-on: windows-2022
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,21 +69,32 @@ jobs:
           python -m benchmarks.dataset --rows $env:ROWS --out $target
           if ($LASTEXITCODE -ne 0) { throw "the dataset was not built" }
           "OMNI_PERF_DATASET=$target" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      # The ceiling here is a **measurement** limit, not a product one: the app's
+      # own 1600 MB default is what a 2 GB machine needs, and the owner's laptop
+      # carries 8 GB. Killing an operation at 1.6 GB told us nothing about how
+      # long it takes, which is the number this job exists to produce. So the
+      # ceiling is raised and every result carries its peak beside its seconds.
       - name: Every operation, once, on this machine
         shell: pwsh
+        env:
+          RSS_MB: ${{ inputs.rss_limit_mb }}
+          OP_TIMEOUT: ${{ inputs.op_timeout_s }}
         run: |
           $ErrorActionPreference = "Stop"
-          python -m benchmarks.run --dataset $env:OMNI_PERF_DATASET --op all
+          $out = "benchmarks/results/run-${{ github.run_id }}.json"
+          Write-Host ("ceiling: " + $env:RSS_MB + " MB | per-op clock: " + $env:OP_TIMEOUT + " s | out: " + $out)
+          python -m benchmarks.run --dataset $env:OMNI_PERF_DATASET --op all `
+            --rss-limit-mb $env:RSS_MB --timeout $env:OP_TIMEOUT `
+            --label "windows-2022-${{ github.run_id }}" --json-out $out
           if ($LASTEXITCODE -ne 0) { throw "the benchmark run failed" }
       - name: Print the numbers and the machine they came from
         if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
-          Get-ChildItem benchmarks/results -Filter *.json | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object {
-            Write-Host ("result file: " + $_.FullName)
-            Get-Content $_.FullName
-          }
+          $out = "benchmarks/results/run-${{ github.run_id }}.json"
+          Write-Host ("result file: " + $out)
+          if (Test-Path $out) { Get-Content $out } else { Write-Host "the run wrote no result file" }
       - name: Upload the result files
         if: always()
         uses: actions/upload-artifact@v4
