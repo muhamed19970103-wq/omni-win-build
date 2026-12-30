@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **199 مقفول**، **93 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ93 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **297 إدخال** — **200 مقفول**، **92 مفتوح**، **5** بلا حالة (DF-292، DF-19، DF-206، DF-247، DF-265). ومن الـ92 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-139 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -2941,7 +2941,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: src/omni/assurance/signoff.py:65 · packaging/omnianalyzer.spec:58-59 · src/omni/ui/shell/month_end_screen.py:162-169 · src/omni/ui/shell/assurance_screen.py:331-342
 - القياس: في نفس شجرة المحاكاة `(bundle/'docs/signoff').exists()` = False، والبديل `_internal/omni/signoff` مش موجود كمان. الـspec بيحزم `docs/sources` بس. مقروء من الكود + محاكاة مسارات، مش متشغّل.
 - الأثر على محمد: في النسخة المبنية كل حزمة متراجَعة بتطلع للعميل مكتوب عليها «غير مراجَع»، يعني البرنامج بيقول كلام غلط عن حالة مراجعة نفسه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦. الـspec بيشحن المجلد فعلًا: `packaging/omnianalyzer.spec` فيه `(str(ROOT / "docs" / "signoff"), "docs/signoff")` (دخل في `d1f1491`)، و`signoff.root()` بيسأل الـbundle عن `docs/signoff` **الأول** — يعني التسمية في الـspec هي نفس المسار اللي الكود بيدوّر عليه. الحارس الجديد `tests/test_the_bundle_carries_its_signoff_records.py` (٣ تستات): الـspec بيشحن السطر، والمجلد فيه تسجيلات مش فاضي، و`root()` بيلاقي `<bundle>/docs/signoff`. والضابط السالب: علّقت سطر الـspec → التست سقط؛ رجّعته → عدّى (والحارس بيقرا السطر بالبداية عشان سطر معلّق مايتقريش كإنه شاحن). **اللي مش متحقّق:** مش متأكد من جوه exe مبني — محتاج رن بناء.
 
 ## DF-111 [PKG-3 · البناء والتغليف] — دليل بناء ويندوز بيقف عند PyInstaller: مفيش خطوة Tesseract [مانع]
 - الموضع: packaging/omnianalyzer.spec:74-85 · packaging/WINDOWS-BUILD-STEPS.md:7-15 · :26-36 · packaging/build-win.ps1:55-70
