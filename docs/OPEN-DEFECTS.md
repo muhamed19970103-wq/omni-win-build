@@ -3010,13 +3010,23 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس: مقروء من الكود مش متشغّل. `THEMES = ("light", "dark")` بس (الثيم عالي التباين مش بيتصوّر)، ومفيش أي `setLayoutDirection` في مسار التصوير، والاختبار بيتأكد إن فيه PNG اتكتب وحجمه أكبر من 1 كيلو وبس. و`tests/golden` فيه 10 ملفات: 9 صور رسوم بيانية و`report_golden.json`، مفيش ولا صورة واجهة، وكلمة `golden` مش موجودة في أي `tests/test_ui_*.py`.
 - الأثر على محمد: أي كسر في شكل الشاشات بيمر من غير ما حد يلاحظ، ومفيش صورة واحدة تثبت إن الواجهة بتترسم صح بالعربي RTL.
 - الحالة: مفتوح — مسجّل 2026-12-12
-
+- **إعادة قياس ٣٠ ديسمبر ٢٠٢٦:** `scripts/check_baseline.py` بيسرد أربع صور ذهبية
+  ناقصة أو متغيّرة بالاسم: `tests/golden/shell/posix/home-light.png` ·
+  `tests/golden/shell/win32/home-light.png` · `tests/golden/shell/posix/home-dark.png` ·
+  `tests/golden/shell/win32/home-dark.png`. التوليد له أداة (`goldens-windows.yml` بـ
+  `regen=true`)، بس الصور دي قرار بصري مش رقم، فمحتاجة عين قبل ما تتحفظ كمرجع.
 ## DF-121 [REG-5 · السجل] — حاجز البنشمارك مش شغال: مفيش حد أداء متعرّف، والبازلاين «not measured»
 - الموضع: `tests/BASELINE.json:52` (`"gates": []`) و`:37` (`"status": "not measured"`) · `scripts/check_baseline.py:84-93` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:545` (P21-12 = خلص) و`:546` (P21-13 = خلص)
 - القياس: شغّلت `python scripts/check_baseline.py` على الشجرة فطبع `Reference-machine benchmarks: not measured; no active benchmark threshold` وخرج بكود 0. يعني شق «CI بيفشل على انحدار بنشمارك» مش ممكن يفشل أصلاً.
 - الأثر على محمد: أي تباطؤ في الأداء بيعدّي من غير حاجز، وأرقام الأداء اللي هيعرضها على عميل مالهاش حد مرجعي متفق عليه.
 - الحالة: مفتوح — مسجّل 2026-12-12
-
+- **إعادة قياس ٣٠ ديسمبر ٢٠٢٦:** `python scripts/check_baseline.py` لسه بيطبع
+  `Reference-machine benchmarks: not measured; no active benchmark threshold`. لكن
+  **المواضع اللي البند بيستشهد بيها اتغيّرت**: `tests/BASELINE.json` مابقاش فيه
+  `"gates": []` ولا `"status"`، مفاتيحه دلوقتي `source_commit · head_commit ·
+  nodes_from_run · head_run · tracked_paths · run_url · tests · goldens`. يعني الخلاصة
+  صح والاستشهاد قديم. **اللي ناقص قرار مش كود:** مين المكنة المرجعية، وإيه نسبة
+  التباطؤ اللي تفشّل الرن — لحد ما يتحددوا الحاجز مش ممكن يفشل أصلًا.
 ## DF-122 [REG-6 · السجل] — تلات بنود «خلص» دليلها وكيل ومش متحقق في الريبو
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:565` (P21-32)، `:595` (P21-62)، `:596` (P21-63) مقابل قاعدة الإسناد `:8-10`
 - القياس: مقروء من الكود مش متشغّل. التلات صفوف مكتوب في دليلهم بالحرف «**دليل وكيل التحليل — مش متحقق منه في الريبو**»، والسجل نفسه بيعتبر ده شهادة مش سجل.
