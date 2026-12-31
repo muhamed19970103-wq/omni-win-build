@@ -1632,7 +1632,7 @@ above already holds. Renumbered on merge, 2026-12-11.)
 
 **Recorded:** 2026-12-11. Target: v0.1.6. Owner: the UI builder (`controller.py`).
 ## DF-23 — No report builder evaluates rule packs, so the printed warning names no pack
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: اتصلح (٣١ ديسمبر ٢٠٢٦) — **أول باني تقارير حقيقي بقى يوصّل الحزمة:** `src/omni/reporting/tax_report.py:266` بيمرّر `unreviewed_packs=() if outcome.pack_approved else (outcome.pack,)`. **القياس على التقرير كامل، مش على المحرك:** `compute_case("wht_services", {"amount":"10000","day":"2026-06-01"})` → الحزمة `eg-wht@2026.2.5` و`pack_approved=False`، واللافتة في التقرير = «غير معتمد — القاعدة لم تُراجع — حزم لم يراجعها مختص مؤهل: eg-wht@2026.2.5»، وعدد مرات ظهورها: **١ في HTML · ١ في Word · ١ في Excel** (والاسم `eg-wht@2026.2.5` موجود في التلاتة). وبالمقابل: نفس التقرير بحزمة موقّعة (`replace(outcome, pack_approved=True)`) → `approval_flag` فاضي، ومفيش لافتة في أي صيغة من التلاتة. **حارس:** `tests/test_tax_report_names_its_unreviewed_pack.py` (٢ تستات). **النفي:** خليت `unreviewed_packs=()` في `tax_report.py` → `1 failed`؛ رجّعت → `2 passed`. **اللي لسه مش متحقّق:** البواني التانية (`statements.py` · `project_report.py` · `table_report.py`) لسه مابتقيّمش حزم قواعد أصلًا، فمفيش عندها حزمة تتسمّى — ده مش عيب في اللافتة، ومسجّل هنا كي ما يتقراش كإنه تغطية كاملة.
 
 **Where:** `src/omni/reporting/engine.py` (`build(..., unreviewed_packs=...)`) and
 `src/omni/rules/approval.py` (`approval_flag(state, *, lang, packs)`).
@@ -2435,7 +2435,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **299 إدخال** — **214 مقفول**، **83 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ83 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **299 إدخال** — **215 مقفول**، **82 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ82 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
