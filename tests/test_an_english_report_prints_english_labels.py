@@ -29,6 +29,7 @@ def _report(tmp_path: Path):
         quote="ledger",
         anchor="ledger",
         title="الدفتر",
+        title_en="Ledger",
     )
     accounts = (
         statements.AccountLine(
@@ -67,6 +68,9 @@ def test_the_english_page_carries_the_english_labels(tmp_path: Path) -> None:
     # العملة في الإنجليزي كود ISO: «pounds» في تقرير مصري بتتقرا جنيه إسترليني.
     assert "EGP" in page, "العملة الإنجليزية مش بالكود"
     assert "جنيه" not in page, "«جنيه» طلعت في صفحة إنجليزية"
+    assert "Ledger" in page, "عنوان المصدر الإنجليزي مش في الصفحة"
+    # الصفحة الإنجليزية مالهاش حرف عربي واحد: العنوان، الأسماء، العملة، الملحق.
+    assert ARABIC.findall(page) == [], f"حروف عربية في صفحة إنجليزية: {ARABIC.findall(page)[:8]}"
 
 
 def test_the_arabic_page_keeps_its_arabic(tmp_path: Path) -> None:

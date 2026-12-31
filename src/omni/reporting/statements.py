@@ -99,6 +99,7 @@ def _sources(ref: ProvenanceRef) -> dict[str, dict[str, Any]]:
             "sha256": ref.sha256,
             "page": ref.page,
             "title": ref.title,
+            "title_en": ref.title_en,
         }
     }
 

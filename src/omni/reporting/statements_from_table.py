@@ -80,6 +80,9 @@ def _provenance(connection: Any, view: str, out: Path) -> ProvenanceRef:
         path=source.name,
         sha256=_sha256(source),
         title=_plain(view),
+        # التقرير الإنجليزي بيكتب «Ledger» مش الاسم العربي ولا اسم الملف: اسم
+        # الملف مش بيقول للمراجع الأجنبي إيه ده (قرار المالك، ٣١ ديسمبر ٢٠٢٦، DF-204).
+        title_en="Ledger",
     )
 
 

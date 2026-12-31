@@ -338,7 +338,7 @@ def _write_sources_sheet(workbook: Workbook, report: Report, lang: str) -> None:
         widths[column] = len(name)
     row = 2
     for ref in report.sources():
-        values = (ref.title or ref.source_id, ref.source_id, ref.path, ref.sha256)
+        values = (ref.title_for(lang), ref.source_id, ref.path, ref.sha256)
         for column, value in enumerate(values, start=1):
             _plain(sheet, row, column, value)
             widths[column] = max(widths.get(column, 0), len(value))

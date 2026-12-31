@@ -397,8 +397,11 @@ HEADING_GAP = 10.0
 HEADER_ALLOWANCE = 24.0
 
 
-def _ref_title(ref: object) -> str:
-    """اسم المصدر اللي القارئ يشوفه: العنوان العربي، والـid لو مفيش عنوان."""
+def _ref_title(ref: object, lang: str = "ar") -> str:
+    """اسم المصدر اللي القارئ يشوفه: العنوان في لغته، والـid لو مفيش عنوان."""
+    title_for = getattr(ref, "title_for", None)
+    if title_for is not None:
+        return str(title_for(lang))
     return getattr(ref, "title", "") or getattr(ref, "source_id", "")
 
 
@@ -643,7 +646,7 @@ def _draw_rows(
                 continue
             if all(item.source_id != cell.ref.source_id for item in refs):
                 refs.append(cell.ref)
-        title = "" if one_source else " · ".join(_ref_title(ref) for ref in refs)
+        title = "" if one_source else " · ".join(_ref_title(ref, lang) for ref in refs)
         if not one_source:
             # الخانة الأخيرة في الهيدر اسمها «المصدر»، فلازم يكون ليها خانة في
             # كل صف، وإلا العروض بتتحسب على هيدر أطول من الصفوف.
@@ -774,6 +777,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
     size: Pt,
     widths: Sequence[float],
     caption: str,
+    lang: str = "ar",
 ) -> None:
     """ارسم جدول واحد بعروض محسوبة، وهيدر بيتكرر، وأرقام مبتتكسرش."""
     _paragraph(document, caption, bold=True, space_before=8.0, space_after=2.0)
@@ -814,7 +818,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
                 for order, ref in enumerate(prepared.refs[index]):
                     if order:
                         _hyperlink(paragraph, ref.href(), " · ")
-                    _hyperlink(paragraph, ref.href(), _ref_title(ref))
+                    _hyperlink(paragraph, ref.href(), _ref_title(ref, lang))
                 continue
             if prepared.numbers[index][column]:
                 _no_wrap(cell)
@@ -918,6 +922,7 @@ def _write_table(
             size,
             _scaled(widths, usable),
             caption,
+            lang,
         )
         _formula_notes(document, prepared, lang)
         if wide_page_started and not on_wide_page:
@@ -933,7 +938,7 @@ def _write_table(
             if lang == "ar"
             else f"{caption} ({position} of {total})"
         )
-        _draw_grid(document, prepared, columns, MIN_TABLE_SIZE, _scaled(widths, usable), part)
+        _draw_grid(document, prepared, columns, MIN_TABLE_SIZE, _scaled(widths, usable), part, lang)
     _formula_notes(document, prepared, lang)
     if wide_page_started and not on_wide_page:
         _narrow_page(document)
@@ -1157,7 +1162,7 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
         line.alignment = WD_ALIGN_PARAGRAPH.LEFT
         # اسم المصدر لينك: العمود اللي كان بيحمل اللينك اتشال لما القسم كله
         # بيشاور على ملف واحد، فلازم يفضل مكان تروح منه للملف.
-        _hyperlink(line, source.href(), _ref_title(source))
+        _hyperlink(line, source.href(), _ref_title(source, lang))
         run = line.add_run(f" | {source.source_id} | {source.path} | sha256 {source.sha256}")
         run.font.name = "Consolas"
         run.font.size = NOTE_SIZE

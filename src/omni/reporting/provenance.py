@@ -63,6 +63,14 @@ class ProvenanceRef:
     anchor: str = ""
     #: الاسم اللي القارئ يشوفه في التقرير. الـid للّينك والهاش، والعنوان للورق.
     title: str = ""
+    #: نفس الاسم بالإنجليزي. فاضي = التقرير الإنجليزي بياخد العربي، ومفيش اختراع.
+    title_en: str = ""
+
+    def title_for(self, lang: str) -> str:
+        """اسم المصدر في اللغة المطلوبة، والـid لو مفيش عنوان أصلًا."""
+        if lang != "ar" and self.title_en:
+            return self.title_en
+        return self.title or self.source_id
 
     def __post_init__(self) -> None:
         """Refuse a reference that cannot be checked."""
@@ -184,6 +192,7 @@ class ProvenanceIndex:
                     quote=str(fields.get("quote", "")),
                     anchor=str(fields.get("anchor", "")),
                     title=str(fields.get("title", "")),
+                    title_en=str(fields.get("title_en", "")),
                 )
             )
         return index
