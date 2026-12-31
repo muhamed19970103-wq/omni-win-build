@@ -1,14 +1,21 @@
 """Build the source archive a release carries, with the generated COMMIT inside.
 
 git archive holds only tracked files, and COMMIT is generated rather than
-tracked, so the archive is rebuilt with exactly one COMMIT entry: any COMMIT the
-committed tree still carries is dropped first, so the archive can never hold a
-stale stamp beside the real one. The file is then read back out of the finished
-zip, so the archive proves it carries the commit it is named for.
+tracked (`COMMIT` is in `.gitignore`), so this writes the stamp itself instead of
+reading one: on a clean checkout there is no COMMIT file, and reading it crashed
+this script where the delivery pipeline calls it (DF-176, 31 December 2026).
+The archive is rebuilt with exactly one COMMIT entry: any COMMIT the committed
+tree still carries is dropped first, so the archive can never hold a stale stamp
+beside the real one. The file is then read back out of the finished zip, so the
+archive proves it carries the commit it is named for.
+
+The name and the folder inside match `scripts/make_source_zip.sh`: one source
+zip, `omnianalyzer-src-<short>.zip`, holding `omnianalyzer/`.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import subprocess
 import sys
 import zipfile
@@ -25,12 +32,20 @@ def git(*args: str) -> str:
 def main() -> int:
     sha = git("rev-parse", "HEAD")
     short = git("rev-parse", "--short", "HEAD")
-    commit = (ROOT / "COMMIT").read_text(encoding="utf-8")
-    name = f"source-{short}.zip"
+    tree = git("rev-parse", "HEAD^{tree}")
+    oneline = git("log", "-1", "--pretty=%h %s", "HEAD")
+    commit = (
+        f"sha: {sha}\n"
+        f"short: {short}\n"
+        f"tree: {tree}\n"
+        f"oneline: {oneline}\n"
+        f"cut_at: {dt.datetime.now(dt.UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
+    )
+    name = f"omnianalyzer-src-{short}.zip"
     # The folder inside the archive is the first thing a reader sees when they
-    # open it: `OmniAnalyzer-e3d0de3/`, not the name of the folder this happened
-    # to be checked out into and not the full 40-character hash.
-    prefix = f"OmniAnalyzer-{short}/"
+    # open it, and the build guide tells them `cd` into it: `omnianalyzer/`, the
+    # same folder `make_source_zip.sh` writes.
+    prefix = "omnianalyzer/"
     raw = ROOT / f".{name}.raw"
     subprocess.run(
         ["git", "archive", "--format=zip", f"--prefix={prefix}", "HEAD", "-o", str(raw)],

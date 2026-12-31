@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **211 مقفول**، **85 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ85 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **212 مقفول**، **84 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ84 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3534,7 +3534,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:17-24` مقابل `scripts/make_source_zip.sh:21,28-34` و`.gitignore:17` و`docs/START-HERE.md:6`
 - القياس: الزيب المسلَّم مفيهوش ملف `COMMIT`، والوحيد اللي بيكتبه هو `make_source_zip.sh`، والاسم اللي بيطلّعه `omnianalyzer-src-<sha>.zip` مش `omnianalyzer-source.zip` اللي في `README-BUILD.md:27`
 - الأثر على محمد: الخطوة صفر في دليل البناء («اتأكد إن الحزمة هي الكوميت الصح») مستحيلة من الزيب اللي في إيده.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الحالة: اتصلح (٣١ ديسمبر ٢٠٢٦) — **السبب الحقيقي كان أكبر من الاسم:** `scripts/make_source_zip.py` (اللي `windows.yml:223` و`azure-pipelines.yml:258` بينادوا عليه) كان بيقرا `COMMIT` من الشجرة، و`COMMIT` في `.gitignore:17` ومش متتبَّع — فالسكربت كان **بيرمي `FileNotFoundError` على أي كلون نضيف**، يعني الحزمة اللي فيها COMMIT مكانت جاية من الطريق ده أصلًا. **القياس قبل:** `python scripts/make_source_zip.py` → `FileNotFoundError: .../n537/COMMIT`, exit 1. **الإصلاح:** السكربت بقى يكتب الـCOMMIT بنفسه (`sha`/`short`/`tree`/`oneline`/`cut_at` زي `.sh` بالحرف)، والاسم بقى `omnianalyzer-src-<short>.zip` والفولدر جوّه `omnianalyzer/` — نفس اللي `.sh` بيطلّعه. **القياس بعد:** `.py` → `omnianalyzer-src-a482596.zip` ١٨٠٤٧٥٨١ بايت، COMMIT واحد جوّاه بيقول `sha: a4825965188…` · `.sh` → `/downloads/omnianalyzer-src-a482596.zip` ١٦٠٨٠٠٤١ بايت، sha256 `9c4c619f…`، ونفس الـCOMMIT. `README-BUILD.md` بقى بيسمّي الاسم الحقيقي، وبيقول `cd C:\OmniAnalyzer\omnianalyzer` + `type COMMIT` (كان بيقول `cd C:\OmniAnalyzer` والفولدر جوّه اسمه `omnianalyzer`). **حارس:** `tests/test_source_zip_names_agree.py` (٣ تستات: الاسم والفولدر في الاتنين، والسكربت مبيقراش COMMIT من الشجرة، والدليل بيسمّي الاسم الحقيقي). **النفي:** رجّعت `omnianalyzer-source.zip` في الدليل → `1 failed`، ورجّعت → `3 passed`. **اللي لسه مش متحقّق:** الحزمة اللي اتسلّمت فعلًا لمحمد مكانت من الطريق ده؛ مفيش إعادة بناء حزمة وتسليمها في البند ده.
 
 ## DF-177 [DOC-8 · التوثيق وإعادة البناء] — أرقام مكتوبة كأنها على الشجرة الحالية وهي من شجرة أقدم
 - الموضع: `docs/START-HERE.md:104-113`، `docs/dev/guide.md:112-122,150`

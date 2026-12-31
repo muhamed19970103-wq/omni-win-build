@@ -24,11 +24,18 @@ py -3.12 --version
 ## 2) فك الضغط
 
 ```powershell
-Expand-Archive -Path omnianalyzer-source.zip -DestinationPath C:\OmniAnalyzer
-cd C:\OmniAnalyzer
+Expand-Archive -Path omnianalyzer-src-<short>.zip -DestinationPath C:\OmniAnalyzer
+cd C:\OmniAnalyzer\omnianalyzer
+type COMMIT
 ```
 
-المجلد بعد الفك يحتوي: `pyproject.toml` و`src` و`tests` و`packaging` و`docs` و`schemas` و`config` و`README-BUILD.md`.
+`<short>` هو أول ٧ حروف من الكوميت، والاسم الكامل جوه `COMMIT` مع `tree:` و`oneline:`
+— السطر ده هو اللي بيقول إن الحزمة هي الكوميت الصح (خطوة صفر في
+`packaging/WINDOWS-BUILD-STEPS.md`). الحزمة بتتولد بـ`scripts/make_source_zip.py`
+أو `scripts/make_source_zip.sh`، والاتنين بيكتبوا نفس الاسم ونفس الفولدر
+`omnianalyzer/` جوّه.
+
+المجلد `omnianalyzer` بعد الفك يحتوي: `pyproject.toml` و`src` و`tests` و`packaging` و`docs` و`schemas` و`config` و`README-BUILD.md` و`COMMIT`.
 
 ## 3) إنشاء بيئة وتثبيت المتطلبات
 
