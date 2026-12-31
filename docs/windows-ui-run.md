@@ -30,18 +30,22 @@ python -m pip install pytest-timeout
 
 # ١) سويت الواجهة كاملة، ملف-ملف، عشان الملف اللي بيتعلّق يتسمى
 python scripts/check_ui_gate_lists.py
+New-Item -ItemType Directory -Force artifacts | Out-Null
 $files = @(Get-ChildItem tests -Filter 'test_ui_*.py' | ForEach-Object { $_.FullName })
 foreach ($f in $files) {
-  python -m pytest -v --timeout=180 --timeout-method=thread --durations=10 $f
+  $log = "artifacts\ui-" + (Split-Path $f -Leaf) + ".log"
+  python -m pytest -v --timeout=180 --timeout-method=thread --durations=10 $f *>&1 | Tee-Object -FilePath $log
   Write-Host "$f exit=$LASTEXITCODE"
 }
 
 # ٢) السكرين شوتس (LTR/RTL × لايت/دارك/هاي-كونتراست) على شاشة حقيقية
+# العيّنة اللي الشاشة بتقراها: ١٠ ملايين صف بتاخد وقت، وأي رقم صف بيعمل الشغل هنا
+python scripts/make_viz_fixture.py --out artifacts\viz.parquet --rows 10000
 python -m pytest tests/test_ui_screenshots.py -v
-python scripts/ui_screens.py --out artifacts\screens
+python scripts/ui_screens.py --fixture artifacts\viz.parquet --out artifacts\screens
 
 # ٣) تسجيل البيسلاين بعد التشغيل
-python scripts/check_baseline.py --job ui-windows --test-log @(Get-ChildItem -Filter 'ui-*.log')
+python scripts/check_baseline.py --job ui-windows --test-log (Get-ChildItem artifacts -Filter 'ui-*.log').FullName
 ```
 
 ## اللي لازم يتسجّل في التقرير

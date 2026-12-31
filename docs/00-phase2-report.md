@@ -111,7 +111,7 @@
 
 ### 5.4 قياس 100 مليون صف (حقيقي، على هذا الجهاز)
 
-الأمر: `.venv/bin/python scripts/bench_spill.py --rows 100000000 --budget-mb 1 --json`
+الأمر: `.venv/bin/python scripts/bench_spill.py --rows 100000000 --budget-mb 1 --json` — **الأعلام دي هي اللي السكربت كان بيقبلها وقت الرن ده؛ السكربت النهاردة بياخد `--build-rows`/`--measure-rows`/`--path`/`--spill`** (DF-184، ٣١ ديسمبر ٢٠٢٦).
 
 ```
 rows: 100000000

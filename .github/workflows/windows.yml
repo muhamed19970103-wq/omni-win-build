@@ -717,12 +717,15 @@ jobs:
           if (-not (Test-Path (Join-Path $dist "OmniAnalyzer.exe"))) { throw "dist\OmniAnalyzer\OmniAnalyzer.exe is missing, so there is nothing to package" }
 
           # The version the app itself reported in the gates, so the installer
-          # and the product cannot drift apart.
-          $version = "0.1.5"
+          # and the product cannot drift apart. There is no default: an installer
+          # that quietly calls itself 0.1.5 is worse than a job that stops and says
+          # why (DF-182, 12 December 2026).
+          $version = $null
           if (Test-Path "gate-logs/gate-summary.txt") {
             $summary = Get-Content "gate-logs/gate-summary.txt" -Raw -Encoding UTF8
             if ($summary -match "OmniAnalyzer (\d+\.\d+\.\d+)") { $version = $Matches[1] }
           }
+          if (-not $version) { throw "gate-logs/gate-summary.txt named no version, so the installer would get a made-up name" }
           Write-Host "packaging version: $version"
 
           $isccCandidates = @(

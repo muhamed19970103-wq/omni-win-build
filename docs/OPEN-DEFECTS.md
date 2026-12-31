@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **209 مقفول**، **87 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ87 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **211 مقفول**، **85 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ85 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3580,7 +3580,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `.github/workflows/windows.yml:546`
 - القياس: مقروء من الكود مش متشغّل. `$version = "0.1.5"` لو ملقتش رقم النسخة من البوابات
 - الأثر على محمد: لو الخطوة اللي قبله ما كتبتش الملخص، المثبت بيتسمى 0.1.5 بهدوء.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الحالة: اتصلح (٣١ ديسمبر ٢٠٢٦) — `$version = $null` وبعده `if (-not $version) { throw "gate-logs/gate-summary.txt named no version, so the installer would get a made-up name" }`، فمفيش مثبّت بيتسمى 0.1.5 بهدوء. **حارس:** `tests/test_installer_version_has_no_default.py` (سطرين: مفيش `$version = "…"` حرفي، وفيه وقفة لما النسخة تغيب). **النفي:** رجّعت `$version = "0.1.5"` → `1 failed`، ورجّعت الملف → `2 passed`. **الحياد:** `windows.yml` نفسه `disabled_manually` ومش اللي بيسلّم؛ الوركفلو اللي بيسلّم (`public-build.yml`) بيقرا النسخة من `pyproject.toml` وبيرمي لو السطر مش موجود — اتقرا في الكود، مش متشغّل بعد التغيير ده.
 
 ## DF-183 [DOC-14 · التوثيق وإعادة البناء] — السجل: الهيدر بيقول رقم وصفوفه بتقول رقم تاني
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:20-25,27` مقابل صفوفه: 151، 441، 475، 492، 516، 542، 545، 546، 555، 565، 595، 596
@@ -3592,7 +3592,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/windows-ui-run.md` (سطر أوامر `ui_screens.py --out` وسطر `check_baseline.py --test-log`) مقابل `scripts/ui_screens.py:22` و`scripts/check_baseline.py:62`
 - القياس: `scripts/ui_screens.py` مالوش أي `--out` وبيكتب على `OUT = Path("/downloads")`، وشغّلت السكربت → `duckdb.IOException: No files found that match the pattern "/tmp/viz-10m.parquet"`. و`check_baseline.py --job ui-windows --test-log` من غير ملفات (زي ما اللوب اللي قبله بيسيبها) → `error: argument --test-log: expected at least one argument`
 - الأثر على محمد: الشخص اللي هيمشي بالأوامر دي على جهاز ويندوز مش هيطلّع الصور ولا البيسلاين، ويرجع يقول «الكلام مش مظبوط».
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الحالة: اتصلح (٣١ ديسمبر ٢٠٢٦) — **السكربت بقى بياخد `--fixture` و`--out`** (بيكوّن الفولدر لوحده)، ودليل `docs/windows-ui-run.md` اتكتب تاني: العيّنة بتتبني بـ`scripts/make_viz_fixture.py --rows`، و`ui_screens.py --fixture … --out …`، واللوب بقى بيكتب `artifacts\ui-<file>.log` لكل ملف فالخطوة ٣ بقى ليها لوجات، و`--test-log` بياخد `(Get-ChildItem …).FullName` بدل `@(…)` اللي كان بيوصل كـstring واحد. **القياس:** `make_viz_fixture.py --out /tmp/small.parquet --rows 2000` ثم `ui_screens.py --fixture /tmp/small.parquet --out /tmp/screens-test` → exit 0 و**٩ صور PNG** في الفولدر اللي اخترته (منها `p13-main-light.png` و`p13-main-lastrow.png`). **حارس جديد:** `tests/test_doc_commands_name_real_flags.py` — أي أمر في الوثائق بعلامة مش موجودة في السكربت بيسقّط التست. **النفي:** زوّدت `--not-a-flag` في نفس سطر الدليل → `1 failed`، ورجّعت السطر → `1 passed`. **اللي لسه مش متحقّق:** الأوامر دي ما اتشغّلتش على ويندوز بعده — الشغل ده على صندوق لينكس (DF-10 وDF-120 لسه بيمسكوا الجزء ده).
 
 ## DF-185 [DOC-16 · التوثيق وإعادة البناء] — سطر زيادة في `omni version` مش في أي وثيقة
 - الموضع: `src/omni/cli/main.py` (الأمر `version`) مقابل `docs/START-HERE.md:92` و`docs/dev/guide.md:81`

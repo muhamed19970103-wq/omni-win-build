@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import os
 import sys
@@ -88,10 +89,33 @@ def sample_graph() -> LineageGraph:
 FIXTURE = Path("/tmp/viz-10m.parquet")
 
 
-def main() -> None:  # noqa: PLR0915 - one straight line per screen
+def options(argv: list[str] | None = None) -> tuple[Path, Path]:
+    """The parquet to read and the folder to write into, both from the command line.
+
+    Neither default survives Windows: `/tmp` and `/downloads` are Linux paths, so a
+    runner on the owner's machine could not produce a single screenshot, and the
+    guide told people to pass `--out` to a script that read no arguments at all
+    (DF-184, 12 December 2026).
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--fixture",
+        type=Path,
+        default=FIXTURE,
+        help="the parquet the grid reads; build it with scripts/make_viz_fixture.py",
+    )
+    parser.add_argument("--out", type=Path, default=OUT, help="where the PNGs land")
+    arguments = parser.parse_args(argv)
+    arguments.out.mkdir(parents=True, exist_ok=True)
+    return arguments.fixture, arguments.out
+
+
+def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915 - one straight line per screen
     """Write one image per theme, plus the grid at its last row."""
+    global OUT  # noqa: PLW0603 - the screens below all write through it
+    fixture, OUT = options(argv)
     connection = duckdb.connect()
-    register_parquet(connection, FIXTURE, "src")
+    register_parquet(connection, fixture, "src")
     model = DuckTableModel(connection, "src")
     app = create_app()
     for theme in ("light", "dark"):
