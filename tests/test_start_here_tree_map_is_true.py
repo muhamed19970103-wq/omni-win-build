@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_tree_map_matches_the_tree() -> None:
-    done = subprocess.run(
+    done = subprocess.run(  # noqa: S603 - our own script, our own interpreter
         [sys.executable, str(ROOT / "scripts" / "tree_map.py"), "--check"],
         cwd=ROOT,
         capture_output=True,

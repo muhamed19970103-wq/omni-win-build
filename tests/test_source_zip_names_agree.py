@@ -21,7 +21,7 @@ def test_both_producers_write_the_same_archive_name_and_folder() -> None:
     for script in (PY_SCRIPT, SH_SCRIPT):
         text = script.read_text(encoding="utf-8")
         assert "omnianalyzer-src-" in text, f"{script.name} مابيسّميش الحزمة بالاسم المعتمد"
-        assert 'omnianalyzer/' in text, f"{script.name} مابيحطش الفولدر `omnianalyzer/`"
+        assert "omnianalyzer/" in text, f"{script.name} مابيحطش الفولدر `omnianalyzer/`"
 
 
 def test_the_python_producer_generates_the_commit_it_stamps() -> None:

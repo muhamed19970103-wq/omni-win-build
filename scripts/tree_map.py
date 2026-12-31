@@ -55,7 +55,9 @@ def root_counts() -> dict[str, int]:
     """Folder name → file count, for the folders the root table counts."""
     found: dict[str, int] = {}
     for name in ("docs", "packaging", "scripts", "schemas", "benchmarks"):
-        found[name] = len([p for p in (ROOT / name).rglob("*") if p.is_file() and "__pycache__" not in p.parts])
+        found[name] = len(
+            [p for p in (ROOT / name).rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+        )
     return found
 
 
@@ -74,14 +76,14 @@ def rewrite(text: str) -> str:
             continue
         root = ROOT_ROW.match(line)
         if root and root.group(1) in counts:
-            out.append(f"| `{root.group(1)}/` | {counts[root.group(1)]} ملف" + line[root.end():])
+            out.append(f"| `{root.group(1)}/` | {counts[root.group(1)]} ملف" + line[root.end() :])
             continue
         row = PACKAGE_ROW.match(line)
         if in_packages and row:
             names = NAME.findall(row.group(1))
             numbers = " · ".join(str(wanted.get(name, 0)) for name in names)
             seen.update(names)
-            out.append(f"| {row.group(1)} | {numbers} |" + line[row.end():])
+            out.append(f"| {row.group(1)} | {numbers} |" + line[row.end() :])
             continue
         out.append(line)
     # A package the table never had a row for is the gap this script exists to

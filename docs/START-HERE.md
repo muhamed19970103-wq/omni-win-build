@@ -10,9 +10,9 @@
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
-| ملفات منسّقة | 1256 | `ruff format --check src tests scripts` |
-| ملفات `tests/` | 732 | `find tests -name '*.py'` |
-| منها فيها اختبارات | 700 | نفس الملفات + `def test_` |
+| ملفات منسّقة | 1259 | `ruff format --check src tests scripts` |
+| ملفات `tests/` | 733 | `find tests -name '*.py'` |
+| منها فيها اختبارات | 701 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.56 (engine 0.1.0)` | `omni --version` |
 | كوميتات مذكورة مش موجودة من غير علامة | 0 | `git cat-file -e <sha>` |
 
@@ -144,8 +144,8 @@ make verify    # الأربعة مع بعض
 **النجاح:** كل أمر بيخرج بـ 0 ومن غير رسالة خطأ. `omni schema check` لازم يقول
 `schemas up to date (5 files)`.
 **الحالة:**
-- `ruff check src tests scripts` ✅ جرّبت — `All checks passed!` (ruff 0.17.6).
-- `ruff format --check src tests scripts` ✅ جرّبت — العدد في بلوك الأرقام (`ruff format --check`).
+- `ruff check src tests scripts` ❌ **مش أخضر** — **253 ملاحظة** (كوميت `6a03d39`، ٣١ ديسمبر ٢٠٢٦، ruff 0.17.6). مش بوابة في وركفلو التسليم (DF-313).
+- `ruff format --check src tests scripts` ❌ **38 ملف محتاج تنسيق** و1258 متنسّق (كوميت `6a03d39`، ٣١ ديسمبر ٢٠٢٦).
 - `make schemas` ✅ جرّبت — بيكتب 5 ملفات في `schemas/` وبيرجع 0.
 - `omni schema check` ✅ جرّبت — `schemas up to date (5 files)`.
 - `make test` ❌ **على البيئة اللي كتبت عليها**: بيوقف قبل ما يبدأ بـ`11 errors
@@ -216,8 +216,8 @@ omni report build --project /tmp/nf1 --dataset sales --out report.json → exit 
 
 | العيب | الدليل | الحالة |
 | --- | --- | --- |
-| `make lint` | `ruff check` = `All checks passed!` و`ruff format --check` = العدد في بلوك الأرقام (ruff 0.17.6) | ✅ أخضر على الشجرة دي |
-| 11 ملف اختبار مش بيتجمعوا | `pytest --collect-only` بيقول `4820 tests collected, 11 errors` | سببها `scipy`/`statsmodels`/`sklearn` مش مسطّبين — بيئي مش عيب كود |
+| `make lint` | `ruff check` = **253 ملاحظة** و`ruff format --check` = **38 ملف محتاج تنسيق** (كوميت `6a03d39`، ٣١ ديسمبر ٢٠٢٦، ruff 0.17.6) | ❌ مش أخضر — و`ruff` مش بوابة في وركفلو التسليم (DF-313) |
+| اختبارات محلية تجميعها بيفشل | العدد بيتغيّر مع البيئة، فمش مكتوب كرقم ثابت (كوميت `6a03d39`، ٣١ ديسمبر ٢٠٢٦) | سببها `scipy`/`statsmodels`/`sklearn` مش مسطّبين — بيئي مش عيب كود؛ رقم النسخة المسلَّمة هو اللي في رن التسليم |
 | مثبّت MSI مش في الـCI | `.github/workflows/windows.yml` بيبني exe + مثبّت Inno Setup؛ `packaging/build-msi.ps1` و`packaging/wix/` موجودين بس مش بيتشغلوا تلقائي | ناقص |
 
 ### بنود مرحلة 15 الناقصة (من جرد «الريبو القديم قبل إعادة التكوين ١١ ديسمبر — الكوميت ده مش في الهيستوري»)
