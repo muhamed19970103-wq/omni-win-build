@@ -366,9 +366,9 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         module="omni.viz.shaping",
     ),
     Capability(
-        name="viz.shaping.format_number",
+        name="viz.shaping.chart_number",
         summary="A Latin-digit number for a chart label, with a plain minus sign.",
-        call=shaping.format_number,
+        call=shaping.chart_number,
         module="omni.viz.shaping",
     ),
     Capability(

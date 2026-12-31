@@ -26,7 +26,7 @@ from omni.ui.components.numbers import format_amount, format_number, format_perc
 from omni.ui.shell.dashboard import _number_text as dashboard_number
 from omni.viz import marks_extra, render
 from omni.viz.design_style import thousands
-from omni.viz.shaping import format_number as chart_number
+from omni.viz.shaping import chart_number
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 UNIT = SRC / "omni" / "format" / "numbers.py"

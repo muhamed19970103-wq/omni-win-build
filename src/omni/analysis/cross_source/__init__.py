@@ -46,7 +46,6 @@ from omni.analysis.cross_source.amounts import (
     AmountReading,
     amount_key,
     amounts_agree,
-    format_amount,
     parse_amount,
 )
 from omni.analysis.cross_source.compare import Totals
@@ -109,7 +108,6 @@ __all__ = [
     "amounts_agree",
     "build_entities",
     "decision_provenance",
-    "format_amount",
     "from_database_row",
     "from_excel_row",
     "from_mapping",

@@ -26,7 +26,7 @@ from omni.viz.models import (
     ScaleType,
 )
 from omni.viz.render import RenderError
-from omni.viz.shaping import format_number, shape
+from omni.viz.shaping import chart_number, shape
 
 GOLDEN = Path("tests/golden/viz")
 MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو"]
@@ -176,9 +176,9 @@ def test_numbers_keep_a_plain_minus_and_grouped_thousands() -> None:
     """الفاصلة آلاف، والسالب بعلامة ناقص عادية، والأرقام من المفتاح الواحد."""
     previous = numerals()
     try:
-        assert format_number(Decimal("-1234.5"), places=2) == "-1,234.50"
+        assert chart_number(Decimal("-1234.5"), places=2) == "-1,234.50"
         set_numerals("arabic")
-        assert format_number(Decimal("-1234.5"), places=2) == "-١,٢٣٤.٥٠"
+        assert chart_number(Decimal("-1234.5"), places=2) == "-١,٢٣٤.٥٠"
         set_numerals("latin")
     finally:
         set_numerals(previous)

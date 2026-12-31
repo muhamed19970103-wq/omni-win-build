@@ -49,7 +49,7 @@ from omni.viz.palettes import categorical, check_contrast
 from omni.viz.shaping import (
     aggregate_label,
     arabic_month,
-    format_number,
+    chart_number,
     integrity_label,
     shape,
 )
@@ -217,7 +217,7 @@ def _arabic_period(text: str) -> str:
         return text
     year, month, day = match.groups()
     period = arabic_month(f"{year}-{month}")
-    return period if day is None else f"{format_number(int(day), places=0)} {period}"
+    return period if day is None else f"{chart_number(int(day), places=0)} {period}"
 
 
 def _label_formatter(pattern: str) -> Any:
@@ -241,7 +241,7 @@ def _label_formatter(pattern: str) -> Any:
     def _format(value: float, _position: Any = None) -> str:
         if math.isnan(value) or math.isinf(value):
             return ""
-        shown = format_number(value * 100 if percent else value, places=places, thousands=grouped)
+        shown = chart_number(value * 100 if percent else value, places=places, thousands=grouped)
         return f"{shown}%" if percent else shown
 
     return FuncFormatter(_format)
@@ -662,7 +662,7 @@ def _tick_text(values: Sequence[Any], *, numeric: bool) -> list[str]:
     if numeric:
         numbers = [float(value) for value in values]
         places = _tick_places(numbers)
-        return [format_number(number, places=places) for number in numbers]
+        return [chart_number(number, places=places) for number in numbers]
     return [shape(str(value)) for value in values]
 
 
@@ -848,8 +848,8 @@ def _value_label_text(value: float) -> str:
     الخانتين اللي مش بتزيد رقم بتتحول نقطتين جنب العلامة العشرية.
     """
     if abs(value - round(value)) < WHOLE_EPSILON:
-        return format_number(value, places=0)
-    return format_number(value, places=2)
+        return chart_number(value, places=0)
+    return chart_number(value, places=2)
 
 
 def _label_ink(spec: ChartSpec) -> str:
@@ -1212,7 +1212,7 @@ def _draw_gauge(axes: Axes, value: float, spec: ChartSpec) -> int:
         edgecolor="#1A1A1A",
         linewidth=0.6,
     )
-    axes.text(0.5, 0.15, format_number(value, places=2), ha="center", fontsize=16, color="#1A1A1A")
+    axes.text(0.5, 0.15, chart_number(value, places=2), ha="center", fontsize=16, color="#1A1A1A")
     return 1
 
 
@@ -1232,7 +1232,7 @@ def _draw_funnel(
             edgecolor="#1A1A1A",
             linewidth=0.6,
         )
-        axes.text(width + 0.02, index, format_number(value, places=0), va="center", fontsize=8)
+        axes.text(width + 0.02, index, chart_number(value, places=0), va="center", fontsize=8)
     axes.set_yticks(positions)
     axes.set_yticklabels(
         _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
@@ -1322,7 +1322,7 @@ def _draw_pie(
             # The centre says the total, so it carries the cents: rounding it to a
             # whole number turned a total of 1.5 into «2» and 1,234.56 into «1,235».
             # Money always shows two decimals, a count never shows a decimal point.
-            format_number(total, places=2) if money else thousands(total),
+            chart_number(total, places=2) if money else thousands(total),
             ha="center",
             va="center",
             fontproperties=font,
@@ -1614,7 +1614,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             money_axis = _is_money_column(frame, spec.encoding[Channel.Y].field)
             value_axis.set_major_formatter(
                 FuncFormatter(
-                    (lambda value, _position: format_number(value, places=2))
+                    (lambda value, _position: chart_number(value, places=2))
                     if money_axis
                     else thousands
                 )

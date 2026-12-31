@@ -1946,9 +1946,12 @@ grouped formats it already refuses.
 
 **Status: open, deferred.** Recorded so the omission is a decision.
 ## DF-27 — Three number-formatting names exist in two or three modules each
-- الحالة: مفتوح — **زوج واحد من التلاتة اتقفل (٣١ ديسمبر ٢٠٢٦): `fold_digits`. الباقي `format_amount` و`format_number`.**
-  **`fold_digits`:** قارنت النسختين حرف بحرف قبل أي تغيير — `extract/normalize.fold_digits` و`values/text.fold_digits` بيدّوا نفس الناتج على «١٢٣» · «۱۲۳» · «123» · «٤٥٦.٧٨» · «abc١٢٣xyz» · «» · «٠» · «۹۸۷» (٨ حالات، كلها SAME). فالنسخة المحلية اتشالت من `extract/normalize.py`، والاسم بقى **مستورد** من `omni.values.text` (‏`from omni.values.text import fold_digits as fold_digits`) فاللي بيستورده من الموديول القديم بيلاقي نفس الدالة، و`_DIGIT_MAP` اللي كان بيخدم النسخة المحلية اتشال معاها. **الدليل:** `tests/test_no_namesake_imports.py` ٤ تستات خضرا، وسطر `fold_digits` اتشال من `SAME_NAME_ALLOWED` (مش سايب تعليق قديم)، و`ruff check` على الملف نضيف، و**725 passed · 1 skipped · 2 xfailed** على `-k "normalize or extract or fold_digits or text"` (الاتنين xfailed معروفين: DF-08 وDF-294). **النفي:** لو رجّعت التعريف المحلي، `test_no_namesake_imports` بيرجع يشتكي — السطر اللي كان في `SAME_NAME_ALLOWED` هو اللي كان بيخفيه.
-  **اللي فاضل:** `format_amount` (تلات موديولات، تلات طرق) و`format_number` (‏`ui/components/numbers.py` و`viz/shaping.py`) — الاتنين لسه في `SAME_NAME_ALLOWED` بسبب DF-27، وكل واحد محتاج مقارنة ناتج زي اللي اتعملت هنا قبل ما يتدمج أو يتسمّى من جديد.
+- الحالة: اتصلح (٣١ ديسمبر ٢٠٢٦) — **التلات أزواج اتحلّوا، وكل واحد بمقاسه قبل أي تغيير.**
+  **١) `fold_digits`:** النسختين (`extract/normalize` و`values/text`) بيدّوا نفس الناتج على ٨ حالات («١٢٣» · «۱۲۳» · «123» · «٤٥٦.٧٨» · «abc١٢٣xyz» · فاضي · «٠» · «۹۸۷») → النسخة المحلية اتشالت والاسم بقى مستورد من `values/text`، و`_DIGIT_MAP` اتشال معاها.
+  **٢) `format_amount` (تلات موديولات):** قيسوا على نفس القيم فطلعوا **تلات شغلان مختلفة** — `cross_source` بيحط كود العملة (`1234.5 EGP`) · `extract` بيثبّت خانتين (`1234.50`) · `ui/components/numbers` بيجمّع الآلاف ويحفظ إشارة RTL (`1,234.50` · `‎-100.00`). والاتنين الأولانيين **مالهمش أي نداء** في الشجرة ولا في التستات (بحث على كل `src` و`tests`) → اتشالوا، والاسم فضل لواحد بس: خلية الفلوس في الواجهة. اللي بيستخدم `omni.ui.components.numbers.format_amount` ما اتغيّرش عنده حاجة.
+  **٣) `format_number`:** الاتنين مش زي بعض — خانة الجدول `1,234.5` (بلا خانات من عندها) والرسم `1,234.50` (خانتين افتراضيًا) → نسخة الرسم اتسمّت **`chart_number`** وكل نداءاتها اتحدّثت (`viz/render.py` ٩ نداءات · `viz/export.py` · سجل `viz/entry.py` بقى `viz.shaping.chart_number` · تستات `test_viz_entry` و`test_viz_render` و`test_format_numbers`).
+  **الدليل:** `tests/test_no_namesake_imports.py` ٤ خضرا و**مفيش سطر لـDF-27 في `SAME_NAME_ALLOWED`** · `ruff check` على `src/omni/viz` و`extract` و`cross_source` نضيف · **٢٢٧ passed** على الملفات المتأثرة (viz · format_numbers · no_arabic_digits_in_ui · ui_render_chain · extract_and_normalization_agree · cross_source_matching). **النفي:** رجّعت `format_number` في `shaping.py` + استيراده من `export.py` → `test_no_function_name_is_defined_in_two_modules_and_imported` **failed**؛ رجّعت → ٤ خضرا.
+  **حد الحارس (مسجّل بصراحة):** التست بيمسك الاسم لما يكون **معرّف في موديولين ومستورد من الاتنين**؛ اسم متكرر محدش بيستورده من التاني مش بيتمسك. ده حد مقصود في التست، ومكتوب هنا كي ما حدش يقراه كإنه بيغطي كل تكرار.
 
 `fold_digits` is defined in both `extract/normalize.py` and `values/text.py`,
 `format_amount` in `analysis/cross_source/amounts.py`, `extract/normalize.py` and
@@ -2437,7 +2440,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **299 إدخال** — **215 مقفول**، **82 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ82 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **299 إدخال** — **216 مقفول**، **81 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ81 مفتوح، **4** جزئي: DF-82 · DF-117 · DF-183 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`

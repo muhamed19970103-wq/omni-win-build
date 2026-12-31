@@ -187,12 +187,6 @@ def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decima
     return -value if negative else value
 
 
-def format_amount(value: Decimal, *, places: int = 2) -> str:
-    """Render an amount with a fixed number of places, half-up."""
-    quantised = value.quantize(Decimal(1).scaleb(-places))
-    return f"{quantised:.{places}f}"
-
-
 #: A year outside this range cannot date a document. It is the signature of
 #: digits laid out in visual order, where 2026 arrives from the file as 6202.
 PLAUSIBLE_YEARS: Final[tuple[int, int]] = (1900, 2100)

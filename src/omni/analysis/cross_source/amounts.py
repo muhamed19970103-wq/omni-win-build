@@ -255,9 +255,3 @@ def amount_key(amount: Decimal, currency: str = "") -> str:
 def amounts_agree(left: Decimal, right: Decimal, tolerance: Decimal = Decimal("0.01")) -> bool:
     """Whether two amounts are the same money within a stated tolerance."""
     return abs(left - right) <= tolerance
-
-
-def format_amount(amount: Decimal, currency: str = "") -> str:
-    """The amount as a plain decimal string with its code, never in exponent form."""
-    text = format(amount, "f")
-    return f"{text} {currency}".strip()

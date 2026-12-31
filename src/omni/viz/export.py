@@ -24,7 +24,7 @@ from omni.viz.dashboard import Dashboard, WidgetKind
 from omni.viz.models import ChartSpec
 from omni.viz.palettes import categorical
 from omni.viz.render import render
-from omni.viz.shaping import format_number
+from omni.viz.shaping import chart_number
 
 __all__ = [
     "CHART_FORMATS",
@@ -224,7 +224,7 @@ def _kpi_text(value: Any) -> str:
     """
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         return str(value)
-    return format_number(value, places=0 if isinstance(value, int) else 2)
+    return chart_number(value, places=0 if isinstance(value, int) else 2)
 
 
 def _span(dashboard: Dashboard, widget_id: str) -> int:

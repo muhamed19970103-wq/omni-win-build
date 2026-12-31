@@ -522,8 +522,8 @@ class TestDrawingCapabilities:
 
     def test_format_number_uses_latin_digits_and_a_plain_minus(self) -> None:
         """Latin digits, a plain minus, grouped thousands."""
-        assert _run("viz.shaping.format_number", Decimal("1234.5")) == "1,234.50"
-        assert _run("viz.shaping.format_number", -2.5, places=1) == "-2.5"
+        assert _run("viz.shaping.chart_number", Decimal("1234.5")) == "1,234.50"
+        assert _run("viz.shaping.chart_number", -2.5, places=1) == "-2.5"
 
     def test_integrity_label_is_empty_when_nothing_was_done(self) -> None:
         """A chart that shows every row confesses nothing."""

@@ -25,7 +25,7 @@ __all__ = [
     "LEFTWARDS",
     "RIGHTWARDS",
     "arabic_month",
-    "format_number",
+    "chart_number",
     "has_arabic",
     "integrity_label",
     "shape",
@@ -85,10 +85,14 @@ def shape(text: str, *, direction: str = "rtl") -> str:
     return _arrow_for(text) if direction == "rtl" else text
 
 
-def format_number(value: Decimal | float | int, *, places: int = 2, thousands: bool = True) -> str:
+def chart_number(value: Decimal | float | int, *, places: int = 2, thousands: bool = True) -> str:
     """رقم على رسم: القاعدة الوحيدة في `omni.format.numbers`.
 
-    الاسم القديم فاضل عشان الرسم بينده عليه؛ الأرقام ونظامها مش هنا.
+    اسمه `chart_number` مش `format_number` لأنه مش نفس الشغل: خانة الجدول
+    (`omni.ui.components.numbers.format_number`) مابتضيفش خانات عشرية من عندها،
+    والبصمة على الرسم بتطبع خانتين افتراضيًا — قيس الاتنين على نفس القيم
+    فطلعوا مختلفين (`1234.5` → `1,234.5` في الخانة و`1,234.50` على الرسم)،
+    فكل واحد اسمه بيقول شغله (DF-27، ٣١ ديسمبر ٢٠٢٦).
     """
     return _unified(value, "number", places=places, grouped=thousands)
 
@@ -109,8 +113,8 @@ def integrity_label(integrity: Integrity, *, lang: str = "ar") -> str:
         parts.append(f"مجمَّع: {joined}" if lang == "ar" else f"aggregated: {joined}")
     if integrity.downsampling is not None:
         downsample = integrity.downsampling
-        target = format_number(downsample.target_points, places=0)
-        source = format_number(downsample.source_points, places=0)
+        target = chart_number(downsample.target_points, places=0)
+        source = chart_number(downsample.source_points, places=0)
         method = downsample.method.upper()
         arrow = RIGHTWARDS
         if lang == "ar":
