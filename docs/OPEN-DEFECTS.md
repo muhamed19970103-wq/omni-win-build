@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **206 مقفول**، **90 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ90 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-139 · DF-183 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **207 مقفول**، **89 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ89 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-139 · DF-183 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3013,7 +3013,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:492` (P18-02 = خلص) · `packaging/wix/OmniAnalyzer.wxs:10,32` · `packaging/wix/OmniAnalyzer-peruser.wxs:10,32` · `packaging/COMMERCIAL-INTEGRATION.md:349`
 - القياس: مقروء من الكود مش متشغّل. المثبتين `-culture en-US` و`Language="1033"`، و`find` على الشجرة كلها ملقاش أي `ar-SA.wxl`، و`packaging/wix` فيه 3 ملفات بس (`OmniAnalyzer.wxs`، `OmniAnalyzer-peruser.wxs`، `license.rtf`). والمستودع نفسه بيقول في `COMMERCIAL-INTEGRATION.md:349` إن واجهة المثبت إنجليزية والترجمة الكاملة تحتاج `ar-SA.wxl` و«خارج نطاق هذه الجولة».
 - الأثر على محمد: هيوزّع مثبت إنجليزي على عملاء عرب، والسجل بيقول البند ده منتهي.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: مقفول — **البند بيوصّف مسار مش بيُسلَّم** (٣١ ديسمبر ٢٠٢٦). المثبت اللي بيتسلّم هو **NSIS** (`packaging/installer.nsi`)، وفيه `!insertmacro MUI_LANGUAGE "Arabic"` مع `"English"`، وشاشة اختيار لغة، وبيقرا `/LANG=` من سطر الأوامر. ورن تسليم 0.1.56 (`52698689604`) جوب `installer` فيه الخطوة **«Prove the installer's own Arabic text is really in the file» = success**، ومعاها التثبيت الصامت والتشغيل والإزالة. يعني المثبت اللي محمد بيبعته **بيطلع عربي** ومُثبت بالدليل. أما `packaging/wix/*.wxs` (الإنجليزية) فمفيش أي وركفلو بيبنيها — `rg 'wix|makensis' .github/workflows` مابيلاقيش غير NSIS. فالسجل بيقول P18-02 «خلص» عن المثبت الصح. **اللي فاضل قرار مش عيب:** مجلد `packaging/wix` ميت ومستحق يتشال.
 
 ## DF-119 [REG-3 · السجل] — الشغل الليلي والسوك: السجل بيقول فحص + سوك + بنشمارك، والموجود فحص بس
 - الموضع: `.github/workflows/nightly.yml:18,49` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:555` (P21-22 = خلص) و`:441` (P15-13 = جزئي) · المطلوب في `SPEC.md:45`
