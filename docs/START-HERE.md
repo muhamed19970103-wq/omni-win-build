@@ -10,7 +10,7 @@
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
-| ملفات منسّقة | 1254 | `ruff format --check src tests scripts` |
+| ملفات منسّقة | 1253 | `ruff format --check src tests scripts` |
 | ملفات `tests/` | 728 | `find tests -name '*.py'` |
 | منها فيها اختبارات | 696 | نفس الملفات + `def test_` |
 | الإصدار | `omni 0.1.56 (engine 0.1.0)` | `omni --version` |
