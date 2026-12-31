@@ -2427,7 +2427,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **205 مقفول**، **91 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ91 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-139 · DF-183 · DF-256.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **298 إدخال** — **206 مقفول**، **90 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ90 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-139 · DF-183 · DF-256.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3035,7 +3035,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `tests/BASELINE.json:52` (`"gates": []`) و`:37` (`"status": "not measured"`) · `scripts/check_baseline.py:84-93` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:545` (P21-12 = خلص) و`:546` (P21-13 = خلص)
 - القياس: شغّلت `python scripts/check_baseline.py` على الشجرة فطبع `Reference-machine benchmarks: not measured; no active benchmark threshold` وخرج بكود 0. يعني شق «CI بيفشل على انحدار بنشمارك» مش ممكن يفشل أصلاً.
 - الأثر على محمد: أي تباطؤ في الأداء بيعدّي من غير حاجز، وأرقام الأداء اللي هيعرضها على عميل مالهاش حد مرجعي متفق عليه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- الحالة: اتصلح — ٣١ ديسمبر ٢٠٢٦. الحاجز بقى شغّال بـ**٦ بوابات** في `tests/BASELINE.json`: `filter` (0.14) و`aggregate` (1.17) على ١٠ مليون صف، و`sort` (0.81) و`aggregate` (0.13) و`preview` (5.76) و`scroll_seq` (1.54) على ١ مليون — كل واحدة ١٫٦× وسيط ٣ رنات، والوسيط والفرق مسجّلين جنبها. الضوابط السالبة: قيمة بطيئة → `Benchmark filter: 0.5 exceeds 0.14` · مكنة غلط → `Missing comparable benchmark` · ملف فاضي → كل البوابات حمرا. الأدوات: `scripts/benchmark_metrics.py` بيحوّل ملف البنشمارك لشكل البوابة، وخطوة «Compare the two gated metrics» في `benchmarks-windows.yml` بتشتغل لما الصفوف = ١٠ مليون. الباقي (٨ عمليات) مقاس ومش محكوم لأن فرقه بين الرنات ١٦–٢٩٪، ومكتوب في `measured_2026_12_31`.
 - **إعادة قياس ٣٠ ديسمبر ٢٠٢٦:** `python scripts/check_baseline.py` لسه بيطبع
   `Reference-machine benchmarks: not measured; no active benchmark threshold`. لكن
   **المواضع اللي البند بيستشهد بيها اتغيّرت**: `tests/BASELINE.json` مابقاش فيه
@@ -4514,3 +4514,7 @@ passed …» للذاكرة، و«the clock passed …s (peak resident set …)�
   الوركفلو بقى بياخد `rss_limit_mb` (افتراضي **٣٢٠٠**) و`op_timeout_s` (افتراضي **٢٤٠٠**، لأن
   فتح ١٠ مليون صف CSV على ويندوز عدّى ٩٠٠ ثانية)، و`--json-out` باسم الرن، وكل نتيجة بتحمل
   `peak_rss_mb` جنب الثواني. مهلة الجوب ٣٠٠ دقيقة.
+- **التحقق النهائي (٣١ ديسمبر ٢٠٢٦):** فرع ويندوز اشتغل في **٧ رنات** (`52836071226` ·
+  `52852979292` · `52866589001` · `52876861527` · `52877521941` · `52880572459` · `52880585259`)،
+  وكلها طلّعت `peak_rss_mb` لكل عملية بدل الاستثناء. **اللي لسه ناقص:** `open_store` مفيش له رقم
+  في أي رن — بيقرا store بيبنيه `open_csv_store` في عملية منفصلة، والملف مش موجود في مكانه.
