@@ -122,6 +122,13 @@ def classify(status: str | None) -> str:
     if status is None:
         return "neither"
     lowered = status.lower()
+    # A line that opens with the word says what it is: «مفتوح — … اتصلحت العناوين
+    # وفاضل حقلين» is open, and the closed-word inside it is describing a part that
+    # got done. Reading the words in tuple order made that line closed, and made
+    # «**مفتوح بحدود أضيق**» closed too (31 December 2026).
+    opening = status.lstrip("*").strip().lower()
+    if opening.startswith(_OPEN) or opening.startswith("open"):
+        return "open"
     checks: tuple[tuple[tuple[str, ...], str], ...] = (
         (_PARTIAL, "open"),
         (_CLOSED, "closed"),
