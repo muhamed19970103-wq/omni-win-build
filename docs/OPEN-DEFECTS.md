@@ -3031,6 +3031,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   `tests/golden/shell/win32/home-light.png` · `tests/golden/shell/posix/home-dark.png` ·
   `tests/golden/shell/win32/home-dark.png`. التوليد له أداة (`goldens-windows.yml` بـ
   `regen=true`)، بس الصور دي قرار بصري مش رقم، فمحتاجة عين قبل ما تتحفظ كمرجع.
+- **إعادة قياس ٣١ ديسمبر ٢٠٢٦ — الصور موجودة، والبصمات هي اللي كانت قديمة.** الأربعة
+  موجودين فعلًا، و`sha256` بتاعهم **مش** اللي في `tests/BASELINE.json`، فالسكربت كان بيقول
+  «Missing or changed golden» عن ملفات سليمة. السبب: الصور اتولّدت من جديد في `fc906f9`
+  (شريط ١٢ بكسل) و`81ee55c` (رن `51810065355`) من غير ما البصمات تتحدّث. **بصّيت على
+  `tests/golden/shell/win32/home-light.png` بالعين:** 1356×847، شريط + سايدبار + شاشة رئيسية
+  + جدول بأرقام وترويسات عربية + تذييل — صورة كاملة مش مقصوصة. فحدّثت البصمات الأربعة،
+  و`python scripts/check_baseline.py` مابقاش بيشتكي من أي صورة ذهبية.
 ## DF-121 [REG-5 · السجل] — حاجز البنشمارك مش شغال: مفيش حد أداء متعرّف، والبازلاين «not measured»
 - الموضع: `tests/BASELINE.json:52` (`"gates": []`) و`:37` (`"status": "not measured"`) · `scripts/check_baseline.py:84-93` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:545` (P21-12 = خلص) و`:546` (P21-13 = خلص)
 - القياس: شغّلت `python scripts/check_baseline.py` على الشجرة فطبع `Reference-machine benchmarks: not measured; no active benchmark threshold` وخرج بكود 0. يعني شق «CI بيفشل على انحدار بنشمارك» مش ممكن يفشل أصلاً.

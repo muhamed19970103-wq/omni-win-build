@@ -219,13 +219,18 @@ def main() -> int:
         else:
             errors.extend(test_errors(expected, observed))
     gates = base["benchmarks"]["gates"]
-    if gates or args.benchmark_result:
-        result = (
-            json.loads(args.benchmark_result.read_text(encoding="utf-8-sig"))
-            if args.benchmark_result
-            else {}
-        )
+    if args.benchmark_result:
+        result = json.loads(args.benchmark_result.read_text(encoding="utf-8-sig"))
         errors.extend(benchmark_errors(gates, result))
+    elif gates:
+        # A suite run has no benchmark numbers to compare, and the gates live in the
+        # job that measures them (benchmarks-windows.yml, nightly.yml). Saying so is
+        # the honest answer here: failing would turn every pull request red for a
+        # measurement it never took.
+        print(
+            f"Reference-machine benchmarks: {len(gates)} gate(s) configured; "
+            "no result supplied in this job"
+        )
     else:
         print("Reference-machine benchmarks: not measured; no active benchmark threshold")
     for error in errors:

@@ -79,9 +79,21 @@ def test_a_result_from_another_machine_is_not_comparable() -> None:
     assert errors, "نتيجة من مكنة تانية ماينفعش تتقارن بعتبة مكنة مرجعية"
 
 
-def test_the_baseline_declares_no_threshold_yet_and_says_so() -> None:
+def test_the_baseline_declares_the_thresholds_it_measured() -> None:
+    """٣١ ديسمبر ٢٠٢٦: العتبات بقت معلنة، وكل واحدة مسجّلة بمصدرها.
+
+    كان التست ده بيثبّت الحالة اللي قبلها («مفيش عتبة، والحالة not measured»). الحالة
+    اتغيّرت بالقياس مش بالكلام: ٣ رنات على `windows-2022` على صفين مختلفين، وعتبة
+    على كل عملية اتفق فيها الرنات في حدود ١٥٪.
+    """
     baseline = json.loads((ROOT / "tests" / "BASELINE.json").read_text(encoding="utf-8"))
     block = baseline["benchmarks"]
 
-    assert block["gates"] == []
-    assert block["status"] == "not measured"
+    assert block["gates"], "العتبات المعلنة لازم تكون موجودة"
+    assert block["status"].startswith("measured"), block["status"]
+    assert block["reference_machine"].startswith("windows-2022"), block["reference_machine"]
+    measured = block["measured_2026_12_31"]
+    for gate in block["gates"]:
+        assert gate["data_id"] in {"trial_balance-1000000", "trial_balance-10000000"}, gate
+        assert gate["maximum"] > gate["measured_median"], gate
+        assert gate["metric"] in measured["operations"] or gate["metric"] in measured["one_million_operations"], gate
