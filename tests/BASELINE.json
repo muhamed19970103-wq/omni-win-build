@@ -40,8 +40,8 @@
     "tests/golden/shell/win32/home-dark.png": "ad29ab705a3b3b841edded4c69c974c65799a476597c77467cb1178067970841"
   },
   "benchmarks": {
-    "reference_machine": "Owner's Windows laptop",
-    "status": "not measured",
+    "reference_machine": "windows-2022 on GitHub Actions (4 vCPU), 3200 MB ceiling",
+    "status": "measured 2026-12-31: two metrics gated, the rest measured and not gated",
     "historical_only": [
       {
         "environment": "Single-core Linux, DuckDB threads=1",
@@ -56,6 +56,124 @@
         "seconds": 160.2
       }
     ],
-    "gates": []
+    "gates": [
+      {
+        "metric": "filter",
+        "machine_id": "windows-4cpu",
+        "data_id": "trial_balance-10000000",
+        "maximum": 0.14,
+        "measured_median": 0.087,
+        "spread": 0.047
+      },
+      {
+        "metric": "aggregate",
+        "machine_id": "windows-4cpu",
+        "data_id": "trial_balance-10000000",
+        "maximum": 1.17,
+        "measured_median": 0.728,
+        "spread": 0.144
+      }
+    ],
+    "measured_2026_12_31": {
+      "runs": [
+        "52836071226",
+        "52852979292",
+        "52866589001"
+      ],
+      "dataset_rows": 10000000,
+      "note": "Seven of the nine measured operations drifted more than 15% between the three runs, and the drift was monotone (each run faster than the last), so only the two inside 15% carry a gate. sort needs more than 3200 MB, open_csv_store ran past its 2400 s clock in all three, and open_store needs the store that open_csv_store builds.",
+      "operations": {
+        "filter": {
+          "seconds": [
+            0.0868,
+            0.0832,
+            0.087
+          ],
+          "median": 0.087,
+          "peak_mb": 2759.4,
+          "spread": 0.047
+        },
+        "aggregate": {
+          "seconds": [
+            0.7275,
+            0.821,
+            0.722
+          ],
+          "median": 0.728,
+          "peak_mb": 2739.6,
+          "spread": 0.144
+        },
+        "scroll_seq": {
+          "seconds": [
+            1.0635,
+            1.0367,
+            0.89
+          ],
+          "median": 1.037,
+          "peak_mb": 2785.4,
+          "spread": 0.164
+        },
+        "open_parquet": {
+          "seconds": [
+            1.4527,
+            1.3646,
+            1.18
+          ],
+          "median": 1.365,
+          "peak_mb": 2666.0,
+          "spread": 0.203
+        },
+        "first_paint": {
+          "seconds": [
+            1.5418,
+            1.4782,
+            1.25
+          ],
+          "median": 1.478,
+          "peak_mb": 2756.9,
+          "spread": 0.197
+        },
+        "export_xlsx": {
+          "seconds": [
+            15.96,
+            14.4481,
+            11.91
+          ],
+          "median": 14.448,
+          "peak_mb": 2894.1,
+          "spread": 0.28
+        },
+        "preview": {
+          "seconds": [
+            27.0473,
+            25.1404,
+            21.24
+          ],
+          "median": 25.14,
+          "peak_mb": 141.9,
+          "spread": 0.231
+        },
+        "scroll_random": {
+          "seconds": [
+            75.3359,
+            66.1392,
+            57.48
+          ],
+          "median": 66.139,
+          "peak_mb": 2747.5,
+          "spread": 0.27
+        },
+        "open_csv": {
+          "seconds": [
+            925.0442,
+            802.0499,
+            686.09
+          ],
+          "median": 802.05,
+          "peak_mb": 674.5,
+          "spread": 0.298
+        }
+      }
+    }
   }
 }

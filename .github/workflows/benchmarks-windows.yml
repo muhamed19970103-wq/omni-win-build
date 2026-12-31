@@ -87,6 +87,22 @@ jobs:
             --rss-limit-mb $env:RSS_MB --timeout $env:OP_TIMEOUT `
             --label "windows-2022-${{ github.run_id }}" --json-out $out
           if ($LASTEXITCODE -ne 0) { throw "the benchmark run failed" }
+      # The gate compares the two metrics whose three runs agreed inside 15%
+      # (tests/BASELINE.json). A run on a different dataset writes its numbers and
+      # compares nothing: a metric measured on 100k rows is not the 10M metric, and
+      # comparing them would report a 100x speed-up as a pass.
+      - name: Compare the two gated metrics
+        if: ${{ inputs.rows == '10000000' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $result = "benchmarks/results/run-${{ github.run_id }}.json"
+          python scripts/benchmark_metrics.py --result $result --rows ${{ inputs.rows }} --out metrics.json
+          if ($LASTEXITCODE -ne 0) { throw "the result file could not be read as metrics" }
+          Get-Content metrics.json
+          python scripts/check_baseline.py --benchmark-result metrics.json
+          if ($LASTEXITCODE -ne 0) { throw "a gated benchmark is slower than the baseline" }
+
       - name: Print the numbers and the machine they came from
         if: always()
         shell: pwsh
