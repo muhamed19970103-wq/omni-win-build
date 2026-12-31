@@ -54,6 +54,26 @@ class ReportError(ValueError):
 
 
 @dataclass(frozen=True)
+class TextCell:
+    """A plain text cell in both languages.
+
+    A bare string prints the same in both exports, so an English statement carried
+    Arabic row names and an Arabic «الإجمالي» (DF-204, 31 December 2026). A cell
+    that knows both languages cannot be printed in the wrong one.
+    """
+
+    label_ar: str
+    label_en: str
+
+
+def cell_text(cell: object, lang: str) -> str:
+    """What this cell says in `lang`, whether it is bilingual or a bare string."""
+    if isinstance(cell, TextCell):
+        return cell.label_ar if lang == "ar" else cell.label_en
+    return str(cell)
+
+
+@dataclass(frozen=True)
 class NumberCell:
     """One figure with its unit, its label in both languages, and its source."""
 

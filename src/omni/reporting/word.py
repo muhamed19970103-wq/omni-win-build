@@ -34,6 +34,7 @@ from omni.reporting.model import (
     Report,
     ReportError,
     Table,
+    cell_text,
     column_letter,
 )
 from omni.reporting.model import Paragraph as TextBlock
@@ -613,7 +614,7 @@ _DrawnCell = tuple[str, Decimal, str, str] | str
 
 
 def _draw_rows(
-    table: Table, one_source: bool
+    table: Table, one_source: bool, lang: str = "ar"
 ) -> tuple[list[list[_DrawnCell]], list[str], list[list[ProvenanceRef]], list[str]]:
     """تمريرة أولى: الناتج المحسوب لكل خانة، ومصدر كل صف، وملاحظات المعادلات."""
     values: dict[str, Decimal] = {}
@@ -638,7 +639,7 @@ def _draw_rows(
                     expression = expression.replace("{" + name + "}", addresses[name])
                 notes.append(f"{cell.label_ar} = {expression}")
             else:
-                line.append(str(cell))
+                line.append(cell_text(cell, lang))
                 continue
             if all(item.source_id != cell.ref.source_id for item in refs):
                 refs.append(cell.ref)
@@ -665,7 +666,7 @@ def _prepare(table: Table, lang: str) -> _Prepared:
     one_source = len(cited) <= 1
     if not one_source:
         headers.append("المصدر" if lang == "ar" else "Source")
-    drawn, sources, row_refs, notes = _draw_rows(table, one_source)
+    drawn, sources, row_refs, notes = _draw_rows(table, one_source, lang)
     # صيغة واحدة لكل عمود: الخانات العشرية بتتحسب من كل قيم العمود مرة واحدة،
     # فمش ممكن 1,250,000 تقعد جنب 1,249,875.50 والشاشة تقول 1,250,000.00.
     places = _places_by_column(table, drawn, len(headers))

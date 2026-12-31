@@ -25,7 +25,15 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from omni.branding.money import is_money
 from omni.format.numbers import money_places
-from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
+from omni.reporting.model import (
+    Figure,
+    FormulaCell,
+    NumberCell,
+    Report,
+    ReportError,
+    Table,
+    cell_text,
+)
 from omni.reporting.numbers import report_number
 
 __all__ = ["to_xlsx"]
@@ -210,9 +218,9 @@ def _write_table(  # noqa: PLR0915 - بيكتب جدول كامل: عناوين�
                 # نص من الملف بيتكتب نص **صراحة**: openpyxl بيعلّم أي قيمة بتبدأ
                 # بـ`=` كصيغة حيّة (`data_type='f'`)، فعمود اسمه «=cmd|…» كان
                 # بيتفتح في إكسل كصيغة. الخلية دي نص، مش معادلة.
-                text_cell = worksheet.cell(row=row, column=column, value=str(cell))
+                text_cell = worksheet.cell(row=row, column=column, value=cell_text(cell, lang))
                 text_cell.data_type = "s"
-                widths[column] = max(widths.get(column, 0), len(str(cell)))
+                widths[column] = max(widths.get(column, 0), len(cell_text(cell, lang)))
         row += 1
     # The reader who wants to work on the numbers gets the header row frozen and
     # a filter over the table: without them every scroll loses the column names.

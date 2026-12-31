@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from omni.reporting import engine
-from omni.reporting.model import Paragraph, Report, ReportError, Section, Table
+from omni.reporting.model import Paragraph, Report, ReportError, Section, Table, TextCell
 from omni.reporting.provenance import ProvenanceRef
 
 __all__ = [
@@ -218,7 +218,7 @@ def trial_balance(
 
     def _row(line: AccountLine, label: str) -> list[Any]:
         """صف حساب واحد، أو صف إجمالي لما `label` تتبعت."""
-        cells: list[Any] = [line.code, line.name_ar]
+        cells: list[Any] = [line.code, TextCell(line.name_ar, line.name_en)]
         if mixed:
             cells.append(line.currency or currency)
         cells.extend(
@@ -251,7 +251,7 @@ def trial_balance(
             rows.append(
                 [
                     "",
-                    f"الإجمالي ({name})",
+                    TextCell(f"الإجمالي ({name})", f"Total ({name})"),
                     name,
                     _money(
                         f"إجمالي المدين {name}",
@@ -289,7 +289,7 @@ def trial_balance(
         rows.append(
             [
                 "",
-                "الإجمالي",
+                TextCell("الإجمالي", "Total"),
                 _money("إجمالي المدين", "total debit", debit_total, ref, currency),
                 _money("إجمالي الدائن", "total credit", credit_total, ref, currency),
                 _money("إجمالي رصيد مدين", "total debit balances", debit_balances, ref, currency),

@@ -29,6 +29,7 @@ from omni.reporting.model import (
     Report,
     ReportError,
     Table,
+    cell_text,
     column_letter,
 )
 from omni.reporting.numbers import money_column_places, report_number
@@ -247,7 +248,7 @@ def _table(block: Table, lang: str) -> str:
                 cells.append(markup)
                 notes.append(note)
             else:
-                cells.append(f"<td>{escape(str(cell))}</td>")
+                cells.append(f"<td>{escape(cell_text(cell, lang))}</td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
     prefix = "المعادلة: " if lang == "ar" else "Formula: "
     # اتجاه الحاشية زي اتجاه لغتها: كانت مثبّتة `ltr`، فجملة عربية زي
