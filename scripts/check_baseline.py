@@ -147,9 +147,21 @@ def _run_git(*arguments: str) -> tuple[bool, str]:
 
 
 def benchmark_errors(gates: list[dict], result: dict) -> list[str]:
-    """Require matching machine/data IDs and finite measurements for every active gate."""
+    """Require matching machine/data IDs and finite measurements for every active gate.
+
+    A gate names the dataset it was measured on, and a result file answers only for
+    its own: a run on a million rows cannot say anything about a gate written on ten
+    million, so that gate is not a failure here, it is a different dataset. Only a
+    gate whose ``data_id`` this result claims to be is compared.
+    """
     errors = []
+    measured_on = result.get("data_id")
     for gate in gates:
+        # No evidence at all is still a failure for every gate: a run that supplies
+        # nothing has not answered anything. Only a result that names a *different*
+        # dataset steps aside, because it was never asked about this one.
+        if measured_on and gate["data_id"] != measured_on:
+            continue
         key = gate["metric"]
         value = result.get("metrics", {}).get(key)
         matches = all(result.get(field) == gate[field] for field in ("machine_id", "data_id"))

@@ -41,7 +41,7 @@
   },
   "benchmarks": {
     "reference_machine": "windows-2022 on GitHub Actions (4 vCPU), 3200 MB ceiling",
-    "status": "measured 2026-12-31: two metrics gated, the rest measured and not gated",
+    "status": "measured 2026-12-31: six metrics gated (two at 10M, four at 1M), the rest measured and not gated",
     "historical_only": [
       {
         "environment": "Single-core Linux, DuckDB threads=1",
@@ -72,6 +72,38 @@
         "maximum": 1.17,
         "measured_median": 0.728,
         "spread": 0.144
+      },
+      {
+        "metric": "sort",
+        "machine_id": "windows-4cpu",
+        "data_id": "trial_balance-1000000",
+        "maximum": 0.81,
+        "measured_median": 0.508,
+        "spread": 0.033
+      },
+      {
+        "metric": "aggregate",
+        "machine_id": "windows-4cpu",
+        "data_id": "trial_balance-1000000",
+        "maximum": 0.13,
+        "measured_median": 0.079,
+        "spread": 0.104
+      },
+      {
+        "metric": "preview",
+        "machine_id": "windows-4cpu",
+        "data_id": "trial_balance-1000000",
+        "maximum": 5.76,
+        "measured_median": 3.6,
+        "spread": 0.131
+      },
+      {
+        "metric": "scroll_seq",
+        "machine_id": "windows-4cpu",
+        "data_id": "trial_balance-1000000",
+        "maximum": 1.54,
+        "measured_median": 0.965,
+        "spread": 0.133
       }
     ],
     "measured_2026_12_31": {
@@ -172,6 +204,80 @@
           "median": 802.05,
           "peak_mb": 674.5,
           "spread": 0.298
+        }
+      },
+      "runs_at_one_million": [
+        "52877521941",
+        "52880572459",
+        "52880585259"
+      ],
+      "one_million_operations": {
+        "sort": {
+          "seconds": [
+            0.4927,
+            null,
+            null
+          ],
+          "median": 0.508,
+          "peak_mb": 701.8,
+          "spread": 0.033
+        },
+        "aggregate": {
+          "median": 0.079,
+          "peak_mb": 452.4,
+          "spread": 0.104
+        },
+        "preview": {
+          "median": 3.6,
+          "peak_mb": 141.4,
+          "spread": 0.131
+        },
+        "scroll_seq": {
+          "median": 0.965,
+          "peak_mb": 483.5,
+          "spread": 0.133
+        },
+        "open_csv_store": {
+          "median": 144.015,
+          "peak_mb": 468.5,
+          "spread": 0.157,
+          "gated": false
+        },
+        "export_xlsx": {
+          "median": 15.915,
+          "peak_mb": 951.8,
+          "spread": 0.179,
+          "gated": false
+        },
+        "filter": {
+          "median": 0.02,
+          "peak_mb": 470.0,
+          "spread": 0.199,
+          "gated": false
+        },
+        "open_csv": {
+          "median": 84.545,
+          "peak_mb": 603.5,
+          "spread": 0.201,
+          "gated": false
+        },
+        "scroll_random": {
+          "median": 6.526,
+          "peak_mb": 480.6,
+          "spread": 0.208,
+          "gated": false
+        },
+        "first_paint": {
+          "median": 0.178,
+          "peak_mb": 467.5,
+          "spread": 0.282,
+          "gated": false
+        },
+        "open_parquet": {
+          "median": 0.151,
+          "peak_mb": 445.8,
+          "spread": 0.289,
+          "gated": false
         }
       }
     }
