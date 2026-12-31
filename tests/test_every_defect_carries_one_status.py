@@ -15,7 +15,10 @@ import re
 from pathlib import Path
 
 DEFECTS = Path(__file__).resolve().parents[1] / "docs" / "OPEN-DEFECTS.md"
-STATUS = re.compile(r"(?m)^- الحالة: (.+)$")
+#: A status line, with or without the bold markers a few entries write around the
+#: word: `- **الحالة: اتصلح**` is the same line as `- الحالة: اتصلح`, and it used to be
+#: invisible to this guard, which is how DF-122 carried two (31 December 2026).
+STATUS = re.compile(r"(?m)^-\s+\*{0,2}الحالة: (.+)$")
 
 
 def _entries() -> list[tuple[str, list[str]]]:
