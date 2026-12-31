@@ -17,10 +17,11 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 326 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 325 |
 | جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 7 |
 | ناقص | مفيش أثر للبند في الشجرة، أو الجزء اللي البند بيقوله مش موجود | 0 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 3 |
+| غير متحقق | الإعداد أو الدليل **مش مقروء** بأي وسيلة متاحة — ومش دليل إنه مقفول | 1 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026 | 2 |
 | مؤجّل | قرار هندسي أجّل البند (مش رفض من المستخدم): P1-19 + P4-01 (Rust في مسار الأرقام) — 14 ديسمبر 2026 | 2 |
@@ -552,7 +553,7 @@
 | P21-17 | dependency-review | dependency-review in CI | خلص | نفس الوركفلو: جوب `dependency-review` بخطوة `actions/dependency-review-action@v4` على `pull_request`، والمتغير `OMNI_ENABLE_PRIVATE_SECURITY` = **`true`** · سياسة الرفض بتتحدد في إعدادات الريبو مش في الـYAML، والبند المطلوب كان وجود الفحص في الـCI |
 | P21-18 | Dependabot (pip/cargo) | Dependabot for pip and cargo | خلص | `.github/dependabot.yml` + `dependabot_security_updates=enabled` · الملف موجود والخاصية اتفعّلت 2026-12-11 |
 | P21-19 | pip-audit | pip-audit in CI | خلص | `.github/workflows/verification.yml:82` `pip-audit` · بيشتغل في CI |
-| P21-20 | secret scanning | Secret scanning | خلص | GitHub API: `secret_scanning=enabled`, `secret_scanning_push_protection=enabled` · إعداد ريبو متحقق منه بالـAPI |
+| P21-20 | secret scanning | Secret scanning | غير متحقق | **متحقق منه إزاي:** محاولتين، والاتنين مش كفاية. (١) GitHub API على الريبو: الرد **مفيهوش حقل `security_and_analysis`** أصلًا — الحقل محتاج صلاحية إدارة، والتوكن الحالي كتابة محتوى. (٢) جلسة المتصفح على حسابه (config-a، مسجّل دخول): صفحة `settings/security_analysis` بتعرض Dependency scanning وDependabot، **ومفيش فيها قسم Secret scanning** بعد التمرير لآخر الصفحة (١٠ عناوين، مفيش ولا واحد منهم Secret scanning). يعني الإعداد **مقروءش** — ومش دليل إنه مقفول. |
 | P21-21 | a CycloneDX SBOM published as an artifact on every release | CycloneDX SBOM published as an artifact on every release | خلص | `.github/workflows/verification.yml:82` `--format cyclonedx-json` · SBOM بيتولد كأرتيفاكت |
 | P21-22 | Nightly jobs: parser fuzzing, a short soak test, and benchmarks stored as artifacts and compared against the baseline. | Nightly jobs: parser fuzzing, short soak test, benchmarks stored and compared to baseline | خلص | **الـjob اتعمل (١٦ ديسمبر ٢٠٢٦):** `.github/workflows/nightly.yml` فيه job اسمه `benchmarks` بيبني داتاسيت محدود (`benchmarks.dataset --rows 200000 --stock-rows 20000`)، بيقيس كل عملية (`benchmarks.run --op all`)، **بيرفع النتيجة كأرتيفاكت** (`actions/upload-artifact` باسم `benchmark-results` و`if-no-files-found: error`)، وبعدين **بيقارن** (`check_baseline.py --benchmark-result <أحدث ملف>`) — يعني «stored as artifacts and compared» بقى مسار حقيقي في الـCI مش ميكانيزم لوحده. العتبات نفسها لسه `not measured` فالمقارنة بتعدّي وتقول كده. الدليل: `tests/test_p21_22_benchmarks_are_artifacts_and_compared.py` (**6 passed**: الـjob بيقيس · بيرفع أرتيفاكت وبيفشل لو الأرتيفاكت فاضي · بيقارن · **ضابط**: عتبة معلنة بترفض ٢٫٥ فوق ١٫٠ · نتيجة من مكنة تانية مش قابلة للمقارنة · البيزلاين بيعلن إن مفيش عتبة). **محلي:** CI محجوب لحد ١ يناير، فالتحقق من الشكل والمقارنة محلي؛ الرن الفعلي على الـCI لسه مش متحقق. |
 | P21-23 | Every report must say whether a result came from "CI runner" or "real Windows 10/11 machine" | Every report states CI runner vs real Windows 10/11; otherwise "not tested" with exact commands | قاعدة | — |
@@ -742,7 +743,7 @@
 | الحالة | العدد |
 | --- | --- |
 | الإجمالي | 370 |
-| خلص | 326 |
+| خلص | 325 |
 | جزئي | 7 |
 | ناقص | 0 |
 | لم يُختبر | 3 |
