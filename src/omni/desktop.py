@@ -627,6 +627,42 @@ def report_tax() -> int:
     return EXIT_OK if str(outcome.tax) == expected else EXIT_FAILURE
 
 
+def tell_the_user_failure(message: str, code: str) -> bool:
+    """قول للمستخدم إن البرنامج وقف، في نافذة يشوفها — مش على stderr.
+
+    نسخة ويندوز بتتبني بلا كونسول (`console=False` في الـspec)، فكل رسالة على
+    stderr مش بتوصل لحد: المستخدم بيدوس على ملف ومفيش أي حاجة بتحصل (DF-158).
+    الترتيب: صندوق رسالة Qt (نفس الأدوات اللي البرنامج شغال بيها)، ولو Qt نفسها
+    هي اللي وقعت، `MessageBoxW` من ويندوز مباشرة. بيرجّع True لو حاجة اتعرضت.
+    """
+    log_line = ""
+    try:
+        log_line = str(log_target_report().get("path", ""))
+    except Exception:
+        log_line = ""
+    text = f"{message}\n\n({code})"
+    if log_line:
+        text = f"{text}\n\nالتفاصيل في: {log_line}"
+    title = "OmniAnalyzer"
+    try:
+        from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: PLC0415
+
+        app = QApplication.instance() or QApplication([])
+        QMessageBox.critical(None, title, text)
+        del app
+    except Exception:  # noqa: S110 - Qt itself can be the thing that failed
+        pass
+    else:
+        return True
+    try:
+        import ctypes  # noqa: PLC0415
+
+        ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)  # type: ignore[attr-defined]
+    except Exception:
+        return False
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     """Open the window, or report what it would hold when ``--check`` is given.
 
@@ -675,11 +711,13 @@ def main(argv: list[str] | None = None) -> int:
         log_startup(f"{FAILED_MARKER} {error.code}: {error.message}")
         log_startup(traceback.format_exc())
         sys.stderr.write(f"خطأ: {error.message} ({error.code})\n")
+        tell_the_user_failure(error.message, error.code)
         return EXIT_FAILURE
     except Exception as error:  # the windowed build has no console to print to
         log_startup(f"{FAILED_MARKER} {type(error).__name__}: {error}")
         log_startup(traceback.format_exc())
         sys.stderr.write(f"خطأ: {unexpected_message()} ({UNEXPECTED_CODE})\n")
+        tell_the_user_failure(unexpected_message(), UNEXPECTED_CODE)
         return EXIT_FAILURE
 
 
