@@ -64,12 +64,16 @@ def test_the_english_page_carries_the_english_labels(tmp_path: Path) -> None:
     assert "Total" in page, "سطر الإجمالي مش إنجليزي"
     assert "النقدية" not in page, "اسم الحساب العربي طلع في صفحة إنجليزية"
     assert "الإجمالي" not in page, "«الإجمالي» طلعت في صفحة إنجليزية"
+    # العملة في الإنجليزي كود ISO: «pounds» في تقرير مصري بتتقرا جنيه إسترليني.
+    assert "EGP" in page, "العملة الإنجليزية مش بالكود"
+    assert "جنيه" not in page, "«جنيه» طلعت في صفحة إنجليزية"
 
 
 def test_the_arabic_page_keeps_its_arabic(tmp_path: Path) -> None:
     page = html.to_html(_report(tmp_path), lang="ar")
     assert "النقدية" in page and "الإجمالي" in page
-    assert "Cash" not in page
+    assert "جنيه" in page, "العملة العربية اختفت من الصفحة العربية"
+    assert "Cash" not in page and "EGP" not in page
 
 
 def test_the_same_labels_travel_into_word_and_excel(tmp_path: Path) -> None:

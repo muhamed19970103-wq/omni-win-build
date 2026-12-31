@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from omni.reporting import engine
 from omni.reporting.model import Paragraph, Report, ReportError, Section, Table, TextCell
@@ -36,6 +36,23 @@ __all__ = [
 
 #: الوحدة اللي أرقام التقارير دي بتتكتب بيها، واللي بتخلي القوسين يشتغلوا.
 CURRENCY = "جنيه"
+
+#: العملة في النسخة الإنجليزية بتتكتب بالكود (`EGP`)، مش بكلمة: «pounds» في تقرير
+#: مصري بتتقرا جنيه إسترليني. القرار ده للمالك (٣١ ديسمبر ٢٠٢٦، DF-204)، والكود
+#: اللي جاي أصلًا لاتيني بيمرّ زي ما هو.
+CURRENCY_EN: Final[dict[str, str]] = {
+    "جنيه": "EGP",
+    "دولار": "USD",
+    "يورو": "EUR",
+    "ريال": "SAR",
+    "درهم": "AED",
+}
+
+
+def english_currency(currency: str) -> str:
+    """The English form of a currency name: its code, or the name it came with."""
+    name = currency.strip()
+    return CURRENCY_EN.get(name, name)
 
 
 @dataclass(frozen=True)
@@ -215,6 +232,7 @@ def trial_balance(
     currencies = [line.currency or currency for line in accounts]
     mixed = len(set(currencies)) > 1
     suffix = "" if mixed else f" ({currency})"
+    suffix_en = "" if mixed else f" ({english_currency(currency)})"
 
     def _row(line: AccountLine, label: str) -> list[Any]:
         """صف حساب واحد، أو صف إجمالي لما `label` تتبعت."""
@@ -251,7 +269,7 @@ def trial_balance(
             rows.append(
                 [
                     "",
-                    TextCell(f"الإجمالي ({name})", f"Total ({name})"),
+                    TextCell(f"الإجمالي ({name})", f"Total ({english_currency(name)})"),
                     name,
                     _money(
                         f"إجمالي المدين {name}",
@@ -324,10 +342,10 @@ def trial_balance(
     )
     headers_en.extend(
         [
-            f"Debit{suffix}",
-            f"Credit{suffix}",
-            f"Debit balance{suffix}",
-            f"Credit balance{suffix}",
+            f"Debit{suffix_en}",
+            f"Credit{suffix_en}",
+            f"Debit balance{suffix_en}",
+            f"Credit balance{suffix_en}",
         ]
     )
     blocks.append(
