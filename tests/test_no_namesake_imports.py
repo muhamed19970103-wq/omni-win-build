@@ -133,7 +133,6 @@ SAME_NAME_ALLOWED: dict[str, str] = {
     "find_conflicts": "normalization/conflicts.py and rules/conflicts.py find different conflicts",
     "load_rules": "classify, risk and withholding each load their own rule set",
     # Same hazard as `arabic_digits`, not a different job: open, see DF-27.
-    "fold_digits": "DF-27 - extract/normalize.py and values/text.py both fold digits",
     "format_amount": "DF-27 - three modules format an amount, three ways",
     "format_number": "DF-27 - ui/components/numbers.py and viz/shaping.py both format a number",
 }

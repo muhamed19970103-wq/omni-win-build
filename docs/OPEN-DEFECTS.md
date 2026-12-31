@@ -1946,7 +1946,9 @@ grouped formats it already refuses.
 
 **Status: open, deferred.** Recorded so the omission is a decision.
 ## DF-27 — Three number-formatting names exist in two or three modules each
-- الحالة: مفتوح — كان الإدخال ده بلا سطر حالة، فالسطر اتضاف (12 ديسمبر 2026)
+- الحالة: مفتوح — **زوج واحد من التلاتة اتقفل (٣١ ديسمبر ٢٠٢٦): `fold_digits`. الباقي `format_amount` و`format_number`.**
+  **`fold_digits`:** قارنت النسختين حرف بحرف قبل أي تغيير — `extract/normalize.fold_digits` و`values/text.fold_digits` بيدّوا نفس الناتج على «١٢٣» · «۱۲۳» · «123» · «٤٥٦.٧٨» · «abc١٢٣xyz» · «» · «٠» · «۹۸۷» (٨ حالات، كلها SAME). فالنسخة المحلية اتشالت من `extract/normalize.py`، والاسم بقى **مستورد** من `omni.values.text` (‏`from omni.values.text import fold_digits as fold_digits`) فاللي بيستورده من الموديول القديم بيلاقي نفس الدالة، و`_DIGIT_MAP` اللي كان بيخدم النسخة المحلية اتشال معاها. **الدليل:** `tests/test_no_namesake_imports.py` ٤ تستات خضرا، وسطر `fold_digits` اتشال من `SAME_NAME_ALLOWED` (مش سايب تعليق قديم)، و`ruff check` على الملف نضيف، و**725 passed · 1 skipped · 2 xfailed** على `-k "normalize or extract or fold_digits or text"` (الاتنين xfailed معروفين: DF-08 وDF-294). **النفي:** لو رجّعت التعريف المحلي، `test_no_namesake_imports` بيرجع يشتكي — السطر اللي كان في `SAME_NAME_ALLOWED` هو اللي كان بيخفيه.
+  **اللي فاضل:** `format_amount` (تلات موديولات، تلات طرق) و`format_number` (‏`ui/components/numbers.py` و`viz/shaping.py`) — الاتنين لسه في `SAME_NAME_ALLOWED` بسبب DF-27، وكل واحد محتاج مقارنة ناتج زي اللي اتعملت هنا قبل ما يتدمج أو يتسمّى من جديد.
 
 `fold_digits` is defined in both `extract/normalize.py` and `values/text.py`,
 `format_amount` in `analysis/cross_source/amounts.py`, `extract/normalize.py` and

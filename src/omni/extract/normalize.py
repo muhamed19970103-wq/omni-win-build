@@ -14,14 +14,16 @@ import unicodedata
 from decimal import Decimal, InvalidOperation
 from typing import Final
 
+#: One job, one function: `omni.values.text.fold_digits` rewrites Arabic-Indic and
+#: Persian digits into Latin ones and leaves everything else alone, and the two were
+#: compared character for character before the local copy here was replaced
+#: (DF-27, 31 December 2026). The name is imported, not redefined, so a caller that
+#: imports it from this module gets the same function the rest of the tree uses.
+from omni.values.text import fold_digits as fold_digits  # noqa: PLC0414
+
 ARABIC_INDIC: Final[str] = "٠١٢٣٤٥٦٧٨٩"
 EXTENDED_ARABIC_INDIC: Final[str] = "۰۱۲۳۴۵۶۷۸۹"
 ASCII_DIGITS: Final[str] = "0123456789"
-
-_DIGIT_MAP: Final[dict[str, str]] = {
-    **{char: ASCII_DIGITS[index] for index, char in enumerate(ARABIC_INDIC)},
-    **{char: ASCII_DIGITS[index] for index, char in enumerate(EXTENDED_ARABIC_INDIC)},
-}
 
 # U+066B ARABIC DECIMAL SEPARATOR, U+066C ARABIC THOUSANDS SEPARATOR, U+060C
 # ARABIC COMMA, plus the Western forms and the thin space used in some invoices.
@@ -62,11 +64,6 @@ CURRENCY_TOKENS: Final[tuple[str, ...]] = (
     "£",
     "GBP",
 )
-
-
-def fold_digits(text: str) -> str:
-    """Map Arabic-Indic and Persian digits to ASCII, leaving everything else."""
-    return "".join(_DIGIT_MAP.get(char, char) for char in text)
 
 
 def strip_tashkeel(text: str) -> str:
