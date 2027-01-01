@@ -12,6 +12,8 @@ excepthook that uses it is checked by its own behaviour, not by running the app.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -86,6 +88,48 @@ def test_the_fault_handler_file_is_closed_when_the_process_ends(
     handle = registered[0][1][0]
     crashdump._close_at_exit(handle)
     assert handle.closed
+
+
+#: طفل بينهار انهيار حقيقي (إشارة) بعد ما يفعّل نفس المقبض اللي البرنامج بيفعّله.
+_CRASHING_CHILD = """
+import faulthandler
+import sys
+from pathlib import Path
+
+from omni.security import crashdump
+
+crashdump.install(Path(sys.argv[1]))
+faulthandler._sigsegv()
+"""
+
+
+def test_a_hard_crash_still_writes_its_trace_after_the_handle_is_closed_at_exit(
+    tmp_path: Path,
+) -> None:
+    """انهيار حقيقي بيسيب أثر في `faulthandler.log` بعد إصلاح DF-317.
+
+    الإصلاح قفل المقبض عند خروج العملية. لو القفل ده حصل بدري أو في ترتيب
+    غلط، الملف هيفضل فاضي وأي انهيار عند محمد مالوش أثر — يعني الإصلاح نفسه
+    بيخسر الحاجة اللي الملف موجود عشانها. فالطفل ده بينهار بإشارة حقيقية
+    (`faulthandler._sigsegv`) والمقبض مفتوح، والأب بيتأكد إن الملف اتكتب فيه.
+    """
+    child = tmp_path / "crash_child.py"
+    child.write_text(_CRASHING_CHILD, encoding="utf-8")
+    folder = tmp_path / "crash"
+    folder.mkdir()
+    result = subprocess.run(  # noqa: S603 - our own interpreter, a file we wrote here
+        [sys.executable, str(child), str(folder)],
+        capture_output=True,
+        timeout=180,
+        check=False,
+    )
+    assert result.returncode != 0, "the child was supposed to die from a signal"
+    written = folder / "faulthandler.log"
+    assert written.is_file(), "the crash left no faulthandler.log"
+    text = written.read_text(encoding="utf-8", errors="replace")
+    assert text.strip(), "the crash log is empty — the handle was closed before the crash"
+    markers = ("Fatal Python error", "Windows fatal exception", "Current thread", "Thread 0x")
+    assert any(marker in text for marker in markers), text[:400]
 
 
 def test_a_dump_without_an_exception_still_names_the_kind(tmp_path: Path) -> None:

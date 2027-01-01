@@ -91,6 +91,10 @@ jobs:
           Write-Host ("suite, ignoring the per-file UI set and the POSIX-only benchmark: " + ($ignore -join " "))
           python -m pytest -q -p no:randomly --tb=short -rf --durations=15 --timeout=180 --timeout-method=thread @ignore 2>&1 | Tee-Object -FilePath suite.log
           $code = $LASTEXITCODE
+          # كود الخروج نفسه بيتطبع: الرن الخامس (`53185293431`) كان ٨٧٥١ تست
+          # عدّوا وصفر `FAILED`، والعملية رجعت بغير صفر — ومن غير السطر ده
+          # مفيش حاجة في اللوج تقول الكود كام.
+          Write-Host ("pytest exit code: " + $code)
           Get-Content suite.log -Tail 5
           if ($code -ne 0) { throw "the suite failed on the build machine; no installer is built" }
           foreach ($file in $uiFiles) {
