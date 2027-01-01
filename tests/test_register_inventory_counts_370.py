@@ -44,11 +44,8 @@ def test_the_parser_reads_exactly_the_register_rows() -> None:
 
 def test_the_status_table_in_the_header_adds_up_to_the_register() -> None:
     text = REGISTER.read_text(encoding="utf-8")
-    rows = re.findall(
-        r"^\| (خلص|جزئي|ناقص|لم يُختبر|مؤجّل|قاعدة|مرفوض بقرار المستخدم) \|[^\n]*\| (\d+) \|$",
-        text,
-        re.M,
-    )
+    states = "خلص|جزئي|ناقص|لم يُختبر|غير متحقق|مؤجّل|قاعدة|مرفوض بقرار المستخدم"
+    rows = re.findall(rf"^\| ({states}) \|[^\n]*\| (\d+) \|$", text, re.M)
     assert rows, "the status table is gone or changed shape; update this test with it"
     total = sum(int(count) for _, count in rows)
     assert total == ITEMS, f"the header counts add up to {total}, not {ITEMS}"

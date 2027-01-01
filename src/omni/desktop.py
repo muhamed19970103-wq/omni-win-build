@@ -682,7 +682,18 @@ def tell_the_user_failure(message: str, code: str) -> bool:
     try:
         import ctypes  # noqa: PLC0415
 
-        ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)  # type: ignore[attr-defined]
+        # السيجنيتشر معلنة: على win64 الـHANDLE بيتقصّ لـ32-بت لو ctypes خمّن
+        # `int`، والنداء بيفشل بصمت أو بيرجّع رقم غلط (حارس
+        # tests/test_windows_ctypes_signatures.py بيسأل السؤال ده).
+        message_box = ctypes.windll.user32.MessageBoxW  # type: ignore[attr-defined]
+        message_box.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_wchar_p,
+            ctypes.c_wchar_p,
+            ctypes.c_uint,
+        ]
+        message_box.restype = ctypes.c_int
+        message_box(None, text, title, 0x10)
     except Exception:
         return False
     return True

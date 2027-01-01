@@ -80,9 +80,9 @@ def test_the_third_palette_is_refused_in_arabic() -> None:
     assert "مش جاهز" in str(stopped.value)
 
 
-def test_the_capture_shoots_exactly_the_two_drawable_themes() -> None:
-    """التصوير بيصوّر الوضعين اللي الشاشات بترسمهم بالظبط."""
-    assert THEMES == ("light", "dark")
+def test_the_capture_shoots_every_drawable_theme() -> None:
+    """التصوير بيصوّر كل وضع الشاشات بترسمه — التلاتة، مش اتنين (DF-120)."""
+    assert THEMES == ("light", "dark", "high_contrast")
 
 
 def test_a_file_named_on_the_command_line_reaches_every_screen(tmp_path) -> None:

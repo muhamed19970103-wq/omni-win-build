@@ -91,7 +91,7 @@ def chart_number(value: Decimal | float | int, *, places: int = 2, thousands: bo
     اسمه `chart_number` مش `format_number` لأنه مش نفس الشغل: خانة الجدول
     (`omni.ui.components.numbers.format_number`) مابتضيفش خانات عشرية من عندها،
     والبصمة على الرسم بتطبع خانتين افتراضيًا — قيس الاتنين على نفس القيم
-    فطلعوا مختلفين (`1234.5` → `1,234.5` في الخانة و`1,234.50` على الرسم)،
+    فطلعوا مختلفين (`1234.5` بتبقى `1,234.5` في الخانة و`1,234.50` على الرسم)،
     فكل واحد اسمه بيقول شغله (DF-27، ٣١ ديسمبر ٢٠٢٦).
     """
     return _unified(value, "number", places=places, grouped=thousands)

@@ -47,8 +47,15 @@ def test_a_dump_that_cannot_be_written_does_not_replace_the_error(tmp_path: Path
     assert crashdump.write_dump("SystemExit", None, None, directory=blocked) is None
 
 
-def test_installing_the_fault_handler_returns_where_it_writes(tmp_path: Path) -> None:
+def test_installing_the_fault_handler_returns_where_it_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Faulthandler بيتفعّل على ملف، والنداء التاني ما بيعملش حاجة."""
+    # الحالة عالمية في الموديول: أي تست تاني نادى `desktop.main` قبله بيسيب
+    # `_installed = True`، فالنداء الأول هنا بيرجّع None والسويت الكاملة تسقط
+    # والتست لوحده بيعدّي (رن 53161920383، ١ يناير ٢٠٢٧).
+    monkeypatch.setattr(crashdump, "_installed", False)
+    monkeypatch.setattr(crashdump, "_handle", None)
     first = crashdump.install(tmp_path)
     assert first is not None
     assert first.name == "faulthandler.log"

@@ -258,7 +258,7 @@ omni report build --project /tmp/nf1 --dataset sales --out report.json → exit 
 | `src/omni/` | كود المحرّك والواجهة (التفاصيل تحت) |
 | `tests/` | العدد في بلوك الأرقام: ملفات، منها اللي فيها `def test_` + مجاميع (corpus) + `tests/fuzz/` |
 | `docs/` | 191 ملف: تقارير المراحل، نماذج البيانات، `docs/user/`، `docs/dev/`، `docs/sources/`، والملف ده |
-| `packaging/` | 24 ملف: `omnianalyzer.spec` (PyInstaller)، `installer.nsi` (NSIS)، `build-win.ps1`، `build-msi.ps1`، `wix/` |
+| `packaging/` | 25 ملف: `omnianalyzer.spec` (PyInstaller)، `installer.nsi` (NSIS)، `build-win.ps1`، `build-msi.ps1`، `wix/` |
 | `scripts/` | 78 ملف: سكربتات بناء وتشغيل ومقاييس (`build_tokens.py`، `audit_deps.py`، `bench_*.py`) |
 | `schemas/` | 5 ملفات JSON Schema مُصدَّرة من الموديلات |
 | `config/` | إعدادات جاهزة: `audit.default.json`، `packs/`، `spc/`، `units/` |
