@@ -77,6 +77,7 @@ tests/test_ui_ribbon.py
 tests/test_ui_ribbon_tabs.py
 tests/test_ui_roles_wording.py
 tests/test_ui_rules_approval_surface.py
+tests/test_ui_rules_check_button_opens_the_table.py
 tests/test_ui_rules_check_card.py
 tests/test_ui_screen_state_resets_between_tests.py
 tests/test_ui_screens_do_not_leak.py

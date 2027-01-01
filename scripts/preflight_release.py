@@ -409,6 +409,31 @@ def check_workflow_guards(work: Path) -> None:
         )
 
 
+def check_ui_gate_lists(work: Path) -> None:
+    """كل ملف `tests/test_ui_*.py` له بوابة معلومة — قبل الرن مش بعده.
+
+    رن `53142404536` (١ يناير ٢٠٢٧) سقط بعد ٣:٢٧ دقيقة قبل ما السويت تبدأ، لأن
+    `tests/test_ui_rules_check_button_opens_the_table.py` كان في الشجرة ومش في
+    قايمة جوب الواجهة ولا في `scripts/ui_gate_suite_only.txt`. الحارس موجود جوه
+    الوركفلو؛ الفحص ده بيشغّله محليًا، فالرفض بيحصل قبل الـdispatch.
+    """
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/check_ui_gate_lists.py",
+            "--workflow",
+            ".github/workflows/public-build.yml",
+        ],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        tail = ((result.stdout or "") + (result.stderr or "")).strip()[-1200:]
+        raise PreflightError("ملف واجهة من غير بوابة:\n" + tail)
+
+
 def run(work: Path, build: Path, package: Path | None = None) -> int:
     """نفّذ الفحوصات بالترتيب، واطبع سطر لكل واحد."""
     checks: tuple[tuple[str, Callable[[], object] | None], ...] = (
@@ -419,12 +444,13 @@ def run(work: Path, build: Path, package: Path | None = None) -> int:
         ("٥ أرقام السجل", lambda: check_numbers(work)),
         ("٦ سياسة الشاشة (كتالوج وأرقام)", lambda: check_policy(work)),
         ("٧ حرايس الوركفلو", lambda: check_workflow_guards(work)),
+        ("٨ كل ملف واجهة له بوابة", lambda: check_ui_gate_lists(work)),
     )
     if package is not None:
         checks = (
             *checks,
             (
-                "٨ أرقام الحزمة تطابق BUILD-RECORD",
+                "٩ أرقام الحزمة تطابق BUILD-RECORD",
                 lambda: check_package_agrees_with_build_record(package),
             ),
         )
