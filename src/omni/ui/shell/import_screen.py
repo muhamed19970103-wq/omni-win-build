@@ -130,6 +130,10 @@ class ImportScreen(QWidget):
         self.encoding_box.setVisible(False)
         self.name_field = QLineEdit(self)
         self.name_field.setPlaceholderText(t("shell.import.table_name"))
+        # اسم الجدول تابع للملف اللي اتفتح: ملف جديد = اسم جديد. الاسم اللي
+        # بيكتبه المستخدم بإيده لنفس الملف هو اللي بيفضل (DF-316).
+        self._name_source = ""
+        self.name_field.textEdited.connect(self._name_edited)
         self.import_button = Button(t("shell.common.import"), kind="primary", parent=self)
         self.import_button.clicked.connect(self.request_import)
         # حقل كلمة السر: مخفي دايمًا إلا لما الملف يطلب كلمة سر فعلية. الملف
@@ -447,10 +451,16 @@ class ImportScreen(QWidget):
                 self.table.setItem(row_index, column_index, QTableWidgetItem(shown))
         for column_index in range(self.table.columnCount()):
             self.table.setColumnWidth(column_index, COLUMN_WIDTH)
-        if not self.name_field.text().strip():
+        source = self.path_field.text().strip() or str(payload.get("source", ""))
+        if source != self._name_source or not self.name_field.text().strip():
             stem = str(payload.get("source", "table")).rsplit(".", 1)[0]
             self.name_field.setText(stem or "table")
+            self._name_source = source
         self.status.setText(t("shell.import.ready", kind=payload.get("source")))
+
+    def _name_edited(self, _text: str) -> None:
+        """المستخدم كتب الاسم بنفسه: يفضل زي ما هو على نفس الملف."""
+        self._name_source = self.path_field.text().strip()
 
     def _fill_sheets(self, payload: dict[str, Any]) -> None:
         """Offer the workbook's sheets, and hide the chooser when there is one."""
