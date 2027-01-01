@@ -251,6 +251,11 @@ def main() -> int:
     parser.add_argument("--root", default=".")
     parser.add_argument("--report", default="")
     parser.add_argument("--markdown", default="")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="fail when docs/access-map.md does not say what the tree says",
+    )
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     sys.path.insert(0, str(root / "src"))
@@ -261,6 +266,17 @@ def main() -> int:
         )
     if arguments.markdown:
         Path(arguments.markdown).write_text(markdown(report), encoding="utf-8")
+    if arguments.check:
+        # الخريطة اللي القارئ بيبني عليها قرار «إيه اللي شغال» لازم تقول نفس
+        # أرقام الشجرة الحالية، مش أرقام يوم ما اتكتبت (DF-169).
+        written = (root / "docs" / "access-map.md").read_text(encoding="utf-8")
+        if written != markdown(report):
+            print(
+                "docs/access-map.md مش مطابق للشجرة: شغّل "
+                "scripts/access_map.py --root . --markdown docs/access-map.md",
+                file=sys.stderr,
+            )
+            return 1
     print(
         f"modules {report['modules']} · reachable {report['reachable']} · "
         f"orphans {report['orphans']}"

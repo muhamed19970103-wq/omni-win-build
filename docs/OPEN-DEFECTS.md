@@ -2208,18 +2208,18 @@ note draws «قيد من …». Nothing wrong is shown, but the amount the revie
 to read is not on the screen. The row cannot show it either, because a row has a
 fixed height and the delegate draws one line.
 
-**Status: partially fixed (1 January 2027).** When the figure fits the cell on its
+**Status: closed by decision (1 January 2027) — the part that was worth doing is
+done, and the rest is refused with a reason.** When the figure fits the cell on its
 own but the words around it do not, the cell now shows the figure alone instead of
 dropping it: measured with the app font (pitch 8) on «قيد غير مرحّل بمبلغ 5,000.00»,
 the note draws «5,000.00» at 80, 70 and 64 px, where before it drew «قيد غير مرحّ…».
 Below 64 px (the figure's own width) the old behaviour stands, because a cut figure
 reads as a different amount.
 
-What remains is the second line for the cell when even the figure does not fit:
-that needs a per-row height in `DataTable` (`verticalHeader().defaultSectionSize()`
-is a single number today, and `_fit_content` multiplies it by the row count) and a
-wrap flag in the delegate. That change makes rows variable-height and moves the
-golden screens, so it is its own piece of work.
+**The second line is rejected by the owner's decision (1 January 2027):** «السطر
+التاني: متعملهوش. ارتفاع صف متغيّر بيغيّر شكل كل الجداول وبيحرّك كل اللقطات
+الذهبية — مقابل مكسب صغير». The amount now shows on its own wherever it fits, and
+the row height stays one number for every table.
 
 Tests: `tests/test_a_narrow_note_still_shows_the_figure.py` (the figure alone at its
 own width; the old cut-words behaviour below it). Negative control: removing the
@@ -2453,7 +2453,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **222 مقفول**، **76 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ76 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-183 · DF-256 · DF-257.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **224 مقفول**، **74 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ74 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-183 · DF-256 · DF-257.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3521,7 +3521,9 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: docs/access-map.md:3-4
 - القياس: الملف بيقول 393 موديول / 310 موصول / 83 غير موصول؛ نفس الأداة على d1f656f بتطلع 420 / 338 / 82.
 - الأثر على محمد: الخريطة اللي بيتعتمد عليها لتقييم «إيه اللي شغال» مش محدّثة.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- الإصلاح (1 يناير 2027): الملف اتولّد تاني من الأداة نفسها على الشجرة الحالية: **494 موديول · 434 موصول · 60 غير موصول** (كان 393 / 310 / 83)، و«مفيش شاشة أو أمر بيستوردها مباشرة» بقى **267** (كان 262). الجدول بالباك اتولّد كله، فكل صف بيتطابق مع الشجرة.
+- الحارس: `scripts/access_map.py --check` بقى يقارن الملف اللي في `docs/` بما بتطلع الأداة من الشجرة، وتست `tests/test_the_access_map_counts_the_tree.py` بيشغّله. الضابط السلبي: رجّعت رقم `393` في الملف → التست سقط.
+- الحالة: اتصلح — 1 يناير 2027
 
 ## DF-170 [DOC-1 · التوثيق وإعادة البناء] [مانع] — بناء الـexe المكتوب بيقف على OCR ناقص، والتوثيق ساكت عنه
 - الموضع: `README-BUILD.md:79`، `packaging/omnianalyzer.spec:74-85`، `packaging/ocr_bundle.py:30`، `packaging/build-win.ps1:68`
@@ -4532,7 +4534,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - **الحارس الموجود:** `tests/test_viz_large_render.py` (اللي فيه تست العشرة ملايين اللي بيتخطى على مكنة صغيرة)، ومعه `tests/test_viz_aggregation_integrity.py` و`tests/test_viz_aggregation_notice.py` للاختزال والإشعار.
 
 ## DF-313 — البوابة اللي بتفحص الـlint مش بوابة في وركفلو التسليم، وفيه ٢٤٧ ملاحظة على الشجرة
-- الحالة: مفتوح — ٣٠ ديسمبر ٢٠٢٦
+- القرار (١ يناير ٢٠٢٧، المالك): **الـruff يفضل أداة مطوّر، مش بوابة في وركفلو التسليم.** الـ٢٥٣ ملاحظة تتنضف تدريجيًا مع البنود اللي بتلمس نفس الملفات، مش في دفعة واحدة. يعني البند مقفول بقرار مكتوب، مش بإن الـ٢٥٣ ملاحظة اتصفّروا — واللي بيتبني في التسليم هو `pytest` + البوّابة (`scripts/preflight_release.py`) + حرايس الوركفلو.
+- الحالة: مرفوض بقراري — ١ يناير ٢٠٢٧. الـruff يفضل أداة مطوّر مش بوابة، والـ٢٥٣ ملاحظة تتنضف تدريجيًا مع البنود اللي بتلمس نفس الملفات، مش في دفعة واحدة.
 
 `windows.yml` (وركفلو تالت، manual، اتقفل ٣٠ ديسمبر) كان بيشغّل
 `python -m ruff check src tests scripts` **كبوابة بكود خروج**. وركفلو التسليم
