@@ -478,6 +478,11 @@ def fitted_words(
                 break
         return (" ".join(kept) + tail) if kept else tail.strip()
     if not kept:
+        # الرقم لوحده بيدخل الخانة؟ القارئ جه عشان الرقم، مش عشان الكلام حواليه:
+        # بنعرضه لوحده بدل ما نرميه ونعرض «قيد غير مرحّ…» (DF-38). الرقم هنا
+        # كامل ومش مقصوص، فمفيش لبس.
+        if figure and advance(figure) <= width:
+            return figure
         elided = metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(width))
         # خانة أضيق من النقطة نفسها: Qt بترجّع فاضي، وساعتها الرقم بيختفي خالص.
         # نقطة بتطلع برّه الخانة ببكسلين أصدق من خانة فاضية في عمود فلوس.

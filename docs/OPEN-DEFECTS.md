@@ -2208,9 +2208,22 @@ note draws «قيد من …». Nothing wrong is shown, but the amount the revie
 to read is not on the screen. The row cannot show it either, because a row has a
 fixed height and the delegate draws one line.
 
-**Status: open.** The fix is a second line for the note cell when the figure does
-not fit on the first, which needs a per-row height in `DataTable` and a wrap flag
-in the delegate. Not done in the delivery of 0.1.7.
+**Status: partially fixed (1 January 2027).** When the figure fits the cell on its
+own but the words around it do not, the cell now shows the figure alone instead of
+dropping it: measured with the app font (pitch 8) on «قيد غير مرحّل بمبلغ 5,000.00»,
+the note draws «5,000.00» at 80, 70 and 64 px, where before it drew «قيد غير مرحّ…».
+Below 64 px (the figure's own width) the old behaviour stands, because a cut figure
+reads as a different amount.
+
+What remains is the second line for the cell when even the figure does not fit:
+that needs a per-row height in `DataTable` (`verticalHeader().defaultSectionSize()`
+is a single number today, and `_fit_content` multiplies it by the row count) and a
+wrap flag in the delegate. That change makes rows variable-height and moves the
+golden screens, so it is its own piece of work.
+
+Tests: `tests/test_a_narrow_note_still_shows_the_figure.py` (the figure alone at its
+own width; the old cut-words behaviour below it). Negative control: removing the
+fallback fails the first test.
 ## DF-39 — the hexagons are stretched, so a point can miss its nearest cell
 - الحالة: اتصلح — ٣٠ ديسمبر ٢٠٢٦ (0.1.54): الشكل والمسافة اتقاسوا، والصورتين قبل/بعد اتراجعوا بالعين.
 
