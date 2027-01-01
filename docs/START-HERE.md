@@ -257,7 +257,7 @@ omni report build --project /tmp/nf1 --dataset sales --out report.json → exit 
 | `CHANGELOG.md` · `PERF-REPORT.md` | سجل التغييرات · تقرير الأداء |
 | `src/omni/` | كود المحرّك والواجهة (التفاصيل تحت) |
 | `tests/` | العدد في بلوك الأرقام: ملفات، منها اللي فيها `def test_` + مجاميع (corpus) + `tests/fuzz/` |
-| `docs/` | 190 ملف: تقارير المراحل، نماذج البيانات، `docs/user/`، `docs/dev/`، `docs/sources/`، والملف ده |
+| `docs/` | 191 ملف: تقارير المراحل، نماذج البيانات، `docs/user/`، `docs/dev/`، `docs/sources/`، والملف ده |
 | `packaging/` | 24 ملف: `omnianalyzer.spec` (PyInstaller)، `installer.nsi` (NSIS)، `build-win.ps1`، `build-msi.ps1`، `wix/` |
 | `scripts/` | 78 ملف: سكربتات بناء وتشغيل ومقاييس (`build_tokens.py`، `audit_deps.py`، `bench_*.py`) |
 | `schemas/` | 5 ملفات JSON Schema مُصدَّرة من الموديلات |
@@ -280,7 +280,7 @@ omni report build --project /tmp/nf1 --dataset sales --out report.json → exit 
 | `dataset/` | 3 | الجدول غير القابل للتغيير فوق Arrow |
 | `ingest/` | 13 | قراءة المصنفات: كشف النوع، الترميز، تقارير السلامة |
 | `readers/` | 12 | قراء الصيغ: Office، بريد، JSON/XML/XBRL |
-| `imports/` | 7 | خدمة الاستيراد اللي شاشة الاستيراد بتنادي عليها (معاينة/تنفيذ) |
+| `imports/` | 8 | خدمة الاستيراد اللي شاشة الاستيراد بتنادي عليها (معاينة/تنفيذ) |
 | `connectors/` | 15 | قراءة من قواعد البيانات (سائقين اختياريين) |
 | `extract/` | 16 | استخراج من PDF والصور: تخطيط، جداول، نماذج، OCR |
 | `bank/` | 6 | كشوف بنكية بالصيغ اللي بتوصل لمكتب مصري (MT940، CAMT.053، OFX) |

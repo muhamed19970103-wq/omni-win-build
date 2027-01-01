@@ -2453,7 +2453,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **225 مقفول**، **73 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ73 مفتوح، **6** جزئي: DF-82 · DF-117 · DF-164 · DF-183 · DF-256 · DF-257.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **225 مقفول**، **73 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ73 مفتوح، **7** جزئي: DF-82 · DF-117 · DF-120 · DF-164 · DF-183 · DF-256 · DF-257.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3054,7 +3054,6 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `scripts/capture_shell.py:26-28` · `tests/test_ui_screenshots.py:16-22` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:475` (P17-15 = خلص) و`:516` (P19-15 = خلص)
 - القياس: مقروء من الكود مش متشغّل. `THEMES = ("light", "dark")` بس (الثيم عالي التباين مش بيتصوّر)، ومفيش أي `setLayoutDirection` في مسار التصوير، والاختبار بيتأكد إن فيه PNG اتكتب وحجمه أكبر من 1 كيلو وبس. و`tests/golden` فيه 10 ملفات: 9 صور رسوم بيانية و`report_golden.json`، مفيش ولا صورة واجهة، وكلمة `golden` مش موجودة في أي `tests/test_ui_*.py`.
 - الأثر على محمد: أي كسر في شكل الشاشات بيمر من غير ما حد يلاحظ، ومفيش صورة واحدة تثبت إن الواجهة بتترسم صح بالعربي RTL.
-- الحالة: مفتوح — مسجّل 2026-12-12
 - **إعادة قياس ٣٠ ديسمبر ٢٠٢٦:** `scripts/check_baseline.py` بيسرد أربع صور ذهبية
   ناقصة أو متغيّرة بالاسم: `tests/golden/shell/posix/home-light.png` ·
   `tests/golden/shell/win32/home-light.png` · `tests/golden/shell/posix/home-dark.png` ·
