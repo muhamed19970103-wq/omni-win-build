@@ -15,6 +15,7 @@ forever and is not a surprise in the folder.
 
 from __future__ import annotations
 
+import atexit
 import faulthandler
 import os
 import platform
@@ -101,6 +102,21 @@ def install(directory: Path | None = None) -> Path | None:
     except OSError:
         return None
     faulthandler.enable(file=handle, all_threads=True)
+    # المقبض بيتقفل عند خروج العملية، مش بيسيب الملف مفتوح.
+    # من غير السطر ده بايثون بيعتبر المقبض ملفًا اتفتح ومااتقفلش، وبيرمي
+    # `ResourceWarning` وقت الإغلاق، وpytest بيحوّل التحذير ده لخطأ في الجلسة
+    # (`filterwarnings = error`) — فسويت كلها خضرا بتطلع بكود خروج ١. الرن
+    # الخامس على 0.1.57 (`53185293431`) سقط كده بالظبط: ٨٧٥١ عدّوا وصفر فشل،
+    # والعملية رجعت بغير صفر، والسبب مقبض `faulthandler.log` اللي ماتقفلش.
+    atexit.register(_close_at_exit, handle)
     _handle = handle
     _installed = True
     return target
+
+
+def _close_at_exit(handle: Any) -> None:
+    """اقفل مقبض `faulthandler` عند خروج العملية (مش قبل كده — الانهيار بيحصل قبلها)."""
+    try:
+        handle.close()
+    except OSError:  # a handle already closed by the owner is not an error
+        return

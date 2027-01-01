@@ -62,6 +62,32 @@ def test_installing_the_fault_handler_returns_where_it_writes(
     assert crashdump.install(tmp_path) is None
 
 
+def test_the_fault_handler_file_is_closed_when_the_process_ends(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """المقبض بيتسجّل للإغلاق عند الخروج، مش بيسيب الملف مفتوح.
+
+    الرن الخامس على 0.1.57 (`53185293431`): ٨٧٥١ تست عدّوا، صفر فشل، والعملية
+    رجعت بكود خروج غير صفر — `ResourceWarning` على `faulthandler.log` وقت
+    الإغلاق، وpytest حوّله لخطأ في الجلسة لأن `filterwarnings = error`. الحارس
+    ده بيثبت إن التسجيل موجود، فلو اتشال الرن بيرجع يسقط من غير سبب ظاهر.
+    """
+    registered: list[tuple[object, tuple[object, ...]]] = []
+
+    def spy(function: object, *args: object) -> object:
+        registered.append((function, args))
+        return function
+
+    monkeypatch.setattr(crashdump, "_installed", False)
+    monkeypatch.setattr(crashdump, "_handle", None)
+    monkeypatch.setattr(crashdump.atexit, "register", spy)
+    assert crashdump.install(tmp_path) is not None
+    assert [function for function, _args in registered] == [crashdump._close_at_exit]
+    handle = registered[0][1][0]
+    crashdump._close_at_exit(handle)
+    assert handle.closed
+
+
 def test_a_dump_without_an_exception_still_names_the_kind(tmp_path: Path) -> None:
     """انهيار من غير استثناء بايثون (إشارة) بيتكتب بنوعه، مش ملف فاضي."""
     written = crashdump.write_dump("SIGSEGV", None, None, directory=tmp_path)
