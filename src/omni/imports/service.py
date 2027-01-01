@@ -352,7 +352,7 @@ def resolved_encoding(request: ImportRequest) -> EncodingGuess:
     """
     if request.encoding:
         return EncodingGuess(encoding=request.encoding, confidence=1.0, method="user")
-    return detect_encoding(_head_bytes(request.path))
+    return _detect_file_encoding(request.path)
 
 
 def _head_bytes(path: Path) -> bytes:
@@ -361,9 +361,31 @@ def _head_bytes(path: Path) -> bytes:
         return handle.read(ENCODING_SAMPLE)
 
 
+def _tail_bytes(path: Path) -> bytes:
+    """The last bytes of a file: where the encoding hides when the head is ASCII."""
+    with path.open("rb") as handle:
+        size = handle.seek(0, 2)
+        handle.seek(max(0, size - ENCODING_SAMPLE))
+        return handle.read()
+
+
+def _detect_file_encoding(path: Path) -> EncodingGuess:
+    """The encoding a file will be read with, judged on its head and its tail.
+
+    ملف بيبدأ ٤٠٠٠ صف إنجليزي وفيه عربي في آخر صف كان بيتقال عليه «utf-8، ثقة
+    ١٠٠٪» والتحميل بعدها بيفشل بـ`Invalid unicode` (DF-144): أول ٦٤ كيلو كلهم
+    ASCII، والـASCII لوحده مش بيفرّق بين UTF-8 وcp1256. فلو العيّنة كلها ASCII
+    والملف أطول منها، آخر ٦٤ كيلو بيروح للمكتشف كدليل تاني.
+    """
+    head = _head_bytes(path)
+    if head.isascii() and path.stat().st_size > len(head):
+        return detect_encoding(head, tail=_tail_bytes(path))
+    return detect_encoding(head)
+
+
 def _detect_path_encoding(path: Path) -> str:
     """The detected encoding of a file, for callers that hold only its path."""
-    return detect_encoding(_head_bytes(path)).encoding
+    return _detect_file_encoding(path).encoding
 
 
 def _encoding_note(guess: EncodingGuess) -> str:
@@ -381,7 +403,7 @@ def _encoding_warning(path: Path, encoding: str) -> str | None:
     characters look like the program broke the Arabic. So the file loads, and one
     line says how much of it did not decode and which encoding would read it.
     """
-    head = _head_bytes(path)
+    head = _head_bytes(path) + _tail_bytes(path)
     decoded = head.decode(encoding, errors="replace")
     if not decoded:
         return None
@@ -389,7 +411,7 @@ def _encoding_warning(path: Path, encoding: str) -> str | None:
     if broken == 0:
         return None
     share = round(broken / len(decoded) * 100)
-    suggestion = detect_encoding(head).encoding
+    suggestion = _detect_file_encoding(path).encoding
     if suggestion == encoding:
         return (
             f"تحذير: الملف اتقرا بترميز {encoding} اللي اخترته، وفيه {share}% بايتات "
@@ -1834,6 +1856,11 @@ def _peek_data_rows(path: Path, limit: int = 500) -> list[list[Any]]:
         return []
 
 
+def _is_utf8(name: str) -> bool:
+    """True when this is a UTF-8 name, the only family DuckDB's reader decodes."""
+    return (name or "utf-8").strip().lower().replace("_", "-") in {"utf-8", "utf8", "utf-8-sig"}
+
+
 def _execute_text(
     request: ImportRequest,
     connection: duckdb.DuckDBPyConnection,
@@ -1844,7 +1871,10 @@ def _execute_text(
     """Load a delimited file, streaming either way, and count what landed."""
     if storage is not None:
         return _columnar_text_into(request, connection, storage)
-    if stream:
+    # قارئ DuckDB بيفك UTF-8 بس: ملف cp1256 كان بيفشل على السطر اللي فيه عربي
+    # برسالة «Invalid unicode» بعد ما المعاينة قرته صح (DF-144). المحرّك اللي
+    # بيفك بترميز الكشف هو مسار التدفق، فالملف القديم بيروح عليه.
+    if stream or not _is_utf8(resolved_encoding(request).encoding):
         try:
             rows = _stream_text_into(request, connection)
         except StreamError as exc:

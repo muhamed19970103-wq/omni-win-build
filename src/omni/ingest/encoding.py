@@ -70,8 +70,51 @@ def _arabic_ratio(text: str) -> float:
     return arabic / len(letters)
 
 
-def detect_encoding(data: bytes) -> EncodingGuess:
-    """Detect the encoding of ``data``."""
+def _detect_from_tail(tail: bytes) -> EncodingGuess:
+    """Decide the encoding from the end of a file whose head was pure ASCII.
+
+    A file that starts with thousands of ASCII rows and carries Arabic only in
+    its last row proves nothing about its encoding in the head (DF-144): ASCII
+    decodes the same under UTF-8 and under every Windows code page. The tail is
+    the only evidence there, so it is judged on its own — UTF-8 first, then the
+    legacy candidate that actually yields Arabic letters.
+    """
+    for offset in range(4):
+        try:
+            tail[offset:].decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        return EncodingGuess(encoding="utf-8", confidence=0.95, method="tail-utf8")
+    best: tuple[str, float] | None = None
+    for candidate in LEGACY_CANDIDATES:
+        try:
+            decoded = tail.decode(candidate)
+        except UnicodeDecodeError:
+            continue
+        # النسبة بين الحروف اللي مش ASCII، مش بين كل الحروف: الذيل هنا ٦٤ كيلو
+        # معظمهم أرقام إنجليزية وعربي في آخر سطر، فالنسبة على الكل بتطلع صفر
+        # والعربي بيضيع (DF-144).
+        letters = [ch for ch in decoded if ord(ch) > 0x7F]
+        if not letters:
+            continue
+        arabic = sum(1 for ch in letters if any(lo <= ord(ch) <= hi for lo, hi in ARABIC_RANGES))
+        ratio = arabic / len(letters)
+        if best is None or ratio > best[1]:
+            best = (candidate, ratio)
+    if best is not None and best[1] >= 0.05:
+        return EncodingGuess(
+            encoding=best[0], confidence=min(0.99, 0.6 + best[1] / 2), method="tail-arabic"
+        )
+    statistical = detect_encoding(tail)
+    return EncodingGuess(
+        encoding=statistical.encoding,
+        confidence=min(statistical.confidence, 0.5),
+        method="tail-statistical",
+    )
+
+
+def detect_encoding(data: bytes, *, tail: bytes | None = None) -> EncodingGuess:
+    """Detect the encoding of ``data``, using ``tail`` when ``data`` is ASCII-only."""
     for bom, encoding in BOMS:
         if data.startswith(bom):
             return EncodingGuess(encoding=encoding, confidence=1.0, method="bom", bom=True)
@@ -80,6 +123,8 @@ def detect_encoding(data: bytes) -> EncodingGuess:
     except UnicodeDecodeError:
         pass
     else:
+        if tail is not None and data.isascii() and not tail.isascii():
+            return _detect_from_tail(tail)
         return EncodingGuess(encoding="utf-8", confidence=1.0, method="utf8-strict")
 
     from charset_normalizer import from_bytes
