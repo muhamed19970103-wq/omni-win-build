@@ -25,6 +25,14 @@
   },
   "goldens": {
     "tests/golden/report_golden.json": "a2dcbcebc19c7a33579c9a72381c75acbfb4729e90ec1cc3205db000226c6f94",
+    "tests/golden/shell/posix/home-dark.png": "b9c0186ba3793af60dfe1a6078995235c15304a3f98bd458fa42895f9b689095",
+    "tests/golden/shell/posix/home-light.png": "e65c68dc6ad647ab125c4d1d7d430eec1e805bffd37530a08a218124e8c17864",
+    "tests/golden/shell/win32/dashboard-dark.png": "a64db8784858b765491fc55b1b8bca728ed4b48ee832b17d704222d979ee3958",
+    "tests/golden/shell/win32/dashboard-high_contrast.png": "5b93b6b019a41947036bb54daa1295e019757bae38ef7a80ef329d95b7def815",
+    "tests/golden/shell/win32/dashboard-light.png": "237638e46bf45b1f36a63106ecd10d8a885c55a2b21c31bcb44fd643c4a5d854",
+    "tests/golden/shell/win32/home-dark.png": "69d7ee5222ae160be51988ded2fef317d02676a8eeb80c19eb710182e69c58c5",
+    "tests/golden/shell/win32/home-high_contrast.png": "693fc8618411e8f3fac1df855d5af59a4f2a1270bd3e07d12c121d72ea5d2115",
+    "tests/golden/shell/win32/home-light.png": "f572ba50dace11a6874ab311c78aeca2f4209c68cff7317383ba98b461cc6aa4",
     "tests/golden/viz/bullet.png": "799fed15cf15d8addcd51de29145742aa2b5959ca5008b80f5d6799dafa8c477",
     "tests/golden/viz/calendar_heatmap.png": "fdac2c28e7c9b6606b5fd43616c92a8f20a0e9edf671ad74b8ae1a05229c48be",
     "tests/golden/viz/column-rtl.png": "b0c72a47741626fa342cb6f79a38726cee6db7d7fabeb42e441f066b05f53f55",
@@ -33,11 +41,7 @@
     "tests/golden/viz/radar.png": "66b8c69940fc09d9fd568eebb60b7f6922fc89760d8c1b187a102d96d7a8758b",
     "tests/golden/viz/sankey.png": "2a24894ceb29fd5a230ff756a86ee135f31f76ac1ecfc065b0c7b6b4000e85ec",
     "tests/golden/viz/sunburst.png": "dd6eecb5630f1cee0da01aa64b017a8d195150e085867bc52a23762cbf7ba7e5",
-    "tests/golden/viz/treemap.png": "e9452810f3ac4fdc337454573493481a46ff76b31029304aa4b5a8de70ef125b",
-    "tests/golden/shell/posix/home-light.png": "e65c68dc6ad647ab125c4d1d7d430eec1e805bffd37530a08a218124e8c17864",
-    "tests/golden/shell/win32/home-light.png": "9c7a51f96d813af373fb068fb2d86a71083d7b3b40852fc82128890b57c4855f",
-    "tests/golden/shell/posix/home-dark.png": "b9c0186ba3793af60dfe1a6078995235c15304a3f98bd458fa42895f9b689095",
-    "tests/golden/shell/win32/home-dark.png": "69d7ee5222ae160be51988ded2fef317d02676a8eeb80c19eb710182e69c58c5"
+    "tests/golden/viz/treemap.png": "e9452810f3ac4fdc337454573493481a46ff76b31029304aa4b5a8de70ef125b"
   },
   "benchmarks": {
     "reference_machine": "windows-2022 on GitHub Actions (4 vCPU), 3200 MB ceiling",
