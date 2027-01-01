@@ -2453,7 +2453,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **225 مقفول**، **73 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ73 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-183 · DF-256 · DF-257.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **225 مقفول**، **73 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ73 مفتوح، **6** جزئي: DF-82 · DF-117 · DF-164 · DF-183 · DF-256 · DF-257.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3506,7 +3506,13 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: docs/register/OMNI-PROMPTS-REGISTER-370-items.md:20-25
 - القياس: python3 scripts/access_map.py على d1f656f = 420 موديول، 338 موصول، 82 غير موصول (13,289 سطر). وعدّ صفوف السجل = 313 «خلص» مقابل 304 في جدول الحالات، و18 جزئي مقابل 22.
 - الأثر على محمد: السجل اللي بيتبعتله بيقول «خلص» على بنود كودها مفيش طريق ليه، وجدول الحالات بيناقض صفوفه.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026 [مانع]
+- إعادة قياس (1 يناير 2027) على `22646b4` بخريطة الوصول المتولّدة: **60 موديول غير موصول** (كان 82 على d1f656f)، **9,272 سطر** فيهم. التوزيع: analysis 9 · viz 6 · ui 6 · fiscal 4 · engineering 4 · datasci 4 · assurance 3 · batch 3 · service 3 · assistant 3 · reporting 2 · rules 2 · storage 2 · notebook 2 · personas 2 · business 1 · api 1 · plugins 1 · launcher 1 · readers 1.
+  وأكبر الستة: `omni.ui.views.dashboards` 757 · `omni.viz.entry` 550 · `omni.assistant.commands` 366 · `omni.analysis.cross_source.benchmark` 339 · `omni.rules.jurisdictions` 310 · `omni.analysis.linkage` 307.
+  **وشقّ التاني من البند اتقفل:** جدول الحالات بقى بيطابق الصفوف (`scripts/register_inventory.py --check` بيعدّي).
+- الحارس (1 يناير 2027): `docs/access-map-orphans.baseline` فيه الـ60 بالاسم، و`tests/test_no_new_module_is_unreachable.py` بيمنع أي موديول جديد من غير طريق، وبيجبر القايمة تتقلّص لما موديول يتوصل (مطابقة تامة، مش حد أقصى).
+  الضوابط السلبية: سطر زيادة في البازلاين → التست التاني بيسقط · شيل `omni.viz.entry` من البازلاين → التست الأول بيسقط.
+- اللي لسه مفتوح: **التوصيل نفسه** — كل موديول يا إما ياخد طريق من شاشة/أمر يا إما يتشال. ده شغل بند-بند (‏9,272 سطر)، مش دفعة واحدة.
+- الحالة: جزئي — الرقم متقاس ومحمي بحارس، والتوصيل لسه
 
 ## DF-165 [WIRE-4 · التوصيل] — وضع الخدمة والـAPI والدفعات بلا نقطة تشغيل
 - الموضع: src/omni/service/server.py:140؛ src/omni/cli/main.py:94,108,118,824؛ pyproject.toml:129-132
