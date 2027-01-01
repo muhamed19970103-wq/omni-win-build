@@ -12,7 +12,7 @@ Unicode true
 ; is the fallback for a hand-run makensis, and tests/test_packaging_completeness
 ; fails when it drifts from __version__.
 !ifndef VERSION
-  !define VERSION "0.1.56"
+  !define VERSION "0.1.57"
 !endif
 !define PUBLISHER "Muhamed Shedeed"
 !define EXENAME "OmniAnalyzer.exe"
