@@ -270,6 +270,7 @@
   "shell.assurance.sample.summary": "Sample of {size} of {population} rows · random selection, seed {seed} · fingerprint {fingerprint}",
   "shell.assurance.sample.title": "Random sample",
   "shell.assurance.scan_failed": "The scan did not run: a column that should hold numbers holds values that are not numbers. Clean the column or exclude it, then try again.",
+  "shell.assurance.scan_failed_reason": "The scan did not run: {reason}",
   "shell.assurance.summary": "{total} · {errors} · {warnings} · {notes}",
   "shell.assurance.summary_capped": "{total} · {rules} · {errors} · {warnings} · {notes} — the real count is larger than the table shows",
   "shell.assurance.summary_capped.rules": "{rules} stopped at the first {cap} results",

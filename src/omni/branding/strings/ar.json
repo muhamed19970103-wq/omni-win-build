@@ -270,6 +270,7 @@
   "shell.assurance.sample.summary": "عينة {size} من {population} صف · اختيار عشوائي ببذرة {seed} · بصمة {fingerprint}",
   "shell.assurance.sample.title": "العينة العشوائية",
   "shell.assurance.scan_failed": "الفحص ما اشتغلش: عمود المفروض يكون أرقام فيه قيم مش أرقام. نظّف العمود أو استبعده وجرّب تاني.",
+  "shell.assurance.scan_failed_reason": "الفحص ما اشتغلش: {reason}",
   "shell.assurance.summary": "{total} · {errors} · {warnings} · {notes}",
   "shell.assurance.summary_capped": "{total} · {rules} · {errors} · {warnings} · {notes} — العدد الحقيقي أكبر من اللي في الجدول",
   "shell.assurance.summary_capped.rules": "{rules} وقفت عند أول {cap} نتيجة",

@@ -993,13 +993,19 @@ class AssuranceScreen(TokenWidget):
             return 0
         try:
             findings = run_assurance(connection, aliased)
-        except Exception:
+        except Exception as error:
             # A scan that cannot run used to leave the button doing nothing at
             # all, which reads as a broken button. The screen says what happened
-            # and keeps the last good state off the table.
+            # and keeps the last good state off the table. The sentence names the
+            # reason it was given: every failure used to be reported as «a number
+            # column holds text», so a locked file or a dropped connection sent
+            # the reader to clean a column that was fine (DF-159).
             self._ran = False
             self._findings = []
-            self._summary = t("shell.assurance.scan_failed")
+            self._summary = t(
+                "shell.assurance.scan_failed_reason",
+                reason=arabic_reason(error, fallback_ar=str(error)),
+            )
             self._summary_label.setText(self._summary)
             self.scan_finished.emit(0)
             return 0
