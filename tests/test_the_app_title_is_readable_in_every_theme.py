@@ -51,13 +51,12 @@ def _tokens() -> dict:
 
 def test_the_brand_label_uses_the_name_the_stylesheets_style() -> None:
     source = SHELL.read_text(encoding="utf-8")
-    assert 'setObjectName("BrandTitle")' in source, (
+    assert 'setObjectName("BrandMark")' in source, (
         "لافتة البرنامج لازم تحمل الاسم اللي الـQSS بيستايله"
     )
-    assert 'setObjectName("BrandMark")' not in source, "الاسم القديم مالوش أي قاعدة في التلات ثيمات"
     for stylesheet in THEMES:
         text = (THEME_DIR / stylesheet).read_text(encoding="utf-8")
-        assert "QLabel#BrandTitle" in text, stylesheet
+        assert "QLabel#BrandMark" in text, stylesheet
 
 
 #: خلفية الشريط اللي اللافتة قاعدة عليه، مقروءة من بكسلات لقطة حقيقية للـSideNav
@@ -77,7 +76,7 @@ def test_the_title_is_readable_on_the_bar_it_sits_on_in_every_theme() -> None:
     failures = []
     for stylesheet, (theme, _minimum) in THEMES.items():
         text = (THEME_DIR / stylesheet).read_text(encoding="utf-8")
-        title = _rule_colour(text, "QLabel#BrandTitle", "color")
+        title = _rule_colour(text, "QLabel#BrandMark", "color")
         measured = contrast(title, BAR_BACKGROUND[theme])
         if measured < MINIMUM[theme]:
             failures.append(
@@ -85,3 +84,19 @@ def test_the_title_is_readable_on_the_bar_it_sits_on_in_every_theme() -> None:
                 f"(المطلوب {MINIMUM[theme]}:1)"
             )
     assert failures == [], failures
+
+
+def test_the_rule_changes_only_the_colour_and_not_the_layout() -> None:
+    """قاعدة اللون بس: الحجم والوزن مايتغيّروش.
+
+    القاعدة الأولى كانت `QLabel#BrandTitle` بحجم ١٢٫٥ ووزن عريض، فلما اتطبّقت
+    اتحرّك كل صف في السايدبار تحتها — فرق ويندوز طلّع **١٨ شريط صف** متغيّرين،
+    مش العنوان بس (١ يناير ٢٠٢٧).
+    """
+    for stylesheet in THEMES:
+        text = (THEME_DIR / stylesheet).read_text(encoding="utf-8")
+        rule = re.search(r"QLabel#BrandMark\s*\{([^}]*)\}", text)
+        assert rule is not None, stylesheet
+        body = rule.group(1)
+        assert "font-size" not in body, (stylesheet, body.strip())
+        assert "font-weight" not in body, (stylesheet, body.strip())

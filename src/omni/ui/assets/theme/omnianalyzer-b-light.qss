@@ -34,7 +34,7 @@ QPushButton#WinButton:hover { background-color: #1A3C5B; color: #FFFFFF; }
 /* ---------- الشريط الجانبي ---------- */
 QFrame#Sidebar { background-color: #0F2C49; border: none; }
 QFrame#SidebarBottom { background-color: #0F2C49; border-top: 1px solid #1B3D5C; }
-QLabel#BrandTitle { color: #FFFFFF; font-size: 12.5px; font-weight: bold; }
+QLabel#BrandMark { color: #FFFFFF; }
 QLabel#BrandSub { color: #8FA6BC; font-size: 9px; }
 QListWidget#NavList { background: transparent; border: none; outline: none; }
 QListWidget#NavList::item {

@@ -190,9 +190,11 @@ class SideNav(QFrame):
         layout.setSpacing(0)
 
         brand = QLabel("OmniAnalyzer", self)
-        # الاسم لازم يطابق اللي في الـQSS: كان `BrandMark` ومفيش ستايل بيه،
-        # فالعنوان كان بيقع على لون افتراضي وطلع 3.06:1 في عالي التباين (DF-257).
-        brand.setObjectName("BrandTitle")
+        # الاسم اللي الـQSS بيستايله — بقاعدة **لون بس**: القاعدة اللي كانت
+        # `BrandTitle` كانت بتغيّر الحجم والوزن كمان، فكل صفوف السايدبار بتتحرك
+        # تحتها (قاسها فرق ويندوز: ١٨ شريط صف، مش العنوان بس). اللون لوحده
+        # بيسيب التخطيط زي ما هو ويصلّح التباين (DF-257).
+        brand.setObjectName("BrandMark")
         layout.addWidget(brand)
 
         self.buttons: dict[str, QPushButton] = {}
