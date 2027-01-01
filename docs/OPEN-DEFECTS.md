@@ -2453,7 +2453,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 العناوين اللي مش عيوب (قرارات `DEC-`، `ACC-`، جدول Gate numbers، جولات المراجعة)
 مش داخلة في العدّ: عدّها كان بيطلّع 238 والملف فيه 232 عيب.
 
-العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **224 مقفول**، **74 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ74 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-183 · DF-256 · DF-257.
+العدّ (مولّد بـ`scripts/count_open_defects.py`): **300 إدخال** — **225 مقفول**، **73 مفتوح**، **2** بلا حالة (DF-292، DF-247). ومن الـ73 مفتوح، **5** جزئي: DF-82 · DF-117 · DF-183 · DF-256 · DF-257.
 
 الأرقام القديمة في الفقرة دي (24 مصلّح · 144 مفتوح · 70 بلا حالة) كانت مكتوبة بإيد
 وبتخالف الملف نفسه — 87 مقفول مش 24 — فاتشالت. `tests/test_open_defects_count_is_true.py`
@@ -3045,7 +3045,10 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `.github/workflows/nightly.yml:18,49` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:555` (P21-22 = خلص) و`:441` (P15-13 = جزئي) · المطلوب في `SPEC.md:45`
 - القياس: مقروء من الكود مش متشغّل. `nightly.yml` كله 49 سطر وجوب واحد اسمه `fuzz` (`:18`) وخطوة pytest واحدة (`:49`)؛ مفيش جوب سوك ولا جوب بنشمارك ولا مقارنة بالـbaseline. والسجل نفسه في `:717` بيقول إن السوك 24 ساعة «لم يُختبر، مش خلص».
 - الأثر على محمد: لو البرنامج بدأ يبطأ أو ياكل ذاكرة مع الاستخدام الطويل، مفيش حاجة بترن جرس، وهو اللي طالب السوك والبنشمارك الليلي بنفسه.
-- الحالة: مفتوح — مسجّل 2026-12-12
+- إعادة قياس (1 يناير 2027) — **البند مش بيتكرر:** `nightly.yml` فيه أربع جوبات: `fuzz` · `benchmarks` (بيقيس، بيحفظ الـartifact، وبيقارن بالحدود) · `soak-smoke` (عشر دقايق) · `soak-24h` (self-hosted، [self-hosted, linux, soak])، والكرون يومي 02:17 + سبت 03:23. و`soak-windows.yml` أسبوعي (اتنين 04:00) للـ`reporting-libreoffice` و`session-windows`.
+- الحارس: `tests/test_ci_doc_names_the_jobs_it_claims.py` — كل وركفلو مذكور في `CI.md` لازم يكون موجود، وجوباته في الجدول لازم تكون **بالضبط** الجوبات اللي في `jobs:` في الملف. الضابط السلبي: شلت `soak-24h` من صف الليلية في `CI.md` → التست سقط.
+- اللي مش متحقّق: جوب `soak-24h` بيتخطّى على مشغّل ويندوز (محتاج مشغّل `soak` لينكس)، ورن السوك الأسبوعي الحقيقي لسه ما جاش (مجدول 2027-01-04).
+- الحالة: اتصلح — 1 يناير 2027
 
 ## DF-120 [REG-4 · السجل] — صور ذهبية للواجهة وصور RTL: مش موجودة
 - الموضع: `scripts/capture_shell.py:26-28` · `tests/test_ui_screenshots.py:16-22` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:475` (P17-15 = خلص) و`:516` (P19-15 = خلص)
@@ -3064,6 +3067,18 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   `tests/golden/shell/win32/home-light.png` بالعين:** 1356×847، شريط + سايدبار + شاشة رئيسية
   + جدول بأرقام وترويسات عربية + تذييل — صورة كاملة مش مقصوصة. فحدّثت البصمات الأربعة،
   و`python scripts/check_baseline.py` مابقاش بيشتكي من أي صورة ذهبية.
+- **إعادة قياس ١ يناير ٢٠٢٧ — ثيم عالي التباين بقى بيتصوّر كمان:** `THEMES` في
+  `scripts/capture_shell.py` كان `("light", "dark")` بتعليق إن ستايل عالي التباين «مش
+  مبني» — والستايل موجود (`omnianalyzer-b-high_contrast.qss`) والمحرك بيرسمه. بقى
+  `("light", "dark", "high_contrast")`، فالتصوير بيطلّع **١٢ صورة** (٤ شاشات × ٣ ثيمات)
+  بدل ٨، و`tests/test_ui_screenshots.py` بيعدّي على التلاتة.
+  **بصّيت على `shell-home-high_contrast.png` (1356×847) بالعين:** شريط + سايدبار فيه
+  `OmniAnalyzer` باين، تحيّات عربية RTL، كروت KPI، وجدول بأرقام وترويسات عربية — صورة
+  كاملة مش مقصوصة.
+- **اللي لسه مفتوح:** `tests/BASELINE.json` بيقارن `home-light` و`home-dark` بس (posix
+  وwin32)؛ شاشة لوحة المعلومات والصور التانية بتتولّد ومفيش حد بيقارنها بمرجع. توسيع
+  البازلاين قرار بصري محتاج عين + رن توليد على ويندوز.
+- الحالة: جزئي — التصوير بقى يغطي التلات ثيمات والاتجاه؛ البازلاين لسه على شاشة واحدة
 ## DF-121 [REG-5 · السجل] — حاجز البنشمارك مش شغال: مفيش حد أداء متعرّف، والبازلاين «not measured»
 - الموضع: `tests/BASELINE.json:52` (`"gates": []`) و`:37` (`"status": "not measured"`) · `scripts/check_baseline.py:84-93` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:545` (P21-12 = خلص) و`:546` (P21-13 = خلص)
 - القياس: شغّلت `python scripts/check_baseline.py` على الشجرة فطبع `Reference-machine benchmarks: not measured; no active benchmark threshold` وخرج بكود 0. يعني شق «CI بيفشل على انحدار بنشمارك» مش ممكن يفشل أصلاً.
