@@ -66,7 +66,7 @@ class TextCell:
     label_en: str
 
 
-def cell_text(cell: object, lang: str) -> str:
+def formatted_cell(cell: object, lang: str) -> str:
     """What this cell says in `lang`, whether it is bilingual or a bare string."""
     if isinstance(cell, TextCell):
         return cell.label_ar if lang == "ar" else cell.label_en

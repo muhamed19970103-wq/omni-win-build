@@ -41,6 +41,7 @@ from omni.connectors.sql import SqliteConnector
 from omni.core.exceptions import OmniError, OmniValueError
 from omni.extract.pdf import has_text_layer, open_document, page_words
 from omni.format.reasons import GENERIC_AR, arabic_reason
+from omni.imports.limits import check_input_size
 from omni.imports.quality import check_rows
 from omni.imports.statement import STATEMENT_COLUMNS, read_statement_table
 from omni.ingest import IngestOptions, ingest
@@ -1331,6 +1332,9 @@ def preview(request: ImportRequest, limit: int = PREVIEW_ROWS) -> ImportPreview:
     able to end the application, and no thread can promise that. What crosses the
     boundary is the request and the finished preview.
     """
+    # قبل أي قراءة وقبل كشف النوع: ملف أكبر من السقف بيترفض بـ`stat` واحدة،
+    # مش بعد ما يوصل الرام ويتقال عليه «تالف» (DF-149).
+    check_input_size(request.path)
     kind = detect_kind(request.path)
     if kind.startswith(plugin_extensions.PLUGIN_KIND_PREFIX):
         # A format plugin already runs in a sandboxed child of its own
@@ -1498,6 +1502,9 @@ def _with_quality(result: ImportPreview) -> ImportPreview:
 
 def _preview_inline(request: ImportRequest, limit: int = PREVIEW_ROWS) -> ImportPreview:
     """Read the first rows and the row count without loading everything."""
+    # قبل أي قراءة وقبل كشف النوع: ملف أكبر من السقف بيترفض بـ`stat` واحدة،
+    # مش بعد ما يوصل الرام ويتقال عليه «تالف» (DF-149).
+    check_input_size(request.path)
     kind = detect_kind(request.path)
     if kind.startswith(plugin_extensions.PLUGIN_KIND_PREFIX):
         return _preview_plugin(request, kind, limit)

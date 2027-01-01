@@ -34,8 +34,8 @@ from omni.reporting.model import (
     Report,
     ReportError,
     Table,
-    cell_text,
     column_letter,
+    formatted_cell,
 )
 from omni.reporting.model import Paragraph as TextBlock
 from omni.reporting.numbers import money_column_places, report_number
@@ -642,7 +642,7 @@ def _draw_rows(
                     expression = expression.replace("{" + name + "}", addresses[name])
                 notes.append(f"{cell.label_ar} = {expression}")
             else:
-                line.append(cell_text(cell, lang))
+                line.append(formatted_cell(cell, lang))
                 continue
             if all(item.source_id != cell.ref.source_id for item in refs):
                 refs.append(cell.ref)

@@ -21,6 +21,7 @@
   "components.table.rows.one": "one row",
   "components.table.rows.two": "two rows",
   "components.table.rows_per_page": "{rows} per page",
+  "import.limit.too_big": "The file {name} is {size} MB, and the limit is {limit} MB. Split it into smaller files or drop the columns you do not need, then import it again.",
   "imports.measurement.cells.few": "{count} cells",
   "imports.measurement.cells.hundred": "{count} cells",
   "imports.measurement.cells.many": "{count} cells",

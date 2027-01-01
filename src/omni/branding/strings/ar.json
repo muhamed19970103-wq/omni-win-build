@@ -21,6 +21,7 @@
   "components.table.rows.one": "صف واحد",
   "components.table.rows.two": "صفّان",
   "components.table.rows_per_page": "لكل صفحة {rows}",
+  "import.limit.too_big": "الملف «{name}» حجمه {size} ميجا، والحد اللي البرنامج بيقراه هو {limit} ميجا. قسّمه لملفات أصغر أو استبعد الأعمدة اللي مش محتاجها، وبعدين استورده تاني.",
   "imports.measurement.cells.few": "{count} خلايا",
   "imports.measurement.cells.hundred": "{count} خلية",
   "imports.measurement.cells.many": "{count} خلية",
