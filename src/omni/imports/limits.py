@@ -14,6 +14,7 @@ from typing import Final
 
 from omni.branding.catalog import t
 from omni.core.exceptions import OmniValueError
+from omni.format.numbers import number_text
 
 #: أكبر ملف استيراد بيتقبل. ٥١٢ ميجا: المصنف بيتقرا في الرام أكتر من مرة، ولابتوب
 #: ٨ جيجا بيقف على ملف بحجم ده قبل ما يوصل لنص الذاكرة. الرقم ده قرار هندسي قابل
@@ -25,8 +26,12 @@ TOO_BIG_CODE: Final[str] = "OMNI-RDR-046"
 
 
 def megabytes(size: int) -> str:
-    """الحجم بالميجا برقم واحد بعد الفاصلة، للرسالة اللي القارئ بيشوفها."""
-    return f"{size / (1024 * 1024):,.1f}"
+    """الحجم بالميجا برقم واحد بعد الفاصلة، للرسالة اللي القارئ بيشوفها.
+
+    الصيغة من `number_text` (الوحدة الوحيدة لصيغة الأرقام) مش من سطر بيلزق
+    فاصلة آلاف بإيده — `tests/test_format_numbers.py` بيمنع ده.
+    """
+    return number_text(size / (1024 * 1024), "number", places=1, grouped=False)
 
 
 def check_input_size(path: str | Path, *, limit: int = INPUT_MAX_BYTES) -> None:
