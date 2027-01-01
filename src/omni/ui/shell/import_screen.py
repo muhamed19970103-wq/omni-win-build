@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
-from omni.core.exceptions import OmniError
+from omni.core.exceptions import OmniError, OmniValueError
 from omni.format.reasons import arabic_reason
 from omni.imports.service import supported_file_patterns
 from omni.ui.components.badges import Badge
@@ -108,6 +108,26 @@ class ImportScreen(QWidget):
         self.sheet_box.currentTextChanged.connect(self._sheet_chosen)
         self.sheet_label.setVisible(False)
         self.sheet_box.setVisible(False)
+        # قايمة الترميز: «تلقائي» (الكشف) وتحتها التلاتة اللي شغل مكتب مصري
+        # بيحتاجها. مخفية لحد ما المعاينة تقول إن الملف نصي، لأن إكسل وPDF
+        # مالهمش ترميز يتغيّر (DF-144، قرار المالك ١ يناير ٢٠٢٧).
+        self.encoding_label = QLabel(t("shell.import.encoding"), self)
+        self.encoding_label.setObjectName("muted")
+        self.encoding_box = QComboBox(self)
+        self.encoding_box.setObjectName("encodingChooser")
+        self.encoding_box.setAccessibleName(t("shell.import.encoding"))
+        for label, value in (
+            (t("shell.import.encoding_auto"), ""),
+            ("UTF-8", "utf-8"),
+            ("Windows-1256", "cp1256"),
+            ("UTF-16", "utf-16"),
+        ):
+            self.encoding_box.addItem(label, value)
+        self.encoding_box.currentIndexChanged.connect(
+            lambda _index: self._encoding_chosen()
+        )
+        self.encoding_label.setVisible(False)
+        self.encoding_box.setVisible(False)
         self.name_field = QLineEdit(self)
         self.name_field.setPlaceholderText(t("shell.import.table_name"))
         self.import_button = Button(t("shell.common.import"), kind="primary", parent=self)
@@ -156,6 +176,8 @@ class ImportScreen(QWidget):
         bottom = QGridLayout()
         bottom.addWidget(self.sheet_label, 0, 0)
         bottom.addWidget(self.sheet_box, 0, 1)
+        bottom.addWidget(self.encoding_label, 1, 0)
+        bottom.addWidget(self.encoding_box, 1, 1)
         bottom.addWidget(self.name_field, 0, 2)
         bottom.addWidget(self.import_button, 0, 3)
 
@@ -197,6 +219,16 @@ class ImportScreen(QWidget):
         self.request_preview()
         return path
 
+    def chosen_encoding(self) -> str:
+        """الترميز اللي المستخدم اختاره، أو نص فاضي معناه «تلقائي»."""
+        value = self.encoding_box.currentData()
+        return str(value or "")
+
+    def _encoding_chosen(self) -> None:
+        """تغيير الترميز بيعيد قراءة نفس الملف فورًا، من غير اختياره تاني."""
+        if self.path_field.text().strip():
+            self.request_preview()
+
     def request_preview(self, sheet: str | None = None) -> dict[str, Any] | None:
         """Ask for a preview of the typed path, from one sheet when one is named."""
         path = self.path_field.text().strip()
@@ -208,8 +240,9 @@ class ImportScreen(QWidget):
             return None
         # A previewer that only takes a path keeps working: the sheet is an
         # addition to the contract, not a replacement for it.
+        encoding = self.chosen_encoding()
         try:
-            payload = self._previewer(path, sheet) if sheet else self._previewer(path)
+            payload = self._read_preview(path, sheet, encoding)
         except OmniError as refusal:
             self.show_refusal(refusal)
             return None
@@ -225,6 +258,33 @@ class ImportScreen(QWidget):
             return None
         self.set_preview(payload)
         return payload
+
+    def _read_preview(
+        self, path: str, sheet: str | None, encoding: str
+    ) -> dict[str, Any]:
+        """اقرا المعاينة بالترميز المختار، ومن غير كسر قارئ بياخد المسار بس."""
+        if self._previewer is None:
+            return {}
+        if encoding:
+            try:
+                return self._previewer(path, sheet, encoding=encoding)
+            except OmniError as refusal:
+                if getattr(refusal, "code", "") in {"OMNI-ING-012", "OMNI-IO-010"}:
+                    # الملف مش بالترميز اللي اختاره: جملة واحدة تقول كده وتقول
+                    # الطريق الراجع، بدل خطأ إنجليزي من القارئ.
+                    raise OmniValueError(
+                        t("shell.import.encoding_failed", encoding=encoding),
+                        code="OMNI-ING-013",
+                        context={"encoding": encoding, "path": path},
+                    ) from refusal
+                raise
+            except TypeError as error:
+                if "encoding" not in str(error):
+                    raise
+                # قارئ قديم مالوشencoding: بنقرا بالتلقائي ونقول للمستخدم إن
+                # اختياره مش بيتطبّق بدل ما نسيب الشاشة تفضل زي ما هي.
+                self.status.setText(t("shell.import.encoding_failed", encoding=encoding))
+        return self._previewer(path, sheet) if sheet else self._previewer(path)
 
     def request_measurement_preview(self) -> dict[str, Any] | None:
         """اقرا المسار كملف قياس واعرضه قبل أي استيراد.
@@ -360,6 +420,11 @@ class ImportScreen(QWidget):
         self.kind_badge.style().polish(self.kind_badge)
         self._fill_sheets(payload)
         notes = list(payload.get("notes", []))
+        # الملف النصي هو الوحيد اللي المعاينة بتحكي فيه عن الترميز؛ إكسل وPDF
+        # مالهمش ترميز، فالقايمة بتفضل مخفية عندهم.
+        text_file = any(t("shell.import.encoding") in note for note in notes)
+        self.encoding_label.setVisible(text_file)
+        self.encoding_box.setVisible(text_file)
         notes.append(t("shell.import.rows", count=f"{payload.get('row_count', 0):,}"))
         self.notes.setText(" • ".join(notes))
         # «None» كانت بتتطبع في كل خانة فاضية وفي كل عنوان عمود بلا نص: أول

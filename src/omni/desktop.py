@@ -479,9 +479,17 @@ def _model(connection: duckdb.DuckDBPyConnection) -> Any:
     return DuckTableModel(connection, DEFAULT_TABLE)
 
 
-def _previewer(path: str, sheet: str | None = None) -> dict[str, Any]:
-    """Read a file's first rows for the import screen, from one sheet if asked."""
-    return preview(ImportRequest(Path(path), DEFAULT_TABLE, sheet=sheet or None)).as_dict()
+def _previewer(path: str, sheet: str | None = None, encoding: str = "") -> dict[str, Any]:
+    """Read a file's first rows for the import screen, from one sheet if asked.
+
+    ``encoding`` هو اللي محمد بيختاره من القايمة جنب المعاينة؛ فاضي معناه
+    «تلقائي» يعني الكشف (DF-144).
+    """
+    return preview(
+        ImportRequest(
+            Path(path), DEFAULT_TABLE, sheet=sheet or None, encoding=encoding or None
+        )
+    ).as_dict()
 
 
 def _selftest_window() -> tuple[tuple[str, bool, str], tuple[str, bool, str], Any]:
