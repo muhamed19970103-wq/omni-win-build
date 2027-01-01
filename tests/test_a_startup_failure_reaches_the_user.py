@@ -56,13 +56,51 @@ def test_the_failure_is_in_the_log_as_well(
     assert "OMNI-" in text, "اللوج مفيهوش كود الخطأ"
 
 
-def test_the_notice_uses_a_message_box(monkeypatch: pytest.MonkeyPatch) -> None:
-    """الدالة نفسها بتعرض صندوق رسالة، وبتحط الكود والتوجيه للوج جواه."""
+def test_the_notice_uses_a_message_box_only_when_there_is_no_console(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """الصندوق للنسخة اللي بلا كونسول بس: `sys.stderr is None`.
+
+    مسار فيه كونسول بيقرا الجملة من stderr وكود الخروج، وصندوق مودال عليه
+    بيعلّق الرن — رن 0.1.57 التاني وقف ١٨٠ ثانية على MessageBoxW في السويت.
+    """
     from PySide6.QtWidgets import QMessageBox  # noqa: PLC0415
 
     seen: list[str] = []
     monkeypatch.setattr(QMessageBox, "critical", lambda *_args: seen.append(_args[-1]))
-    shown = desktop.tell_the_user_failure("تعذّر قراءة المصنف", "OMNI-IO-010")
-    assert shown is True, "مفيش نافذة اتعرضت"
+
+    # فيه كونسول: مفيش صندوق
+    assert desktop.tell_the_user_failure("تعذّر قراءة المصنف", "OMNI-IO-010") is False
+    assert seen == [], seen
+
+    # بلا كونسول: صندوق، وفيه الكود
+    monkeypatch.setattr(desktop.sys, "stderr", None)
+    assert desktop.tell_the_user_failure("تعذّر قراءة المصنف", "OMNI-IO-010") is True
     assert seen, "مفيش صندوق رسالة اتعرض"
     assert "OMNI-IO-010" in seen[0], seen[0]
+
+
+def test_the_environment_variable_stops_every_dialog(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`OMNI_NO_GUI_DIALOGS=1` بيقفل الصندوق حتى في نسخة بلا كونسول."""
+    from PySide6.QtWidgets import QMessageBox  # noqa: PLC0415
+
+    seen: list[str] = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *_args: seen.append(_args[-1]))
+    monkeypatch.setattr(desktop.sys, "stderr", None)
+    monkeypatch.setenv("OMNI_NO_GUI_DIALOGS", "1")
+    assert desktop.tell_the_user_failure("تعذّر قراءة المصنف", "OMNI-IO-010") is False
+    assert seen == [], seen
+
+
+def test_a_deliberate_failure_does_not_block_on_a_dialog(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """الفشل المتعمّد بيرجع بكود الخروج فورًا، مش بيستنى حد يدوس OK."""
+    from omni.core.exceptions import OmniError  # noqa: PLC0415
+
+    def explode(_argv: list[str] | None = None) -> None:
+        raise OmniError("تعذّر قراءة الملف", code="OMNI-IO-010")
+
+    monkeypatch.setattr(desktop, "build_window", explode)
+    monkeypatch.setenv("OMNI_STARTUP_LOG", str(tmp_path / "startup.log"))
+    assert desktop.main(["--check"]) == desktop.EXIT_FAILURE

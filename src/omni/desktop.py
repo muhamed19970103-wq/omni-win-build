@@ -635,6 +635,18 @@ def report_tax() -> int:
     return EXIT_OK if str(outcome.tax) == expected else EXIT_FAILURE
 
 
+#: متغيّر بيئة بيقفل أي نافذة: أي سياق غير تفاعلي بيحطه، فمفيش صندوق مودال
+#: بيعلّق الرن (CI، سكربت، خدمة).
+NO_DIALOG_ENV = "OMNI_NO_GUI_DIALOGS"
+
+
+def wants_a_window() -> bool:
+    """هل فيه حد يشوف نافذة؟ لا لو فيه كونسول، ولا لو الحد قال «مفيش نوافذ»."""
+    if os.environ.get(NO_DIALOG_ENV, "").strip() not in ("", "0"):
+        return False
+    return sys.stderr is None
+
+
 def tell_the_user_failure(message: str, code: str) -> bool:
     """قول للمستخدم إن البرنامج وقف، في نافذة يشوفها — مش على stderr.
 
@@ -643,6 +655,11 @@ def tell_the_user_failure(message: str, code: str) -> bool:
     الترتيب: صندوق رسالة Qt (نفس الأدوات اللي البرنامج شغال بيها)، ولو Qt نفسها
     هي اللي وقعت، `MessageBoxW` من ويندوز مباشرة. بيرجّع True لو حاجة اتعرضت.
     """
+    if not wants_a_window():
+        # فيه كونسول بيقرا الجملة، أو حد قال «مفيش نوافذ»: صندوق مودال هنا
+        # بيعلّق أي مسار غير تفاعلي — رن السويت على مكنة ويندوز وقف ١٨٠ ثانية
+        # على MessageBoxW محدش داس عليه OK (١ يناير ٢٠٢٧).
+        return False
     log_line = ""
     try:
         log_line = str(log_target_report().get("path", ""))
