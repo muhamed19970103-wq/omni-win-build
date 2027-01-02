@@ -4580,12 +4580,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `scripts/check_mypy_baseline.py` مقابل `docs/mypy-baseline.json` (البازلاين المحفوظ)، والزيادة في `src/omni/ui/shell/controller.py` (3) و`home.py` (2) و`notifications.py` (1).
 - القياس (٢ يناير ٢٠٢٧، على `5b2ecab`): `check_mypy_baseline.py` بيرجع 1 بـ`mypy debt: 47 error(s) in 19 file(s); baseline 44 in 16`. التلات ملفات دي آخر تعديل فيهم كان في **0.1.45** (`8fef14b`)، يعني الدين مش من دورة 0.1.57.
 - الأثر على محمد: مفيش — الـmypy مش على مسار التسليم (لا `preflight_release.py` ولا السويت على ويندوز بيشغّلوه)، والمثبت بيتبني عادي. الأثر على الفريق إن `ci.yml` أحمر بسببه من ١٩ ديسمبر، فأي فشل جديد بيغرق في الأحمر القديم.
+- تست: `tests/test_the_type_gate_matches_its_baseline.py::test_the_type_gate_passes_against_its_recorded_baseline` — **xfail**، وبيسقط لأن `check_mypy_baseline.py` بيرجع 1 (47 مقابل 44).
 - الحالة: مفتوح — ٢ يناير ٢٠٢٧ · **مش مجدول:** تنظيف ٣ أخطاء في شاشات الشل شغل مستقل، والقرار إنه يتعمل في دورة لوحده.
 
 ## DF-318 — لقطات الشل على لينكس (posix) مالهاش مرجع لـhigh_contrast، والمراجع القديمة ماتطابقش رندر الصندوق
 - الموضع: `tests/golden/shell/posix/` · `tests/test_ui_shell_golden.py` · `scripts/capture_shell.py` (`THEMES` بقت تلاتة).
 - القياس (١ يناير ٢٠٢٧): المجلد فيه أربع صور (`home-light` · `home-dark` · `dashboard-light` · `dashboard-dark`) ومفيش `*-high_contrast.png`، والاختبار بيلف على التلات ثيمات فبيسقط على لينكس بـ«no golden for high_contrast». والمراجع الأربع القديمة نفسها مابقتش تطابق الرندر الحالي على الصندوق: متوسط فرق **٦٫٢١** للفاتح و**٤٫٩٨** للغامق، وأقوى ٤٢٬٢٤٦ و٣١٬٤٠٨ بكسل متغيّر، وbbox بيغطي الشاشة كلها (13,39)-(1306,859) — بينما **الخلفيات متطابقة بالبكسل** في نفس المواضع. يعني الفرق رَسترة/تخطيط مش تغيير ألوان ولا تصميم، ومش من تغيير عنوان اللافتة (ده لون ليبل واحد، وفرقه على ويندوز ٣٢٦ بكسل في bbox واحد).
 - الأثر على محمد: مفيش — التسليم ويندوز، و`ci.yml` (فرع أوبونتو) ماشتغلش من ١٩ ديسمبر وآخر رناته حمرا أصلًا.
+- تست: `tests/test_the_posix_shell_reference_covers_every_theme.py::test_every_theme_has_a_posix_home_and_dashboard_reference` — **xfail**، وبيسقط (يعني الـxfail بيتحقق) لأن `home-high_contrast.png` و`dashboard-high_contrast.png` مش موجودين.
 - الحالة: مفتوح — ١ يناير ٢٠٢٧ · **قرار:** ممنوع تجديد مراجع posix أو مسحها في الدورة دي؛ البند يتقفل بعد الإصدار، والحل الصح إن المرجع يتولّد على رنر لينكس زي ما لقطات win32 اتولّدت على `windows-2022`.
 
 ## DF-317 — سويت كلها خضرا كانت بترجع بكود خروج غير صفر، فالبناء يرفض المثبت
