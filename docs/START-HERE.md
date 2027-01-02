@@ -6,7 +6,7 @@
 | الرقم | القيمة | الأمر |
 | --- | --- | --- |
 | الرأس | `v0.1.57 @ b8b34cb` | من `BUILD-RECORD.md` بتاع الإصدار المنشور |
-| الفازنج | 1071 تست · 1068 passed · 3 skipped على المكنة دي (من غير Tesseract/ara) | `pytest tests/fuzz -q` |
+| الفازنج | 1071 تست · 1071 passed · 0 skipped على المكنة دي (Tesseract/ara) | `pytest tests/fuzz -q` |
 | اختبارات الفازنج | 1071 | `pytest tests/fuzz -q --collect-only` |
 | أهداف الفازنج | 45 | `tests/fuzz/hostile.py` (`TARGETS`) |
 | بذور الفازنج | 29 | `tests/fuzz/hostile.py` (`SEEDS`) |
